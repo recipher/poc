@@ -225,7 +225,7 @@ export function RequestCard({
       <RequestBody request={request} />
       {decider === "decide" ? (
         <Decide
-          ids={[request.id]}
+          requests={[request]}
           occasionVersion={request.itsFor?.version}
           workerName={workerName}
         />
@@ -272,7 +272,7 @@ export function ArrivalRequestsCard({
             >
               <RequestBody request={request} />
               {several && decider === "decide" && (
-                <Decide ids={[request.id]} workerName={workerName} />
+                <Decide requests={[request]} workerName={workerName} />
               )}
             </li>
           );
@@ -287,10 +287,7 @@ export function ArrivalRequestsCard({
       )}
       <div className="border-t pt-3">
         {decider === "decide" ? (
-          <Decide
-            ids={card.requests.map(({ id }) => id)}
-            workerName={workerName}
-          />
+          <Decide requests={card.requests} workerName={workerName} />
         ) : (
           <NotYours decider={decider} />
         )}
@@ -304,7 +301,7 @@ const decideAllKey = "decide-all";
 
 /**
  * Which requests "Approve all" or "Decline all" couldn't decide, as
- * they'd been Cancelled or decided meanwhile, said where the page stays,
+ * they'd changed or been Cancelled or decided meanwhile, said where the page stays,
  * since their card may be gone.
  */
 export function UndecidedNotice() {
@@ -327,21 +324,22 @@ export function UndecidedNotice() {
 /**
  * Approve, in one click, carrying no reason; or Decline, with an optional
  * reason the Worker reads and the History keeps: for one request, or, as
- * "Approve all" and "Decline all", for each of `ids`. One for an Occasion
- * sends the version of it shown (`occasionVersion`), so approving is stopped
- * where that has changed.
+ * "Approve all" and "Decline all", for each of `requests`. It sends what
+ * each was shown as (`shown`), so deciding one that has changed is refused.
+ * One for an Occasion sends the version of it shown too (`occasionVersion`),
+ * so approving is stopped where that has changed.
  */
 export function Decide({
-  ids,
+  requests,
   occasionVersion,
   workerName,
 }: {
-  ids: readonly string[];
+  requests: readonly Pick<RequestToDecideView, "id" | "shown">[];
   occasionVersion?: number | undefined;
   workerName: string;
 }) {
   const fieldId = useId();
-  const all = ids.length > 1;
+  const all = requests.length > 1;
   const fetcher = useFetcher<TimeOffFormResult>(
     all ? { key: decideAllKey } : undefined,
   );
@@ -354,12 +352,16 @@ export function Decide({
       {all ? (
         <>
           <input type="hidden" name="intent" value="decide-time-offs" />
-          <input type="hidden" name="ids" value={ids.join(",")} />
+          <input
+            type="hidden"
+            name="ids"
+            value={requests.map(({ id }) => id).join(",")}
+          />
         </>
       ) : (
         <>
           <input type="hidden" name="intent" value="decide-time-off" />
-          <input type="hidden" name="id" value={ids[0]} />
+          <input type="hidden" name="id" value={requests[0]?.id} />
           {occasionVersion !== undefined && (
             <input
               type="hidden"
@@ -369,6 +371,11 @@ export function Decide({
           )}
         </>
       )}
+      <input
+        type="hidden"
+        name="shown"
+        value={requests.map(({ shown }) => shown).join(",")}
+      />
       {declining ? (
         <div className="flex flex-col gap-2 rounded-md border bg-muted/40 p-3">
           <label htmlFor={fieldId} className="text-sm font-medium">

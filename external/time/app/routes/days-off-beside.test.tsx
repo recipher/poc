@@ -6,6 +6,7 @@ import { pagesOf } from "../test/occasion-pages";
 import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
 import { toolFixtures, type Worker } from "../test/tool-fixtures";
+import { decideAsShown } from "../../db/decide-as-shown.ts";
 
 // Leave in calendar days that stops just short of days off (ADR 0119), as
 // the Worker asks for it and as their Approver decides it. Each case takes
@@ -271,7 +272,8 @@ describe("leave in calendar days that stops just short of days off", () => {
       "Stops short of days you don’t work: Sat 15 Aug and Sun 16 Aug just after it.",
     );
 
-    const decided = await team.approver.decideTimeOff(
+    const decided = await decideAsShown(
+      team.approver,
       { workerId: worker.id, id, decision: "approved" },
       today,
     );

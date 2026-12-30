@@ -15,6 +15,7 @@ import { timeToolsAs } from "../test/tools.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 import { getMyTimeOff } from "./get-my-time-off.ts";
 import { expectedNote, forNextYearNote } from "./leave-year-fields.ts";
+import { decideAsShown } from "../../db/decide-as-shown.ts";
 
 const accruingNote =
   "Leave on a Type with `accrual` is earned through the Leave year, so Leave asked for may go beyond what will have been earned by its last day. When asked about taking some, say so: that's allowed, with a warning on the request, and never refused.";
@@ -195,7 +196,8 @@ describe("get_my_time_off", () => {
       firstDay: "2026-08-03",
       lastDay: "2026-08-04",
     });
-    const decided = await approver.decideTimeOff(
+    const decided = await decideAsShown(
+      approver,
       {
         id: declined.id,
         workerId: worker.id,
@@ -632,7 +634,8 @@ describe("get_my_time_off", () => {
       { typeId: annual.id, firstDay: "2026-12-31", lastDay: "2026-12-31" },
       "2026-12-01",
     );
-    const decided = await approver.decideTimeOff(
+    const decided = await decideAsShown(
+      approver,
       { id: leave.id, workerId: worker.id, decision: "approved" },
       "2026-12-01",
     );
@@ -660,7 +663,8 @@ describe("get_my_time_off", () => {
       { typeId: annual.id, firstDay: "2026-12-31", lastDay: "2026-12-31" },
       "2026-12-01",
     );
-    const decided = await approver.decideTimeOff(
+    const decided = await decideAsShown(
+      approver,
       { id: leave.id, workerId: worker.id, decision: "approved" },
       "2026-12-01",
     );

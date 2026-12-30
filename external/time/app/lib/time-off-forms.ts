@@ -69,6 +69,9 @@ export const timeOffMessages = {
   occasion: "Say which of these it’s for, or that it’s something new",
   occasionCase: "Say what it’s for",
   occasionDate: "Give the day it happens or began",
+  /** To an Approver, deciding a request that changed since they opened it. */
+  requestChanged:
+    "Its dates or days have changed since you opened it. Check it and decide again.",
   /** To an Approver, approving what changed since they opened it. */
   occasionChanged: "What this is for has changed. Check it and decide again.",
 } as const;

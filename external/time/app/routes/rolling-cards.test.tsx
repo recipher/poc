@@ -14,6 +14,7 @@ import type { TypeSettings } from "../lib/policies";
 import type { RollingSetting } from "../lib/rolling-setting";
 import { renderAt } from "../test/render";
 import { setUpDay } from "../test/set-up-day.ts";
+import { decideAsShown } from "../../db/decide-as-shown.ts";
 
 // A Type counted per Rolling period on My time off and in Team (ADR 0103):
 // Carer's leave, 5 days in any 12 months, in the Default Policy. Worked
@@ -81,7 +82,8 @@ async function leave(firstDay: string, lastDay = firstDay, asked = false) {
   );
   if (!added.ok) throw new Error(JSON.stringify(added));
   if (!asked) {
-    const decided = await approver.decideTimeOff(
+    const decided = await decideAsShown(
+      approver,
       { id: added.value.id, workerId: oliver.id, decision: "approved" },
       today,
     );
@@ -328,7 +330,8 @@ describe("a Rolling period's card", () => {
         "3 days left",
         "9 Aug 2027 | 3 days left",
       ]);
-      const decided = await approver.decideTimeOff(
+      const decided = await decideAsShown(
+        approver,
         { id: late, workerId: oliver.id, decision: "declined" },
         today,
       );

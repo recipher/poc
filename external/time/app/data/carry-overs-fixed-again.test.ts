@@ -21,6 +21,7 @@ import { receive } from "./receive.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { leaveYearsNamed } from "../lib/leave-year.ts";
 import { setUpDay } from "../test/set-up-day.ts";
+import { decideAsShown } from "../../db/decide-as-shown.ts";
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -289,7 +290,8 @@ describe("Fixing a Carry-over again", () => {
 
   it("fixes it again when the closed year's Time off is declined, a Change for what was left alone when the days carried stay", async () => {
     const leave = await asks(mariana, "2026-09-07", "2026-09-11", 5);
-    const declined = await approver.decideTimeOff(
+    const declined = await decideAsShown(
+      approver,
       { id: leave.id, workerId: mariana.id, decision: "declined" },
       today,
     );
@@ -313,7 +315,8 @@ describe("Fixing a Carry-over again", () => {
 
   it("adds no Change when fixing it again changes nothing, as approving does", async () => {
     const leave = await asks(aminata, "2026-09-07", "2026-09-11", 5);
-    const approved = await approver.decideTimeOff(
+    const approved = await decideAsShown(
+      approver,
       { id: leave.id, workerId: aminata.id, decision: "approved" },
       today,
     );

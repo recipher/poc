@@ -21,6 +21,7 @@ import {
   valueOf,
 } from "./seed-writing.ts";
 import type { DB } from "./types.ts";
+import { decideAsShown } from "./decide-as-shown.ts";
 
 /**
  * Time's Timesheets off production, written through the Timesheet
@@ -323,11 +324,8 @@ async function writeRequired(
     );
     if (!asked.ok) return skipped(`Time off on ${date}`, asked.failure);
     if (asked.value.state !== "requested") return;
-    const decided = await createTimeOffData(
-      db,
-      approver,
-      announcesNothing,
-    ).decideTimeOff(
+    const decided = await decideAsShown(
+      createTimeOffData(db, approver, announcesNothing),
       { id: asked.value.id, workerId: worker.id, decision: "approved" },
       addDays(askedOn, 1),
     );

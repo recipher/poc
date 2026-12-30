@@ -19,6 +19,7 @@ import {
   skipped,
 } from "./seed-writing.ts";
 import type { DB } from "./types.ts";
+import { decideAsShown } from "./decide-as-shown.ts";
 
 /**
  * Time's Working patterns and hours (ADR 0086) off production, so `qa` and Isolation show Working
@@ -179,11 +180,8 @@ async function bookAWeek(
   if (!asked.ok) {
     return skipped(`${worker.author.name}'s Annual leave`, asked.failure);
   }
-  const decided = await createTimeOffData(
-    db,
-    approver,
-    announcesNothing,
-  ).decideTimeOff(
+  const decided = await decideAsShown(
+    createTimeOffData(db, approver, announcesNothing),
     { id: asked.value.id, workerId: worker.id, decision: "approved" },
     today,
   );

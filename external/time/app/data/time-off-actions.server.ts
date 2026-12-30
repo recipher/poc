@@ -566,8 +566,8 @@ export async function ownTimeOffAction(
 /**
  * Why a request among several decided at once wasn't: "Paternity leave,
  * 12 Oct 2026 – 13 Oct 2026 wasn’t decided: it was Cancelled meanwhile.",
- * or decided by someone else; or gone, when the Worker has no such Time
- * off now.
+ * or decided by someone else; or, `changed`, with the dates it has now; or
+ * gone, when the Worker has no such Time off now.
  */
 function undecidedText(
   timeOff:
@@ -580,12 +580,16 @@ function undecidedText(
         endsMorning: boolean;
       }
     | undefined,
+  failure: string,
 ) {
   if (!timeOff) return "One request wasn’t decided: it’s gone.";
   const dates = spanText({
     ...timeOff,
     lastDay: timeOff.lastDay ?? timeOff.firstDay,
   });
+  if (failure === "changed") {
+    return `${timeOff.typeName}, now ${dates}, wasn’t decided: its dates or days changed since you opened it. Check it and decide again.`;
+  }
   const state = stateNames[timeOff.state as TimeOffState];
   return `${timeOff.typeName}, ${dates} wasn’t decided: it was ${state} meanwhile.`;
 }
@@ -595,7 +599,8 @@ function undecidedText(
  * in Team sends: records it (`add-time-off`, with no last day when `open`
  * is sent), unbound by the Type's backdating limit and Leave Approved as
  * recorded; decides a request (`decide-time-off`), or several at once
- * (`decide-time-offs`, their `ids` joined by commas); corrects its dates
+ * (`decide-time-offs`, their `ids` joined by commas), each sent with what
+ * its card showed (`shown`, joined likewise); corrects its dates
  * (`change-time-off`, only the first day of Open Absence, sent with
  * `open`); cancels it with an optional reason
  * (`cancel-time-off`); or gives Open Absence its last day
@@ -618,7 +623,13 @@ export async function approverTimeOffAction(
     if (!allowed) notPermitted();
   };
   const values = await formValues(request);
-  const { intent = "", id = "", decision = "", reason = "" } = values;
+  const {
+    intent = "",
+    id = "",
+    decision = "",
+    reason = "",
+    shown = "",
+  } = values;
   const refused = (errors: Errors) =>
     data({ intent, errors, values } satisfies TimeOffFormResult, {
       status: 400,
@@ -676,23 +687,32 @@ export async function approverTimeOffAction(
           ? {
               id,
               workerId,
+              shown,
               decision: "approved",
               // What it's for as the Approver saw it (ADR 0103).
               ...(values.occasionVersion && {
                 occasionVersion: Number(values.occasionVersion),
               }),
             }
-          : { id, workerId, decision: "declined", reason },
+          : { id, workerId, shown, decision: "declined", reason },
         today,
       );
       if (result.ok) return saved;
       if (result.failure === "notFound") throw data(null, { status: 404 });
-      if (result.failure === "occasionChanged") {
+      if (
+        result.failure === "changed" ||
+        result.failure === "occasionChanged"
+      ) {
         // Not a 400, which would leave the page as it was: it's read again,
         // to show what they're to check.
         return {
           intent,
-          errors: { form: timeOffMessages.occasionChanged },
+          errors: {
+            form:
+              result.failure === "changed"
+                ? timeOffMessages.requestChanged
+                : timeOffMessages.occasionChanged,
+          },
           values,
         } satisfies TimeOffFormResult;
       }
@@ -709,19 +729,23 @@ export async function approverTimeOffAction(
       if (ids.length === 0) throw data(null, { status: 400 });
       const long = tooLong();
       if (long) return long;
+      const showns = shown.split(",");
       const results = await timeOff.decideTimeOffs(
-        ids.map((id) =>
-          decision === "approve"
-            ? { id, workerId, decision: "approved" as const }
-            : { id, workerId, decision: "declined" as const, reason },
-        ),
+        ids.map((id, index) => ({
+          id,
+          workerId,
+          shown: showns[index] ?? "",
+          ...(decision === "approve"
+            ? { decision: "approved" as const }
+            : { decision: "declined" as const, reason }),
+        })),
         today,
       );
       const undecided: string[] = [];
       for (const [index, result] of results.entries()) {
         if (result.ok) continue;
         const found = await timeOff.ownTimeOff(workerId, ids[index]!, today);
-        undecided.push(undecidedText(found?.timeOff));
+        undecided.push(undecidedText(found?.timeOff, result.failure));
       }
       return undecided.length > 0 ? { ...saved, undecided } : saved;
     }
