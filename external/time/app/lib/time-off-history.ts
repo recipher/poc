@@ -43,20 +43,40 @@ export function historyWords(
 ) {
   const on = shortDayText(change.at.slice(0, 10));
   const steps = change.after.steps as StepsChange | undefined;
+  if (steps?.why === "recorded") return recordedWords(change.by, steps, on);
+  if (steps?.why === "extended") {
+    return `${whatOf(change, whole)} by ${byWhom(change.by)}${inPlaceOf(steps)}, ${on}`;
+  }
   if (steps?.why) return undecidedWords(change, whole, steps, on);
   if (steps) {
     const did = change.after.state === "declined" ? "declined" : "approved";
-    const inPlace = steps.overrode
-      ? ` in place of ${approversText(steps.overrode)}`
-      : "";
-    const then = steps.waitsFor
-      ? `. It then waited for ${approversText(steps.waitsFor)}.`
-      : "";
-    return `${byWhom(change.by)} ${did} it${inPlace}, ${on}${then}`;
+    return `${byWhom(change.by)} ${did} it${inPlaceOf(steps)}, ${on}${thenOf(steps)}`;
   }
   const by = `by ${byWhom(change.by)}, ${on}`;
   return `${whatOf(change, whole)} ${by}`;
 }
+
+/** Whose step an Administrator overrode, if one did. */
+const inPlaceOf = ({ overrode }: StepsChange) =>
+  overrode ? ` in place of ${approversText(overrode)}` : "";
+
+/** Whom it waited for after that, if it did. */
+const thenOf = ({ waitsFor }: StepsChange) =>
+  waitsFor ? `. It then waited for ${approversText(waitsFor)}.` : "";
+
+/**
+ * Time off recorded by an Approver, that waited for a step or whose first
+ * they overrode: "Priya Shah recorded and approved it, 15 Jun 2026. It then
+ * waited for an HR manager."
+ */
+const recordedWords = (
+  by: TimeOffChange["by"],
+  steps: StepsChange,
+  on: string,
+) =>
+  steps.passed
+    ? `${byWhom(by)} recorded and approved it${inPlaceOf(steps)}, ${on}${thenOf(steps)}`
+    : `Recorded by ${byWhom(by)}, ${on}${thenOf(steps)}`;
 
 /**
  * What `change`, which decided nothing, did to a request and so to its

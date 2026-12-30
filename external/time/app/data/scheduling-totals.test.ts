@@ -6,6 +6,7 @@ import { readHistory } from "@poc/history";
 import { sql } from "kysely";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
+import { asWorkforceManager } from "../../db/decide-as-shown.ts";
 import { migrations } from "../../db/migrations/index.ts";
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
@@ -277,7 +278,7 @@ describe("a Worker's total", () => {
         endsMorning: false,
       },
       "2027-01-11",
-      { recording: true },
+      { recording: { roles: asWorkforceManager } },
     );
     if (!result.ok) throw new Error(`Refused: ${JSON.stringify(result)}`);
   };

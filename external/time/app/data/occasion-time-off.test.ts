@@ -16,7 +16,7 @@ import type { NewTimeOff } from "./own-time-off.server.ts";
 import { recount } from "./recount.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
 import { createTimesheetData } from "./timesheet.server.ts";
-import { decideAsShown } from "../../db/decide-as-shown.ts";
+import { asWorkforceManager, decideAsShown } from "../../db/decide-as-shown.ts";
 
 const team = await toolFixtures();
 const { db, policies, approver, alice } = team;
@@ -165,7 +165,7 @@ describe("asking for leave for something new", () => {
       {
         id: added.occasionId,
         version: 1,
-        approved: false,
+        passedAStep: false,
         adjustments: [],
         typeId: bereavement.id,
         date: secret,
@@ -222,7 +222,7 @@ describe("asking for leave for something new", () => {
           newOccasion: { date },
         },
         today,
-        { recording: true },
+        { recording: { roles: asWorkforceManager } },
       );
       expect(added.ok).toBe(true);
     }
@@ -579,7 +579,7 @@ describe("in calendar days", () => {
         firstDay: "2026-06-01",
         lastDay: "2026-06-07",
       },
-      { recording: true },
+      { recording: { roles: asWorkforceManager } },
     );
     const patterns = createWorkingPatternsData(db, alice, publisher);
     const added = await patterns.addPattern(

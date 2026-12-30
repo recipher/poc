@@ -123,6 +123,12 @@ export type StepShown = {
       passed: { by: string; on: string; overrode?: { reason: string } };
     }
   | { standing: "waiting" | "next" | "declined"; passed?: undefined }
+  /** The first, which whoever records it passes by that (`recordingStepsOf`). */
+  | {
+      standing: "recording";
+      does: "approve" | "override";
+      passed?: undefined;
+    }
 );
 
 /**
@@ -202,6 +208,103 @@ export function passingOf(
   return { may: roles.overrides ? "override" : "nothing", why };
 }
 
+/** What recording Time off for a Worker does to the steps it needs. */
+export interface Recording {
+  /** The first it needs, where recording it leaves it or passes it. */
+  first: NeededStep | undefined;
+  /** What the User who records it may do with the first. */
+  passing: Passing;
+  /** The step it then waits at: none once it's Approved. */
+  waitsAt: NeededStep | undefined;
+}
+
+/**
+ * What a User who is `roles` to its Worker does by recording Time off that
+ * needs `request`'s steps, none of them passed yet: passes the first, if it
+ * names them, or overrides it, with a reason, and never another. Otherwise
+ * it waits there. Pure, so the form may say it first.
+ */
+export function recordingOf(
+  request: Omit<RequestSteps, "passes">,
+  roles: ApproverRoles,
+): Recording {
+  const [first, second] = stepsOf({ ...request, passes: [] });
+  const passing = passingOf({ ...request, passes: [] }, roles, "");
+  return {
+    first,
+    passing,
+    waitsAt: passing.may === "nothing" ? first : second,
+  };
+}
+
+/** The steps Time off would pass, as a list shows them before it's recorded. */
+export function recordingStepsOf(
+  request: Omit<RequestSteps, "passes">,
+  roles: ApproverRoles,
+): StepShown[] {
+  const { first, passing, waitsAt } = recordingOf(request, roles);
+  return stepsOf({ ...request, passes: [] }).map(
+    ({ index, approvers }): StepShown =>
+      index === first?.index && passing.may !== "nothing"
+        ? {
+            approvers,
+            standing: "recording",
+            does: passing.may === "pass" ? "approve" : "override",
+          }
+        : {
+            approvers,
+            standing: index === waitsAt?.index ? "waiting" : "next",
+          },
+  );
+}
+
+/** What `recordingOf` says, in words, before it's recorded. */
+export function recordingText({ first, passing, waitsAt }: Recording): string {
+  if (!first) return "Recording it approves it.";
+  const waits = waitsAt && approversText(waitsAt.approvers);
+  switch (passing.may) {
+    case "pass":
+      return waits
+        ? `Recording it approves step 1. It then waits for ${waits}.`
+        : "Recording it approves it.";
+    case "override":
+      return waits
+        ? `Recording it overrides step 1. It then waits for ${waits}.`
+        : "Recording it overrides its only step, and approves it.";
+    case "nothing":
+      return `You can’t approve the first step, so it waits for ${waits}.`;
+  }
+}
+
+/** What an Approver may do about adding or moving days of Approved Time off. */
+export type Extending =
+  | { may: "pass" | "override"; step: NeededStep | undefined }
+  | { may: "nothing" };
+
+/**
+ * Whether the approval of a User who is `roles` to its Worker would alone
+ * pass every step Approved Time off needs once it gains or moves days, as
+ * `request`, its own copy and its days then, says: nobody passes two, so it
+ * must need only one. An Administrator the step doesn't name overrides it,
+ * with a reason. Who passed them before doesn't count: approval covers the
+ * days it was given for.
+ */
+export function extendingOf(
+  request: Omit<RequestSteps, "passes">,
+  roles: ApproverRoles,
+): Extending {
+  const afresh = { ...request, passes: [] };
+  const [step, ...others] = stepsOf(afresh);
+  if (others.length > 0) return { may: "nothing" };
+  if (!step && !roles.own) return { may: "pass", step };
+  const { may } = passingOf(afresh, roles, "");
+  return may === "nothing" ? { may } : { may, step };
+}
+
+/** Why Approved Time off can't gain or move days, and what to do instead. */
+export const extendingRefusedText =
+  "These days are already Approved, and more need every step again. Record the extra days on their own, or cancel this and record it again to move it.";
+
 /** A request's current step, and what a User may do with it. */
 export interface Deciding {
   /** Its place in the request's copy, to tell when it's another: never shown. */
@@ -233,9 +336,12 @@ export function decidingOf(
 export interface StepsChange {
   /**
    * What did it, where it wasn't a decision: its days were added or moved
-   * or its Worker moved to another Account, or its length changed.
+   * or its Worker moved to another Account, its length changed, an Approver
+   * recorded it, or an Administrator added or moved days of it once Approved.
    */
-  why?: "started_again" | "length_changed";
+  why?: "started_again" | "length_changed" | "recorded" | "extended";
+  /** Whether recording it passed its first step. */
+  passed?: true;
   /** The kinds the step named, if an Administrator overrode it. */
   overrode?: ApproverKind[];
   /** The kinds of the steps it no longer needed at its new length. */

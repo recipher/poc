@@ -3,6 +3,7 @@ import { memoryPublisher } from "@poc/events/server";
 import { sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { asWorkforceManager } from "../../db/decide-as-shown.ts";
 import {
   leaveYearAfter,
   leaveYearBefore,
@@ -102,7 +103,7 @@ async function records(
       ...more,
     },
     today,
-    { recording: true },
+    { recording: { roles: asWorkforceManager } },
   );
   if (!added.ok) throw new Error(`Refused: ${JSON.stringify(added)}`);
 }

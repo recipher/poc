@@ -23,7 +23,7 @@ import {
 import type { HistoryLine } from "../lib/time-off-history";
 import { useSavingFetcher } from "../lib/use-saving-fetcher";
 import { CaseField } from "./occasion-choice";
-import { Field } from "./time-off-form";
+import { Field } from "./field";
 
 function WhatItDoes({
   occasion,

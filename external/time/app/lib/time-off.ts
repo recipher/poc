@@ -185,6 +185,26 @@ export function slotsOf(span: TimeOffSpan) {
   };
 }
 
+/** The span of the half days from `from` to `to`, as `slotsOf` counts them. */
+const spanOfSlots = (from: number, to: number): TimeOffSpan => ({
+  firstDay: isoOf(Math.floor(from / 2)),
+  lastDay: isoOf(Math.floor(to / 2)),
+  startsAfternoon: from % 2 === 1,
+  endsMorning: to % 2 === 0,
+});
+
+/**
+ * What `is` covers that `was` didn't, before it and after, each in one: to
+ * record on its own.
+ */
+export function newlyCovered(was: TimeOffSpan, is: TimeOffSpan): TimeOffSpan[] {
+  const [before, after] = [slotsOf(was), slotsOf(is)];
+  return [
+    { from: after.from, to: Math.min(after.to, before.from - 1) },
+    { from: Math.max(after.from, before.to + 1), to: after.to },
+  ].flatMap(({ from, to }) => (from <= to ? [spanOfSlots(from, to)] : []));
+}
+
 /** The halves of `date` that `span` holds. */
 export function halvesOn(span: TimeOffSpan, date: string) {
   if (date < span.firstDay || date > span.lastDay) {
@@ -475,17 +495,12 @@ export function earliestFirstDay(backdating: Backdating, today: string) {
 
 /**
  * The state new Time off starts in: for a Type that needs approval,
- * Requested when its Worker asks, backdated or not, and Approved when an
- * Approver records it (`recording`); Recorded for one that doesn't,
- * whoever enters it.
+ * Requested when its Worker asks, backdated or not; Recorded for one that
+ * doesn't, whoever enters it. What an Approver records passes its first
+ * Approval step where it can (`recordingOf`).
  */
-export function startingState(
-  approval: boolean,
-  recording = false,
-): TimeOffState {
-  if (!approval) return "recorded";
-  return recording ? "approved" : "requested";
-}
+export const startingState = (approval: boolean): TimeOffState =>
+  approval ? "requested" : "recorded";
 
 /**
  * Time off's dates in words: "15 Jun 2026", "15 Jun 2026 (morning)", or

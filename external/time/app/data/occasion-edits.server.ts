@@ -15,6 +15,7 @@ import {
 } from "../lib/occasions.ts";
 import { workingCalendarOf } from "../lib/working-days.ts";
 import {
+  hasPassedAStep,
   lockedOccasion,
   type LockedOccasion,
   settingsToFix,
@@ -78,15 +79,13 @@ export function createOccasionEdits(
     const settings = policy.types.find(
       ({ type }) => type.id === current.typeId,
     )?.settings;
-    const approved = await trx
+    const leave = await trx
       .selectFrom("timeOff")
-      .select("id")
+      .select(["state", "stepPasses"])
       .where("occasionId", "=", id)
-      .where("state", "=", "approved")
-      .limit(1)
-      .executeTakeFirst();
+      .execute();
     const may = mayEditOccasion(
-      { approved: approved !== undefined },
+      { passedAStep: leave.some(hasPassedAStep) },
       { role, archived: false, needsApproval: settings?.approval ?? true },
     );
     if (!may) return { ok: false, failure: "notAllowed" };

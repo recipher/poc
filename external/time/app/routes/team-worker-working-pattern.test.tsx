@@ -4,6 +4,7 @@ import type { Grants } from "@poc/fga/testing";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { asWorkforceManager } from "../../db/decide-as-shown.ts";
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { createPoliciesData } from "../data/policies.server";
@@ -345,7 +346,7 @@ describe("what a change to a Worker's pattern does", () => {
         endsMorning: false,
       },
       "2026-12-16",
-      { recording: true },
+      { recording: { roles: asWorkforceManager } },
     );
     if (!result.ok) throw new Error(`Refused: ${JSON.stringify(result)}`);
   }

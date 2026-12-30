@@ -1708,6 +1708,153 @@ describe("deciding requests", () => {
       expect(card.queryByRole("button", { name: "Approve" })).toBeNull();
     });
 
+    /** Opens the form to record a day of Annual leave for Paolo. */
+    const recordingOn = async (label: string) => {
+      const day = await screen.findByLabelText(new RegExp(`^${label}:`));
+      fireEvent.click(day);
+      fireEvent.click(screen.getByLabelText(new RegExp(`^${label}:`)));
+      const form = within(
+        await screen.findByRole("form", { name: "Time off" }),
+      );
+      await chooseOption(form, "Type", /^Annual leave \(in /);
+      return form;
+    };
+
+    it("says what recording does before it's saved, then leaves it waiting for the next step", async () => {
+      renderAt(`/team/${paolo.id}/2026`, data, cobaltApprover);
+      const form = await recordingOn("Tuesday 18 August 2026");
+      const steps = within(form.getByRole("list", { name: "Who approves it" }));
+      expect(
+        steps.getAllByRole("listitem").map(({ textContent }) => textContent),
+      ).toEqual([
+        "1A Workforce managerYou approve it by recording it",
+        "2An HR managerWaiting",
+      ]);
+      expect(
+        form.getByText(
+          "Recording it approves step 1. It then waits for an HR manager.",
+        ),
+      ).toBeVisible();
+      expect(form.queryByRole("textbox")).toBeNull();
+      fireEvent.click(form.getByRole("button", { name: "Record leave" }));
+      await dialogClosed();
+      expect(
+        await screen.findByLabelText(
+          "Tuesday 18 August 2026: Working day, Annual leave (Requested)",
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it("says recording leaves it waiting at a first step that names others", async () => {
+      renderAt(`/team/${paolo.id}/2026`, data, hrManager);
+      const form = await recordingOn("Wednesday 19 August 2026");
+      expect(
+        form.getByText(
+          "You can’t approve the first step, so it waits for a Workforce manager.",
+        ),
+      ).toBeVisible();
+    });
+
+    it("asks an Administrator why they override the first step, recording it", async () => {
+      renderAt(`/team/${paolo.id}/2026`, data, {
+        email: "alice@example.com",
+      });
+      const form = await recordingOn("Thursday 20 August 2026");
+      expect(
+        form.getByText(
+          "Recording it overrides step 1. It then waits for an HR manager.",
+        ),
+      ).toBeVisible();
+      fireEvent.click(form.getByRole("button", { name: "Record leave" }));
+      expect(await form.findByText("Give a reason.")).toBeVisible();
+      fireEvent.change(form.getByLabelText("Why you’re overriding step 1"), {
+        target: { value: "Their manager is away" },
+      });
+      fireEvent.click(form.getByRole("button", { name: "Record leave" }));
+      await dialogClosed();
+      expect(
+        await screen.findByLabelText(
+          "Thursday 20 August 2026: Working day, Annual leave (Requested)",
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it("refuses more days of what's Approved, and offers to record them on their own", async () => {
+      const leave = await held(
+        paolo,
+        annual,
+        "2026-08-25",
+        "2026-08-26",
+        "approved",
+      );
+      // As if both steps had been passed.
+      await owner
+        .updateTable("timeOff")
+        .set({
+          approvalSteps: JSON.stringify([
+            { approvers: [{ kind: "workforce_manager" }] },
+            { approvers: [{ kind: "hr_manager" }] },
+          ]),
+        })
+        .where("id", "=", leave.id)
+        .execute();
+      renderAt(
+        `/team/${paolo.id}/2026?timeoff=${leave.id}`,
+        data,
+        cobaltApprover,
+      );
+      const opened = within(
+        await screen.findByRole("region", { name: "Opened time off" }),
+      );
+      fireEvent.click(opened.getByRole("button", { name: "Correct dates" }));
+      const correcting = within(
+        await screen.findByRole("form", { name: "Change dates" }),
+      );
+      fireEvent.click(correcting.getByLabelText("Last day"));
+      const grid = await screen.findByRole("grid");
+      fireEvent.click(within(grid).getByRole("button", { name: / 27th, / }));
+
+      expect(await correcting.findByRole("alert")).toHaveTextContent(
+        /^These days are already Approved, and more need every step again\./,
+      );
+      expect(correcting.getByRole("button", { name: "Save" })).toBeDisabled();
+      fireEvent.click(
+        correcting.getByRole("button", { name: "Record the extra days" }),
+      );
+      const form = within(
+        await screen.findByRole("form", { name: "Time off" }),
+      );
+      expect(form.getByRole("combobox", { name: "Type" })).toHaveTextContent(
+        "Annual leave",
+      );
+      expect(form.getByLabelText("First day")).toHaveTextContent("27");
+      expect(form.getByLabelText("Last day")).toHaveTextContent("27");
+      expect(
+        form.getByText(/^Recording it approves step 1\. It then waits/),
+      ).toBeVisible();
+
+      // The server says so too, whatever the page allowed.
+      expect(
+        await teamWorkerAction({
+          request: new Request(`http://time.test/team/${paolo.id}`, {
+            method: "POST",
+            body: new URLSearchParams({
+              intent: "change-time-off",
+              id: leave.id,
+              firstDay: "2026-08-25",
+              lastDay: "2026-08-27",
+            }),
+          }),
+          params: { workerId: paolo.id },
+          context: contextOf(data, { policies, timeOff, ...cobaltApprover }),
+        } as unknown as Parameters<typeof teamWorkerAction>[0]),
+      ).toMatchObject({
+        data: {
+          errors: { form: expect.stringMatching(/^These days are already/) },
+        },
+      });
+    });
+
     it("refuses one whose step was passed since the page loaded, saying by whom, and whom it waits for", async () => {
       const asked = await held(paolo, annual, "2026-08-13", "2026-08-13");
       renderAt(`/team/${paolo.id}/2026?timeoff=${asked.id}`, data, {
@@ -2136,7 +2283,7 @@ describe("recording, correcting, cancelling and ending", () => {
     expect(counts).toHaveTextContent(
       `${jimmy.name} couldn’t have entered this themself: Annual leave can’t start before 15 Jun 2026.`,
     );
-    expect(counts).toHaveTextContent("Approved as recorded.");
+    expect(form.getByText("Recording it approves it.")).toBeVisible();
     fireEvent.click(form.getByRole("button", { name: "Record leave" }));
     await dialogClosed();
 
@@ -2813,7 +2960,7 @@ describe("deciding a request for an Arrival", () => {
     );
   });
 
-  it("records leave for a new Arrival, Approved as recorded, saying who will see it", async () => {
+  it("records leave for a new Arrival, passing its one step, saying who will see it", async () => {
     renderAt(`/team/${aminata.id}/2026`, data, aminatasApprover);
 
     fireEvent.click(
