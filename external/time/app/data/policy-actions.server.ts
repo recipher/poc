@@ -319,7 +319,7 @@ const writes: Record<string, Write> = {
       changing[how] = await policies.entitlementEffects(layer, change, today);
     };
     // In turn, as each locks what the others do.
-    if (put.ok) await find("set", put.settings);
+    if (put.ok && asked.includes("set")) await find("set", put.settings);
     if (asked.includes("clear")) await find("clear", undefined);
     if (asked.includes("withdraw")) await find("withdraw", "withdrawn");
     return { ok: true, switching, changing };
