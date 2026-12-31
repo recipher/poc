@@ -67,13 +67,13 @@ function AppNavItem({
   // Being under Maintenance now says more than Planned Maintenance to come.
   const mark = maintenance
     ? {
-        label: "(under maintenance)",
-        title: "Under maintenance",
+        label: "(under Maintenance)",
+        title: "Under Maintenance",
         Icon: WrenchScrewdriverIcon,
       }
     : planned
       ? {
-          label: "(maintenance planned)",
+          label: "(Maintenance planned)",
           title: "Maintenance planned",
           Icon: ClockIcon,
         }

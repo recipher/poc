@@ -477,7 +477,7 @@ test.describe("the Home of a User with only Files", () => {
 // is.
 test.describe("Home while other Apps are under Maintenance", () => {
   const marksIn = (part: Locator) =>
-    part.getByText("Under maintenance", { exact: true });
+    part.getByText("Under Maintenance", { exact: true });
 
   /**
    * Opens that Home, signed in at the suite's Shell, whose Session its shares:
@@ -492,7 +492,7 @@ test.describe("Home while other Apps are under Maintenance", () => {
   }
 
   async function expectTimeShut(home: FrameLocator) {
-    await expect(home.getByText("Time is under maintenance")).toBeVisible();
+    await expect(home.getByText("Time is under Maintenance")).toBeVisible();
     await expect(
       home.getByText(maintenance.home.apps.time.message),
     ).toBeVisible();
@@ -528,7 +528,7 @@ test.describe("Home while other Apps are under Maintenance", () => {
 
     await expect(page).toHaveURL(`${maintenanceUrls.shell}/worker`);
     await expect(
-      appIn(page).getByRole("heading", { name: "Worker is under maintenance" }),
+      appIn(page).getByRole("heading", { name: "Worker is under Maintenance" }),
     ).toBeVisible(within(20_000));
   });
 

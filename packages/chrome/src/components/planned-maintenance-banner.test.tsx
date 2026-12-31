@@ -33,7 +33,7 @@ describe("the Planned Maintenance banner, as the server renders it", () => {
     );
 
     expect(banner).toHaveTextContent(
-      "Pock will be under maintenance from Tue 15 Dec, 18:00 UTC (in 2 h) until 20:00 UTC.",
+      "Pock will be under Maintenance from Tue 15 Dec, 18:00 UTC (in 2 h) until 20:00 UTC.",
     );
   });
 
@@ -43,7 +43,7 @@ describe("the Planned Maintenance banner, as the server renders it", () => {
     );
 
     expect(banner).toHaveTextContent(
-      "Worker will be under maintenance from Tue 15 Dec, 18:00 UTC (in 2 h).",
+      "Worker will be under Maintenance from Tue 15 Dec, 18:00 UTC (in 2 h).",
     );
   });
 
@@ -53,7 +53,7 @@ describe("the Planned Maintenance banner, as the server renders it", () => {
     );
 
     expect(banner.textContent).toBe(
-      "Pock will be under maintenance from Tue 15 Dec, 18:00 UTC (in 2 h).",
+      "Pock will be under Maintenance from Tue 15 Dec, 18:00 UTC (in 2 h).",
     );
   });
 
@@ -82,7 +82,7 @@ describe("the Planned Maintenance banner, as the server renders it", () => {
     );
 
     expect(banner).toHaveTextContent(
-      "Pock will be under maintenance from Tue 15 Dec, 18:00 UTC (in 2 h) until 20:00 UTC. Upgrading Aurora.",
+      "Pock will be under Maintenance from Tue 15 Dec, 18:00 UTC (in 2 h) until 20:00 UTC. Upgrading Aurora.",
     );
   });
 
@@ -98,7 +98,7 @@ describe("the Planned Maintenance banner, as the server renders it", () => {
     );
 
     expect(banner.textContent).toBe(
-      "Worker’s maintenance is due to start now. Moving Worker to a new database.",
+      "Worker’s Maintenance is due to start now. Moving Worker to a new database.",
     );
   });
 
@@ -154,7 +154,7 @@ describe("the Planned Maintenance banner, in the browser", () => {
       vi.advanceTimersByTime(60_000);
     });
     expect(
-      screen.getByText("Worker’s maintenance is due to start now."),
+      screen.getByText("Worker’s Maintenance is due to start now."),
     ).toBeInTheDocument();
   });
 });

@@ -26,7 +26,7 @@ export function didntAnswer(unanswered: readonly UnansweredApp[]): string {
   return [
     didnt.length > 0 && `${phrase(didnt)} didn’t answer.`,
     down.length > 0 &&
-      `${phrase(down)} ${down.length > 1 ? "are" : "is"} down for maintenance.`,
+      `${phrase(down)} ${down.length > 1 ? "are" : "is"} down for Maintenance.`,
   ]
     .filter(Boolean)
     .join(" ");

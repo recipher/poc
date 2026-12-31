@@ -17,7 +17,7 @@ export function MaintenanceNotice({
         className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400"
       />
       <div className="flex min-w-0 flex-col gap-1">
-        <p className="font-medium">{app} is under maintenance</p>
+        <p className="font-medium">{app} is under Maintenance</p>
         {message && <p className="text-muted-foreground">{message}</p>}
         {until && <Until time={until} />}
       </div>

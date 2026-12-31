@@ -29,7 +29,7 @@ export function maintenancePage({
 }): string {
   const app = slug === undefined ? undefined : findApp(slug);
   const name = app?.label ?? "Pock";
-  const heading = `${name} is under maintenance`;
+  const heading = `${name} is under Maintenance`;
   const started = date(since);
   const back = date(until);
   return `<!doctype html>
@@ -46,7 +46,7 @@ export function maintenancePage({
 ${statusPageFrame({
   top: { label: "Pock", detail: "Status", icon: wrench },
   content: `<main>
-${statusPageHeading({ name, pill: "Under maintenance", label: heading })}
+${statusPageHeading({ name, pill: "Under Maintenance", label: heading })}
 ${progress(started, back)}
 <section aria-labelledby="updates">
 <h2 id="updates">Updates</h2>
@@ -92,7 +92,7 @@ function appList() {
   const rows = apps
     .map(
       ({ label }) =>
-        `<li><span>${escapeHtml(label)}</span><span class="state">Under maintenance</span></li>`,
+        `<li><span>${escapeHtml(label)}</span><span class="state">Under Maintenance</span></li>`,
     )
     .join("");
   return `<section aria-labelledby="apps">

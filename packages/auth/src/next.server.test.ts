@@ -342,7 +342,7 @@ describe("the proxy, under Maintenance", () => {
     expect(response.headers.get("Retry-After")).toBe("1800");
     expect(response.headers.get("Location")).toBeNull();
     const page = await response.text();
-    expect(page).toContain("Access is under maintenance");
+    expect(page).toContain("Access is under Maintenance");
     expect(page).toContain("Moving FGA to a new store.");
   });
 
@@ -393,7 +393,7 @@ describe("the proxy, under Maintenance", () => {
 
     expect(response.status).toBe(503);
     expect(response.headers.get("Retry-After")).toBeNull();
-    expect(await response.text()).toContain("Pock is under maintenance");
+    expect(await response.text()).toContain("Pock is under Maintenance");
   });
 
   it("stays open while another App is under Maintenance", async () => {

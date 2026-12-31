@@ -216,7 +216,7 @@ describe("a tool call an App doesn't answer", () => {
     [
       "in Maintenance",
       { kind: "maintenance" },
-      "Worker is down for maintenance.",
+      "Worker is down for Maintenance.",
     ],
     ["answering 500", down, "Worker isn't answering just now."],
     [
@@ -458,7 +458,7 @@ describe("an App with no known list of Tools", () => {
     [down, "Account isn't answering just now.", { app: "account" }],
     [
       { kind: "maintenance" },
-      "Account is down for maintenance.",
+      "Account is down for Maintenance.",
       { app: "account", maintenance: true },
     ],
   ])(

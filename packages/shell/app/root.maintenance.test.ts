@@ -81,7 +81,7 @@ describe("the Shell under the suite's Maintenance", () => {
     const { response, ran } = await respond(middleware, beacon());
 
     expect(response.status).toBe(503);
-    expect(await response.text()).toMatch(/under maintenance/);
+    expect(await response.text()).toMatch(/under Maintenance/);
     expect(ran).not.toHaveBeenCalled();
   });
 

@@ -33,7 +33,7 @@ A gated App shows `NotPermitted`, in place of any page, to a User FGA says may n
 `components/status-page`‘s `StatusPage` draws a whole-page error as a status page in the maintenance page’s look. Its JSDoc says what it takes and which pill each error gets; the reasons live here.
 
 - **It draws the same markup as the maintenance page**, `status-page.ts`‘s strings through `dangerouslySetInnerHTML`, rather than JSX that copies it, so the frame and heading can’t drift apart (a test pins the two together). “Try again” gets its click handler on the root, which outlives the markup.
-- **Its heading’s accessible name is only the App’s**, where the maintenance page’s says “is under maintenance”: the sentence below says what went wrong.
+- **Its heading’s accessible name is only the App’s**, where the maintenance page’s says “is under Maintenance”: the sentence below says what went wrong.
 - **It owns the mapping from error to pill**, so every boundary agrees. It duck-types an error response’s `status` and `statusText`, so it imports nothing from `react-router` and a Next App can use it.
 - **`topBar` is only for a whole document** (the Shell’s root boundary, a Next App’s global error page). An App’s boundary leaves it off and keeps its Isolation wrapper, since the Shell’s chrome or the Isolation chrome is already around it.
 - **`dev` shows a thrown `Error`‘s stack**, which chrome can’t tell for itself: a Vite App passes `import.meta.env.DEV`.

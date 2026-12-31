@@ -1010,7 +1010,7 @@ describe("Home's sections, while an App is under Maintenance", () => {
 
     expect(
       screen
-        .queryAllByText("Under maintenance")
+        .queryAllByText("Under Maintenance")
         .map((badge) => badge.closest("section")?.getAttribute("aria-label")),
     ).toEqual(marked);
     for (const link of within(screen.getByRole("main")).getAllByRole("link")) {

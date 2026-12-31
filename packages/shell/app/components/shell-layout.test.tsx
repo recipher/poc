@@ -394,7 +394,7 @@ describe("ShellLayout", () => {
       renderLayout({ path: "/worker/people", planned: { apps: { worker } } });
 
       const banner = screen.getByText(
-        /^Worker will be under maintenance from .*Moving Worker\.$/,
+        /^Worker will be under Maintenance from .*Moving Worker\.$/,
       );
       expect(
         banner.compareDocumentPosition(screen.getByText("Page content")) &
@@ -406,17 +406,17 @@ describe("ShellLayout", () => {
       renderLayout({ path: "/worker", planned: { suite, apps: { worker } } });
 
       expect(
-        screen.getByText(/^Pock will be under maintenance from .*Aurora\.$/),
+        screen.getByText(/^Pock will be under Maintenance from .*Aurora\.$/),
       ).toBeVisible();
       expect(
-        screen.getByText(/^Worker will be under maintenance from /),
+        screen.getByText(/^Worker will be under Maintenance from /),
       ).toBeVisible();
     });
 
     it("shows no other App's banner", () => {
       renderLayout({ path: "/home", planned: { apps: { worker } } });
 
-      expect(screen.queryByText(/under maintenance/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/under Maintenance/)).not.toBeInTheDocument();
     });
 
     it("shows no banner for the current App while it's under Maintenance, but still the suite's", () => {
@@ -427,10 +427,10 @@ describe("ShellLayout", () => {
       });
 
       expect(
-        screen.queryByText(/^Worker will be under maintenance/),
+        screen.queryByText(/^Worker will be under Maintenance/),
       ).not.toBeInTheDocument();
       expect(
-        screen.getByText(/^Pock will be under maintenance from /),
+        screen.getByText(/^Pock will be under Maintenance from /),
       ).toBeVisible();
     });
 
@@ -443,12 +443,12 @@ describe("ShellLayout", () => {
 
       await user.click(
         within(nav).getByRole("link", {
-          name: "Account (maintenance planned)",
+          name: "Account (Maintenance planned)",
         }),
       );
 
       expect(
-        screen.getByText(/^Account will be under maintenance from /),
+        screen.getByText(/^Account will be under Maintenance from /),
       ).toBeVisible();
       expect(screen.queryByText(/^Worker will be/)).not.toBeInTheDocument();
     });
@@ -457,7 +457,7 @@ describe("ShellLayout", () => {
       const nav = renderLayout({ planned: { suite, apps: { worker } } });
 
       expect(
-        within(nav).getByRole("link", { name: "Worker (maintenance planned)" }),
+        within(nav).getByRole("link", { name: "Worker (Maintenance planned)" }),
       ).toHaveAttribute("title", "Maintenance planned");
       for (const name of ["Home", "Account"]) {
         expect(within(nav).getByRole("link", { name })).not.toHaveAttribute(
@@ -516,11 +516,11 @@ describe("ShellLayout", () => {
 
         expect(asked).toEqual(["/planned-maintenance"]);
         expect(
-          screen.getByText(/^Worker will be under maintenance from /),
+          screen.getByText(/^Worker will be under Maintenance from /),
         ).toBeVisible();
         expect(
           within(nav).getByRole("link", {
-            name: "Worker (maintenance planned)",
+            name: "Worker (Maintenance planned)",
           }),
         ).toBeVisible();
       });
@@ -535,7 +535,7 @@ describe("ShellLayout", () => {
 
         await wait(fiveMinutes);
 
-        expect(screen.queryByText(/under maintenance/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/under Maintenance/)).not.toBeInTheDocument();
         expect(
           within(nav).getByRole("link", { name: "Worker" }),
         ).not.toHaveAttribute("title");
@@ -546,7 +546,7 @@ describe("ShellLayout", () => {
           "a 401",
           () => Response.json({ error: "sign-in required" }, { status: 401 }),
         ],
-        ["a 503", () => new Response("Under maintenance", { status: 503 })],
+        ["a 503", () => new Response("Under Maintenance", { status: 503 })],
         ["a network failure", () => new TypeError("Failed to fetch")],
         ["an answer that isn't JSON", () => new Response("<html></html>")],
       ])("keeps the banners and marks after %s", async (_, answer) => {
@@ -561,14 +561,14 @@ describe("ShellLayout", () => {
 
         expect(asked).toHaveLength(1);
         expect(
-          screen.getByText(/^Pock will be under maintenance from /),
+          screen.getByText(/^Pock will be under Maintenance from /),
         ).toBeVisible();
         expect(
-          screen.getByText(/^Worker will be under maintenance from /),
+          screen.getByText(/^Worker will be under Maintenance from /),
         ).toBeVisible();
         expect(
           within(nav).getByRole("link", {
-            name: "Worker (maintenance planned)",
+            name: "Worker (Maintenance planned)",
           }),
         ).toBeVisible();
       });
@@ -585,7 +585,7 @@ describe("ShellLayout", () => {
         await wait(fiveMinutes);
 
         expect(
-          screen.getByText(/^Worker will be under maintenance from /),
+          screen.getByText(/^Worker will be under Maintenance from /),
         ).toBeVisible();
       });
 
@@ -617,7 +617,7 @@ describe("ShellLayout", () => {
         await wait(0);
         expect(asked).toEqual(["/planned-maintenance"]);
         expect(
-          screen.getByText(/^Worker will be under maintenance from /),
+          screen.getByText(/^Worker will be under Maintenance from /),
         ).toBeVisible();
       });
 

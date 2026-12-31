@@ -16,7 +16,7 @@ export function MaintenanceBadge({
       className="border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300"
     >
       <WrenchScrewdriverIcon aria-hidden data-icon="inline-start" />
-      Under maintenance
+      Under Maintenance
     </Badge>
   );
 }

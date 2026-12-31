@@ -433,14 +433,14 @@ describe("Home, for an Administrator", () => {
 
       const marked = within(region("Key figures"))
         .getAllByRole("link")
-        .filter((link) => within(link).queryByText("Under maintenance"));
+        .filter((link) => within(link).queryByText("Under Maintenance"));
       expect(marked.map((link) => link.textContent)).toEqual(
         figures.map((label) => expect.stringContaining(label)),
       );
       for (const link of marked) expect(link).toHaveAttribute("href");
       for (const name of ["Active Pay runs", "Workforce changes"]) {
         expect(
-          within(region(name)).queryAllByText("Under maintenance"),
+          within(region(name)).queryAllByText("Under Maintenance"),
         ).toHaveLength(name === panel ? 1 : 0);
         expect(within(region(name)).getAllByRole("listitem")).not.toHaveLength(
           0,

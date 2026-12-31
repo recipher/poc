@@ -41,13 +41,13 @@ describe("the maintenance page", () => {
   it("names the App under Maintenance, with nothing else to say", () => {
     show(maintenancePage({ slug: "worker", since: worker.since }));
 
-    expect(page.title).toBe("Worker is under maintenance");
+    expect(page.title).toBe("Worker is under Maintenance");
     const heading = screen.getByRole("heading", {
       level: 1,
-      name: "Worker is under maintenance",
+      name: "Worker is under Maintenance",
     });
     expect(heading).toHaveTextContent("Worker");
-    expect(heading).toHaveTextContent("Under maintenance");
+    expect(heading).toHaveTextContent("Under Maintenance");
     const updates = screen.getByRole("list", { name: "Updates" });
     expect(updates).toHaveTextContent(
       "Closed until maintenance work is completed.",
@@ -67,15 +67,15 @@ describe("the maintenance page", () => {
   it("names the whole suite without an App, listing every App as under maintenance", () => {
     show(maintenancePage({ since: worker.since }));
 
-    expect(page.title).toBe("Pock is under maintenance");
+    expect(page.title).toBe("Pock is under Maintenance");
     expect(
-      screen.getByRole("heading", { name: "Pock is under maintenance" }),
+      screen.getByRole("heading", { name: "Pock is under Maintenance" }),
     ).toBeInTheDocument();
     const list = within(screen.getByRole("list", { name: "Apps" }));
     expect(list.getAllByRole("listitem")).toHaveLength(apps.length);
     for (const { label } of apps) {
       expect(list.getByText(label).closest("li")).toHaveTextContent(
-        `${label}Under maintenance`,
+        `${label}Under Maintenance`,
       );
     }
     expect(list.getByText("Legal Entities")).toBeInTheDocument();

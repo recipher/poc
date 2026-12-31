@@ -214,7 +214,7 @@ test.describe("the Assistant", () => {
     // reads as one that didn't answer.
     await page.goto(`${maintenanceUrls.shell}/worker`);
     await expect(
-      appIn(page).getByRole("heading", { name: "Worker is under maintenance" }),
+      appIn(page).getByRole("heading", { name: "Worker is under Maintenance" }),
     ).toBeVisible(within(20_000));
     const { button, panel, message } = assistantOn(page);
     await open(button, panel);
@@ -229,7 +229,7 @@ test.describe("the Assistant", () => {
       within(20_000),
     );
     const alert = panel.getByRole("alert");
-    await expect(alert).toHaveText("Worker is down for maintenance.");
+    await expect(alert).toHaveText("Worker is down for Maintenance.");
     await expect(alert.getByRole("button", { name: "Try again" })).toHaveCount(
       0,
     );

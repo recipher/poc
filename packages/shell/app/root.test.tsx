@@ -374,7 +374,7 @@ describe("the root route", () => {
       within(nav)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Home", "Worker (maintenance planned)", "Account"]);
+    ).toEqual(["Home", "Worker (Maintenance planned)", "Account"]);
   });
 
   it("marks each App under Maintenance in the sidebar, and no Unmigrated Application", async () => {
@@ -387,7 +387,7 @@ describe("the root route", () => {
 
     const nav = await screen.findByRole("navigation", { name: "Apps" });
     expect(
-      within(nav).getByRole("link", { name: "Service (under maintenance)" }),
+      within(nav).getByRole("link", { name: "Service (under Maintenance)" }),
     ).toHaveAttribute("href", "/service");
     expect(within(nav).getByRole("link", { name: "Payroll" })).toBeVisible();
   });
@@ -413,7 +413,7 @@ describe("the root route", () => {
 
     expect(
       await within(nav).findByRole("link", {
-        name: "Worker (maintenance planned)",
+        name: "Worker (Maintenance planned)",
       }),
     ).toBeVisible();
   });
@@ -429,7 +429,7 @@ describe("the root route", () => {
     renderRoot();
 
     const banner = await screen.findByText(
-      /Pock will be under maintenance from .*Upgrading Aurora\./,
+      /Pock will be under Maintenance from .*Upgrading Aurora\./,
     );
     expect(banner).toBeVisible();
     expect(
@@ -442,14 +442,14 @@ describe("the root route", () => {
     renderRoot({ url: "https://poc.example/worker" });
 
     expect(
-      await screen.findByText(/^Worker will be under maintenance from /),
+      await screen.findByText(/^Worker will be under Maintenance from /),
     ).toBeVisible();
     expect(
-      screen.getByText(/^Pock will be under maintenance from /),
+      screen.getByText(/^Pock will be under Maintenance from /),
     ).toBeVisible();
     const nav = screen.getByRole("navigation", { name: "Apps" });
     expect(
-      within(nav).getByRole("link", { name: "Worker (maintenance planned)" }),
+      within(nav).getByRole("link", { name: "Worker (Maintenance planned)" }),
     ).toBeVisible();
   });
 
