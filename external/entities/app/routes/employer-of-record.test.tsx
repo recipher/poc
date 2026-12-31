@@ -52,7 +52,7 @@ describe("an Employer of record's Workers tab, for a Payroll manager", () => {
       ["Ada Lovelace", "Monthly · Acme Construction"],
     ]);
     const tabs = within(
-      screen.getByRole("navigation", { name: "Legal entity" }),
+      screen.getByRole("navigation", { name: "Legal Entity" }),
     ).getAllByRole("link");
     expect(tabs.map((tab) => tab.textContent)).toEqual(["Workers"]);
   });
@@ -238,7 +238,7 @@ describe("the Legal Entities list, for a Payroll manager", () => {
     renderAt(`/entities?q=${id}`, data, { grants: payrollManager });
 
     expect(
-      await screen.findByText(`No legal entities match`, { exact: false }),
+      await screen.findByText(`No Legal Entities match`, { exact: false }),
     ).toBeVisible();
   });
 
@@ -251,7 +251,7 @@ describe("the Legal Entities list, for a Payroll manager", () => {
     renderAt(`/entities?q=${id}`, data, { grants: payrollManager });
 
     expect(
-      await screen.findByText(`No legal entities match`, { exact: false }),
+      await screen.findByText(`No Legal Entities match`, { exact: false }),
     ).toBeVisible();
   });
 });
@@ -266,7 +266,7 @@ describe("an Employer of record, for an Administrator", () => {
 
     expect(await listed()).toEqual([[`Payroll ${id} Ltd`, "Internal"]]);
     const tabs = within(
-      await screen.findByRole("navigation", { name: "Legal entity" }),
+      await screen.findByRole("navigation", { name: "Legal Entity" }),
     ).getAllByRole("link");
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       "Pay groups",

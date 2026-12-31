@@ -48,14 +48,14 @@ describe("movesOf", () => {
           kind: "holiday",
           name: "Good Friday",
           party: "legalEntity",
-          partyName: "Legal entity",
+          partyName: "Legal Entity",
           place: "GB",
         },
         {
           kind: "holiday",
           name: "Spring Day",
           party: "legalEntity",
-          partyName: "Legal entity",
+          partyName: "Legal Entity",
           place: "GB-SCT",
         },
         {
@@ -70,7 +70,7 @@ describe("movesOf", () => {
         {
           kind: "outside-working-week",
           party: "legalEntity",
-          partyName: "Legal entity",
+          partyName: "Legal Entity",
           country: "GB",
         },
       ],
@@ -165,7 +165,7 @@ describe("movesOf, with Closures and Worked Holidays", () => {
         kind: "closure",
         name: "Christmas Eve",
         party: "legalEntity",
-        partyName: "Legal entity",
+        partyName: "Legal Entity",
       },
       {
         kind: "closure",
@@ -204,7 +204,7 @@ describe("movedInWords", () => {
           place: "GB",
         },
       ]),
-    ).toBe("Moved from Fri 26 Mar (Good Friday: Legal entity, GB)");
+    ).toBe("Moved from Fri 26 Mar (Good Friday: Legal Entity, GB)");
   });
 
   it("names a Region's Holiday by its Region, and each Party that keeps one once", () => {
@@ -230,7 +230,7 @@ describe("movedInWords", () => {
         },
       ]),
     ).toBe(
-      "Moved from Fri 26 Mar (Good Friday: Legal entity and Payroll provider, GB; Spring Day: Legal entity, GB-SCT)",
+      "Moved from Fri 26 Mar (Good Friday: Legal Entity and Payroll provider, GB; Spring Day: Legal Entity, GB-SCT)",
     );
   });
 
@@ -252,7 +252,7 @@ describe("movedInWords", () => {
         },
       ]),
     ).toBe(
-      "Moved from Fri 26 Mar (Good Friday: Legal entity and UK Payroll Team, GB)",
+      "Moved from Fri 26 Mar (Good Friday: Legal Entity and UK Payroll Team, GB)",
     );
   });
 
@@ -274,7 +274,7 @@ describe("movedInWords", () => {
         { kind: "outside-working-week", party: "legalEntity", country: "GB" },
         { kind: "outside-working-week", party: "account", country: "GB" },
       ]),
-    ).toBe("Moved from Sat 27 Mar (Saturday: Legal entity and Account, GB)");
+    ).toBe("Moved from Sat 27 Mar (Saturday: Legal Entity and Account, GB)");
   });
 
   it("names a Closure, by its name should it have one, with whose it is", () => {
@@ -292,7 +292,7 @@ describe("movedInWords", () => {
         },
       ]),
     ).toBe(
-      "Moved from Fri 24 Dec (Closure, Christmas Eve: Legal entity and Payroll provider; Closure: Account; Christmas Eve: UK Payroll Team, GB)",
+      "Moved from Fri 24 Dec (Closure, Christmas Eve: Legal Entity and Payroll provider; Closure: Account; Christmas Eve: UK Payroll Team, GB)",
     );
   });
 

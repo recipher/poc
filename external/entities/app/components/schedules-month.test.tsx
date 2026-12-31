@@ -251,7 +251,7 @@ describe("the Month calendar", () => {
             {
               milestone: "Funding",
               on: "2026-12-24",
-              moved: "Moved from Fri 25 Dec (Christmas Day: Legal entity, GB)",
+              moved: "Moved from Fri 25 Dec (Christmas Day: Legal Entity, GB)",
             },
           ],
         },
@@ -260,7 +260,7 @@ describe("the Month calendar", () => {
     const [chip] = chipsOn("Thu 24 Dec 2026");
     expect(chip!.querySelector("[data-moved]")).not.toBeNull();
     expect((await tooltipOf(chip!)).text).toContain(
-      "Moved from Fri 25 Dec (Christmas Day: Legal entity, GB)",
+      "Moved from Fri 25 Dec (Christmas Day: Legal Entity, GB)",
     );
   });
 
@@ -295,7 +295,7 @@ describe("the Month calendar", () => {
     );
     expect(christmas).toHaveLength(1);
     expect(christmas[0]!.closest("[data-holiday]")).toHaveAccessibleDescription(
-      "Legal entity, Account and Payroll provider",
+      "Legal Entity, Account and Payroll provider",
     );
   });
 
@@ -309,13 +309,13 @@ describe("the Month calendar", () => {
     expect(provider).toHaveTextContent("Liffey Payroll Ltd");
     expect(provider).toHaveTextContent("Ireland");
     expect(
-      within(toggles).getByRole("button", { name: /Legal entity/ }),
+      within(toggles).getByRole("button", { name: /Legal Entity/ }),
     ).toHaveTextContent("Scotland, United Kingdom");
 
     fireEvent.click(within(toggles).getByRole("button", { name: /Legal/ }));
     fireEvent.click(within(toggles).getByRole("button", { name: /Account/ }));
     expect(
-      within(toggles).getByRole("button", { name: /Legal entity/ }),
+      within(toggles).getByRole("button", { name: /Legal Entity/ }),
     ).toHaveAttribute("aria-pressed", "false");
     expect(within(day("Mon 28 Dec 2026")).queryByText("Boxing Day")).toBeNull();
     expect(
@@ -400,7 +400,7 @@ describe("the Month calendar, by Cycle", () => {
     for (const chip of onClash) expect(chip).toHaveAttribute("data-clash");
     expect(chipsOn("Tue 22 Dec 2026")[0]).not.toHaveAttribute("data-clash");
     expect((await tooltipOf(onClash[0]!)).text).toContain(
-      "Dates from more than one cycle on this day",
+      "Dates from more than one Cycle on this day",
     );
   });
 });

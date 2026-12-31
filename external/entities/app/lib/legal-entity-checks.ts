@@ -11,10 +11,10 @@ export const legalEntityMessages = {
   belongsTo: "Choose who it belongs to",
   legalName: "Enter a legal name",
   shorterLegalName: `Keep the legal name to ${mostLegalNameCharacters} characters or fewer`,
-  country: "Choose a country",
+  country: "Choose a Country",
   region: regionMessage,
-  payrollProvider: "Choose a payroll provider",
-  operationsTeam: "Choose an operations team",
+  payrollProvider: "Choose a Payroll provider",
+  operationsTeam: "Choose an Operations team",
   shorterRegistrationNumber: `Keep the registration number to ${mostRegistrationNumberCharacters} characters or fewer`,
 } as const;
 
@@ -27,9 +27,9 @@ export function registrationNumberTaken(
   country: Country,
 ) {
   if (!holder) {
-    return `Another legal entity already has this registration number in ${countryName(country)}`;
+    return `Another Legal Entity already has this registration number in ${countryName(country)}`;
   }
-  return `${holder.legalName} already has this registration number in ${countryName(country)}${holder.archived ? " (archived)" : ""}`;
+  return `${holder.legalName} already has this registration number in ${countryName(country)}${holder.archived ? " (Archived)" : ""}`;
 }
 
 /** The fields the Legal Entity form submits, in its order. */

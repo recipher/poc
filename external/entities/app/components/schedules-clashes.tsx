@@ -24,8 +24,8 @@ export function Clashes({
           className="size-4 text-amber-600"
         />
         {clashes.length === 1
-          ? "1 day has dates from more than one cycle"
-          : `${clashes.length} days have dates from more than one cycle`}
+          ? "1 day has dates from more than one Cycle"
+          : `${clashes.length} days have dates from more than one Cycle`}
       </h3>
       <ul className="mt-1 ml-6 list-disc text-xs">
         {clashes.map(({ day, dates }) => (

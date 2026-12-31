@@ -121,23 +121,23 @@ describe("/entities", () => {
     ]);
     expect(
       within(await list()).queryByRole("combobox", {
-        name: /operations team/i,
+        name: /Operations team/i,
       }),
     ).toBeNull();
   });
 
-  it("asks to select a legal entity beside the list", async () => {
+  it("asks to select a Legal Entity beside the list", async () => {
     renderAt("/entities", data);
 
-    expect(await screen.findByText("Select a legal entity")).toBeVisible();
+    expect(await screen.findByText("Select a Legal Entity")).toBeVisible();
   });
 
-  it("has Add legal entity in the App header", async () => {
+  it("has Add Legal Entity in the App header", async () => {
     renderAt("/entities", data);
 
     await list();
     expect(
-      screen.getByRole("link", { name: "Add legal entity" }),
+      screen.getByRole("link", { name: "Add Legal Entity" }),
     ).toHaveAttribute("href", "/entities/new");
   });
 
@@ -150,7 +150,7 @@ describe("/entities", () => {
     ]);
     expect(
       within(await list()).getByRole("searchbox", {
-        name: "Search legal entities",
+        name: "Search Legal Entities",
       }),
     ).toHaveValue("509123456");
   });
@@ -159,7 +159,7 @@ describe("/entities", () => {
     renderAt("/entities?q=zzz", data);
 
     expect(
-      await within(await list()).findByText(/No legal entities match/),
+      await within(await list()).findByText(/No Legal Entities match/),
     ).toBeVisible();
   });
 
@@ -181,7 +181,7 @@ describe("/entities", () => {
       "Internal",
       "Acme Construction",
       "Brightside Homes",
-      "Cobalt Facilities (archived)",
+      "Cobalt Facilities (Archived)",
       "Dunmore Estates",
       "Evergreen Maintenance",
       "Fairway Lettings",
@@ -322,7 +322,7 @@ describe("/entities", () => {
 
     const column = await list();
     const selected = screen.getByRole("region", {
-      name: "Selected legal entity",
+      name: "Selected Legal Entity",
     });
     expect(shownAt(column)).toEqual({ sm: true, md: true, lg: true });
     expect(shownAt(selected)).toEqual({ sm: false, md: true, lg: true });
@@ -351,7 +351,7 @@ describe("/entities/:id", () => {
       /^Harbour Property Group Ltda\.$/,
     );
     const tabs = within(
-      within(page).getByRole("navigation", { name: "Legal entity" }),
+      within(page).getByRole("navigation", { name: "Legal Entity" }),
     ).getAllByRole("link");
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       "Pay groups",
@@ -486,10 +486,10 @@ describe("/entities/:id", () => {
     renderAt(`/entities/${newId()}?q=x`, data);
 
     expect(
-      await screen.findByRole("heading", { name: "Legal entity not found" }),
+      await screen.findByRole("heading", { name: "Legal Entity not found" }),
     ).toBeVisible();
     expect(
-      screen.getByRole("link", { name: "All legal entities" }),
+      screen.getByRole("link", { name: "All Legal Entities" }),
     ).toHaveAttribute("href", "/entities?q=x");
   });
 
@@ -497,7 +497,7 @@ describe("/entities/:id", () => {
     renderAt("/entities/not-an-id", data);
 
     expect(
-      await screen.findByRole("heading", { name: "Legal entity not found" }),
+      await screen.findByRole("heading", { name: "Legal Entity not found" }),
     ).toBeVisible();
   });
 
@@ -513,7 +513,7 @@ describe("/entities/:id", () => {
     await screen.findByRole("article");
     const column = screen.getByRole("region", { name: "Legal Entities" });
     const selected = screen.getByRole("region", {
-      name: "Selected legal entity",
+      name: "Selected Legal Entity",
     });
     expect(shownAt(column)).toEqual({ sm: false, md: true, lg: true });
     expect(shownAt(selected)).toEqual({ sm: true, md: true, lg: true });

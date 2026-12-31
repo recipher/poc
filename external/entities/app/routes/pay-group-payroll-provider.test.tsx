@@ -78,7 +78,7 @@ async function addOverride(legalEntityId: string, payrollProviderId: string) {
 }
 
 const form = () =>
-  within(screen.getByRole("region", { name: "Selected legal entity" }));
+  within(screen.getByRole("region", { name: "Selected Legal Entity" }));
 const field = (label: string) => form().getByLabelText(label);
 
 async function choose(label: string, option: string) {
@@ -149,14 +149,14 @@ async function newestChangeFields() {
 }
 
 describe("a Pay group's Payroll provider field", () => {
-  it("comes last on Add pay group, Same as legal entity by default, offering it first, then the providers, its Legal Entity's Country's first", async () => {
+  it("comes last on Add Pay group, Same as Legal Entity by default, offering it first, then the providers, its Legal Entity's Country's first", async () => {
     const { id } = await addLegalEntity("Field Ltd");
     await openAt(
       `/entities/${id}/pay-groups/new`,
-      "Add a pay group to Field Ltd",
+      "Add a Pay group to Field Ltd",
     );
 
-    expect(field("Payroll provider")).toHaveTextContent("Same as legal entity");
+    expect(field("Payroll provider")).toHaveTextContent("Same as Legal Entity");
     const labels = Array.from(
       form().getAllByText(/./, { selector: "label" }),
       (label) => label.textContent,
@@ -165,7 +165,7 @@ describe("a Pay group's Payroll provider field", () => {
     expect(
       (await providerOptions()).map((option) => option.textContent),
     ).toEqual([
-      "Same as legal entity",
+      "Same as Legal Entity",
       "Liffey Payroll BureauExternal",
       "Lohnwerk GmbHExternal",
       "Northgate Payroll ServicesExternal",
@@ -178,7 +178,7 @@ describe("a Pay group's Payroll provider field", () => {
     const { id } = await addLegalEntity("Override Ltd");
     await openAt(
       `/entities/${id}/pay-groups/new`,
-      "Add a pay group to Override Ltd",
+      "Add a Pay group to Override Ltd",
     );
 
     await choose("Pay frequency", "Monthly");
@@ -209,31 +209,31 @@ describe("a Pay group's Payroll provider field", () => {
     expect(field("Payroll provider")).toHaveTextContent(
       "Northgate Payroll Services",
     );
-    await chooseProvider("Same as legal entity");
+    await chooseProvider("Same as Legal Entity");
     save();
 
     expect(await screen.findByText("Saved Weekly")).toBeVisible();
     expect(providerLine(await row("Weekly"))).toBeNull();
     expect(await newestChangeFields()).toEqual({
-      "Payroll provider": "Northgate Payroll Services → Same as legal entity",
+      "Payroll provider": "Northgate Payroll Services → Same as Legal Entity",
     });
   });
 
-  it("keeps an Archived own one on Edit, shown (archived), when it's untouched", async () => {
+  it("keeps an Archived own one on Edit, shown (Archived), when it's untouched", async () => {
     const { id } = await addLegalEntity("Keep Ltd");
     const weekly = await addOverride(id, northgate);
     await archiveProvider("Northgate Payroll Services");
     await openAt(`/entities/${id}/pay-groups/${weekly}/edit`, "Edit Weekly");
 
     expect(field("Payroll provider")).toHaveTextContent(
-      "Northgate Payroll Services (archived)",
+      "Northgate Payroll Services (Archived)",
     );
     fireEvent.change(field("Name"), { target: { value: "Weekly hourly" } });
     save();
 
     expect(await screen.findByText("Saved Weekly hourly")).toBeVisible();
     expect(providerLine(await row("Weekly hourly"))).toHaveTextContent(
-      "Provider: Northgate Payroll Services (archived)",
+      "Provider: Northgate Payroll Services (Archived)",
     );
   });
 
@@ -247,7 +247,7 @@ describe("a Pay group's Payroll provider field", () => {
 
     await waitFor(() =>
       expect(errorFor("Payroll provider")).toBe(
-        "That payroll provider is archived now",
+        "That Payroll provider is Archived now",
       ),
     );
   });
@@ -256,7 +256,7 @@ describe("a Pay group's Payroll provider field", () => {
     const { id } = await addLegalEntity("Gone Ltd");
     await openAt(
       `/entities/${id}/pay-groups/new`,
-      "Add a pay group to Gone Ltd",
+      "Add a Pay group to Gone Ltd",
     );
     await choose("Pay frequency", "Monthly");
     await choose("Pay date rule", "On the last day of the period");
@@ -272,7 +272,7 @@ describe("a Pay group's Payroll provider field", () => {
 
     await waitFor(() =>
       expect(errorFor("Payroll provider")).toBe(
-        "That payroll provider is no longer available",
+        "That Payroll provider is no longer available",
       ),
     );
   });

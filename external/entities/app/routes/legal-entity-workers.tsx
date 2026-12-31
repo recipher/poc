@@ -91,7 +91,7 @@ function PayGroupFilter({
         <SelectItem value={all}>All</SelectItem>
         {payGroups.map(({ id, name, archived }) => (
           <SelectItem key={id} value={id}>
-            {archived ? `${name} (archived)` : name}
+            {archived ? `${name} (Archived)` : name}
           </SelectItem>
         ))}
       </SelectContent>

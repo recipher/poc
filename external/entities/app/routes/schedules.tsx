@@ -124,7 +124,7 @@ export default function Schedules({ loaderData }: Route.ComponentProps) {
                     )}
                     {payGroup.outOfDate > 0 && (
                       <span className="text-destructive">
-                        {` · ${payGroup.outOfDate} out of date`}
+                        {` · ${payGroup.outOfDate} Out of date`}
                       </span>
                     )}
                   </p>

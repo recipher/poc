@@ -6,7 +6,7 @@ export function BackToLegalEntities() {
   return (
     <BackToList
       to={{ pathname: legalEntitiesPath, search }}
-      label="All legal entities"
+      label="All Legal Entities"
     />
   );
 }
@@ -16,8 +16,8 @@ export function LegalEntityNotFound({ error }: { error: unknown }) {
     <NotFoundBesideList
       error={error}
       back={<BackToLegalEntities />}
-      heading="Legal entity not found"
-      hint="Pick a legal entity from the list."
+      heading="Legal Entity not found"
+      hint="Pick a Legal Entity from the list."
     />
   );
 }

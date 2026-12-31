@@ -30,8 +30,8 @@ export const mostPayrollProviderNameCharacters = 100;
 export const payrollProviderMessages = {
   name: "Enter a name",
   shorterName: `Keep the name to ${mostPayrollProviderNameCharacters} characters or fewer`,
-  kind: "Choose internal or external",
-  country: "Choose a country",
+  kind: "Choose Internal or External",
+  country: "Choose a Country",
   region: regionMessage,
 } as const;
 
@@ -43,7 +43,7 @@ export function payrollProviderNameTaken(
   holder: { name: string; archived: boolean },
   country: Country,
 ) {
-  return `There’s already a payroll provider called ${holder.name} in ${countryName(country)}${holder.archived ? " (archived)" : ""}`;
+  return `There’s already a Payroll provider called ${holder.name} in ${countryName(country)}${holder.archived ? " (Archived)" : ""}`;
 }
 
 /**

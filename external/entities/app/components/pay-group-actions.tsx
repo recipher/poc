@@ -78,14 +78,14 @@ export function PayGroupActions({
           <DropdownMenuItem asChild>
             <Link to={`${schedulesPath}/${payGroup.id}`}>
               <CalendarDaysIcon aria-hidden className="size-4" />
-              View schedules
+              View Schedules
             </Link>
           </DropdownMenuItem>
           {!payGroup.archived && (
             <DropdownMenuItem asChild>
               <Link to={generateFormAt("", { payGroupId: payGroup.id })}>
                 <DocumentPlusIcon aria-hidden className="size-4" />
-                Generate schedules
+                Generate Schedules
               </Link>
             </DropdownMenuItem>
           )}
@@ -111,7 +111,7 @@ export function PayGroupActions({
                   id={why}
                   className="px-2 pb-1.5 pl-8 text-xs text-muted-foreground"
                 >
-                  A legal entity needs at least one pay group
+                  A Legal Entity needs at least one Pay group
                 </p>
               )}
             </>
@@ -127,8 +127,8 @@ export function PayGroupActions({
               under Show Archived. You can restore it there.
               {drafts > 0 &&
                 (cycles > 1
-                  ? ` It discards ${drafts} draft schedules across ${cycles} cycles, which restoring won’t bring back.`
-                  : ` It discards its ${drafts} draft ${drafts === 1 ? "schedule" : "schedules"}, which restoring won’t bring back.`)}
+                  ? ` It discards ${drafts} Draft Schedules across ${cycles} Cycles, which restoring won’t bring back.`
+                  : ` It discards its ${drafts} Draft ${drafts === 1 ? "Schedule" : "Schedules"}, which restoring won’t bring back.`)}
             </DialogDescription>
           </DialogHeader>
           <Form method="post" onSubmit={() => setArchiving(false)}>

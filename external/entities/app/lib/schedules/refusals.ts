@@ -15,18 +15,18 @@ export const refusalWords: Record<
   string
 > = {
   changed:
-    "Some of these drafts have changed since the page loaded. Reload to see them as they are now.",
-  periodPast: "A chosen pay period is past now. Reload to see today’s.",
+    "Some of these Drafts have changed since the page loaded. Reload to see them as they are now.",
+  periodPast: "A chosen Pay period is past now. Reload to see today’s.",
   supplementaryCycleArchived:
-    "A chosen draft’s supplementary cycle has been archived, so its schedules can’t be approved. Reload to see them as they are now.",
+    "A chosen Draft’s Supplementary cycle has been Archived, so its Schedules can’t be approved. Reload to see them as they are now.",
   offCycleArchived:
-    "A chosen draft’s off-cycle has been archived, so its schedule can’t be approved. Reload to see them as they are now.",
+    "A chosen Draft’s Off-cycle has been Archived, so its Schedule can’t be approved. Reload to see them as they are now.",
   payDatePast:
-    "A chosen off-cycle’s pay date is past now: pick a new one to generate it again.",
+    "A chosen Off-cycle’s Pay date is past now: pick a new one to generate it again.",
   payGroupArchived:
-    "This pay group has been archived, so its schedules can’t be approved.",
+    "This Pay group has been Archived, so its Schedules can’t be approved.",
   legalEntityArchived:
-    "This pay group’s legal entity has been archived, so its schedules can’t be approved.",
+    "This Pay group’s Legal Entity has been Archived, so its Schedules can’t be approved.",
 };
 
 /**
@@ -127,8 +127,8 @@ export function outOfDateRefusalOf(
   return {
     refusal:
       labels.length === 1
-        ? `${named} is out of date: generate it again to approve it.`
-        : `${named} are out of date: generate them again to approve them.`,
+        ? `${named} is Out of date: generate it again to approve it.`
+        : `${named} are Out of date: generate them again to approve them.`,
     generateAgain: affected.map(({ cycle, periods }) => ({
       cycle: cycle.id,
       name: cycle.name,

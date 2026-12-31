@@ -142,7 +142,7 @@ describe("/schedules/:payGroupId/generations/:generationId", () => {
     );
     expect(await listed("Drafted")).toEqual(["Jan 2027 · New · Draft"]);
     expect(await listed("Unchanged")).toEqual([
-      "Feb 2027 · Matches its draft · Draft",
+      "Feb 2027 · Matches its Draft · Draft",
     ]);
   });
 
@@ -192,7 +192,7 @@ describe("/schedules/:payGroupId/generations/:generationId", () => {
     renderAt(`/schedules/${payGroupId}/generations/${id}?q=payroll`, data);
 
     fireEvent.click(
-      (await result()).getByRole("button", { name: "Approve its 2 drafts…" }),
+      (await result()).getByRole("button", { name: "Approve its 2 Drafts…" }),
     );
     const dialog = await screen.findByRole("dialog", {
       name: "Approve 2: 2 new, 0 replace Live",
@@ -245,7 +245,7 @@ describe("/schedules/:payGroupId/generations/:generationId", () => {
     );
 
     fireEvent.click(
-      (await result()).getByRole("button", { name: "Approve its 2 drafts…" }),
+      (await result()).getByRole("button", { name: "Approve its 2 Drafts…" }),
     );
     fireEvent.click(
       within(
@@ -330,7 +330,7 @@ describe("/schedules/:payGroupId/generations", () => {
     renderAt(`/schedules/${payGroupId}/generations`, data);
 
     expect(
-      await within(await pane()).findByText("No generations yet."),
+      await within(await pane()).findByText("No Generations yet."),
     ).toBeVisible();
   });
 });

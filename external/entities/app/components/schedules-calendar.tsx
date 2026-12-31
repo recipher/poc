@@ -102,7 +102,7 @@ export function CalendarKey() {
           aria-hidden
           className="inline-block h-3 w-4 rounded-sm border border-dashed border-muted-foreground/50"
         />
-        Live date a draft moves
+        Live date a Draft moves
       </span>
       <span className="flex items-center gap-1">
         <span

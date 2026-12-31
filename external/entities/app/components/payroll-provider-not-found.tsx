@@ -9,7 +9,7 @@ export function BackToPayrollProviders() {
   return (
     <BackToList
       to={{ pathname: payrollProvidersPath, search }}
-      label="All payroll providers"
+      label="All Payroll providers"
     />
   );
 }
@@ -20,7 +20,7 @@ export function PayrollProviderNotFound({ error }: { error: unknown }) {
       error={error}
       back={<BackToPayrollProviders />}
       heading="Payroll provider not found"
-      hint="Pick a payroll provider from the list."
+      hint="Pick a Payroll provider from the list."
     />
   );
 }

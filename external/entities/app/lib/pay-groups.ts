@@ -126,7 +126,7 @@ export interface PayGroupStructure {
   drafts: number;
 }
 
-export const fixedHint = "Fixed: this pay group has live schedules";
+export const fixedHint = "Fixed: this Pay group has Live Schedules";
 
 export interface PayGroup extends PayDateStructure {
   id: string;

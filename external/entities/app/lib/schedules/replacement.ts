@@ -74,7 +74,7 @@ export function replacementOf(
     live.inputs.payDate !== draft.inputs.payDate
   ) {
     inputs.push(
-      `Picked pay date ${arrow(dayLabel(live.inputs.payDate), dayLabel(draft.inputs.payDate))}`,
+      `Picked Pay date ${arrow(dayLabel(live.inputs.payDate), dayLabel(draft.inputs.payDate))}`,
     );
   }
   for (const party of partyKinds) {
@@ -87,11 +87,11 @@ export function replacementOf(
       continue;
     }
     if (was.country !== is.country) {
-      inputs.push(`${name}’s country ${arrow(was.country, is.country)}`);
+      inputs.push(`${name}’s Country ${arrow(was.country, is.country)}`);
     }
     if (was.region !== is.region) {
       inputs.push(
-        `${name}’s region ${arrow(was.region ?? "none", is.region ?? "none")}`,
+        `${name}’s Region ${arrow(was.region ?? "none", is.region ?? "none")}`,
       );
     }
   }

@@ -129,10 +129,10 @@ describe("the App header", () => {
   });
 
   it.each([
-    ["/entities?q=acme", "Add legal entity", "/entities/new?q=acme"],
-    ["/providers?q=acme", "Add payroll provider", "/providers/new?q=acme"],
-    ["/milestones?q=acme", "Add milestone set", "/milestones/new?q=acme"],
-    ["/teams?q=acme", "Add operations team", "/teams/new?q=acme"],
+    ["/entities?q=acme", "Add Legal Entity", "/entities/new?q=acme"],
+    ["/providers?q=acme", "Add Payroll provider", "/providers/new?q=acme"],
+    ["/milestones?q=acme", "Add Milestone set", "/milestones/new?q=acme"],
+    ["/teams?q=acme", "Add Operations team", "/teams/new?q=acme"],
   ])(
     "offers an Administrator on %s its Section's action, %s, keeping the search",
     async (path, label, href) => {
@@ -152,7 +152,7 @@ describe("the App header", () => {
     renderAt("/entities/new", data);
 
     expect(
-      await screen.findByRole("link", { name: "Add legal entity" }),
+      await screen.findByRole("link", { name: "Add Legal Entity" }),
     ).toBeVisible();
   });
 
@@ -255,7 +255,7 @@ describe("the Schedules Section's Generate Schedules", () => {
     await archive(legalEntityId, payGroupId);
     renderAt(`/schedules/${payGroupId}?q=acme`, data);
 
-    await screen.findByText(/live schedules stay readable/);
+    await screen.findByText(/Live Schedules stay readable/);
     expect(await generateSchedules()).toHaveAttribute(
       "href",
       "/schedules/generate?q=acme",

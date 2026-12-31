@@ -55,7 +55,7 @@ export async function clientAction({
 }
 
 export function meta() {
-  return [{ title: "Add an operations team" }];
+  return [{ title: "Add an Operations team" }];
 }
 
 export default function OperationsTeamNew({
@@ -66,7 +66,7 @@ export default function OperationsTeamNew({
 
   return (
     <OperationsTeamForm
-      title="Add an operations team"
+      title="Add an Operations team"
       initial={loaderData}
       invalid={invalidIn(actionData)}
       cancelTo={{ pathname: operationsTeamsPath, search }}

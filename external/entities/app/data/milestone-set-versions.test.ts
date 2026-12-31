@@ -230,7 +230,7 @@ describe("revertMilestoneSet", () => {
       ok: false,
       failure: "invalid",
       reasons: [
-        "Funding: Enter 0 to 7 days: no more than one weekly pay period",
+        "Funding: Enter 0 to 7 days: no more than one weekly Pay period",
       ],
     });
     expect(await data.listMilestoneSetVersions(id)).toHaveLength(2);

@@ -42,7 +42,7 @@ afterEach(async () => {
 });
 
 const pane = () =>
-  screen.getByRole("region", { name: "Selected legal entity" });
+  screen.getByRole("region", { name: "Selected Legal Entity" });
 
 const header = () =>
   within(pane()).getByRole("heading", { level: 2 }).closest("header")!;
@@ -115,7 +115,7 @@ describe("archiving a Legal Entity", () => {
       name: "Archive Recipher Ltd?",
     });
     expect(dialog).toHaveTextContent(
-      "It leaves the list of legal entities but still opens by its link. You can restore it from Show Archived.",
+      "It leaves the list of Legal Entities but still opens by its link. You can restore it from Show Archived.",
     );
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await waitFor(() =>
@@ -213,7 +213,7 @@ describe("archiving a Legal Entity", () => {
         within(header()).getByRole("button", { name: "Archive" }),
       );
       expect(await screen.findByRole("dialog")).toHaveTextContent(
-        "It discards 4 draft schedules across 2 pay groups, which restoring won’t bring back.",
+        "It discards 4 Draft Schedules across 2 Pay groups, which restoring won’t bring back.",
       );
     } finally {
       vi.useRealTimers();
@@ -252,7 +252,7 @@ describe("archiving a Legal Entity", () => {
         within(header()).getByRole("button", { name: "Archive" }),
       );
       expect(await screen.findByRole("dialog")).toHaveTextContent(
-        "It discards 4 draft schedules across 3 cycles in 2 pay groups, which restoring won’t bring back.",
+        "It discards 4 Draft Schedules across 3 Cycles in 2 Pay groups, which restoring won’t bring back.",
       );
     } finally {
       vi.useRealTimers();

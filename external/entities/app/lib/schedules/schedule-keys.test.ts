@@ -23,7 +23,7 @@ describe("a Schedule's History record id", () => {
     ).toBe("01JPAYGROUP00000000000000/2027-01-01");
   });
 
-  it("is the Pay group, the cycle and the period's first day for a Supplementary cycle", () => {
+  it("is the Pay group, the Cycle and the period's first day for a Supplementary cycle", () => {
     expect(
       scheduleRecordIdOf(
         cycleScheduleKeyOf(

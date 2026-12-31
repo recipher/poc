@@ -82,7 +82,7 @@ export async function saveSupplementaryCycle(
         const payGroup = await entities.findPayGroup(legalEntityId, payGroupId);
         return invalid({
           payGroupName: cycleNameTaken(
-            payGroup?.name ?? "Its pay group",
+            payGroup?.name ?? "Its Pay group",
             saved.holder,
           ),
         });

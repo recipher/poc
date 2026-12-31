@@ -60,7 +60,7 @@ export function AddDomainForm({ invalid }: { invalid?: DomainFormErrors }) {
               aria-hidden
               className="mt-0.5 size-4 shrink-0"
             />
-            Anyone can get an email at {domain}. Add it only if the payroll
+            Anyone can get an email at {domain}. Add it only if the Payroll
             provider has no domain of its own.
           </p>
         )}

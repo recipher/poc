@@ -62,21 +62,21 @@ const sectionsFor = (
     label: "Legal Entities",
     path: legalEntitiesPath,
     keep: keepListSearch,
-    action: add("Add legal entity", `${legalEntitiesPath}/new`),
+    action: add("Add Legal Entity", `${legalEntitiesPath}/new`),
   },
   {
     label: "Payroll Providers",
     path: payrollProvidersPath,
     keep: keepPayrollProviderSearch,
     administrator: true,
-    action: add("Add payroll provider", `${payrollProvidersPath}/new`),
+    action: add("Add Payroll provider", `${payrollProvidersPath}/new`),
   },
   {
     label: "Milestones",
     path: milestoneSetsPath,
     keep: keepMilestoneSetSearch,
     administrator: true,
-    action: add("Add milestone set", `${milestoneSetsPath}/new`),
+    action: add("Add Milestone set", `${milestoneSetsPath}/new`),
   },
   {
     label: "Schedules",
@@ -94,7 +94,7 @@ const sectionsFor = (
     path: operationsTeamsPath,
     keep: keepOperationsTeamSearch,
     administrator: true,
-    action: add("Add operations team", `${operationsTeamsPath}/new`),
+    action: add("Add Operations team", `${operationsTeamsPath}/new`),
   },
 ];
 

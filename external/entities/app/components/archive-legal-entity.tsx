@@ -33,10 +33,10 @@ export function ArchiveLegalEntity({
         <DialogHeader>
           <DialogTitle>Archive {legalName}?</DialogTitle>
           <DialogDescription>
-            It leaves the list of legal entities but still opens by its link.
+            It leaves the list of Legal Entities but still opens by its link.
             You can restore it from Show Archived.
             {drafts.count > 0 &&
-              ` It discards ${drafts.count} draft ${drafts.count === 1 ? "schedule" : "schedules"} across ${drafts.cycles > drafts.payGroups ? `${drafts.cycles} cycles in ` : ""}${drafts.payGroups} pay ${drafts.payGroups === 1 ? "group" : "groups"}, which restoring won’t bring back.`}
+              ` It discards ${drafts.count} Draft ${drafts.count === 1 ? "Schedule" : "Schedules"} across ${drafts.cycles > drafts.payGroups ? `${drafts.cycles} Cycles in ` : ""}${drafts.payGroups} Pay ${drafts.payGroups === 1 ? "group" : "groups"}, which restoring won’t bring back.`}
           </DialogDescription>
         </DialogHeader>
         <Form method="post" onSubmit={() => setOpen(false)}>

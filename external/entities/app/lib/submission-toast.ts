@@ -29,12 +29,12 @@ const verbs = {
   },
   // Its Overseas basis, named by the Payroll provider.
   "record-basis": {
-    failed: "save the overseas basis of",
-    done: (name) => `Saved the overseas basis of ${name}`,
+    failed: "save the Overseas basis of",
+    done: (name) => `Saved the Overseas basis of ${name}`,
   },
   "remove-basis": {
-    failed: "remove the overseas basis of",
-    done: (name) => `Removed the overseas basis of ${name}`,
+    failed: "remove the Overseas basis of",
+    done: (name) => `Removed the Overseas basis of ${name}`,
   },
   archive: { failed: "archive", done: (name) => `Archived ${name}` },
   restore: { failed: "restore", done: (name) => `Restored ${name}` },
@@ -44,18 +44,18 @@ const verbs = {
   },
   // Approving submits each chosen Draft as `draft`.
   approve: {
-    failed: "approve schedules for",
+    failed: "approve Schedules for",
     done: (name, submitted) => {
       const count = submitted.getAll("draft").length;
-      return `Approved ${count} ${count === 1 ? "schedule" : "schedules"} for ${name}`;
+      return `Approved ${count} ${count === 1 ? "Schedule" : "Schedules"} for ${name}`;
     },
   },
   // Discarding submits each chosen Draft as `draft`.
   discard: {
-    failed: "discard drafts of",
+    failed: "discard Drafts of",
     done: (name, submitted) => {
       const count = submitted.getAll("draft").length;
-      return `Discarded ${count} ${count === 1 ? "draft" : "drafts"} of ${name}`;
+      return `Discarded ${count} ${count === 1 ? "Draft" : "Drafts"} of ${name}`;
     },
   },
   generate: {
@@ -189,7 +189,7 @@ export async function toastSaveUnlessArchived<T>(
   const saved = await toastSubmission(serverAction, request, nameField);
   if (isArchivedMeanwhile(saved)) {
     return leaveUnsaved(
-      `Couldn’t ${failed} ${saved.archivedName}: it was archived by someone else`,
+      `Couldn’t ${failed} ${saved.archivedName}: it was Archived by someone else`,
       saved.page,
     );
   }

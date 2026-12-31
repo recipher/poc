@@ -29,7 +29,7 @@ export const supplementaryCycleEditOf = (
  * Schedules fix (ADR 0060, per Cycle).
  */
 export const supplementaryCycleFixedHint =
-  "Fixed: this cycle has live schedules";
+  "Fixed: this Cycle has Live Schedules";
 
 /** The id of a Pay group's group on the Supplementary cycles tab. */
 export const cyclesOfPayGroupAnchor = (payGroupId: string) =>
@@ -41,7 +41,7 @@ export const supplementaryCycleAnchor = (id: string) =>
 
 /** `1 supplementary cycle`, `2 supplementary cycles`. */
 export const supplementaryCyclesInWords = (count: number) =>
-  `${count} supplementary cycle${count === 1 ? "" : "s"}`;
+  `${count} Supplementary cycle${count === 1 ? "" : "s"}`;
 
 /**
  * The fields the Supplementary cycle form submits, in its order: a Pay

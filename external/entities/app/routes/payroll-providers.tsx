@@ -79,8 +79,8 @@ export default function PayrollProviders({ loaderData }: Route.ComponentProps) {
   return (
     <ListSection
       label="Payroll Providers"
-      selectedLabel="Selected payroll provider"
-      things="payroll providers"
+      selectedLabel="Selected Payroll provider"
+      things="Payroll providers"
       path={payrollProvidersPath}
       list={listSearch}
       pages={pages}
@@ -89,7 +89,7 @@ export default function PayrollProviders({ loaderData }: Route.ComponentProps) {
       filters={
         <>
           <SearchInput
-            label="Search payroll providers"
+            label="Search Payroll providers"
             placeholder="Name"
             value={query}
             onSearch={(changed) => navigateList({ query: changed })}
@@ -107,7 +107,7 @@ export default function PayrollProviders({ loaderData }: Route.ComponentProps) {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={all}>All countries</SelectItem>
+                <SelectItem value={all}>All Countries</SelectItem>
                 {countries.length > 0 && <SelectSeparator />}
                 {countries.map((each) => (
                   <SelectItem key={each} value={each}>

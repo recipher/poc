@@ -127,7 +127,7 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
             ? null
             : own
               ? own.archived
-                ? `${own.name} (archived)`
+                ? `${own.name} (Archived)`
                 : own.name
               : payGroup.payrollProviderId,
         drafts: drafts[payGroup.id] ?? { drafts: 0, cycles: 0 },
@@ -185,9 +185,9 @@ export async function action({
       case "notFound":
         throw data(null, { status: 404 });
       case "lastOpenPayGroup":
-        return { refused: "a legal entity needs at least one pay group", tab };
+        return { refused: "a Legal Entity needs at least one Pay group", tab };
       case "archived":
-        return { refused: "its Legal Entity was archived", tab };
+        return { refused: "its Legal Entity was Archived", tab };
     }
   }
   return redirect(tab);
@@ -231,7 +231,7 @@ export default function LegalEntityPayGroups({
       <Alert role="note" className="border-0 bg-transparent px-0">
         <InformationCircleIcon aria-hidden className="size-4" />
         <AlertTitle>
-          No pay group yet
+          No Pay group yet
           {editable && (
             <>
               :{" "}
@@ -299,7 +299,7 @@ export default function LegalEntityPayGroups({
                         >
                           {payGroup.milestoneSet.own.name}
                         </OptionalLink>
-                        {payGroup.milestoneSet.own.archived && " (archived)"}
+                        {payGroup.milestoneSet.own.archived && " (Archived)"}
                       </>
                     )}
                   </span>
@@ -338,7 +338,7 @@ export default function LegalEntityPayGroups({
           <Button variant="outline" size="sm" asChild>
             <Link to={addTo}>
               <PlusIcon aria-hidden className="size-4" />
-              Add pay group
+              Add Pay group
             </Link>
           </Button>
         )}

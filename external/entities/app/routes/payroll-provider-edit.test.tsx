@@ -40,7 +40,7 @@ const paieParisienne = {
 } as const;
 
 const form = () =>
-  within(screen.getByRole("region", { name: "Selected payroll provider" }));
+  within(screen.getByRole("region", { name: "Selected Payroll provider" }));
 const field = (label: string) => form().getByLabelText(label);
 const radio = (name: string) => form().getByRole("radio", { name });
 
@@ -170,7 +170,7 @@ describe("/providers/:id/edit", () => {
 
     await waitFor(() =>
       expect(errorFor("Name")).toBe(
-        "There’s already a payroll provider called Recipher Payroll in United Kingdom",
+        "There’s already a Payroll provider called Recipher Payroll in United Kingdom",
       ),
     );
     expect(field("Name")).toHaveValue("recipher payroll");
@@ -187,7 +187,7 @@ describe("/providers/:id/edit", () => {
 
     await waitFor(() =>
       expect(errorFor("Name")).toBe(
-        "There’s already a payroll provider called Paie Fermée in France (archived)",
+        "There’s already a Payroll provider called Paie Fermée in France (Archived)",
       ),
     );
   });
@@ -232,7 +232,7 @@ describe("saving a Payroll provider's Edit", () => {
 
     expect(
       await screen.findByText(
-        "Couldn’t save Paie Parisienne: it was archived by someone else",
+        "Couldn’t save Paie Parisienne: it was Archived by someone else",
       ),
     ).toBeVisible();
     await waitFor(() => expect(location()).toBe(`/providers/${id}?q=paie`));

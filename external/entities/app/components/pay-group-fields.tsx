@@ -101,18 +101,18 @@ const lastMonthPlacementLabels = {
 } as const satisfies Record<MonthPlacement, string>;
 
 const hints: Partial<Record<Field, string>> = {
-  payGroupName: "Unique within its legal entity",
-  periodStart: "The first day of any of its pay periods",
+  payGroupName: "Unique within its Legal Entity",
+  periodStart: "The first day of any of its Pay periods",
   ruleDay: "Past a short month’s end, its last day",
 };
 
-const firstOfMonthHint = "The 1st of a month one of its pay periods starts on";
+const firstOfMonthHint = "The 1st of a month one of its Pay periods starts on";
 
 const keepTheirDates =
-  "Live schedules keep their dates: generate again to apply a change";
+  "Live Schedules keep their dates: generate again to apply a change";
 
 const discardsDrafts = (drafts: number) =>
-  `Changing this discards ${drafts} draft schedule${drafts === 1 ? "" : "s"}`;
+  `Changing this discards ${drafts} Draft Schedule${drafts === 1 ? "" : "s"}`;
 
 function Fixed({
   control,
@@ -332,7 +332,7 @@ export function PayGroupFields({
             <Choice
               control={control}
               name="frequency"
-              placeholder="Choose a pay frequency"
+              placeholder="Choose a Pay frequency"
               labels={payFrequencyNames}
               options={payFrequencies}
               value={frequency ?? ""}
@@ -376,7 +376,7 @@ export function PayGroupFields({
           <Choice
             control={control}
             name="ruleKind"
-            placeholder="Choose a pay date rule"
+            placeholder="Choose a Pay date rule"
             labels={ruleKindLabels}
             options={payDateRuleKinds.filter(
               (kind) =>
@@ -473,7 +473,7 @@ export function PayGroupFields({
             <PayrollProviderPicker
               {...control}
               name="payGroupPayrollProviderId"
-              none="Same as legal entity"
+              none="Same as Legal Entity"
               payrollProviders={payrollProviders}
               countryField={countryField}
               country={country}

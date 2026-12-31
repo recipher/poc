@@ -60,7 +60,7 @@ export async function clientAction({
 }
 
 export function meta() {
-  return [{ title: "Add a milestone set" }];
+  return [{ title: "Add a Milestone set" }];
 }
 
 export default function MilestoneSetNew({
@@ -71,7 +71,7 @@ export default function MilestoneSetNew({
 
   return (
     <MilestoneSetForm
-      title="Add a milestone set"
+      title="Add a Milestone set"
       initial={loaderData}
       invalid={invalidIn(actionData)}
       cancelTo={{ pathname: milestoneSetsPath, search }}

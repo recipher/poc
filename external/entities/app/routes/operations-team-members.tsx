@@ -76,7 +76,7 @@ export async function action({
     case "notFound":
       throw data(null, { status: 404 });
     case "archived":
-      return { refused: "the operations team is archived now", page };
+      return { refused: "the Operations team is Archived now", page };
     case "otherDomain":
       return invalid({ email: memberRefusals.otherDomain(added.domains) });
     case "alreadyMember":
@@ -101,7 +101,7 @@ export async function clientAction({
 
 function aboutMembers({ kind, archived }: OperationsTeam) {
   if (!operatesLegalEntities(kind)) {
-    if (archived) return "This team is archived: nobody can be added.";
+    if (archived) return "This team is Archived: nobody can be added.";
     const covered = coveredNoun(kind);
     return (
       covered && `Members can see and change the ${covered} this team covers.`
@@ -143,7 +143,7 @@ export default function OperationsTeamMembers({
       {members.length === 0 ? (
         <Alert role="note" className="border-0 bg-transparent px-0">
           <InformationCircleIcon aria-hidden className="size-4" />
-          <AlertTitle>This operations team has no members yet.</AlertTitle>
+          <AlertTitle>This Operations team has no members yet.</AlertTitle>
         </Alert>
       ) : (
         <ul aria-label="Members" className="flex max-w-md flex-col divide-y">

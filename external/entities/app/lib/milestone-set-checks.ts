@@ -25,15 +25,15 @@ export const mostMilestoneNameCharacters = 100;
 export const milestoneSetMessages = {
   name: "Enter a name",
   shorterName: `Keep the name to ${mostMilestoneSetNameCharacters} characters or fewer`,
-  frequency: "Choose a pay frequency",
-  kind: "Choose internal or external",
+  frequency: "Choose a Pay frequency",
+  kind: "Choose Internal or External",
   milestoneName: "Enter a name",
   shorterMilestoneName: `Keep the name to ${mostMilestoneNameCharacters} characters or fewer`,
   days: "Enter a number of days",
   side: "Choose before or after",
   role: "Choose a role",
-  roleTaken: "Another milestone already has this role",
-  parties: "Choose at least one party",
+  roleTaken: "Another Milestone already has this role",
+  parties: "Choose at least one Party",
   accountExternalOnly: "Account is for External milestone sets only",
 } as const;
 
@@ -44,17 +44,17 @@ export const milestoneSetMessages = {
  */
 export function milestoneDaysMessage(pool: MilestoneSetPool) {
   return pool === offCycle
-    ? `Enter 0 to ${mostGapDays[pool]} days: no more than ${mostGapDays[pool]} days for an off-cycle`
-    : `Enter 0 to ${mostGapDays[pool]} days: no more than one ${payPeriodAdjectives[pool]} pay period`;
+    ? `Enter 0 to ${mostGapDays[pool]} days: no more than ${mostGapDays[pool]} days for an Off-cycle`
+    : `Enter 0 to ${mostGapDays[pool]} days: no more than one ${payPeriodAdjectives[pool]} Pay period`;
 }
 
 /** Why a Milestone's name is refused: `holder`, before it, has it. */
 export const milestoneNameTaken = (holder: string) =>
-  `There’s already a milestone called ${holder}`;
+  `There’s already a Milestone called ${holder}`;
 
 /** Why a Milestone's side doesn't match its place in the list. */
 export const milestoneSideMisplaced = (side: "before" | "after") =>
-  `Move it ${side} the pay date`;
+  `Move it ${side} the Pay date`;
 
 /**
  * Why a Milestone set's name is refused: `holder` already has it among the
@@ -67,11 +67,9 @@ export function milestoneSetNameTaken(
   kind: MilestoneSetKind,
 ) {
   const adjective =
-    pool === offCycle
-      ? milestoneSetPoolNames[pool].toLowerCase()
-      : payPeriodAdjectives[pool];
-  const article = /^[aeiou]/.test(adjective) ? "an" : "a";
-  return `There’s already ${article} ${adjective} ${milestoneSetKindNames[kind].toLowerCase()} milestone set called ${holder.name}${holder.archived ? " (archived)" : ""}`;
+    pool === offCycle ? milestoneSetPoolNames[pool] : payPeriodAdjectives[pool];
+  const article = /^[aeiou]/i.test(adjective) ? "an" : "a";
+  return `There’s already ${article} ${adjective} ${milestoneSetKindNames[kind]} milestone set called ${holder.name}${holder.archived ? " (Archived)" : ""}`;
 }
 
 /** A Milestone's fields on the form, each named for its row's key. */

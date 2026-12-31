@@ -72,9 +72,9 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     tracked: whole || employerOfRecord,
     generatable: by.manages && !payGroup.archived && !legalEntity.archived,
     readOnly: payGroup.archived
-      ? `Archived: its live schedules stay readable.${restore}`
+      ? `Archived: its Live Schedules stay readable.${restore}`
       : legalEntity.archived
-        ? `Its legal entity is archived: its live schedules stay readable.${restore}`
+        ? `Its Legal Entity is Archived: its Live Schedules stay readable.${restore}`
         : undefined,
     payDates: payDateStructureInWords(payGroup),
     milestoneSet:
@@ -163,7 +163,7 @@ export default function SchedulesPayGroup({
         }
         details={[
           {
-            label: "Legal entity",
+            label: "Legal Entity",
             value: (
               <Link
                 to={`${legalEntitiesPath}/${legalEntity.id}`}

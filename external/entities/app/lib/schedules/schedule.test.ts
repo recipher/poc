@@ -1294,7 +1294,7 @@ describe("calculateSchedule's reasons it can't make one", () => {
     ]);
   });
 
-  it("gives up on a date with no working day within a month of it", () => {
+  it("gives up on a date with no Working day within a month of it", () => {
     const everyDay = Array.from({ length: 365 }, (_, index) => ({
       country: "GB" as const,
       name: "Holiday",
@@ -1541,7 +1541,7 @@ describe("calculateOffCycleSchedule", () => {
   const report = milestone("Report", "after", 2);
 
   it.each([
-    ["a working day stays", "2027-03-10", "2027-03-10"],
+    ["a Working day stays", "2027-03-10", "2027-03-10"],
     ["a Saturday moves to the Friday before", "2027-03-13", "2027-03-12"],
     ["a Sunday moves to the Friday before", "2027-03-14", "2027-03-12"],
   ])("pays on the picked date: %s", (_, picked, landed) => {
@@ -1550,7 +1550,7 @@ describe("calculateOffCycleSchedule", () => {
     });
   });
 
-  it("moves a picked date off a Holiday to the working day before, saying why", () => {
+  it("moves a picked date off a Holiday to the Working day before, saying why", () => {
     const schedule = scheduleOn(
       offCycle("2027-03-26", {
         holidays: [

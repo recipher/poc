@@ -15,6 +15,7 @@ import type { PayFrequency } from "../lib/pay-groups.ts";
 import { addDays } from "../lib/schedules/days.ts";
 import { movedInWords } from "../lib/schedules/moves.ts";
 import { payPeriodLabel, todayInUtc } from "../lib/schedules/pay-periods.ts";
+import type { MoveReason } from "../lib/schedules/schedule.ts";
 import type { EntitiesToolContext } from "./context.server.ts";
 import {
   paidThroughFields,
@@ -26,6 +27,20 @@ const liveOnlyNote =
   "These are the Pay dates of Live Schedules only, from today on: a Pay period with no Live Schedule, such as one whose Schedule is still a Draft, has no Pay date here.";
 const visibleOnlyNote =
   "This covers only the Pay groups the User can see, which may not be every one.";
+
+/**
+ * Why a Pay date moved, naming its Legal Entity as the model has always read
+ * it: a new wording needs the live checks (`npm run assistant:checks`).
+ */
+const movedForTool = (gapAlone: string, reasons: readonly MoveReason[]) =>
+  movedInWords(
+    gapAlone,
+    reasons.map((reason) =>
+      reason.party === "legalEntity"
+        ? { ...reason, partyName: "Legal entity" }
+        : reason,
+    ),
+  );
 
 /**
  * The refusal for a `from` that could be no User's today: every time
@@ -162,7 +177,7 @@ export const findPayDates = defineTool({
           payDate,
           ...periodAndCycleOf(of, payGroup.frequency),
           ...(gapAlone !== payDate && {
-            moved: movedInWords(gapAlone, moved),
+            moved: movedForTool(gapAlone, moved),
           }),
           ...paidThroughFieldsOf(payGroup, legalEntity),
         }),

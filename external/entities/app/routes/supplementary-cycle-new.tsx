@@ -70,7 +70,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return [
     {
       title: loaderData
-        ? `Add a supplementary cycle to ${loaderData.payGroupName}`
+        ? `Add a Supplementary cycle to ${loaderData.payGroupName}`
         : "Legal Entities",
     },
   ];
@@ -84,7 +84,7 @@ export default function SupplementaryCycleNew({
     loaderData;
   return (
     <SupplementaryCycleForm
-      title={`Add a supplementary cycle to ${payGroupName}`}
+      title={`Add a Supplementary cycle to ${payGroupName}`}
       invalid={invalidIn(actionData)}
       legalEntityId={legalEntityId}
       payGroupName={payGroupName}

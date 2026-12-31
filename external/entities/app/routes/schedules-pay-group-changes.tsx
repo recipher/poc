@@ -3,6 +3,7 @@ import { isDate } from "@poc/ui/lib/date";
 import { data, Link, useLocation } from "react-router";
 
 import { entitiesDataContext } from "../data/legal-entities.server";
+import { discardReasons } from "../data/schedule-records.server";
 import { requirePayGroupManager } from "../lib/legal-entity-access.server";
 import { tabPageOf } from "../lib/list-search";
 import {
@@ -24,6 +25,18 @@ const kindLabels: Record<string, string> = {
   generated: "Generated",
   approved: "Approved",
   discarded: "Discarded",
+};
+
+/**
+ * Why Drafts were discarded, with the glossary's capitals: a Change keeps its
+ * reason as `discardReasons` words it, and those stored never change.
+ */
+const reasonLabels: Partial<Record<string, string>> = {
+  [discardReasons.payGroupArchived]: "Pay group Archived",
+  [discardReasons.legalEntityArchived]: "Legal Entity Archived",
+  [discardReasons.supplementaryCycleArchived]: "Supplementary cycle Archived",
+  [discardReasons.offCycleArchived]: "Off-cycle Archived",
+  [discardReasons.structureChanged]: "Pay frequency or Period start changed",
 };
 
 interface ChangeDate {
@@ -117,6 +130,8 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
         return {
           ...change,
           kind: kindLabels[scheduleKind] ?? scheduleKind,
+          reason:
+            change.reason && (reasonLabels[change.reason] ?? change.reason),
           subject: subjectOf(
             found.payGroup,
             cyclesById,

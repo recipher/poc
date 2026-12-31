@@ -79,10 +79,10 @@ export async function action({
     case "notFound":
       throw data(null, { status: 404 });
     case "archived":
-      return { refused: "it’s archived now", page };
+      return { refused: "it’s Archived now", page };
     case "inUk":
     case "otherCountry":
-      return { refused: "its country has changed", page };
+      return { refused: "its Country has changed", page };
     case "reviewDate":
       return invalid({ reviewDate: overseasBasisMessages.reviewDateRange });
   }
@@ -100,7 +100,7 @@ export async function clientAction({
   );
   if (written && "refused" in written) {
     return leaveUnsaved(
-      `Couldn’t change the overseas basis of ${String(form.get("payrollProviderName"))}: ${written.refused}`,
+      `Couldn’t change the Overseas basis of ${String(form.get("payrollProviderName"))}: ${written.refused}`,
       written.page,
     );
   }
@@ -120,7 +120,7 @@ export default function PayrollProviderOverseasBasis({
       <Alert role="note" className="border-0 bg-transparent px-0">
         <InformationCircleIcon aria-hidden className="size-4" />
         <AlertTitle>
-          This payroll provider is in the UK, so it needs no overseas basis.
+          This Payroll provider is in the UK, so it needs no Overseas basis.
         </AlertTitle>
       </Alert>
     );
@@ -129,7 +129,7 @@ export default function PayrollProviderOverseasBasis({
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
-        The legal ground for sending files to a payroll provider in{" "}
+        The legal ground for sending files to a Payroll provider in{" "}
         {countryName(country)}, as whoever handles data protection decided it.
         It must cover both UK and EU law.
       </p>
@@ -142,7 +142,7 @@ export default function PayrollProviderOverseasBasis({
         <AlertTitle>
           {inForce
             ? `In force until the end of ${formatDate(overseasBasis.reviewDate)}.`
-            : `${overseasBasis ? `It ended after ${formatDate(overseasBasis.reviewDate)}` : "None is recorded"}, so files can’t be sent to this payroll provider.`}
+            : `${overseasBasis ? `It ended after ${formatDate(overseasBasis.reviewDate)}` : "None is recorded"}, so files can’t be sent to this Payroll provider.`}
         </AlertTitle>
       </Alert>
       {archived ? (

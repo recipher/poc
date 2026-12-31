@@ -2,8 +2,8 @@ export type PayrollProviderRefusal =
   "payrollProviderArchived" | "payrollProviderUnavailable";
 
 const payrollProviderRefusals = {
-  payrollProviderArchived: "That payroll provider is archived now",
-  payrollProviderUnavailable: "That payroll provider is no longer available",
+  payrollProviderArchived: "That Payroll provider is Archived now",
+  payrollProviderUnavailable: "That Payroll provider is no longer available",
 } as const satisfies Record<PayrollProviderRefusal, string>;
 
 export function payrollProviderRefused<Field extends string>(

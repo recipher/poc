@@ -69,7 +69,7 @@ export function SupplementaryCycleActions({
           <DropdownMenuItem asChild>
             <Link to={`${schedulesPath}/${cycle.payGroupId}`}>
               <CalendarDaysIcon aria-hidden className="size-4" />
-              View schedules
+              View Schedules
             </Link>
           </DropdownMenuItem>
           {!cycle.archived && (
@@ -81,7 +81,7 @@ export function SupplementaryCycleActions({
                 })}
               >
                 <DocumentPlusIcon aria-hidden className="size-4" />
-                Generate schedules
+                Generate Schedules
               </Link>
             </DropdownMenuItem>
           )}
@@ -114,10 +114,10 @@ export function SupplementaryCycleActions({
           <DialogHeader>
             <DialogTitle>Archive {cycle.name}?</DialogTitle>
             <DialogDescription>
-              It leaves this tab and its pay group’s schedules, which show it,
+              It leaves this tab and its Pay group’s Schedules, which show it,
               read-only, under Show Archived. You can restore it there.
               {drafts > 0 &&
-                ` It discards its ${drafts} draft ${drafts === 1 ? "schedule" : "schedules"}, which restoring won’t bring back.`}
+                ` It discards its ${drafts} Draft ${drafts === 1 ? "Schedule" : "Schedules"}, which restoring won’t bring back.`}
             </DialogDescription>
           </DialogHeader>
           <Form method="post" onSubmit={() => setArchiving(false)}>

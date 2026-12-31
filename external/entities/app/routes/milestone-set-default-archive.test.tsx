@@ -43,11 +43,11 @@ const addSpare = (archived = false) =>
   });
 
 const pane = () =>
-  screen.getByRole("region", { name: "Selected milestone set" });
+  screen.getByRole("region", { name: "Selected Milestone set" });
 
 async function header(name: string) {
   const heading = await within(
-    await screen.findByRole("region", { name: "Selected milestone set" }),
+    await screen.findByRole("region", { name: "Selected Milestone set" }),
   ).findByRole("heading", { level: 2, name });
   return heading.closest("header")!;
 }
@@ -238,7 +238,7 @@ describe("making a Milestone set the default", () => {
     );
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn’t make default Spare: it’s archived now",
+      "Couldn’t make default Spare: it’s Archived now",
     );
     expect(
       await within(pane()).findByRole("button", { name: "Restore" }),

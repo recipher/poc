@@ -190,10 +190,10 @@ describe("/milestones", () => {
     );
   });
 
-  it("asks to select a milestone set beside the list", async () => {
+  it("asks to select a Milestone set beside the list", async () => {
     renderAt("/milestones", data);
 
-    expect(await screen.findByText("Select a milestone set")).toBeVisible();
+    expect(await screen.findByText("Select a Milestone set")).toBeVisible();
   });
 
   it("searches names from the query, ignoring case", async () => {
@@ -207,7 +207,7 @@ describe("/milestones", () => {
     ]);
     expect(
       within(await list()).getByRole("searchbox", {
-        name: "Search milestone sets",
+        name: "Search Milestone sets",
       }),
     ).toHaveValue("WEEKLY");
   });
@@ -216,7 +216,7 @@ describe("/milestones", () => {
     renderAt("/milestones?q=zzz", data);
 
     expect(
-      await within(await list()).findByText(/No milestone sets match/),
+      await within(await list()).findByText(/No Milestone sets match/),
     ).toBeVisible();
   });
 
@@ -351,7 +351,7 @@ describe("/milestones", () => {
 
     const column = await list();
     const selected = screen.getByRole("region", {
-      name: "Selected milestone set",
+      name: "Selected Milestone set",
     });
     expect(shownAt(column)).toEqual({ sm: true, md: true, lg: true });
     expect(shownAt(selected)).toEqual({ sm: false, md: true, lg: true });
@@ -415,9 +415,9 @@ describe("/milestones/:id", () => {
     ).getAllByRole("listitem");
     expect(milestones.map((milestone) => milestone.textContent)).toEqual([
       "Input cutoffInput cutoffAccount3 days before Approval",
-      "ApprovalPayroll approvalLegal entity, Account2 days before Funding",
-      "FundingLegal entityOn the same day as Pay date",
-      "Pay dateLegal entity",
+      "ApprovalPayroll approvalLegal Entity, Account2 days before Funding",
+      "FundingLegal EntityOn the same day as Pay date",
+      "Pay dateLegal Entity",
       "Payslips issuedPayslips issuedPayroll provider1 day after Pay date",
       "JournalJournal postedPayroll provider1 day after Payslips issued",
     ]);
@@ -473,7 +473,7 @@ describe("/milestones/:id", () => {
         await screen.findByRole("heading", { name: "Milestone set not found" }),
       ).toBeVisible();
       expect(
-        screen.getByRole("link", { name: "All milestone sets" }),
+        screen.getByRole("link", { name: "All Milestone sets" }),
       ).toHaveAttribute("href", "/milestones?q=x");
     },
   );
@@ -487,11 +487,11 @@ describe("/milestones/:id", () => {
     const page = await screen.findByRole("article");
     const column = screen.getByRole("region", { name: "Milestone Sets" });
     const selected = screen.getByRole("region", {
-      name: "Selected milestone set",
+      name: "Selected Milestone set",
     });
     expect(shownAt(column)).toEqual({ sm: false, md: true, lg: true });
     expect(shownAt(selected)).toEqual({ sm: true, md: true, lg: true });
-    const back = within(page).getByRole("link", { name: "All milestone sets" });
+    const back = within(page).getByRole("link", { name: "All Milestone sets" });
     expect(back).toHaveAttribute("href", "/milestones?kind=internal");
     expect(shownAt(back)).toEqual({ sm: true, md: false, lg: false });
   });
@@ -527,7 +527,7 @@ describe("/milestones/:id/changes", () => {
       Kind: "External",
       Default: "Yes",
       Archived: "No",
-      Milestones: "Pay date · Legal entity",
+      Milestones: "Pay date · Legal Entity",
       Version: "Version 1",
     });
   });
@@ -637,9 +637,9 @@ describe("/milestones/:id/changes", () => {
         .map((milestone) => milestone.textContent),
     ).toEqual([
       "Input cutoff · Input cutoff · Account · 3 days before Approval",
-      "Approval · Payroll approval · Legal entity, Account · 2 days before Funding",
-      "Funding · Legal entity · On the same day as Pay date",
-      "Pay date · Legal entity",
+      "Approval · Payroll approval · Legal Entity, Account · 2 days before Funding",
+      "Funding · Legal Entity · On the same day as Pay date",
+      "Pay date · Legal Entity",
       "Payslips issued · Payslips issued · Payroll provider · 1 day after Pay date",
       "Journal · Journal posted · Payroll provider · 1 day after Payslips issued",
     ]);

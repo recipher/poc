@@ -70,7 +70,7 @@ export async function action({
       case "notFound":
         throw data(null, { status: 404 });
       case "archived":
-        return { refused: "it’s archived now", page };
+        return { refused: "it’s Archived now", page };
       case "invalid":
         return {
           refused: reverted.reasons.join("; "),
@@ -140,7 +140,7 @@ function RevertMilestoneSet({
           </DialogTitle>
           <DialogDescription>
             This makes a new version, the latest, with version {number}’s
-            milestones. No version is removed, so schedules built on them keep
+            Milestones. No version is removed, so Schedules built on them keep
             them.
           </DialogDescription>
         </DialogHeader>

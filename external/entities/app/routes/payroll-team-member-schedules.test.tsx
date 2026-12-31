@@ -416,7 +416,7 @@ describe("a Bulk generation, by a Payroll team member", () => {
       .execute();
   }
 
-  it("covers only the Legal Entities their team operates, for All legal entities", async () => {
+  it("covers only the Legal Entities their team operates, for All Legal Entities", async () => {
     expect(await covers(await started())).toEqual([own.id, internal.id]);
   });
 

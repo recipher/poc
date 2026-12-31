@@ -76,7 +76,7 @@ describe("the Schedules list, for a Payroll manager", () => {
     renderAt(`/schedules?q=${id}`, data, { grants: payrollManager });
 
     expect(
-      await screen.findByText("No legal entities match", { exact: false }),
+      await screen.findByText("No Legal Entities match", { exact: false }),
     ).toBeVisible();
   });
 });
@@ -109,7 +109,7 @@ describe("the Schedules list, for a Workforce manager", () => {
     });
 
     expect(
-      await screen.findByText("No legal entities match", { exact: false }),
+      await screen.findByText("No Legal Entities match", { exact: false }),
     ).toBeVisible();
   });
 });
@@ -164,7 +164,7 @@ async function gridRows({ withoutSchedules = false } = {}) {
   if (withoutSchedules) {
     fireEvent.click(
       within(await pane()).getByRole("switch", {
-        name: "Periods without a schedule",
+        name: "Periods without a Schedule",
       }),
     );
   }

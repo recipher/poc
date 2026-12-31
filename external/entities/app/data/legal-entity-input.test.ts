@@ -80,39 +80,39 @@ describe("legalEntityInput", () => {
       { ...valid, legalName: "x".repeat(201) },
       { legalName: "Keep the legal name to 200 characters or fewer" },
     ],
-    ["no Country", { ...valid, country: "" }, { country: "Choose a country" }],
+    ["no Country", { ...valid, country: "" }, { country: "Choose a Country" }],
     [
       "an unknown Country",
       { ...valid, country: "XX" },
-      { country: "Choose a country" },
+      { country: "Choose a Country" },
     ],
     [
       "a Region that isn't the Country's",
       { ...valid, region: "GB-SCT" },
-      { region: "Choose one of the country’s regions" },
+      { region: "Choose one of the Country’s Regions" },
     ],
     [
       "a Region with no Country",
       { ...valid, country: "", region: "GB-SCT" },
-      { country: "Choose a country" },
+      { country: "Choose a Country" },
     ],
     [
       "a Region that isn't the Country's, and no legal name",
       { ...valid, legalName: "", region: "gb-sct" },
       {
         legalName: "Enter a legal name",
-        region: "Choose one of the country’s regions",
+        region: "Choose one of the Country’s Regions",
       },
     ],
     [
       "no Payroll provider",
       { ...valid, payrollProviderId: " " },
-      { payrollProviderId: "Choose a payroll provider" },
+      { payrollProviderId: "Choose a Payroll provider" },
     ],
     [
       "no Operations team",
       { ...valid, operationsTeamId: " " },
-      { operationsTeamId: "Choose an operations team" },
+      { operationsTeamId: "Choose an Operations team" },
     ],
     [
       "a registration number over 50 characters",
@@ -179,8 +179,8 @@ describe("legalEntityEdit", () => {
       parsed.success ? {} : fieldErrors(parsed.error, legalEntityFields),
     ).toEqual({
       legalName: "Enter a legal name",
-      payrollProviderId: "Choose a payroll provider",
-      operationsTeamId: "Choose an operations team",
+      payrollProviderId: "Choose a Payroll provider",
+      operationsTeamId: "Choose an Operations team",
     });
   });
 });

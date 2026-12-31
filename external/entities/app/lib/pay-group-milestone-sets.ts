@@ -12,11 +12,11 @@ export type MilestoneSetRefusal =
   | "milestoneSetArchived";
 
 const milestoneSetRefusals = {
-  milestoneSetUnavailable: "That milestone set is no longer available",
-  milestoneSetOtherFrequency: "That milestone set is for another pay frequency",
+  milestoneSetUnavailable: "That Milestone set is no longer available",
+  milestoneSetOtherFrequency: "That Milestone set is for another Pay frequency",
   milestoneSetOtherKind:
-    "That milestone set is for another kind of legal entity",
-  milestoneSetArchived: "That milestone set is archived now",
+    "That Milestone set is for another kind of Legal Entity",
+  milestoneSetArchived: "That Milestone set is Archived now",
 } as const satisfies Record<MilestoneSetRefusal, string>;
 
 export const milestoneSetRefused = (refusal: MilestoneSetRefusal) => ({
