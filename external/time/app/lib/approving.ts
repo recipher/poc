@@ -14,7 +14,7 @@ import {
   type OccasionReader,
   sameDateText,
 } from "./occasion-figures";
-import type { Family } from "./policies";
+import { type Family, familyNames } from "./policies";
 import {
   leftInRollingText,
   overRollingText,
@@ -98,7 +98,10 @@ export const approvingInRolling = ({
   family: Family;
   outside: readonly string[];
 }): Approving => ({
-  agrees: linesOf([...overRollingText(asking, family), ...outside]),
+  agrees: linesOf([
+    ...overRollingText(asking, familyNames[family]),
+    ...outside,
+  ]),
   left: leftInRollingText(asking),
   notes: startsNewText(asking),
 });

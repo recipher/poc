@@ -10,7 +10,7 @@
 import type { StandingDay } from "./balances.ts";
 import { datesNamed, shortDayText } from "./days.ts";
 import { type EffectivePolicy, proRateByOf } from "./effective-policy.ts";
-import type { LeaveYearUnit, Family } from "./policies.ts";
+import type { LeaveYearUnit } from "./policies.ts";
 import { type RollingSetting, rollingSpanText } from "./rolling-setting.ts";
 import type { ProRateBy } from "./pro-rating.ts";
 import { type RollingAdjustment } from "./rolling-adjustments.ts";
@@ -293,12 +293,13 @@ export const leftInRollingText = (asking: RollingAsking): string[] =>
 
 /**
  * What it puts over, a warning each and never a refusal: its own days, then
- * those already there, named as its Type's `family` is; or, where no day is
- * any further over, that what's left is.
+ * those already there, named by `familyWord`, its Type's Family as the page
+ * or the Tool says it; or, where no day is any further over, that what's
+ * left is.
  */
 export function overRollingText(
   { unit, length, runs, from, before, after, over, puts }: RollingAsking,
-  family: Family,
+  familyWord: string,
 ): string[] {
   const given =
     over.given === undefined
@@ -312,12 +313,12 @@ export function overRollingText(
       : []),
     ...puts.map(
       ({ state, dates }) =>
-        `Puts ${family} already ${stateNames[state]} over too: ${datesNamed(dates)}.`,
+        `Puts ${familyWord} already ${stateNames[state]} over too: ${datesNamed(dates)}.`,
     ),
   ];
   return warnings.length === 0 && after < 0 && after < before
     ? [
-        `With ${family} already here, ${countedText(after, unit)} over on ${shortDayText(from)}.`,
+        `With ${familyWord} already here, ${countedText(after, unit)} over on ${shortDayText(from)}.`,
       ]
     : warnings;
 }

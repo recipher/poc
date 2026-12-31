@@ -481,7 +481,7 @@ describe("a possible mistake", () => {
 
     expect(await screen.findByText("Misdelivery")).toBeVisible();
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "This Transfer was recalledWrong recipient",
+      "This Transfer was RecalledWrong recipient",
     );
     expect(
       screen.getByRole("region", { name: "Copies to be deleted" }),

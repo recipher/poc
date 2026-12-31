@@ -157,7 +157,7 @@ describe("a Counterparty's page", () => {
       await screen.findByRole("article", { name: "Wrong passport" }),
     );
     expect(await article.findByRole("alert")).toHaveTextContent(
-      "This Transfer was recalledWrong file",
+      "This Transfer was RecalledWrong file",
     );
     expect(article.queryByRole("button")).toBeNull();
   });

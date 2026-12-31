@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { StandingDay } from "./balances.ts";
 import { addDays } from "./days.ts";
+import { familyNames } from "./policies.ts";
 import {
   askingInRolling,
   fallsInText,
@@ -80,7 +81,7 @@ const asking = (
     says: fallsInText(asks),
     starts: startsNewText(asks),
     left: leftInRollingText(asks),
-    warnings: overRollingText(asks, family),
+    warnings: overRollingText(asks, familyNames[family]),
   };
 };
 
@@ -136,8 +137,8 @@ describe("asking for leave in a backward Rolling period", () => {
       starts: [],
       left: ["Left on 11 Jan 2027: 1 day over → 3 days over"],
       warnings: [
-        "Puts leave already Approved over too: 17 Jun 2027.",
-        "Puts leave already Requested over too: 1 Jul 2027.",
+        "Puts Leave already Approved over too: 17 Jun 2027.",
+        "Puts Leave already Requested over too: 1 Jul 2027.",
       ],
     });
   });
@@ -158,7 +159,7 @@ describe("asking for leave in a backward Rolling period", () => {
     );
     expect(warnings).toEqual([
       "1 day over the 2 days given in any 1 month: 22 Jan 2027.",
-      "Puts leave already Approved over too: 21 Jan 2027.",
+      "Puts Leave already Approved over too: 21 Jan 2027.",
     ]);
   });
 
@@ -173,7 +174,7 @@ describe("asking for leave in a backward Rolling period", () => {
       says: ["On 5 Mar 2027, 0h could be taken."],
       starts: [],
       left: ["Left on 5 Mar 2027: 0h → 4h over"],
-      warnings: ["Puts absence already Approved over too: 5 Apr 2027."],
+      warnings: ["Puts Absence already Approved over too: 5 Apr 2027."],
     });
   });
 
@@ -195,7 +196,7 @@ describe("asking for leave in a backward Rolling period", () => {
     );
     expect(left).toEqual(["Left on 11 Jan 2027: 2 days over → 3 days over"]);
     expect(warnings).toEqual([
-      "With leave already here, 3 days over on 11 Jan 2027.",
+      "With Leave already here, 3 days over on 11 Jan 2027.",
     ]);
   });
 });
@@ -250,8 +251,8 @@ describe("asking for leave in a forward Rolling period", () => {
         "3 days in the 12 months 8 Mar 2027 – 7 Mar 2028, left: 1 day → 2 days over",
       ],
       warnings: [
-        "Puts leave already Approved over too: 16 Jun 2027.",
-        "Puts leave already Requested over too: 5 Jul 2027.",
+        "Puts Leave already Approved over too: 16 Jun 2027.",
+        "Puts Leave already Requested over too: 5 Jul 2027.",
       ],
     });
   });
@@ -270,7 +271,7 @@ describe("asking for leave in a forward Rolling period", () => {
     ).toMatchObject({
       says: ["1 day in the month 10 Jan 2027 – 9 Feb 2027, leaving 0 days."],
       starts: ["Starts a new month on 10 Jan 2027, not 15 Jan 2027."],
-      warnings: ["Puts leave already Approved over too: 10 Mar 2027."],
+      warnings: ["Puts Leave already Approved over too: 10 Mar 2027."],
     });
   });
 

@@ -236,7 +236,7 @@ describe("adding an Account", () => {
       within(pane()).getByRole("combobox", { name: label });
     expect(region("Region (optional)")).toBeDisabled();
     expect(region("Region (optional)")).toHaveAccessibleDescription(
-      "Choose a Country first",
+      "Choose a country first",
     );
 
     await choose("Country", "United Kingdom");

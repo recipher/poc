@@ -699,7 +699,7 @@ export function TimeOffForm({
                 ? [uncountedText(type.name, type.uncounted)]
                 : []),
               ...(inRolling && type
-                ? overRollingText(inRolling, type.family)
+                ? overRollingText(inRolling, familyNames[type.family])
                 : []),
               ...brokenLimits,
             ].map((warning) => (

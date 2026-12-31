@@ -11,6 +11,7 @@ import { FilterHead } from "../components/filter-head";
 import { WordsSearch } from "../components/words-search";
 import {
   columnNames,
+  columnWords,
   everythingHref,
   filtersOf,
   type FilteredColumn,
@@ -146,6 +147,7 @@ export default function Everything({
             head={(column) => (
               <FilterHead
                 label={columnNames[column]}
+                inWords={columnWords[column]}
                 options={listed.options[column]}
                 chosen={ticked[column]}
                 onChange={(chosen) => filterBy({ [column]: chosen })}

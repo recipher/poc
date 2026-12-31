@@ -74,6 +74,9 @@ describe("everything", () => {
     renderAt("/everything", staff);
     await found("Report");
 
+    expect(
+      screen.getByRole("button", { name: "Filter by Legal Entity" }),
+    ).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Filter by who" }));
     fireEvent.change(
       await screen.findByRole("textbox", { name: "Search by name or email" }),

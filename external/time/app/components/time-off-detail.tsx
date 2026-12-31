@@ -14,6 +14,7 @@ import {
   type StepShown,
 } from "../lib/approval-steps";
 import type { ApproverMay } from "../lib/approver-time-off";
+import { causeText } from "../lib/cause-text";
 import { isIsoDate, shortDayText } from "../lib/days";
 import {
   type CountedInRun,
@@ -304,7 +305,9 @@ export function TimeOffDetail({
             <li key={line.id}>
               {line.words}
               {line.reason && (
-                <span className="block text-foreground">“{line.reason}”</span>
+                <span className="block text-foreground">
+                  “{causeText(line.reason)}”
+                </span>
               )}
             </li>
           ))}

@@ -14,7 +14,7 @@ export const lines = {
   calendar: {
     caption: "Kenji is a Worker. My time off shows his Leave year",
     narration:
-      "Kenji is an electrician on the Brightside Homes account. My time off shows his whole Leave year as a calendar, with today ringed, his Holidays marked, and the Time off he's already taken.",
+      "Kenji is an electrician on the Brightside Homes account. My time off shows his whole Leave year as a calendar, with today ringed, his Holidays marked, and the time off he's already taken.",
   },
   balances: {
     caption: "His Balances, worked out live from his Policy",
@@ -24,7 +24,7 @@ export const lines = {
   pickDays: {
     caption: "He picks the first and last day he wants off",
     narration:
-      "To ask for Time off, he clicks the first day and then the last, here the seventh to the eleventh of September, and chooses Annual leave.",
+      "To ask for time off, he clicks the first day and then the last, here the seventh to the eleventh of September, and chooses Annual leave.",
   },
   counts: {
     caption: "Time counts the Working days, skipping weekends and Holidays",

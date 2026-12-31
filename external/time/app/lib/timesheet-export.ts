@@ -23,10 +23,10 @@ export interface TimeOffTag {
   state: string;
 }
 
-/** Time off on a day as a Week sheet's row and the export say it: "Annual leave, morning off (requested)". */
+/** Time off on a day as a Week sheet's row and the export say it: "Annual leave, morning off (Requested)". */
 export const timeOffText = ({ typeName, half, state }: TimeOffTag) =>
   `${typeName}${half ? `, ${half} off` : ""}${
-    state === "requested" ? " (requested)" : ""
+    state === "requested" ? " (Requested)" : ""
   }`;
 
 /** The Worker a run of rows is of: their name, id and Account's name (`null` when Unallocated). */

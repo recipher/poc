@@ -266,11 +266,11 @@ describe("the Week sheet", () => {
       ).findByText("Royal Day"),
     ).toBeInTheDocument();
     expect(
-      within(row("Tue 28 Apr")).getByText("Annual leave (requested)"),
+      within(row("Tue 28 Apr")).getByText("Annual leave (Requested)"),
     ).toBeInTheDocument();
     expect(
       within(row("Wed 29 Apr")).getByText(
-        "Annual leave, morning off (requested)",
+        "Annual leave, morning off (Requested)",
       ),
     ).toBeInTheDocument();
     expect(row("Sat 2 May")).toHaveAttribute("data-working", "false");
