@@ -147,14 +147,14 @@ describe("Combobox", () => {
             { value: "GB", label: "United Kingdom", keywords: ["GB"] },
             { value: "IE", label: "Ireland", keywords: ["IE"] },
           ]}
-          placeholder="Choose a country"
+          placeholder="Choose a Country"
           iconOf={(value) => <svg data-testid={value} />}
           searchPlaceholder="Search"
         />
       </form>,
     );
     const trigger = screen.getByRole("combobox", { name: "Country" });
-    expect(trigger).toHaveTextContent(/^Choose a country$/);
+    expect(trigger).toHaveTextContent(/^Choose a Country$/);
 
     fireEvent.click(trigger);
     const listbox = await screen.findByRole("listbox");
