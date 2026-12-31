@@ -12,6 +12,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@poc/ui/components/dialog";
+import { cn } from "@poc/ui/lib/utils";
 import { useState } from "react";
 
 import {
@@ -157,7 +158,10 @@ function ConnectionsNotice({
   return (
     <div
       role="note"
-      className={`flex max-w-xl items-start justify-between gap-6 rounded-md border ${destructive ? "border-destructive" : ""}p-4 text-sm`}
+      className={cn(
+        "flex max-w-xl items-start justify-between gap-6 rounded-md border p-4 text-sm",
+        destructive && "border-destructive",
+      )}
     >
       <div className="flex flex-col gap-1">
         <p className="font-medium">{heading}</p>
