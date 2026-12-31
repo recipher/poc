@@ -27,7 +27,7 @@ export function RegionSelect({
       key={country}
       {...props}
       options={regions.map(({ code, name }) => ({ value: code, label: name }))}
-      // The glossary's Region keeps its capital; a country's own word doesn't.
+      // The glossary's Region keeps its capital; a Country's own word doesn't.
       none={`No ${noun === "Region" ? noun : noun.toLowerCase()}`}
       searchPlaceholder="Search by name"
       defaultValue={defaultValue ?? ""}
