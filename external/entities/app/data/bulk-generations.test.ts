@@ -566,3 +566,47 @@ describe("running a Bulk generation", () => {
     expect(await firstsOfDrafts(payGroupId)).toEqual(everyMonth);
   });
 });
+
+describe("listing recent Bulk generations", () => {
+  it("lists every User's, latest first, each as it stands", async () => {
+    const alice = asUser();
+    const bob = asUser();
+    const { payGroupId } = await addSchedulablePayGroup(
+      owner,
+      alice.data,
+      "SK",
+    );
+    await holdCountryYears(owner, "SK", { 2026: {}, 2027: {}, 2028: {} });
+    const finished = await startAndRun(alice.data, payGroupId);
+    const cutOff = await start(bob.data, payGroupId);
+    await launchedAgo(cutOff, 16);
+    const running = await start(alice.data, payGroupId);
+
+    const listed = (await asUser().data.listRecentBulkGenerations()).slice(
+      0,
+      3,
+    );
+
+    expect(
+      listed.map(({ id, state, startedBy }) => ({ id, state, startedBy })),
+    ).toEqual([
+      { id: running, state: "running", startedBy: alice.user },
+      { id: cutOff, state: "stopped", startedBy: bob.user },
+      { id: finished, state: "finished", startedBy: alice.user },
+    ]);
+    expect(listed[2]).toEqual(await found(finished));
+  });
+
+  it("lists the latest 20", async () => {
+    const { data } = asUser();
+    const { payGroupId } = await addSchedulablePayGroup(owner, data, "SK");
+    const started: string[] = [];
+    for (let i = 0; i < 21; i++) {
+      started.push(await start(asUser().data, payGroupId));
+    }
+
+    expect(
+      (await data.listRecentBulkGenerations()).map(({ id }) => id),
+    ).toEqual(started.slice(1).reverse());
+  });
+});

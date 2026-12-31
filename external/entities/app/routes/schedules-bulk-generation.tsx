@@ -10,6 +10,7 @@ import { BulkGenerationTotals } from "../components/bulk-generation-totals";
 import { BackToSchedules } from "../components/schedule-pay-group-not-found";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { requireAdministrator } from "../lib/fga.server";
+import { bulkGenerationResultsOf } from "../lib/schedules/bulk-generation-results";
 
 import type { Route } from "./+types/schedules-bulk-generation";
 
@@ -26,7 +27,9 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     results:
       bulkGeneration.state === "running"
         ? null
-        : await entities.listBulkGenerationCycles(bulkGeneration.id),
+        : bulkGenerationResultsOf(
+            await entities.listBulkGenerationCycles(bulkGeneration.id),
+          ),
   };
 }
 
@@ -66,7 +69,7 @@ export default function SchedulesBulkGeneration({
       )}
       {results && (
         <>
-          <BulkGenerationTotals results={results} />
+          <BulkGenerationTotals totals={results.totals} />
           <BulkGenerationResults results={results} />
         </>
       )}
