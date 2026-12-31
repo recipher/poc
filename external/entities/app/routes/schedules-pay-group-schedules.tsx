@@ -1,4 +1,5 @@
 import { Switch } from "@poc/ui/components/switch";
+import { ViewSwitch } from "@poc/ui/components/view-switch";
 import { cn } from "@poc/ui/lib/utils";
 import { useState } from "react";
 import { data, redirect } from "react-router";
@@ -536,30 +537,16 @@ function SchedulesTab({
             Periods without a Schedule
           </label>
         )}
-        <div
-          role="group"
-          aria-label="View"
-          className={cn(
-            "flex rounded-md border p-0.5 text-sm",
-            view !== "list" && "ml-auto",
-          )}
-        >
-          {scheduleViews.map((each) => (
-            <button
-              key={each}
-              type="button"
-              aria-pressed={view === each}
-              onClick={() => onOptions({ view: each })}
-              className={cn(
-                "cursor-pointer rounded px-3 py-1",
-                view === each
-                  ? "bg-foreground text-background"
-                  : "text-muted-foreground hover:bg-muted",
-              )}
-            >
-              {viewLabels[each]}
-            </button>
-          ))}
+        <div className={cn(view !== "list" && "ml-auto")}>
+          <ViewSwitch
+            label="View"
+            current={view}
+            views={scheduleViews.map((each) => ({
+              value: each,
+              label: viewLabels[each],
+            }))}
+            onChoose={(chosen) => onOptions({ view: chosen })}
+          />
         </div>
       </div>
       {refusal && <Refusal payGroupId={payGroupId} {...refusal} />}
