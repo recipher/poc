@@ -74,6 +74,55 @@ function moved(from: ScheduleMilestone[], days: number) {
   });
 }
 
+/**
+ * Forgets the Parties of the Pay run `payRunId`'s Milestones, or only of
+ * the one named `name`, as if Track took them in before it kept Parties.
+ */
+async function withoutParties(payRunId: string, name?: string) {
+  let forgotten = db
+    .updateTable("payRunMilestones")
+    .set({ parties: null })
+    .where("payRunId", "=", payRunId);
+  if (name !== undefined) forgotten = forgotten.where("name", "=", name);
+  await forgotten.execute();
+}
+
+/**
+ * All Track holds of the Pay run `payRunId`: its rows whole, with the
+ * versions and updated times no page shows, its Superseded snapshots, its
+ * History and the Events it has put in the outbox.
+ */
+async function stored(payRunId: string) {
+  const publisher = memoryPublisher<TrackEvent>();
+  await drainOutbox(db, publisher);
+  published.push(...publisher.published);
+  return {
+    payRun: await db
+      .selectFrom("payRuns")
+      .selectAll()
+      .where("id", "=", payRunId)
+      .executeTakeFirstOrThrow(),
+    milestones: await db
+      .selectFrom("payRunMilestones")
+      .selectAll()
+      .where("payRunId", "=", payRunId)
+      .orderBy("removed")
+      .orderBy("position")
+      .execute(),
+    snapshots: await db
+      .selectFrom("payRunVersions")
+      .selectAll()
+      .where("payRunId", "=", payRunId)
+      .orderBy("scheduleNumber")
+      .execute(),
+    history: await track.readPayRunHistory(payRunId),
+    events: published.filter(({ detail }) => detail.payRunId === payRunId),
+  };
+}
+
+/** Every Event `stored` has drained from the outbox. */
+const published: TrackEvent[] = [];
+
 describe("a higher Schedule version", () => {
   it("updates the same Pay run in place, carrying each Milestone's progress to its new planned date", async () => {
     const { schedule, payRunId } = await firstVersion({
@@ -561,6 +610,85 @@ describe("the same Schedule version again", () => {
 
     expect(await track.readPayRun(payRunId)).toEqual(before);
     expect(await track.listPayRunVersions(payRunId)).toEqual([]);
+  });
+
+  it("fills in the Parties its live Milestones lack, by position, and touches nothing else", async () => {
+    const { schedule: first, payRunId } = await firstVersion({
+      payGroupId: testId("P"),
+    });
+    // Version 2 drops "Payroll approved", whose position the Pay date takes.
+    const schedule = laterVersion(first, 2, {
+      milestones: [
+        { ...milestones[0]!, parties: ["account", "auditor"] },
+        { ...milestones[2]!, position: 1, parties: ["legalEntity"] },
+      ],
+    });
+    await receive(db, scheduleEvent(schedule));
+    const [inputs, payDate] = (await track.readPayRun(payRunId))!.milestones;
+    await track.moveMilestone(payRunId, inputs!.id, { state: "completed" });
+    await track.moveMilestone(payRunId, payDate!.id, {
+      state: "blocked",
+      reason: "Bank file rejected",
+    });
+    await withoutParties(payRunId);
+    const before = await stored(payRunId);
+
+    // A different Schedule of the same key and number fills in nothing.
+    await receive(db, scheduleEvent({ ...schedule, id: testId("S") }));
+    expect(await stored(payRunId)).toEqual(before);
+
+    // In any order: a Milestone's position says which it is.
+    const again = {
+      ...schedule,
+      milestones: [...schedule.milestones].reverse(),
+    };
+    await receive(db, scheduleEvent(again, "Schedule announced"));
+
+    const parties: Record<string, string[]> = {
+      [inputs!.id]: ["account", "auditor"],
+      [payDate!.id]: ["legalEntity"],
+    };
+    expect(await stored(payRunId)).toEqual({
+      ...before,
+      milestones: before.milestones.map((milestone) => ({
+        ...milestone,
+        parties: parties[milestone.id] ?? null,
+      })),
+    });
+  });
+
+  it("never overwrites Parties already held, an empty list included, however often it comes", async () => {
+    const { schedule, payRunId } = await firstVersion({
+      payGroupId: testId("P"),
+      milestones: milestones.map((milestone, index) => ({
+        ...milestone,
+        parties: index === 0 ? [] : ["account"],
+      })),
+    });
+    await withoutParties(payRunId, "Pay date");
+    const announced = (kind: string) =>
+      receive(
+        db,
+        scheduleEvent(
+          {
+            ...schedule,
+            milestones: milestones.map((milestone) => ({
+              ...milestone,
+              parties: [kind],
+            })),
+          },
+          "Schedule announced",
+        ),
+      );
+    const held = async () =>
+      (await stored(payRunId)).milestones.map(({ parties }) => parties);
+
+    await announced("legalEntity");
+    expect(await held()).toEqual([[], ["account"], ["legalEntity"]]);
+    const filled = await stored(payRunId);
+
+    await announced("operationsTeam");
+    expect(await stored(payRunId)).toEqual(filled);
   });
 });
 
