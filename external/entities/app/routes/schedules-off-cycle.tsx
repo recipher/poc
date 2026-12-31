@@ -2,10 +2,7 @@ import { formatDate, isDate } from "@poc/ui/lib/date";
 import { toastError } from "@poc/ui/components/sonner";
 import { data, redirect } from "react-router";
 
-import {
-  requireAdministrator,
-  requireAdministratorToWrite,
-} from "../lib/fga.server";
+import { requirePayGroupManager } from "../lib/legal-entity-access.server";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { milestoneSetKindOf } from "../lib/pay-group-milestone-sets";
 import { mostPayGroupNameCharacters } from "../lib/pay-group-checks";
@@ -28,7 +25,7 @@ import type { Route } from "./+types/schedules-off-cycle";
 const followsDefault = "";
 
 export async function loader({ params, context }: Route.LoaderArgs) {
-  await requireAdministrator(context);
+  await requirePayGroupManager(context, params.payGroupId);
   const entities = context.get(entitiesDataContext);
   const found = await entities.findSchedulePayGroup(params.payGroupId);
   if (!found) throw data(null, { status: 404 });
@@ -88,7 +85,7 @@ export async function action({
   params,
   context,
 }: Route.ActionArgs) {
-  await requireAdministratorToWrite(context);
+  await requirePayGroupManager(context, params.payGroupId, { mutation: true });
   const form = await request.formData();
   const entities = context.get(entitiesDataContext);
   const intent = String(form.get("intent") ?? "add");

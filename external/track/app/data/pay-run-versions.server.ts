@@ -27,8 +27,8 @@ export interface PayRunVersion extends PayRunVersionListing {
   periodLastDay: string | null;
   /** Its Milestones in order, as they stood when it was superseded. */
   milestones: VersionMilestone[];
-  /** Whether the User is an Administrator, who alone sees reasons and Authors. */
-  administrator: boolean;
+  /** Whether the User manages it, so sees reasons and Authors. */
+  manages: boolean;
 }
 
 const versionListingColumns = [
@@ -82,7 +82,7 @@ export async function readVersion(
   db: Kysely<DB>,
   id: string,
   number: number,
-): Promise<Omit<PayRunVersion, "administrator"> | undefined> {
+): Promise<Omit<PayRunVersion, "manages"> | undefined> {
   const row = await db
     .selectFrom("payRunVersions")
     .select([

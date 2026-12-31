@@ -198,15 +198,16 @@ describe("an Account team member", () => {
     };
 
     for (const refused of [
-      submit(archiveLegalEntity, { id }, { intent: "archive" }),
-      submit(
-        archivePayGroup,
-        { id },
-        { intent: "archive", payGroupId: monthly },
-      ),
-      submit(approve, { payGroupId: monthly }, { intent: "approve" }),
+      () => submit(archiveLegalEntity, { id }, { intent: "archive" }),
+      () =>
+        submit(
+          archivePayGroup,
+          { id },
+          { intent: "archive", payGroupId: monthly },
+        ),
+      () => submit(approve, { payGroupId: monthly }, { intent: "approve" }),
     ]) {
-      await expect(refused).rejects.toMatchObject({ init: { status: 403 } });
+      await expect(refused()).rejects.toMatchObject({ init: { status: 403 } });
     }
     expect(await data.findLegalEntity(id)).toMatchObject({ archived: false });
   });

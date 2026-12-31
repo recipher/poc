@@ -2,6 +2,7 @@
 // its fields and address, and what the form shows for one.
 import { data } from "react-router";
 
+import type { ManagedTeams } from "../../data/legal-entity-access.server";
 import type { EntitiesData } from "../../data/legal-entities.server";
 import type { GeneratableLegalEntity } from "../../data/schedules.server";
 import {
@@ -34,6 +35,7 @@ export async function bulkFormOf(
   legalEntities: readonly GeneratableLegalEntity[],
   scope: BulkGenerationScope,
   params: URLSearchParams,
+  teams: ManagedTeams,
 ) {
   const chosen = bulkChoiceOf(legalEntities, scope);
   if (!chosen) return null;
@@ -56,7 +58,7 @@ export async function bulkFormOf(
       label: payPeriodLabel(month, "monthly"),
     })),
     range,
-    size: await entities.sizeOfBulkGeneration(scope, range),
+    size: await entities.sizeOfBulkGeneration(scope, range, teams),
   };
 }
 

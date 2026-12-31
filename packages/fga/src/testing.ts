@@ -10,7 +10,13 @@ import {
   maxChecks,
 } from "./asker.ts";
 import type { CachedList, ListCache, ListKey } from "./lists.ts";
-import { canViewLegalEntities, gated, platform, type Tuple } from "./model.ts";
+import {
+  canManageLegalEntities,
+  canViewLegalEntities,
+  gated,
+  platform,
+  type Tuple,
+} from "./model.ts";
 import type { TupleReader } from "./server/reconcile.ts";
 import {
   FgaWriteFailed,
@@ -254,7 +260,7 @@ export const recordRelations = {
     "can_change_approval_workflow",
     "can_view_approval_workflow",
   ],
-  operations_team: ["can_view", "can_recall_files"],
+  operations_team: ["can_view", "can_recall_files", canManageLegalEntities],
   payroll_provider: ["can_view", canViewLegalEntities],
 } as const satisfies Record<string, readonly string[]>;
 

@@ -85,14 +85,14 @@ async function startFor(
   scope: BulkGenerationScope,
   months?: Months,
 ) {
-  const started = await data.startBulkGeneration(scope, months);
+  const started = await data.startBulkGeneration(scope, "all", months);
   if (!started.ok) throw new Error(started.failure);
   return started.value.id;
 }
 
 /** The Cycles it covers, by key, as they're listed. */
 const covered = async (id: string) =>
-  (await data.listBulkGenerationCycles(id)).map(({ cycle }) => cycle);
+  (await data.listBulkGenerationCycles(id, "all")).map(({ cycle }) => cycle);
 
 async function addPayGroup(
   legalEntityId: string,
@@ -172,10 +172,12 @@ const endingsOf = (id: string): BulkGenerationEndedDetail[] =>
   );
 
 const outcomesOf = async (id: string) =>
-  (await data.listBulkGenerationCycles(id)).map(({ cycle, outcome }) => ({
-    cycle,
-    outcome,
-  }));
+  (await data.listBulkGenerationCycles(id, "all")).map(
+    ({ cycle, outcome }) => ({
+      cycle,
+      outcome,
+    }),
+  );
 
 async function firstsOfDrafts(payGroupId: string) {
   return (await data.listDrafts(payGroupId)).map(({ first }) => first);
@@ -226,7 +228,7 @@ describe("starting a Bulk generation", () => {
       endedAt: null,
       cycles: { total: 2, done: 0 },
     });
-    expect(await data.listBulkGenerationCycles(id)).toEqual([
+    expect(await data.listBulkGenerationCycles(id, "all")).toEqual([
       expect.objectContaining({
         cycle: regularCycleOf(added.payGroupId),
         from: "2026-12-01",
@@ -346,7 +348,7 @@ describe("a Bulk generation's months", () => {
     const covers = async (from: string, to: string) => {
       const id = await startFor(asUser().data, scope, { from, to });
       expect(await found(id)).toMatchObject({ fromMonth: from, toMonth: to });
-      return (await data.listBulkGenerationCycles(id)).map(
+      return (await data.listBulkGenerationCycles(id, "all")).map(
         ({ cycle, from, to }) => ({ cycle, from, to }),
       );
     };
@@ -383,7 +385,7 @@ describe("a Bulk generation's months", () => {
   it("give the size a scope has before it's started", async () => {
     const { scope } = await addEachFrequency();
     const sizeOver = (from: string, to: string) =>
-      data.sizeOfBulkGeneration(scope, { from, to });
+      data.sizeOfBulkGeneration(scope, { from, to }, "all");
 
     expect(await sizeOver("2026-12-01", "2027-12-01")).toEqual({
       cycles: 3,
@@ -423,7 +425,10 @@ describe("starting a Bulk generation, refused", () => {
       ["not-a-pay-group", "notFound"],
     ] as const) {
       expect(
-        await data.startBulkGeneration({ kind: "pay-group", payGroupId }),
+        await data.startBulkGeneration(
+          { kind: "pay-group", payGroupId },
+          "all",
+        ),
       ).toEqual({ ok: false, failure });
     }
     expect(launches).toEqual([]);
@@ -447,10 +452,13 @@ describe("starting a Bulk generation, refused", () => {
       ["not-a-legal-entity", "notFound"],
     ] as const) {
       expect(
-        await data.startBulkGeneration({
-          kind: "legal-entity",
-          legalEntityId: id,
-        }),
+        await data.startBulkGeneration(
+          {
+            kind: "legal-entity",
+            legalEntityId: id,
+          },
+          "all",
+        ),
       ).toEqual({ ok: false, failure });
     }
     expect(launches).toEqual([]);
@@ -474,7 +482,7 @@ describe("starting a Bulk generation, refused", () => {
       { kind: "legal-entity", legalEntityId },
       { kind: "pay-group", payGroupId },
     ] as const) {
-      expect(await data.startBulkGeneration(scope, january)).toEqual({
+      expect(await data.startBulkGeneration(scope, "all", january)).toEqual({
         ok: false,
         failure: "nothingCovered",
       });
@@ -488,18 +496,18 @@ describe("starting a Bulk generation, refused", () => {
     const scope = { kind: "pay-group", payGroupId } as const;
     const running = await start(data, payGroupId);
 
-    expect(await data.startBulkGeneration(scope)).toEqual({
+    expect(await data.startBulkGeneration(scope, "all")).toEqual({
       ok: false,
       failure: "alreadyRunning",
       runningId: running,
     });
-    expect(await asUser().data.startBulkGeneration(scope)).toEqual({
+    expect(await asUser().data.startBulkGeneration(scope, "all")).toEqual({
       ok: true,
       value: { id: expect.any(String) },
     });
 
     await runBulkGeneration(db, { id: running, launch: 1 });
-    expect((await data.startBulkGeneration(scope)).ok).toBe(true);
+    expect((await data.startBulkGeneration(scope, "all")).ok).toBe(true);
   });
 
   it("starts only one of two at once", async () => {
@@ -508,8 +516,8 @@ describe("starting a Bulk generation, refused", () => {
     const scope = { kind: "pay-group", payGroupId } as const;
 
     const started = await Promise.all([
-      data.startBulkGeneration(scope),
-      data.startBulkGeneration(scope),
+      data.startBulkGeneration(scope, "all"),
+      data.startBulkGeneration(scope, "all"),
     ]);
 
     expect(started.filter(({ ok }) => ok)).toHaveLength(1);
@@ -528,7 +536,7 @@ describe("a Bulk generation that was cut off", () => {
     await launchedAgo(id, 14);
     expect((await found(id)).state).toBe("running");
     expect(
-      await data.startBulkGeneration({ kind: "pay-group", payGroupId }),
+      await data.startBulkGeneration({ kind: "pay-group", payGroupId }, "all"),
     ).toMatchObject({ failure: "alreadyRunning" });
 
     await launchedAgo(id, 16);
@@ -594,7 +602,7 @@ describe("running a Bulk generation", () => {
     expect(await firstsOfDrafts(added.payGroupId)).toEqual(
       expect.arrayContaining(everyMonth),
     );
-    const cycles = await data.listBulkGenerationCycles(id);
+    const cycles = await data.listBulkGenerationCycles(id, "all");
     expect(cycles.map(({ outcome }) => outcome)).toEqual([
       "generated",
       "generated",
@@ -637,7 +645,7 @@ describe("running a Bulk generation", () => {
 
     const id = await startAndRun(data, payGroupId);
 
-    const [cycle] = await data.listBulkGenerationCycles(id);
+    const [cycle] = await data.listBulkGenerationCycles(id, "all");
     expect(cycle!.generation!.outcomes.slice(0, 2)).toEqual([
       { first: "2026-12-01", kind: "kept" },
       { first: "2027-01-01", kind: "drafted" },
@@ -660,7 +668,7 @@ describe("running a Bulk generation", () => {
     await runBulkGeneration(db, { id, launch: 1 });
 
     expect(
-      (await data.listBulkGenerationCycles(id)).map(
+      (await data.listBulkGenerationCycles(id, "all")).map(
         ({ cycle, outcome, refusal }) => ({ cycle, outcome, refusal }),
       ),
     ).toEqual([
@@ -691,7 +699,7 @@ describe("running a Bulk generation", () => {
 
     await runBulkGeneration(db, { id, launch: 1 });
 
-    expect(await data.listBulkGenerationCycles(id)).toEqual([
+    expect(await data.listBulkGenerationCycles(id, "all")).toEqual([
       expect.objectContaining({
         outcome: "refused",
         refusal: "payGroupArchived",
@@ -722,7 +730,7 @@ describe("running a Bulk generation", () => {
     await runBulkGeneration(db, { id, launch: 1 });
 
     expect(
-      (await data.listBulkGenerationCycles(id)).map(
+      (await data.listBulkGenerationCycles(id, "all")).map(
         ({ cycle, outcome, refusal }) => ({ cycle, outcome, refusal }),
       ),
     ).toEqual([
@@ -748,7 +756,7 @@ describe("running a Bulk generation", () => {
     vi.setSystemTime(new Date("2027-11-01T00:00:01Z"));
     await runBulkGeneration(db, { id: late, launch: 1 });
 
-    const [cycle] = await data.listBulkGenerationCycles(late);
+    const [cycle] = await data.listBulkGenerationCycles(late, "all");
     expect(cycle).toMatchObject({
       outcome: "generated",
       generation: {
@@ -764,7 +772,7 @@ describe("running a Bulk generation", () => {
     vi.setSystemTime(new Date("2028-01-01T00:00:01Z"));
     await runBulkGeneration(db, { id: tooLate, launch: 1 });
 
-    expect(await data.listBulkGenerationCycles(tooLate)).toEqual([
+    expect(await data.listBulkGenerationCycles(tooLate, "all")).toEqual([
       expect.objectContaining({
         outcome: "skipped",
         refusal: null,
@@ -786,7 +794,7 @@ describe("running a Bulk generation", () => {
 
     await runBulkGeneration(db, { id, launch: 1 });
 
-    expect(await data.listBulkGenerationCycles(id)).toEqual([
+    expect(await data.listBulkGenerationCycles(id, "all")).toEqual([
       expect.objectContaining({ outcome: "refused", refusal: "outOfRange" }),
     ]);
   });
@@ -804,7 +812,7 @@ describe("running a Bulk generation", () => {
 
     await runBulkGeneration(db, { id, launch: 1 });
 
-    expect(await data.listBulkGenerationCycles(id)).toEqual([
+    expect(await data.listBulkGenerationCycles(id, "all")).toEqual([
       expect.objectContaining({ outcome: "refused", refusal: "outOfRange" }),
     ]);
   });
@@ -890,7 +898,7 @@ describe("running a Bulk generation", () => {
 
     const kinds = await Promise.all(
       ids.map(async (id) => {
-        const [cycle] = await data.listBulkGenerationCycles(id);
+        const [cycle] = await data.listBulkGenerationCycles(id, "all");
         return new Set(cycle!.generation!.outcomes.map(({ kind }) => kind));
       }),
     );
@@ -926,7 +934,10 @@ describe("running a Bulk generation", () => {
 
     for (const id of [wideId, narrowId]) {
       expect((await found(id)).state).toBe("finished");
-      for (const { outcome } of await data.listBulkGenerationCycles(id)) {
+      for (const { outcome } of await data.listBulkGenerationCycles(
+        id,
+        "all",
+      )) {
         expect(outcome).toBe("generated");
       }
     }
@@ -934,7 +945,7 @@ describe("running a Bulk generation", () => {
     expect(await firstsOfDrafts(other)).toEqual(everyMonth);
     const firstQuarter = await Promise.all(
       [wideId, narrowId].map(async (id) => {
-        const cycle = (await data.listBulkGenerationCycles(id)).find(
+        const cycle = (await data.listBulkGenerationCycles(id, "all")).find(
           ({ cycle }) => cycle.payGroupId === added.payGroupId,
         );
         return cycle!
@@ -1075,9 +1086,12 @@ describe("generating the rest", () => {
     "carries on one that %s with only the Cycles that have no outcome, for 15 minutes more",
     async (how) => {
       const { data, id, cycle, payGroupId } = await stoppedPartway(how);
-      const [done] = await data.listBulkGenerationCycles(id);
+      const [done] = await data.listBulkGenerationCycles(id, "all");
 
-      expect(await data.generateRest(id)).toEqual({ ok: true, value: { id } });
+      expect(await data.generateRest(id, "all")).toEqual({
+        ok: true,
+        value: { id },
+      });
 
       expect(launches).toEqual([{ id, launch: 2 }]);
       expect(await found(id)).toMatchObject({
@@ -1096,7 +1110,7 @@ describe("generating the rest", () => {
         { cycle: regularCycleOf(payGroupId), outcome: "generated" },
         { cycle, outcome: "generated" },
       ]);
-      expect((await data.listBulkGenerationCycles(id))[0]).toEqual(done);
+      expect((await data.listBulkGenerationCycles(id, "all"))[0]).toEqual(done);
       expect(await data.listGenerations(payGroupId)).toHaveLength(2);
     },
   );
@@ -1120,7 +1134,7 @@ describe("generating the rest", () => {
       await outOfTimeAfterRegular(payGroupId, id);
       await runBulkGeneration(db, { id, launch: 1 });
       expect((await found(id)).state).toBe("stopped");
-      const before = await data.listBulkGenerationCycles(id);
+      const before = await data.listBulkGenerationCycles(id, "all");
       expect(before).toContainEqual(
         expect.objectContaining({
           cycle: regularCycleOf(other),
@@ -1128,13 +1142,16 @@ describe("generating the rest", () => {
         }),
       );
 
-      expect(await data.generateRest(id)).toEqual({ ok: true, value: { id } });
+      expect(await data.generateRest(id, "all")).toEqual({
+        ok: true,
+        value: { id },
+      });
       await runBulkGeneration(db, { id, launch: 2 });
 
       const { state, cycles } = await found(id);
       expect(state).toBe("finished");
       expect(cycles.done).toBe(cycles.total);
-      const after = await data.listBulkGenerationCycles(id);
+      const after = await data.listBulkGenerationCycles(id, "all");
       expect(after).toHaveLength(before.length);
       before.forEach((cycle, position) => {
         if (cycle.outcome !== null) expect(after[position]).toEqual(cycle);
@@ -1162,7 +1179,7 @@ describe("generating the rest", () => {
       .where("supplementaryCycleId", "is", null)
       .execute();
 
-    await data.generateRest(id);
+    await data.generateRest(id, "all");
     await runBulkGeneration(db, { id, launch: 2 });
 
     expect(await outcomesOf(id)).toEqual([
@@ -1192,14 +1209,14 @@ describe("generating the rest", () => {
     await launchedAgo(id, 16);
     vi.setSystemTime(new Date("2027-11-01T00:00:01Z"));
 
-    await data.generateRest(id);
+    await data.generateRest(id, "all");
     await runBulkGeneration(db, { id, launch: 2 });
 
     expect(await outcomesOf(id)).toEqual([
       { cycle: regularCycleOf(payGroupId), outcome: "skipped" },
       { cycle, outcome: "generated" },
     ]);
-    const [, generated] = await data.listBulkGenerationCycles(id);
+    const [, generated] = await data.listBulkGenerationCycles(id, "all");
     expect(generated!.generation!.outcomes).toEqual([
       { first: "2027-10-01", kind: "drafted" },
     ]);
@@ -1209,13 +1226,13 @@ describe("generating the rest", () => {
     const { id } = await stoppedPartway("stopped itself");
     const other = asUser();
 
-    expect(await other.data.generateRest(id)).toEqual({
+    expect(await other.data.generateRest(id, "all")).toEqual({
       ok: false,
       failure: "notMine",
     });
     expect((await other.data.findBulkGeneration(id))!.mine).toBe(false);
     for (const unknown of [newId(), "x"]) {
-      expect(await other.data.generateRest(unknown)).toEqual({
+      expect(await other.data.generateRest(unknown, "all")).toEqual({
         ok: false,
         failure: "notFound",
       });
@@ -1228,7 +1245,7 @@ describe("generating the rest", () => {
     const { data, id, payGroupId } = await stoppedPartway("stopped itself");
     const running = await start(data, payGroupId);
 
-    expect(await data.generateRest(id)).toEqual({
+    expect(await data.generateRest(id, "all")).toEqual({
       ok: false,
       failure: "alreadyRunning",
       runningId: running,
@@ -1236,7 +1253,7 @@ describe("generating the rest", () => {
     expect((await found(id)).state).toBe("stopped");
 
     await launchedAgo(running, 16);
-    expect((await data.generateRest(id)).ok).toBe(true);
+    expect((await data.generateRest(id, "all")).ok).toBe(true);
     expect((await found(running)).state).toBe("stopped");
   });
 
@@ -1244,8 +1261,8 @@ describe("generating the rest", () => {
     const { data, id } = await stoppedPartway("was cut off");
 
     const asked = await Promise.all([
-      data.generateRest(id),
-      data.generateRest(id),
+      data.generateRest(id, "all"),
+      data.generateRest(id, "all"),
     ]);
 
     expect(asked.filter(({ ok }) => ok)).toHaveLength(1);
@@ -1262,7 +1279,7 @@ describe("generating the rest", () => {
     const { payGroupId } = await addSchedulablePayGroup(owner, data, "SK");
     const id = await startAndRun(data, payGroupId);
 
-    expect(await data.generateRest(id)).toEqual({
+    expect(await data.generateRest(id, "all")).toEqual({
       ok: false,
       failure: "nothingLeft",
     });
@@ -1284,7 +1301,7 @@ describe("generating the rest", () => {
       },
     );
 
-    await unlaunchable.generateRest(id);
+    await unlaunchable.generateRest(id, "all");
 
     expect(await found(id)).toMatchObject({
       state: "stopped",
@@ -1349,7 +1366,7 @@ describe("announcing that a Bulk generation ended", () => {
     await outOfTimeAfterRegular(added.payGroupId, id);
 
     await runBulkGeneration(db, { id, launch: 1 }, { publisher: bus });
-    await data.generateRest(id);
+    await data.generateRest(id, "all");
     await runBulkGeneration(db, { id, launch: 2 }, { publisher: bus });
     // A late or repeated run ends nothing, so says nothing.
     await runBulkGeneration(db, { id, launch: 1 }, { publisher: bus });

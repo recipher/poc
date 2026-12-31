@@ -92,7 +92,7 @@ function outcomeWords({ outcome, refusal, generation }: BulkGenerationCycle) {
     case "refused":
       return bulkRefusalWords[refusal!];
     case "skipped":
-      return "Skipped: its Pay periods have passed.";
+      return "Skipped: its Pay periods have passed, or its Operations team changed.";
     case null:
       return "";
   }

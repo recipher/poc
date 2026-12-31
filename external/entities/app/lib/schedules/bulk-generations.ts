@@ -11,7 +11,10 @@ export type BulkGenerationScope =
 
 export type BulkGenerationState = "running" | "finished" | "stopped";
 
-/** What became of a Cycle: `skipped` once its Pay periods had all passed. */
+/**
+ * What became of a Cycle: `skipped` once its Pay periods had all passed, or
+ * whoever generated the rest no longer managed its Legal Entity.
+ */
 export type BulkCycleOutcome = "generated" | "refused" | "skipped";
 
 /** Why a Cycle was refused: `unexpected` for an error, which is logged. */

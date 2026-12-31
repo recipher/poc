@@ -10,10 +10,7 @@ import { TabBar } from "@poc/ui/components/tab-bar";
 import { Fragment } from "react";
 import { data, Link, Outlet, redirect, useLocation } from "react-router";
 
-import {
-  isAdministrator,
-  requireAdministratorToWrite,
-} from "../lib/fga.server";
+import { isAdministrator } from "../lib/fga.server";
 import {
   listPayGroupsSeenAs,
   type SeenAs,
@@ -22,6 +19,7 @@ import {
 } from "../data/legal-entity-access.server";
 import {
   paidWorkersSeen,
+  requireLegalEntityManager,
   requireLegalEntityView,
 } from "../lib/legal-entity-access.server";
 import { ArchiveLegalEntity } from "../components/archive-legal-entity";
@@ -56,28 +54,27 @@ import type { Route } from "./+types/legal-entity";
 const tabs: {
   label: string;
   path: string;
-  for?: "administrator" | "pay groups" | "workers";
+  for?: "managers" | "pay groups" | "workers";
 }[] = [
   { label: "Pay groups", path: "", for: "pay groups" },
   { label: "Supplementary cycles", path: "/supplementary-cycles" },
   { label: "Workers", path: "/workers", for: "workers" },
   { label: "Holidays", path: "/holidays" },
-  { label: "Changes", path: "/changes", for: "administrator" },
+  { label: "Changes", path: "/changes", for: "managers" },
 ];
 
 function shows(
   tab: (typeof tabs)[number],
-  { administrator, by, workers, payGroupsNamed }: Shown,
+  { by, workers, payGroupsNamed }: Shown,
 ) {
-  if (administrator) return true;
-  if (tab.for === "administrator") return false;
+  if (by.manages) return true;
+  if (tab.for === "managers") return false;
   if (tab.for === "workers") return workers;
   if (by.whole || by.payrollProvider) return true;
   return tab.for === "pay groups" && !payGroupsNamed;
 }
 
 interface Shown {
-  administrator: boolean;
   by: SeenAs;
   workers: boolean;
   /** By an Employer of record's Workers tab, so they need none of their own. */
@@ -109,6 +106,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
         ? { belongsTo, operationsTeam, payrollProvider: undefined }
         : undefined,
       administrator: false,
+      manages: false,
       by,
       workers: paidWorkers !== undefined,
       payGroupsNamed: workersNamePayGroups(view, paidWorkers),
@@ -127,6 +125,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     legalEntity: overview,
     parties: { belongsTo, operationsTeam, payrollProvider },
     administrator,
+    manages: by.manages,
     by,
     workers: paidWorkers !== undefined,
     payGroupsNamed: false,
@@ -151,7 +150,7 @@ export async function action({
   params,
   context,
 }: Route.ActionArgs) {
-  await requireAdministratorToWrite(context);
+  await requireLegalEntityManager(context, params.id, { mutation: true });
   const intent = (await request.formData()).get("intent");
   const entities = context.get(entitiesDataContext);
   const written =
@@ -247,8 +246,15 @@ function Actions({
   );
 }
 export default function LegalEntity({ loaderData }: Route.ComponentProps) {
-  const { legalEntity, parties, administrator, by, openPayGroups, drafts } =
-    loaderData;
+  const {
+    legalEntity,
+    parties,
+    administrator,
+    manages,
+    by,
+    openPayGroups,
+    drafts,
+  } = loaderData;
   // A trailing slash reaches the same tab, so it's the same page.
   const path = useLocation().pathname.replace(/\/+$/, "");
   const search = useListSearch();
@@ -274,7 +280,7 @@ export default function LegalEntity({ loaderData }: Route.ComponentProps) {
         title={legalEntity.legalName}
         badges={legalEntity.archived && <ArchivedBadge />}
         actions={
-          administrator && (
+          manages && (
             <Actions
               legalEntity={legalEntity}
               search={search}
@@ -291,7 +297,7 @@ export default function LegalEntity({ loaderData }: Route.ComponentProps) {
                   value: (
                     <BelongsTo
                       belongsTo={parties.belongsTo}
-                      linked={by.whole}
+                      linked={by.byAccount}
                     />
                   ),
                 },
@@ -322,7 +328,7 @@ export default function LegalEntity({ loaderData }: Route.ComponentProps) {
                 payGroupsDetail(
                   openPayGroups,
                   `${base}${search}`,
-                  legalEntity.archived || !administrator
+                  legalEntity.archived || !manages
                     ? undefined
                     : `${base}/pay-groups/new${search}`,
                 ),

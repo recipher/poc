@@ -2,7 +2,7 @@
 
 Live progress tracking for every **Live** **Schedule** — **Regular cycles**, **Supplementary cycles**, and **Off-cycles** — as the Track **App** keeps it.
 
-Uses **App** from [Platform](platform.md), **Administrator**, **Account Owner** and **Payroll manager** from [Identity](identity.md), **Author**, **Note**, **History** and **Archived** from [Records](records.md), and **Schedule**, **Schedule version**, **Live**, **Superseded**, **Cycle**, **Regular cycle**, **Supplementary cycle**, **Off-cycle**, **Pay period**, **Pay date**, **Milestone** and **Milestone role** from [Entities](entities.md).
+Uses **App** from [Platform](platform.md), **Administrator**, **Account Owner**, **Payroll manager** and **Operations team member** from [Identity](identity.md), **Author**, **Note**, **History** and **Archived** from [Records](records.md), and **Schedule**, **Schedule version**, **Live**, **Superseded**, **Cycle**, **Regular cycle**, **Supplementary cycle**, **Off-cycle**, **Pay period**, **Pay date**, **Milestone**, **Milestone role** and **Payroll team** from [Entities](entities.md).
 
 ## Language
 
@@ -15,7 +15,7 @@ The overall state of a **Pay run**, derived from its **Milestones** and whether 
 _Avoid_: Run state, progress state
 
 **Milestone state**:
-Where one **Milestone** of a **Pay run** stands: **Pending**, **In progress**, **Blocked**, **Completed**, or **Skipped**. **Administrators** may move **Milestones** in any order and reopen **Completed** or **Skipped** ones; **Blocked** and **Skipped** require a short plain-text reason, and **Completed** records its completion time and **Author**.
+Where one **Milestone** of a **Pay run** stands: **Pending**, **In progress**, **Blocked**, **Completed**, or **Skipped**. **Administrators**, and **Operations team members** of the **Payroll team** operating the **Pay run**'s **Legal Entity**, may move **Milestones** in any order and reopen **Completed** or **Skipped** ones; **Blocked** and **Skipped** require a short plain-text reason, and **Completed** records its completion time and **Author**.
 _Avoid_: Step status, task state
 
 **Overdue**:

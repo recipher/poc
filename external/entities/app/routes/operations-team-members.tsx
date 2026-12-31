@@ -108,14 +108,14 @@ function aboutMembers({ kind, archived }: OperationsTeam) {
     );
   }
   return archived
-    ? "This team is archived: its members keep the files it has, and nobody can be added."
-    : "Members exchange this team’s files in Files, and gain nothing in Entities. An administrator who isn’t a member can’t open them.";
+    ? "This team is Archived: its members keep its files and the Legal Entities it operates, and nobody can be added."
+    : "Members manage the Legal Entities this team operates, and their Pay runs in Track, and exchange its files in Files. An Administrator who isn’t a member can’t open the files.";
 }
 
 function removalOf({ kind, name, archived }: OperationsTeam) {
   const covered = coveredNoun(kind);
   const loses = operatesLegalEntities(kind)
-    ? `They can no longer open ${name}’s files.`
+    ? `They can no longer open ${name}’s files, or manage the Legal Entities it operates.`
     : covered && !archived
       ? `They can no longer see the ${covered} ${name} covers, unless another team covers them.`
       : `They’re no longer a member of ${name}.`;

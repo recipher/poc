@@ -1,9 +1,6 @@
 import { data } from "react-router";
 
-import {
-  requireAdministrator,
-  requireAdministratorToWrite,
-} from "../lib/fga.server";
+import { requireLegalEntityManager } from "../lib/legal-entity-access.server";
 import { LegalEntityNotFound } from "../components/legal-entity-not-found";
 import { PayGroupForm } from "../components/pay-group-form";
 import { entitiesDataContext } from "../data/legal-entities.server";
@@ -14,7 +11,7 @@ import { invalidIn, toastSaveUnlessArchived } from "../lib/submission-toast";
 import type { Route } from "./+types/pay-group-edit";
 
 export async function loader({ url, params, context }: Route.LoaderArgs) {
-  await requireAdministrator(context);
+  await requireLegalEntityManager(context, params.id);
   const entities = context.get(entitiesDataContext);
   const [legalEntity, payGroup, payrollProviders, structure] =
     await Promise.all([
@@ -47,7 +44,7 @@ export async function action({
   params,
   context,
 }: Route.ActionArgs) {
-  await requireAdministratorToWrite(context);
+  await requireLegalEntityManager(context, params.id, { mutation: true });
   const entities = context.get(entitiesDataContext);
   return savePayGroup(
     {

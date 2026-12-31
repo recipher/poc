@@ -22,7 +22,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     track.readPayRun(params.payRunId),
   );
   if (!payRun) throw data(null, { status: 404 });
-  return { payRun, administrator: payRun.administrator };
+  return { payRun, manages: payRun.manages };
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -31,13 +31,13 @@ export function meta({ loaderData }: Route.MetaArgs) {
 
 const tabs = [
   { label: "Milestones", path: "" },
-  { label: "Notes", path: "/notes", administrator: true },
+  { label: "Notes", path: "/notes", manages: true },
   { label: "Versions", path: "/versions", superseded: true },
-  { label: "Changes", path: "/changes", administrator: true },
+  { label: "Changes", path: "/changes", manages: true },
 ];
 
 export default function PayRun({ loaderData }: Route.ComponentProps) {
-  const { payRun, administrator } = loaderData;
+  const { payRun, manages } = loaderData;
   useNudges({ kinds: ["pay-run"], id: payRun.id });
   const { pathname, search } = useLocation();
   const path = pathname.replace(/\/+$/, "");
@@ -68,7 +68,15 @@ export default function PayRun({ loaderData }: Route.ComponentProps) {
             label: "Legal entity",
             value: <LegalEntityLink legalEntity={payRun.legalEntity} />,
           },
-          { label: "Account", value: <AccountLink account={payRun.account} /> },
+          {
+            label: "Account",
+            value: (
+              <AccountLink
+                account={payRun.account}
+                linked={payRun.accountViewable}
+              />
+            ),
+          },
           { label: "Cycle", value: cycleKindLabels[payRun.cycleKind] },
           ...(payRun.periodFirstDay && payRun.periodLastDay
             ? [
@@ -85,7 +93,7 @@ export default function PayRun({ loaderData }: Route.ComponentProps) {
       <TabBar
         label="Pay run"
         tabs={tabs
-          .filter((tab) => administrator || !tab.administrator)
+          .filter((tab) => manages || !tab.manages)
           .filter((tab) => payRun.superseded || !tab.superseded)
           .map((tab) => ({
             label: tab.label,

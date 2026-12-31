@@ -22,10 +22,13 @@ const as = (name: string) =>
   );
 
 async function start(data: ReturnType<typeof as>, payGroupId: string) {
-  const started = await data.startBulkGeneration({
-    kind: "pay-group",
-    payGroupId,
-  });
+  const started = await data.startBulkGeneration(
+    {
+      kind: "pay-group",
+      payGroupId,
+    },
+    "all",
+  );
   if (!started.ok) throw new Error(started.failure);
   return started.value.id;
 }

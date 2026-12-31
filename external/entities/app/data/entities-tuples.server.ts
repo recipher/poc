@@ -1,9 +1,10 @@
 // What Entities' tuple outbox drains to FGA (ADRs 0034, 0109, 0110): each
 // Operations team's and Payroll provider's `platform` and members, and the
 // membership of Apps being one gives, kept while they're a member of any:
-// `operations_member` on `app:files`, for a Payroll team's alone, and
-// `payroll_provider_member` on `app:files` and `app:entities`. An HR or
-// Account team is linked to what it covers, and its members get the Apps they
+// `operations_member` on `app:files`, `app:entities` and `app:track`, for a
+// Payroll team's alone (ADR 0127), and `payroll_provider_member` on
+// `app:files` and `app:entities`. An HR or Account team is linked to what it
+// covers, and its members get the Apps they
 // see it in (ADR 0123). An Archived Payroll team's members keep theirs, and
 // any other Archived team's or provider's don't. One outbox and this source
 // serve both: a state says which kind it is.
@@ -162,6 +163,23 @@ const coveringMembersOf = (
     },
   }));
 
+/**
+ * A member of any Payroll team, Archived ones included: they exchange its
+ * files (ADR 0123), manage the Legal Entities it operates in Entities and
+ * work through their Pay runs in Track (ADR 0127).
+ */
+const payrollTeamMembers = ["app:files", "app:entities", "app:track"].map(
+  (object): AppGrant<DB, MemberedState> => ({
+    object,
+    relation: "operations_member",
+    emails: membersOfA("operations_team"),
+    async holding(db, emails) {
+      const rows = await teamMembers(db, "payroll", emails).execute();
+      return rows.map(({ email }) => email);
+    },
+  }),
+);
+
 export const entitiesTuples: TupleSource<DB, MemberedState> = {
   // Names the locks its drains take, not a type in FGA: `object` does that.
   type: "entities",
@@ -197,17 +215,7 @@ export const entitiesTuples: TupleSource<DB, MemberedState> = {
   ],
 
   grants: [
-    {
-      object: "app:files",
-      relation: "operations_member",
-      emails: membersOfA("operations_team"),
-      // A member of any Payroll team, the one Team kind whose members
-      // exchange files (ADR 0123), Archived ones included.
-      async holding(db, emails) {
-        const rows = await teamMembers(db, "payroll", emails).execute();
-        return rows.map(({ email }) => email);
-      },
-    },
+    ...payrollTeamMembers,
     ...coveringMembersOf("hr"),
     ...coveringMembersOf("account"),
     payrollProviderMemberOf("app:files"),
@@ -224,7 +232,7 @@ export const entitiesTuples: TupleSource<DB, MemberedState> = {
     return rows.map(({ id }) => id);
   },
 
-  // Which Payroll providers' Legal Entities a User's lists show goes by
-  // their memberships, which only these changes move.
+  // Which Payroll providers' and Payroll teams' Legal Entities a User's lists
+  // show goes by their memberships, which only these changes move.
   clearLists: (db, emails) => listCache(db).clear(emails),
 };

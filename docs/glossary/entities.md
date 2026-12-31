@@ -2,7 +2,7 @@
 
 The companies that employ and pay **Workers**, ours and our **Accounts'**, the **Payroll providers** that run their payroll and the **Operations teams** that operate them, as the Entities **App** keeps them.
 
-Uses **App** from [Platform](platform.md), **Administrator** from [Identity](identity.md), **Worker**, **EOR worker**, **Account**, **Unallocated** and **Archived** from [Records](records.md), **Country**, **Region**, **Holiday** and **Working week** from [Holidays](holidays.md), and **Working pattern** from [Time](time.md).
+Uses **App** from [Platform](platform.md), **User**, **Administrator** and **Operations team member** from [Identity](identity.md), **Worker**, **EOR worker**, **Account**, **Unallocated** and **Archived** from [Records](records.md), **Country**, **Region**, **Holiday** and **Working week** from [Holidays](holidays.md), and **Working pattern** from [Time](time.md).
 
 ## Language
 
@@ -35,7 +35,7 @@ One more named **Cycle** of a **Pay group**, paying its **Workers** outside its 
 _Avoid_: Supplementary pay group, secondary payroll, bonus run
 
 **Off-cycle**:
-A named one-off of a **Pay group**, paying its **Workers** outside its **Cycles** on a **Pay date** an **Administrator** picks, with no **Pay period** and its **Parties** those of the **Pay group**.
+A named one-off of a **Pay group**, paying its **Workers** outside its **Cycles** on a **Pay date** picked by hand, with no **Pay period** and its **Parties** those of the **Pay group**.
 _Avoid_: Off-cycle run, ad hoc run, one-off payroll
 
 **Pay frequency**:
@@ -51,7 +51,7 @@ The first day of one of a Weekly, Fortnightly, Four-weekly, Quarterly, Half-year
 _Avoid_: Anchor date, start date, first period
 
 **Pay date**:
-The day a **Pay group**'s **Workers** are paid for one **Pay period** of a **Cycle**, set by the **Cycle**'s rule relative to that period, or for one **Off-cycle**, picked by an **Administrator**. A **Cycle**'s may fall inside the period or after it, in the next. It is always a working day in its **Legal Entity**'s **Country**: one a rule lands on a non-working day moves to the working day before, or after, when it falls after the period ends, and a picked one moves to the working day before.
+The day a **Pay group**'s **Workers** are paid for one **Pay period** of a **Cycle**, set by the **Cycle**'s rule relative to that period, or for one **Off-cycle**, picked by hand. A **Cycle**'s may fall inside the period or after it, in the next. It is always a working day in its **Legal Entity**'s **Country**: one a rule lands on a non-working day moves to the working day before, or after, when it falls after the period ends, and a picked one moves to the working day before.
 _Avoid_: Payday, payment date
 
 **Payroll provider**:
@@ -79,7 +79,7 @@ What an **Operations team** does: **Payroll**, **HR**, **Finance**, **Onboarding
 _Avoid_: Team type, department, function, role
 
 **Payroll team**:
-An **Operations team** that operates **Legal Entities**, each chosen by hand. Each **Legal Entity** is operated by exactly one, which every one of its **Pay groups** follows. Only a Payroll team exchanges files in the Files **App**, or is a **Party**.
+An **Operations team** that operates **Legal Entities**, each chosen by hand. Each **Legal Entity** is operated by exactly one, which every one of its **Pay groups** follows. Its **Operations team members** manage those **Legal Entities** as an **Administrator** does, though only an **Administrator** adds one or moves it to another team. Only a Payroll team exchanges files in the Files **App**, or is a **Party**.
 _Avoid_: Payroll provider (who runs the payroll), Payroll manager (an **Account role**)
 
 **HR team**:
@@ -143,7 +143,7 @@ A **Schedule** of an **Off-cycle**, its **Milestones** counted out from the **Pa
 _Avoid_: Off-cycle run, ad hoc schedule
 
 **Draft**:
-A **Schedule** generated but not yet approved. There is at most one for each **Pay period** of a **Cycle**, and for each **Off-cycle**, and generating again replaces it. An **Administrator** may discard one instead of approving it, and Archiving its **Supplementary cycle**, **Off-cycle**, **Pay group** or **Legal Entity**, or changing its **Cycle**'s **Pay frequency** or **Period start**, discards it.
+A **Schedule** generated but not yet approved. There is at most one for each **Pay period** of a **Cycle**, and for each **Off-cycle**, and generating again replaces it. Whoever may approve it, an **Administrator** or an **Operations team member** of the **Payroll team** operating its **Legal Entity**, may discard it instead, whoever made it, and Archiving its **Supplementary cycle**, **Off-cycle**, **Pay group** or **Legal Entity**, or changing its **Cycle**'s **Pay frequency** or **Period start**, discards it.
 _Avoid_: Proposal, pending schedule
 
 **Out of date**:
@@ -151,7 +151,7 @@ A **Draft** that no longer matches what generating would make now, because somet
 _Avoid_: Stale, invalid, expired
 
 **Live**:
-A **Schedule** an **Administrator** has approved, which never changes and can't be withdrawn: calling off an **Off-cycle** Archives it, and its **Live** **Schedule** stays. There is at most one in force for each **Pay period** of a **Cycle**, and for each **Off-cycle**; approving a **Draft** over it makes the next **Schedule version**, and the earlier becomes **Superseded**.
+A **Schedule** that an **Administrator** or an **Operations team member** of the **Payroll team** operating its **Legal Entity** has approved, which never changes and can't be withdrawn: calling off an **Off-cycle** Archives it, and its **Live** **Schedule** stays. There is at most one in force for each **Pay period** of a **Cycle**, and for each **Off-cycle**; approving a **Draft** over it makes the next **Schedule version**, and the earlier becomes **Superseded**.
 _Avoid_: Approved, published, final
 
 **Superseded**:
@@ -163,9 +163,9 @@ One of the **Live** **Schedules** one **Pay period** of a **Cycle**, or one **Of
 _Avoid_: Revision, schedule history
 
 **Generation**:
-One **Administrator**'s run making **Drafts** for one **Cycle**, over one **Pay period** or a run of them, or for one **Off-cycle**. A **Draft** belongs to the latest **Generation** that covered its **Pay period** or **Off-cycle**. One for a **Cycle** is made alone or as part of a **Bulk generation**.
+One **User**'s run making **Drafts** for one **Cycle**, over one **Pay period** or a run of them, or for one **Off-cycle**. A **Draft** belongs to the latest **Generation** that covered its **Pay period** or **Off-cycle**. One for a **Cycle** is made alone or as part of a **Bulk generation**.
 _Avoid_: Run, batch, job, build
 
 **Bulk generation**:
-One **Administrator**'s request for a **Generation** of every **Cycle**, none of them Archived, of one **Pay group**, of one **Legal Entity**'s **Pay groups** or of every **Legal Entity**'s, over the **Pay periods** that start in a run of months. Which **Cycles** it covers is fixed when it starts, and each succeeds or is skipped alone. It never covers an **Off-cycle**. One that stops partway keeps the **Generations** it made, and the rest can be generated later.
+One **User**'s request for a **Generation** of every **Cycle**, none of them Archived, of one **Pay group**, of one **Legal Entity**'s **Pay groups** or of every **Legal Entity**'s, of those they may generate for, over the **Pay periods** that start in a run of months. Which **Cycles** it covers is fixed when it starts, and each succeeds or is skipped alone. It never covers an **Off-cycle**. One that stops partway keeps the **Generations** it made, and whoever started it can generate the rest later, but for any **Legal Entity** they no longer manage, which is skipped. An **Administrator** sees every one, and anyone else only their own.
 _Avoid_: Bulk run, batch, mass generation, generate all

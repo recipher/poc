@@ -4,7 +4,7 @@ import { data, Link } from "react-router";
 
 import { ApproveSchedules } from "../components/approve-schedules";
 import { entitiesDataContext } from "../data/legal-entities.server";
-import { isAdministrator, requireAdministrator } from "../lib/fga.server";
+import { requirePayGroupManager } from "../lib/legal-entity-access.server";
 import type {
   CycleGenerationListing,
   DraftNow,
@@ -41,7 +41,7 @@ function nowInWords(now: DraftNow) {
 }
 
 export async function loader({ params, context }: Route.LoaderArgs) {
-  await requireAdministrator(context);
+  await requirePayGroupManager(context, params.payGroupId);
   const entities = context.get(entitiesDataContext);
   const found = await entities.findSchedulePayGroup(params.payGroupId);
   if (!found) throw data(null, { status: 404 });
@@ -150,10 +150,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   return {
     payGroupId: payGroup.id,
     payGroupName: payGroup.name,
-    approves:
-      !payGroup.archived &&
-      !legalEntity.archived &&
-      (await isAdministrator(context)),
+    approves: !payGroup.archived && !legalEntity.archived,
     generations: listed.map((generation) =>
       generation.kind === "cycle"
         ? cycleGenerationShown(generation)

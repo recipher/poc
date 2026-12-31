@@ -55,7 +55,7 @@ import {
   payRunRows,
 } from "./pay-run-listings.server.ts";
 import {
-  isAdministratorAs,
+  mayManagePayRunAs,
   legalEntityOf,
   employedAccounts,
   listedFor,
@@ -128,6 +128,8 @@ export interface PayGroupList {
 export interface PayGroup extends Omit<PayGroupListing, "latestStatus"> {
   /** Its Pay runs of every Cycle, active ones first, as `all` orders them. */
   payRuns: PayRunListing[];
+  /** Whether they may open its Account, if any, so whether it links there. */
+  accountViewable: boolean;
 }
 
 /** What a list of Pay runs can be filtered by, each by name. */
@@ -154,11 +156,11 @@ export interface PayRunMilestone {
   /** When it was Completed, an ISO time, while it is. */
   completedAt: string | null;
   /**
-   * Why it's Blocked or Skipped, while it is: an Administrator's alone,
-   * `null` to anyone else.
+   * Why it's Blocked or Skipped, while it is: `null` to anyone who
+   * doesn't manage the Pay run.
    */
   reason: string | null;
-  /** Who Completed it, while it is: an Administrator's alone, else `null`. */
+  /** Who Completed it, while it is: `null` likewise. */
   completedBy: Author | null;
 }
 
@@ -196,17 +198,20 @@ export interface PayRun extends PayRunListing {
    */
   locked: boolean;
   /**
-   * Whether the User is an Administrator, who alone moves Milestones and
-   * sees reasons, Authors and History.
+   * Whether the User manages its Legal Entity (ADR 0127), so moves its
+   * Milestones, adds Notes, and sees reasons, Authors, Notes and History.
    */
-  administrator: boolean;
+  manages: boolean;
+  /** Whether they may open its Account, if any, so whether it links there. */
+  accountViewable: boolean;
 }
 
 export interface TrackData {
   /**
    * The Pay runs the User may see in `view` (active by default): every one
-   * for an Administrator, else those of their Accounts' Legal Entities and
-   * their EOR workers' Pay groups (`listedFor`), narrowed by every filter
+   * for an Administrator, else those of their Accounts' Legal Entities,
+   * their EOR workers' Pay groups and the Legal Entities their Payroll teams
+   * operate (`listedFor`), narrowed by every filter
    * given (`PayRunFilters`). Active ones come by Pay date ascending,
    * historical ones descending, then by id.
    */
@@ -246,8 +251,8 @@ export interface TrackData {
   findScheduledPayRun(scheduleId: string): Promise<string | undefined>;
   /**
    * Page `page` of the History of the Pay run `id` and every one of its
-   * Milestones, as one, newest first, or `undefined` when the User isn't
-   * an Administrator, who alone sees History.
+   * Milestones, as one, newest first, or `undefined` when the User
+   * doesn't manage it: no one else sees History.
    */
   readPayRunHistory(
     id: string,
@@ -269,7 +274,7 @@ export interface TrackData {
   ): Promise<PayRunVersion | undefined>;
   /**
    * Moves the Pay run `payRunId`'s live Milestone `milestoneId` to
-   * `state`, last write winning, as an Administrator alone may, asked of
+   * `state`, last write winning, as only whoever manages it may, asked of
    * FGA live. Blocked and Skipped need a `reason`, trimmed, of at most
    * `reasonMaxLength` characters; any other state ignores it and clears
    * the one held. Completed stamps the time and the User; leaving it
@@ -285,12 +290,12 @@ export interface TrackData {
   ): Promise<MilestoneMove>;
   /**
    * The Notes on the Pay run `id`, newest first, or `undefined` when Track
-   * holds none or the User isn't an Administrator, who alone sees Notes.
+   * holds none or the User doesn't manage it: no one else sees Notes.
    */
   listPayRunNotes(id: string): Promise<PayRunNote[] | undefined>;
   /**
    * Adds a Note of `text`, already checked and trimmed, to the Pay run
-   * `id`, as the User, if FGA, asked live, says they're an Administrator.
+   * `id`, as the User, if FGA, asked live, says they may manage it.
    * It's no Change: the Pay run's History and version stay as they are.
    */
   addPayRunNote(id: string, input: { text: string }): Promise<AddedNote>;
@@ -303,9 +308,9 @@ export const trackDataContext = createContext<TrackData>();
  * Track's data, read as `user` and asked of FGA through `asker`, the
  * request's User's (ADR 0036). Each read asks what the User may see
  * (`pay-run-visibility.server.ts`): a list by the Accounts ListObjects
- * gives, cached; a Pay run or Pay group by a live Check. Only an
- * Administrator writes, sees Notes and History, and reads reasons and
- * Authors. Each throws `FgaUnavailable` when FGA doesn't answer, never a
+ * gives, cached; a Pay run or Pay group by a live Check. Only whoever
+ * manages a Pay run (`mayManageAs`) writes to it, sees its Notes and History,
+ * and reads its reasons and Authors. Each throws `FgaUnavailable` when FGA doesn't answer, never a
  * "no". Each write's Event goes to `publisher` once it commits (ADR 0068).
  */
 export function createTrackData(
@@ -316,8 +321,8 @@ export function createTrackData(
     publisher,
   }: { user: Author; asker: Asker; publisher: Publisher<TrackEvent> },
 ): TrackData {
-  const isAdministrator = (options?: { mutation?: boolean }) =>
-    isAdministratorAs(asker, options);
+  const mayManage = (id: string, options?: { mutation?: boolean }) =>
+    mayManagePayRunAs(db, asker, id, options);
   // The User as a Note keeps them, whatever else the context carries.
   const author: Author = { id: user.id, name: user.name, email: user.email };
   const seenPayRun = (id: string) => payRunSeenBy(db, asker, id);
@@ -424,6 +429,7 @@ export function createTrackData(
       legalEntityId: string | null;
       accountId: string | null;
       accountName: string | null;
+      operationsTeamId: string | null;
     }[],
     viewer: Viewer,
   ): Promise<Named[]> => {
@@ -432,11 +438,7 @@ export function createTrackData(
     );
     return distinct([
       ...rows.map((row) => namedOf(row.accountId, row.accountName)),
-      ...(await employedAccounts(
-        db,
-        viewer,
-        internal.map(({ payGroupId }) => payGroupId),
-      )),
+      ...(await employedAccounts(db, viewer, internal)),
     ]);
   };
 
@@ -465,6 +467,7 @@ export function createTrackData(
         "legalEntityCopies.id as legalEntityId",
         "legalEntityCopies.legalName as legalEntityName",
         "legalEntityCopies.accountId",
+        "legalEntityCopies.operationsTeamId",
         "accountCopies.name as accountName",
       ]);
 
@@ -513,6 +516,7 @@ export function createTrackData(
         payGroupId: "held.payGroupId",
         legalEntityId: "legalEntityCopies.id",
         accountId: "legalEntityCopies.accountId",
+        operationsTeamId: "legalEntityCopies.operationsTeamId",
       };
       const rows = await payGroupRows()
         .select(
@@ -565,12 +569,12 @@ export function createTrackData(
         .where("held.payGroupId", "=", id)
         .executeTakeFirst();
       if (!row) return undefined;
-      if (!(await payGroupSeenBy(db, asker, id, legalEntityOf(row)))) {
-        return undefined;
-      }
+      const seen = await payGroupSeenBy(db, asker, id, legalEntityOf(row));
+      if (!seen) return undefined;
       // Whoever may see a Pay group sees every one of its Pay runs.
       return {
         ...payGroupOf(row),
+        accountViewable: seen.accountViewable,
         payRuns: await listings({ payGroupId: id }, { administrator: true }),
       };
     },
@@ -651,7 +655,7 @@ export function createTrackData(
         ),
         locked: row.offCycleArchived === true,
         superseded: await hasVersions(db, id),
-        administrator: seen.administrator,
+        ...seen,
       };
     },
 
@@ -677,13 +681,13 @@ export function createTrackData(
         version && {
           ...version,
           milestones: version.milestones.map((each) => withheld(each, seen)),
-          administrator: seen.administrator,
+          manages: seen.manages,
         }
       );
     },
 
     async readPayRunHistory(id, { page } = {}) {
-      if (!(await isAdministrator())) return undefined;
+      if (!(await mayManage(id))) return undefined;
       const milestones = await db
         .selectFrom("payRunMilestones")
         .select(["id", "name"])
@@ -720,7 +724,7 @@ export function createTrackData(
     },
 
     async moveMilestone(payRunId, milestoneId, move) {
-      if (!(await isAdministrator({ mutation: true }))) {
+      if (!(await mayManage(payRunId, { mutation: true }))) {
         return { ok: false, failure: "notPermitted" };
       }
       return moveMilestone(
@@ -733,13 +737,13 @@ export function createTrackData(
     },
 
     async listPayRunNotes(id) {
-      if (!(await isAdministrator())) return undefined;
+      if (!(await mayManage(id))) return undefined;
       return listNotes(db, id);
     },
 
     async addPayRunNote(id, { text }) {
-      // Live, so a former Administrator can't add one while FGA's reads lag.
-      if (!(await isAdministrator({ mutation: true }))) {
+      // Live, so a former member can't add one while FGA's reads lag.
+      if (!(await mayManage(id, { mutation: true }))) {
         return { ok: false, failure: "notPermitted" };
       }
       return addNote(db, { author, publisher }, id, text);
@@ -752,6 +756,7 @@ const listedColumns = {
   payGroupId: "payRuns.payGroupId",
   legalEntityId: "legalEntityCopies.id",
   accountId: "legalEntityCopies.accountId",
+  operationsTeamId: "legalEntityCopies.operationsTeamId",
 };
 
 /** Whether `listing` has the derived status and Overdue `filters` ask for. */
