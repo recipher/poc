@@ -53,7 +53,7 @@ export default function PayRunVersion({
 }: Route.ComponentProps) {
   const { version } = loaderData;
   const progress = !version.plannedOnly;
-  const reasons = progress && version.administrator;
+  const reasons = progress && version.manages;
   return (
     <section aria-labelledby="pay-run-version" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
