@@ -24,7 +24,7 @@ import { ViewSwitch } from "../components/view-switch";
 import type { PayRunView } from "../data/track.server";
 import { askedPageOf, pageOfList } from "../lib/list-page";
 import { readTrack } from "../lib/track-data.server";
-import { filtersOf, isFiltered, searchWith } from "../lib/pay-run-filters";
+import { filtersOf, isFiltered } from "../lib/pay-run-filters";
 import type { PayRunsProgress } from "../lib/pay-run-progress";
 import {
   isProgress,
@@ -32,6 +32,7 @@ import {
   type ProgressFilters,
   progressFiltersOf,
   searchForList,
+  searchWithinList,
 } from "../lib/pay-run-views";
 import { cycleKindLabels } from "../lib/pay-runs";
 
@@ -153,11 +154,7 @@ function List({
 
   // A Pay run's address still gets its page, which says it's not found.
   // With none at all to see, filtered or not, it says nothing of others'.
-  if (
-    total === 0 &&
-    !selected &&
-    ((view === "active" && !filtered) || !filterOptions.held)
-  ) {
+  if (!selected && !filterOptions.held) {
     return (
       <main className="flex flex-1 flex-col px-6">
         <NoPayRuns />
@@ -200,7 +197,10 @@ function List({
             <p className="text-sm text-muted-foreground">
               No pay runs match.{" "}
               <Link
-                to={{ pathname, search: searchWith(search, { payGroupId }) }}
+                to={{
+                  pathname,
+                  search: searchWithinList(search, { payGroupId }),
+                }}
                 className="text-foreground underline underline-offset-4"
               >
                 Clear filters

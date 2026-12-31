@@ -1,0 +1,230 @@
+import { testDb } from "@poc/db/testing";
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { DB } from "../../db/types.ts";
+import { receive } from "../data/receive.server.ts";
+import { trackDataOf } from "../test/data.ts";
+import {
+  accountEvent,
+  accountRecord,
+  legalEntityEvent,
+  legalEntityRecord,
+  operationsTeamEvent,
+  operationsTeamRecord,
+  payGroupEvent,
+  payGroupRecord,
+  scheduleEvent,
+  scheduleRecord,
+} from "../test/events.ts";
+import { memberOf, viewerOf } from "../test/payroll-teams.ts";
+import { location, renderAt } from "../test/render";
+
+const db = await testDb<DB>();
+const administrator = trackDataOf(db);
+
+const team = operationsTeamRecord({ name: "North" });
+await receive(db, operationsTeamEvent("Operations team added", team));
+
+/** An Account with one Pay run, current on the day these tests run. */
+async function anAccountPaying(name: string) {
+  const account = accountRecord({ name });
+  const legalEntity = legalEntityRecord({
+    legalName: `${name} Ltd`,
+    accountId: account.id,
+    operationsTeamId: team.id,
+  });
+  const payGroup = payGroupRecord({
+    legalEntityId: legalEntity.id,
+    name: `${name} staff`,
+  });
+  const schedule = scheduleRecord({ payGroupId: payGroup.id });
+  await receive(db, accountEvent("Account added", account));
+  await receive(db, legalEntityEvent("Legal Entity added", legalEntity));
+  await receive(db, payGroupEvent("Pay group added", payGroup));
+  await receive(db, scheduleEvent(schedule));
+  return {
+    accountId: account.id,
+    legalEntityId: legalEntity.id,
+    payGroupId: payGroup.id,
+    payRunId: (await administrator.findScheduledPayRun(schedule.id))!,
+  };
+}
+
+const acme = await anAccountPaying("Acme");
+const past = await anAccountPaying("Past");
+for (const { id } of (await administrator.readPayRun(past.payRunId))!
+  .milestones) {
+  await administrator.moveMilestone(past.payRunId, id, { state: "completed" });
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2027-01-04T09:00:00.000Z"));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+const current = async (group: string) =>
+  within(await screen.findByRole("group", { name: group })).getByRole("link", {
+    current: "page",
+  }).textContent;
+const layout = () => current("Show pay runs as");
+const listView = () => current("Pay runs view");
+
+const switchTo = async (group: string, view: string) =>
+  fireEvent.click(
+    within(await screen.findByRole("group", { name: group })).getByRole(
+      "link",
+      { name: view },
+    ),
+  );
+
+describe("which view of Pay runs an address opens", () => {
+  it.each([
+    ["an Administrator", undefined],
+    ["a Payroll team member", memberOf(team.id)],
+    ["an Account's User", viewerOf(acme.accountId)],
+  ])("is Progress for %s, at Track's root too", async (_, grants) => {
+    renderAt("/pay-runs", { db, grants });
+    expect(await layout()).toBe("Progress");
+    cleanup();
+
+    renderAt("/", { db, grants });
+    expect(await layout()).toBe("Progress");
+    expect(location()).toBe("/pay-runs");
+  });
+
+  it.each([
+    ["a search", "q=acme"],
+    ["an Account, as Home links it", `account=${acme.accountId}`],
+    ["a Payroll team", `operations-team=${team.id}`],
+    ["a page", "progress-page=2"],
+    ["a filter with no such value", "status=late"],
+  ])("is Progress with only %s", async (_, query) => {
+    renderAt(`/pay-runs?${query}`, { db });
+
+    expect(await layout()).toBe("Progress");
+  });
+
+  it.each([
+    ["active", "Active"],
+    ["historical", "Historical"],
+    ["all", undefined],
+  ])("is the List with its %s view", async (view, shown) => {
+    renderAt(`/pay-runs?view=${view}`, { db });
+
+    expect(await layout()).toBe("List");
+    if (shown) expect(await listView()).toBe(shown);
+  });
+
+  it.each([
+    ["a Legal Entity", `legal-entity=${acme.legalEntityId}`],
+    ["a Pay group", `pay-group=${acme.payGroupId}`],
+    ["a Payroll provider", "payroll-provider=any"],
+    ["a Cycle kind", "cycle=regular"],
+    ["a Pay run status", "status=not-started"],
+    ["Blocked, as Home links it", "status=blocked"],
+    ["Overdue, as Home links it", "overdue=yes"],
+    [
+      "Overdue for an Account, as Home links it",
+      `overdue=yes&account=${acme.accountId}`,
+    ],
+    ["a first Pay date", "from=2027-01-01"],
+    ["a last Pay date", "to=2027-12-31"],
+  ])("is the List, on Active, with %s", async (_, query) => {
+    renderAt(`/pay-runs?${query}`, { db });
+
+    expect(await layout()).toBe("List");
+    expect(await listView()).toBe("Active");
+  });
+});
+
+describe("staying on a view of Pay runs", () => {
+  it("says so in the List's own Active link", async () => {
+    renderAt("/pay-runs?view=historical", { db });
+
+    await switchTo("Pay runs view", "Active");
+
+    await waitFor(() => expect(location()).toBe("/pay-runs?view=active"));
+    expect(await layout()).toBe("List");
+  });
+
+  it("keeps the List when its last filter of its own is taken off", async () => {
+    renderAt("/pay-runs?overdue=yes", { db });
+
+    fireEvent.click(
+      await screen.findByRole("checkbox", { name: "Overdue only" }),
+    );
+
+    expect(await screen.findByText(/^Acme staff/)).toBeVisible();
+    expect(await layout()).toBe("List");
+    expect(location()).toBe("/pay-runs?view=active");
+  });
+
+  it("keeps the List when its filters are cleared", async () => {
+    renderAt("/pay-runs?status=blocked", { db });
+
+    fireEvent.click(await screen.findByRole("link", { name: "Clear filters" }));
+
+    expect(await screen.findByText(/^Acme staff/)).toBeVisible();
+    expect(await layout()).toBe("List");
+  });
+
+  it("leaves the List's own filters behind on switching to Progress", async () => {
+    renderAt("/pay-runs?view=active&q=acme&status=not-started", { db });
+
+    await switchTo("Show pay runs as", "Progress");
+
+    await waitFor(() => expect(location()).toBe("/pay-runs?q=acme"));
+    expect(await layout()).toBe("Progress");
+  });
+
+  it.each(["view=active", "overdue=yes&view=all", "status=not-started"])(
+    "comes back from a Pay run to the List it was opened from, at ?%s",
+    async (query) => {
+      renderAt(`/pay-runs/${acme.payRunId}?${query}`, { db });
+
+      fireEvent.click(
+        await screen.findByRole("link", { name: "All pay runs" }),
+      );
+
+      await waitFor(() => expect(location()).toBe(`/pay-runs?${query}`));
+      expect(await layout()).toBe("List");
+    },
+  );
+});
+
+describe("a User whose Pay runs are all historical", () => {
+  const grants = viewerOf(past.accountId);
+
+  it("can go between the List's empty Active view, Progress and Historical", async () => {
+    vi.setSystemTime(new Date("2027-06-01T09:00:00.000Z"));
+    renderAt("/pay-runs", { db, grants });
+
+    expect(await screen.findByText(/No current pay runs/)).toBeVisible();
+    await switchTo("Show pay runs as", "List");
+    expect(await screen.findByText("No pay runs to track yet.")).toBeVisible();
+    await switchTo("Show pay runs as", "Progress");
+    expect(await screen.findByText(/No current pay runs/)).toBeVisible();
+    await switchTo("Show pay runs as", "List");
+    await switchTo("Pay runs view", "Historical");
+    expect(await screen.findByText(/^Past staff/)).toBeVisible();
+  });
+});
+
+it("shows a User with no Pay runs only that, on the List too", async () => {
+  renderAt("/pay-runs?view=active", { db, grants: {} });
+
+  expect(await screen.findByText("No pay runs to track yet.")).toBeVisible();
+  expect(screen.queryByRole("group")).toBeNull();
+  expect(screen.queryByRole("searchbox")).toBeNull();
+});

@@ -38,7 +38,7 @@ const post = (
 
 describe("a Payroll team's member", () => {
   it("lists their team's Pay runs alone", async () => {
-    renderAt("/pay-runs", member);
+    renderAt("/pay-runs?view=active", member);
 
     const list = await screen.findByRole("list", { name: "Pay runs" });
     expect(

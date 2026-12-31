@@ -2,7 +2,11 @@ import { ArrowLeftIcon } from "@heroicons/react/20/solid";
 import { cn } from "@poc/ui/lib/utils";
 import { isRouteErrorResponse, Link, useLocation } from "react-router";
 
-import { isProgress, searchBackToProgress } from "../lib/pay-run-views";
+import {
+  isProgress,
+  searchBackToProgress,
+  searchForList,
+} from "../lib/pay-run-views";
 
 /**
  * The way back to the view the Pay run was opened from: Progress, or the
@@ -44,7 +48,10 @@ export function ScheduledPayRunNotFound({ error }: { error: unknown }) {
       <p className="text-sm text-muted-foreground">
         Track has no pay run for this schedule yet.
       </p>
-      <Link to="/pay-runs" className="self-start text-sm underline">
+      <Link
+        to={{ pathname: "/pay-runs", search: searchForList("") }}
+        className="self-start text-sm underline"
+      >
         All pay runs
       </Link>
     </NotFound>
