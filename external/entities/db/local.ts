@@ -84,6 +84,11 @@ export const entities: LocalApp = {
         "ColumnType<SnapshotHoliday[], string, string>",
       "generations.made_by": "Author",
       "generations.outcomes": "ColumnType<GenerationOutcome[], string, never>",
+      "bulk_generations.started_by": "Author",
+      "bulk_generations.scope": 'BulkGenerationScope["kind"]',
+      "bulk_generations.state": "Generated<BulkGenerationState>",
+      "bulk_generation_cycles.outcome": "BulkCycleOutcome | null",
+      "bulk_generation_cycles.refusal": "BulkRefusal | null",
       "schedules.state": "ScheduleState",
       "schedules.approved_by": "Author | null",
       "schedules.structure": "StoredStructure",
@@ -118,6 +123,13 @@ export const entities: LocalApp = {
       Closure: "../app/lib/schedules/schedule.ts#Closure",
       GenerationOutcome:
         "../app/lib/schedules/generations.ts#GenerationOutcome",
+      BulkGenerationScope:
+        "../app/lib/schedules/bulk-generations.ts#BulkGenerationScope",
+      BulkGenerationState:
+        "../app/lib/schedules/bulk-generations.ts#BulkGenerationState",
+      BulkCycleOutcome:
+        "../app/lib/schedules/bulk-generations.ts#BulkCycleOutcome",
+      BulkRefusal: "../app/lib/schedules/bulk-generations.ts#BulkRefusal",
       ScheduleState: "../app/lib/schedules/generations.ts#ScheduleState",
       StoredStructure: "../app/lib/schedules/generations.ts#StoredStructure",
       StoredParties: "../app/lib/schedules/generations.ts#StoredParties",

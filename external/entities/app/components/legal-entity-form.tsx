@@ -45,7 +45,8 @@ type LegalEntityFormProps = {
   accounts?: readonly AccountListing[];
   belongsTo?: string;
   payrollProviders: readonly PayrollProvider[];
-  operationsTeams: readonly OperationsTeam[];
+  /** Left out for whoever may not choose one: it's shown instead. */
+  operationsTeams?: readonly OperationsTeam[];
   milestoneSets?: readonly MilestoneSetOption[];
   invalid?: LegalEntityFormErrors;
   cancelTo: To;
@@ -59,6 +60,12 @@ const hints: Partial<Record<Field, string>> = {
 function checkEdit(values: Record<string, string>) {
   const errors = checkLegalEntity(values);
   delete errors.belongsTo;
+  return errors;
+}
+
+function checkTeamEdit(values: Record<string, string>) {
+  const errors = checkEdit(values);
+  delete errors.operationsTeamId;
   return errors;
 }
 
@@ -82,7 +89,11 @@ export function LegalEntityForm({
   const saving = useNavigation().state === "submitting";
   const checks = useInlineChecks<Field | PayGroupField>({
     fields: legalEntity ? legalEntityFields : addFields,
-    check: legalEntity ? checkEdit : checkAdd,
+    check: !legalEntity
+      ? checkAdd
+      : operationsTeams
+        ? checkEdit
+        : checkTeamEdit,
     idPrefix: "legal-entity",
     server: invalid,
   });
@@ -210,20 +221,34 @@ export function LegalEntityForm({
             className="w-full"
           />
         ))}
-        {row("operationsTeamId", "Operations team", (control) => (
-          <Combobox
-            {...control}
-            name="operationsTeamId"
-            none="Choose an operations team"
-            searchPlaceholder="Search operations teams"
-            options={operationsTeams.map(({ id, name }) => ({
-              value: id,
-              label: name,
-            }))}
-            defaultValue={value("operationsTeamId")}
-            className="w-full"
-          />
-        ))}
+        {operationsTeams
+          ? row("operationsTeamId", "Operations team", (control) => (
+              <Combobox
+                {...control}
+                name="operationsTeamId"
+                none="Choose an operations team"
+                searchPlaceholder="Search operations teams"
+                options={operationsTeams.map(({ id, name }) => ({
+                  value: id,
+                  label: name,
+                }))}
+                defaultValue={value("operationsTeamId")}
+                className="w-full"
+              />
+            ))
+          : row(
+              "operationsTeamId",
+              "Operations team",
+              // Not submitted: it isn't theirs to change.
+              (control) => (
+                <Input
+                  {...control}
+                  value={legalEntity?.operationsTeam?.name ?? "None"}
+                  readOnly
+                />
+              ),
+              "Only an administrator can change it",
+            )}
         {row(
           "registrationNumber",
           "Registration number (optional)",

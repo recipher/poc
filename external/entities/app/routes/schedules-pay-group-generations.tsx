@@ -4,7 +4,7 @@ import { data, Link } from "react-router";
 
 import { ApproveSchedules } from "../components/approve-schedules";
 import { entitiesDataContext } from "../data/legal-entities.server";
-import { isAdministrator, requireAdministrator } from "../lib/fga.server";
+import { requirePayGroupManager } from "../lib/legal-entity-access.server";
 import type {
   CycleGenerationListing,
   DraftNow,
@@ -15,7 +15,7 @@ import type {
 import { schedulesPath, useScheduleSearch } from "../lib/schedule-search";
 import {
   draftedSummary,
-  unmadeReasonWords,
+  skippedPeriodWords,
 } from "../lib/schedules/generations";
 import {
   payPeriodContaining,
@@ -23,17 +23,9 @@ import {
 } from "../lib/schedules/pay-periods";
 import { draftReviewOf } from "../lib/schedules/replacement";
 import { cycleKeyFrom, offCycleKeyOf } from "../lib/schedules/schedule-keys";
+import { whenFormat } from "../lib/when-format";
 
 import type { Route } from "./+types/schedules-pay-group-generations";
-
-const whenFormat = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZone: "UTC",
-});
 
 function nowInWords(now: DraftNow) {
   switch (now.state) {
@@ -49,7 +41,7 @@ function nowInWords(now: DraftNow) {
 }
 
 export async function loader({ params, context }: Route.LoaderArgs) {
-  await requireAdministrator(context);
+  await requirePayGroupManager(context, params.payGroupId);
   const entities = context.get(entitiesDataContext);
   const found = await entities.findSchedulePayGroup(params.payGroupId);
   if (!found) throw data(null, { status: 404 });
@@ -158,10 +150,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   return {
     payGroupId: payGroup.id,
     payGroupName: payGroup.name,
-    approves:
-      !payGroup.archived &&
-      !legalEntity.archived &&
-      (await isAdministrator(context)),
+    approves: !payGroup.archived && !legalEntity.archived,
     generations: listed.map((generation) =>
       generation.kind === "cycle"
         ? cycleGenerationShown(generation)
@@ -230,9 +219,7 @@ function generationShown(
     ),
     skipped: periods.flatMap((period) =>
       period.kind === "skipped"
-        ? [
-            `${period.label} · ${period.reasons.map(unmadeReasonWords).join(", ")}`,
-          ]
+        ? [skippedPeriodWords(period.label, period.reasons)]
         : [],
     ),
     drafts: periods.flatMap((period) => {

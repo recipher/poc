@@ -41,6 +41,10 @@ declare module "sst" {
       cookieSecret: string;
       type: "sst.sst.Linkable";
     };
+    EntitiesBulkGeneration: {
+      name: string;
+      type: "sst.aws.Function";
+    };
     EntitiesDatabase: {
       database: string;
       host: string;

@@ -5,10 +5,7 @@ import { Button } from "@poc/ui/components/button";
 import { useState } from "react";
 import { data, Link, redirect, useLocation } from "react-router";
 
-import {
-  isAdministrator,
-  requireAdministratorToWrite,
-} from "../lib/fga.server";
+import { isAdministrator } from "../lib/fga.server";
 import {
   listPayGroupsSeenAs,
   seenAs,
@@ -16,6 +13,7 @@ import {
 } from "../data/legal-entity-access.server";
 import {
   paidWorkersSeen,
+  requireLegalEntityManager,
   requireLegalEntityView,
 } from "../lib/legal-entity-access.server";
 import { OptionalLink } from "../components/optional-link";
@@ -115,7 +113,7 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
     ]),
   );
   return {
-    editable: administrator && !legalEntity.archived,
+    editable: view.manages && !legalEntity.archived,
     administrator,
     payGroups: payGroups.map((payGroup) => {
       const own =
@@ -168,7 +166,7 @@ export async function action({
   params,
   context,
 }: Route.ActionArgs) {
-  await requireAdministratorToWrite(context);
+  await requireLegalEntityManager(context, params.id, { mutation: true });
   const form = await request.formData();
   const intent = form.get("intent");
   const payGroupId = form.get("payGroupId");

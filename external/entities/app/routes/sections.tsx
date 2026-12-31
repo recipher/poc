@@ -14,6 +14,7 @@ import {
 } from "react-router";
 
 import { isAdministrator } from "../lib/fga.server";
+import { mayGenerate } from "../lib/legal-entity-access.server";
 import {
   keepMilestoneSetSearch,
   milestoneSetsPath,
@@ -54,6 +55,8 @@ const sectionsFor = (
 ): (SectionEntry & {
   administrator?: true;
   action?: SectionAction;
+  /** Whose the action is: an Administrator's, if left out. */
+  actionFor?: "managers";
 })[] => [
   {
     label: "Legal Entities",
@@ -80,10 +83,11 @@ const sectionsFor = (
     path: schedulesPath,
     keep: keepScheduleSearch,
     action: {
-      label: "Generate schedules",
+      label: "Generate Schedules",
       Icon: DocumentPlusIcon,
       to: (kept) => generateFormAt(kept, { payGroupId: generateOn }),
     },
+    actionFor: "managers",
   },
   {
     label: "Operations Teams",
@@ -95,7 +99,11 @@ const sectionsFor = (
 ];
 
 export async function loader({ context }: Route.LoaderArgs) {
-  return { administrator: await isAdministrator(context) };
+  const [administrator, generates] = await Promise.all([
+    isAdministrator(context),
+    mayGenerate(context),
+  ]);
+  return { administrator, generates };
 }
 
 export default function Sections({ loaderData }: Route.ComponentProps) {
@@ -106,7 +114,10 @@ export default function Sections({ loaderData }: Route.ComponentProps) {
     payGroupPage?.generatable ? payGroupPage.payGroup.id : undefined,
   ).filter((section) => loaderData.administrator || !section.administrator);
   const { sections: header, current } = sectionsAt(shown, { pathname, search });
-  const action = loaderData.administrator && current?.action;
+  const action =
+    (loaderData.administrator ||
+      (loaderData.generates && current?.actionFor === "managers")) &&
+    current?.action;
   return (
     <div className="flex min-h-svh flex-col">
       <AppHeader

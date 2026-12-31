@@ -1,3 +1,4 @@
+import { bulkGenerationPage } from "@poc/chrome/record-pages";
 import { pageOf, pageSize, sizeOf } from "@poc/db/paging";
 import { useEffect, useState } from "react";
 import {
@@ -190,8 +191,17 @@ export function generateFormAt(
   return { pathname: `${schedulesPath}/generate`, search: searchOf(params) };
 }
 
+/** Where recent Bulk generations are listed. */
+export const bulkGenerationsPath = `${schedulesPath}/bulk-generations`;
+
+/** The page of the Bulk generation `id`, keeping the list's search, `kept`. */
+export const bulkGenerationPageAt = (id: string, kept = ""): Partial<Path> => ({
+  pathname: bulkGenerationPage(id).to,
+  search: kept,
+});
+
 /**
  * The Pay group's page's route id, whose loader data says which Pay group
- * the App header's Generate schedules opens the form on.
+ * the App header's Generate Schedules opens the form on.
  */
 export const payGroupPageRoute = "routes/schedules-pay-group";

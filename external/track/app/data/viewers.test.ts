@@ -100,7 +100,7 @@ describe("an Account's Owner, Payroll manager or Account team member", () => {
     expect(await viewer.readPayRun(own.id)).toMatchObject({
       id: own.id,
       account: { id: own.account.id, name: "Acme Construction" },
-      administrator: false,
+      manages: false,
     });
     expect(await viewer.readPayRun(theirs.id)).toBeUndefined();
     expect(await viewer.listPayRunVersions(theirs.id)).toBeUndefined();
@@ -189,7 +189,7 @@ describe("an Account's Owner, Payroll manager or Account team member", () => {
     expect(await viewer.listPayRunVersions(own.id)).toBeUndefined();
   });
 
-  it("lists through ListObjects for `can_view_legal_entities` on Accounts, cached in Track's database", async () => {
+  it("lists through ListObjects for `can_view_legal_entities` on Accounts, and `can_manage_legal_entities` on Operations teams, cached in Track's database", async () => {
     const own = await anAccountWithAPayRun();
     const asked: unknown[] = [];
     const listing: Asker = {
@@ -210,6 +210,7 @@ describe("an Account's Owner, Payroll manager or Account team member", () => {
 
     expect(asked).toEqual([
       { type: "account", relation: "can_view_legal_entities" },
+      { type: "operations_team", relation: "can_manage_legal_entities" },
     ]);
     expect(
       await listCache(db).get({
@@ -240,7 +241,7 @@ describe("an Employer of record's Accounts", () => {
     expect(await viewer.readPayRun(paying.id)).toMatchObject({
       legalEntity: { name: "Recipher Employment Ltd" },
       account: null,
-      administrator: false,
+      manages: false,
     });
     expect(await viewer.readPayRun(other.id)).toBeUndefined();
     expect(
@@ -420,7 +421,7 @@ describe("what only an Administrator sees", () => {
     expect(await viewer.readPayRunHistory(own.id)).toBeUndefined();
 
     const held = (await administrator.readPayRun(own.id))!;
-    expect(held.administrator).toBe(true);
+    expect(held.manages).toBe(true);
     expect(held.milestones[0]!.completedBy).toMatchObject({ name: "A User" });
     expect(held.milestones[1]!.reason).toBe("Waiting on the bank");
   });
@@ -444,7 +445,7 @@ describe("what only an Administrator sees", () => {
       expect.objectContaining({ number: 1 }),
     ]);
     const version = (await viewer.readPayRunVersion(own.id, 1))!;
-    expect(version.administrator).toBe(false);
+    expect(version.manages).toBe(false);
     expect(version.milestones[0]).toMatchObject({
       state: "completed",
       completedAt: expect.any(String),
@@ -455,7 +456,7 @@ describe("what only an Administrator sees", () => {
       reason: null,
     });
     const held = (await administrator.readPayRunVersion(own.id, 1))!;
-    expect(held.administrator).toBe(true);
+    expect(held.manages).toBe(true);
     expect(held.milestones[1]!.reason).toBe("Waiting on the bank");
   });
 });

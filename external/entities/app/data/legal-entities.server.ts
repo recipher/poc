@@ -25,7 +25,12 @@ import {
   type NewChange,
   type RecordChangesPage,
 } from "@poc/history";
-import { type Asker, canViewPaidWorkers, type Viewable } from "@poc/fga";
+import {
+  type Asker,
+  canManageLegalEntities,
+  canViewPaidWorkers,
+  type Viewable,
+} from "@poc/fga";
 import { listCache } from "@poc/fga/server";
 import type { Country } from "@poc/ui/lib/countries";
 import {
@@ -66,6 +71,11 @@ import {
   type WrittenPayGroup,
 } from "./pay-groups.server.ts";
 import {
+  createBulkGenerationsData,
+  type BulkGenerationOptions,
+  type BulkGenerationsData,
+} from "./bulk-generations.server.ts";
+import {
   createMilestoneSetsData,
   type MilestoneSetsData,
 } from "./milestone-sets.server.ts";
@@ -78,10 +88,16 @@ import {
 import type { MemberOptions } from "./member-writes.server.ts";
 import {
   createOperationsTeamsData,
+  legalEntityOperatedBy,
   refuseNewOperationsTeam,
   type OperationsTeamsData,
 } from "./operations-teams.server.ts";
-import { payrollProvidersConfirmed } from "./legal-entity-access.server.ts";
+import {
+  type BelongsToOffered,
+  type ListFilter,
+  payrollProvidersConfirmed,
+  type Within,
+} from "./legal-entity-access.server.ts";
 import {
   createPayrollProviderUseData,
   legalEntityRunBy,
@@ -221,7 +237,8 @@ export interface EntitiesData
     SupplementaryCyclesData,
     OffCyclesData,
     PartyHolidaysData,
-    WorkersData {
+    WorkersData,
+    BulkGenerationsData {
   searchLegalEntities(
     query: string,
     options?: {
@@ -230,11 +247,13 @@ export interface EntitiesData
       archived?: boolean;
       page?: number;
       size?: number;
-      viewable?: Viewable;
-      payrollProviders?: readonly string[];
-    },
+    } & Partial<ListFilter>,
   ): Promise<LegalEntitiesPage>;
   listAccounts(viewable?: Viewable): Promise<AccountListing[]>;
+  /** What the list's Belongs to offers a User whose list `filter` gives. */
+  listBelongsTo(
+    filter: Pick<ListFilter, "viewable" | "operationsTeams">,
+  ): Promise<BelongsToOffered>;
   viewableAccounts(asker: Asker): Promise<Viewable>;
   /** The Accounts whose Workers the User sees as paid, cached likewise. */
   paidWorkersViewable(asker: Asker): Promise<Viewable>;
@@ -249,6 +268,17 @@ export interface EntitiesData
    * `FgaUnavailable` when FGA doesn't answer.
    */
   memberPayrollProviders(asker: Asker): Promise<string[]>;
+  /**
+   * The Payroll teams whose Legal Entities a list shows `asker`'s User for
+   * managing them (ADR 0127), cached as `viewableAccounts` is. None for an
+   * Administrator, whom `viewableAccounts` shows every one.
+   */
+  memberOperationsTeams(asker: Asker): Promise<string[]>;
+  /**
+   * The Operations team operating `within` now, or `null` if none does or
+   * there's no such Legal Entity or Pay group.
+   */
+  operatingTeam(within: Within): Promise<string | null>;
   findLegalEntity(id: string | undefined): Promise<LegalEntity | undefined>;
   addLegalEntity(input: NewLegalEntity): Promise<AddLegalEntityResult>;
   editLegalEntity(
@@ -381,6 +411,7 @@ export function createEntitiesData(
   user: Author,
   publisher: Publisher<EntitiesEvent>,
   members?: MemberOptions,
+  bulkGenerations?: BulkGenerationOptions,
 ): EntitiesData {
   const author = authorOf(user);
   const updatedByAuthor = updatedBy(author);
@@ -468,6 +499,8 @@ export function createEntitiesData(
       publisher,
     ),
 
+    ...createBulkGenerationsData(db, author, bulkGenerations),
+
     async searchLegalEntities(
       query,
       {
@@ -478,6 +511,7 @@ export function createEntitiesData(
         size = pageSize,
         viewable = "all",
         payrollProviders = [],
+        operationsTeams = [],
       } = {},
     ) {
       const pattern = contains(query);
@@ -488,6 +522,7 @@ export function createEntitiesData(
           eb.or([
             legalEntityViewable(viewable),
             legalEntityRunBy(payrollProviders),
+            legalEntityOperatedBy(operationsTeams),
           ]),
         )
         .$if(belongsTo === "internal", (qb) =>
@@ -531,6 +566,7 @@ export function createEntitiesData(
             : eb.and([
                 eb("legalEntities.accountId", "is", null),
                 legalEntityViewable(viewable),
+                eb.not(legalEntityOperatedBy(operationsTeams)),
               ])
           ).as("employerOfRecord"),
         )
@@ -554,6 +590,43 @@ export function createEntitiesData(
       });
     },
 
+    async memberOperationsTeams(asker) {
+      const listed = await asker.listViewable(
+        "operations_team",
+        listCache(db),
+        { relation: canManageLegalEntities },
+      );
+      if (listed === "all" || listed.length === 0) return [];
+      // FGA answers the same for a team of any Team kind, which it doesn't know.
+      const payroll = await db
+        .selectFrom("operationsTeams")
+        .select("id")
+        .where("id", "in", listed)
+        .where("kind", "=", "payroll")
+        .execute();
+      return payroll.map(({ id }) => id);
+    },
+
+    async operatingTeam(within) {
+      const row = await db
+        .selectFrom("legalEntities")
+        .select("operationsTeamId")
+        .where((eb) =>
+          within.by === "legalEntity"
+            ? eb("id", "=", within.legalEntityId)
+            : eb(
+                "id",
+                "=",
+                eb
+                  .selectFrom("payGroups")
+                  .select("legalEntityId")
+                  .where("payGroups.id", "=", within.payGroupId),
+              ),
+        )
+        .executeTakeFirst();
+      return row?.operationsTeamId ?? null;
+    },
+
     async paidWorkersViewable(asker) {
       return asker.listViewable("account", listCache(db), {
         relation: canViewPaidWorkers,
@@ -567,6 +640,30 @@ export function createEntitiesData(
         { relation: "can_view_legal_entities" },
       );
       return listed === "all" ? [] : payrollProvidersConfirmed(asker, listed);
+    },
+
+    async listBelongsTo({ viewable, operationsTeams }) {
+      if (viewable === "all" || operationsTeams.length === 0) {
+        return {
+          internal: viewable === "all",
+          accounts: await this.listAccounts(viewable),
+        };
+      }
+      const operated = await db
+        .selectFrom("legalEntities")
+        .select("accountId")
+        .distinct()
+        .where(legalEntityOperatedBy(operationsTeams))
+        .execute();
+      const accountIds = operated.flatMap(({ accountId }) =>
+        accountId === null ? [] : [accountId],
+      );
+      return {
+        internal: accountIds.length < operated.length,
+        accounts: await this.listAccounts([
+          ...new Set([...viewable, ...accountIds]),
+        ]),
+      };
     },
 
     async listAccounts(viewable = "all") {
@@ -675,8 +772,8 @@ export function createEntitiesData(
       );
     },
 
-    async editLegalEntity(id, input) {
-      return refusingTakenNumber(db, input, id, () =>
+    async editLegalEntity(id, edit) {
+      return refusingTakenNumber(db, edit, id, () =>
         announcing(async (trx): Promise<Announcing<EditLegalEntityResult>> => {
           const current = await trx
             .selectFrom("legalEntities")
@@ -691,17 +788,21 @@ export function createEntitiesData(
           if (current.archived) {
             return { result: { ok: false, failure: "archived" } };
           }
+          const input = { operationsTeamId: current.operationsTeamId, ...edit };
           const refused = await refuseNewPayrollProvider(
             trx,
             input.payrollProviderId,
             current.payrollProviderId,
           );
           if (refused) return { result: { ok: false, failure: refused } };
-          const refusedTeam = await refuseNewOperationsTeam(
-            trx,
-            input.operationsTeamId,
-            current.operationsTeamId,
-          );
+          const refusedTeam =
+            edit.operationsTeamId === undefined
+              ? undefined
+              : await refuseNewOperationsTeam(
+                  trx,
+                  edit.operationsTeamId,
+                  current.operationsTeamId,
+                );
           if (refusedTeam) {
             return { result: { ok: false, failure: refusedTeam } };
           }

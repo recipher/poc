@@ -29,10 +29,10 @@ import { legalEntitiesPath } from "../lib/search";
 
 import type { Route } from "./+types/schedules-pay-group";
 
-const tabs: { label: string; path: string; administrator?: true }[] = [
+const tabs: { label: string; path: string; managers?: true }[] = [
   { label: "Schedules", path: "" },
-  { label: "Generations", path: "/generations", administrator: true },
-  { label: "Changes", path: "/changes", administrator: true },
+  { label: "Generations", path: "/generations", managers: true },
+  { label: "Changes", path: "/changes", managers: true },
 ];
 
 export async function loader({ params, context }: Route.LoaderArgs) {
@@ -40,18 +40,19 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   const found = await entities.findSchedulePayGroup(params.payGroupId);
   if (!found) throw data(null, { status: 404 });
   const { payGroup, legalEntity, milestoneSet } = found;
-  const { whole, employerOfRecord, payrollProvider } = seenAs(
+  const by = seenAs(
     await requirePayGroupView(context, {
       payGroupId: payGroup.id,
       accountId: legalEntity.accountId,
     }),
   );
+  const { whole, employerOfRecord, payrollProvider } = by;
   const administrator = await isAdministrator(context);
   const parties =
     whole || payrollProvider
       ? await partiesOf(entities, payGroup.payrollProviderId, legalEntity.id)
       : undefined;
-  const restore = administrator ? " Restore it to generate." : "";
+  const restore = by.manages ? " Restore it to generate." : "";
   return {
     payGroup: { id: payGroup.id, name: payGroup.name },
     legalEntity: {
@@ -64,11 +65,12 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       payrollProvider: whole ? parties.payrollProvider : undefined,
     },
     administrator,
-    accountLinked: whole,
+    manages: by.manages,
+    accountLinked: by.byAccount,
     payGroupsLinked: whole || payrollProvider,
     // Track's viewers are Entities', but for Payroll providers' members.
     tracked: whole || employerOfRecord,
-    generatable: !payGroup.archived && !legalEntity.archived,
+    generatable: by.manages && !payGroup.archived && !legalEntity.archived,
     readOnly: payGroup.archived
       ? `Archived: its live schedules stay readable.${restore}`
       : legalEntity.archived
@@ -131,6 +133,7 @@ export default function SchedulesPayGroup({
     legalEntity,
     parties,
     administrator,
+    manages,
     accountLinked,
     payGroupsLinked,
     tracked,
@@ -244,7 +247,7 @@ export default function SchedulesPayGroup({
       <TabBar
         label="Pay group"
         tabs={tabs
-          .filter((tab) => administrator || !tab.administrator)
+          .filter((tab) => manages || !tab.managers)
           .map((tab) => ({
             label: tab.label,
             href: `${base}${tab.path}${search}`,

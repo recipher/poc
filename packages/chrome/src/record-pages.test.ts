@@ -5,6 +5,7 @@ import {
   accountLegalEntitiesPage,
   accountPage,
   accountsPage,
+  bulkGenerationPage,
   fileRequestPage,
   filesToDoPage,
   legalEntityPage,
@@ -50,6 +51,10 @@ describe("record pages", () => {
       { app: "entities", to: "/entities/new?belongs-to=A1" },
     ],
     [payGroupPage("P1"), { app: "entities", to: "/schedules/P1" }],
+    [
+      bulkGenerationPage("B1"),
+      { app: "entities", to: "/schedules/bulk-generations/B1" },
+    ],
     [
       operationsTeamMembersPage("T1"),
       { app: "entities", to: "/teams/T1/members" },

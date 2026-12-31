@@ -39,7 +39,7 @@ An **Account role** for the **Account**'s own HR people. They see and do all tha
 _Avoid_: HR (alone), HR team member (ours, not an **Account**'s), people manager
 
 **Operations team member**:
-A **User** an **Administrator** has added to one of our **Operations teams**. What they may do follows from its **Team kind**: a **Payroll team**'s sees and exchanges its files in the Files **App**, and gains nothing in any other; an **HR team**'s is an **HR team member**; an **Account team**'s is an **Account team member**; and a Finance or Onboarding team's gains nothing yet. Every member of a team may do the same, and a **User** may be a member of any number. Their email must be at one of our own domains, so an **Email change** to any other ends it. An **Administrator** may add themselves.
+A **User** an **Administrator** has added to one of our **Operations teams**. What they may do follows from its **Team kind**: a **Payroll team**'s sees and exchanges its files in the Files **App**, and manages the **Legal Entities** it operates in the Entities **App** and their **Pay runs** in Track; an **HR team**'s is an **HR team member**; an **Account team**'s is an **Account team member**; and a Finance or Onboarding team's gains nothing yet. Every member of a team may do the same, and a **User** may be a member of any number. Their email must be at one of our own domains, so an **Email change** to any other ends it. An **Administrator** may add themselves.
 _Avoid_: Member (alone), Account member (an **Account**'s, not ours), staff, operator, team lead
 
 **HR team member**:

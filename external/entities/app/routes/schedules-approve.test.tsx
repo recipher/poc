@@ -32,7 +32,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const pane = () => screen.findByRole("region", { name: "Selected pay group" });
+const pane = () => screen.findByRole("region", { name: "Selected Pay group" });
 
 async function grid() {
   return within(
@@ -449,7 +449,7 @@ describe("Out of date Drafts, and discarding Drafts", () => {
       within(refusal).getByRole("link", { name: "Generate again" }),
     );
     const heading = await within(await pane()).findByRole("heading", {
-      name: "Generate schedules",
+      name: "Generate Schedules",
     });
     const form = within(heading.closest("form")!);
     expect(form.getByLabelText("From")).toHaveTextContent("Jan 2027");
@@ -538,7 +538,7 @@ describe("Out of date Drafts, and discarding Drafts", () => {
     const years = () =>
       within(
         within(
-          screen.getByRole("region", { name: "Selected pay group" }),
+          screen.getByRole("region", { name: "Selected Pay group" }),
         ).getByRole("group", { name: "Year" }),
       );
     fireEvent.click(years().getByRole("button", { name: "2027" }));
@@ -579,7 +579,7 @@ describe("Out of date Drafts, and discarding Drafts", () => {
 
     const listed = await screen.findByRole("listitem", { name: legalName });
     expect(listed).toHaveTextContent(
-      "No live schedules · 4 drafts · 2 out of date",
+      "No Live Schedules · 4 Drafts · 2 out of date",
     );
   });
 });
@@ -670,7 +670,7 @@ describe("approving Drafts across Cycles", () => {
       }),
     );
     const heading = await within(await pane()).findByRole("heading", {
-      name: "Generate schedules",
+      name: "Generate Schedules",
     });
     const form = within(heading.closest("form")!);
     expect(form.getByLabelText("Cycle")).toHaveTextContent("Quarterly bonus");

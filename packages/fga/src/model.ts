@@ -24,6 +24,13 @@ export const platform = "platform:poc";
 export const canViewLegalEntities = "can_view_legal_entities";
 
 /**
+ * On an `operations_team`: who may manage the Legal Entities it operates, in
+ * Entities and Track (ADR 0127): its members and every Administrator. Which
+ * Legal Entities those are is each App's to work out from its own records.
+ */
+export const canManageLegalEntities = "can_manage_legal_entities";
+
+/**
  * On an `account`: who sees its Workers' names in Entities, as paid. Not an
  * Account team member (ADR 0123), though they see its Legal Entities.
  */
@@ -88,8 +95,8 @@ export const gated: readonly Gated[] = [
  * Tools, are Entities' but for Payroll provider members (ADR 0110). And every User as Holidays'
  * `tool_user`, so anyone may ask the Assistant about Holidays while only
  * Administrators view the App (ADR 0093). Files has its `platform` alone here:
- * Entities writes the rest of who views it, a tuple for each member of an
- * Operations team or a Payroll provider (ADRs 0109, 0110).
+ * Entities writes the rest of who views it, a tuple for each member of a
+ * Payroll team or a Payroll provider (ADRs 0109, 0110).
  */
 export const fixedTuples: Tuple[] = [
   ...gated.map((app) => ({

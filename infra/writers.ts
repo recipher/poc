@@ -71,6 +71,8 @@ export const writers = {
     jobs: ["HolidaysOutboxSweep"],
     external: true,
   },
+  // `EntitiesBulkGeneration` isn't here, as a Bulk generation already running
+  // finishes too (ADR 0048).
   entities: {
     subscribers: [{ name: "EntitiesSubscriber", buffered: true }],
     jobs: ["EntitiesOutboxSweep", "EntitiesDailyJob"],

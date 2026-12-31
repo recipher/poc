@@ -1452,3 +1452,104 @@ describe("schedules and generations of a Supplementary cycle", () => {
     ]);
   });
 });
+
+describe("bulk_generations and their Cycles", () => {
+  const insertBulkGeneration = async (
+    columns: Record<string, unknown> = {},
+    by = newId(),
+  ) => {
+    const id = newId();
+    await app
+      .insertInto("bulkGenerations")
+      .values({
+        id,
+        startedBy: { ...SYSTEM, id: by },
+        scope: "pay-group",
+        payGroupId: monthlySalaried,
+        fromMonth: "2031-01-01",
+        toMonth: "2031-12-01",
+        ...columns,
+      } as never)
+      .execute();
+    return id;
+  };
+
+  const insertCycle = (
+    bulkGenerationId: string,
+    columns: Record<string, unknown> = {},
+  ) =>
+    app
+      .insertInto("bulkGenerationCycles")
+      .values({
+        bulkGenerationId,
+        position: 0,
+        payGroupId: monthlySalaried,
+        fromFirstDay: "2031-01-01",
+        toFirstDay: "2031-12-01",
+        ...columns,
+      } as never)
+      .execute();
+
+  it("allow each User one running", async () => {
+    const by = newId();
+    await insertBulkGeneration({}, by);
+    await insertBulkGeneration({ state: "stopped", endedAt: new Date() }, by);
+    await insertBulkGeneration();
+
+    await expect(insertBulkGeneration({}, by)).rejects.toThrow(
+      /bulk_generations_one_running_key/,
+    );
+  });
+
+  it.each([
+    ["all-legal-entities", {}],
+    ["legal-entity", { legalEntityId: recipherLtd }],
+    ["pay-group", { payGroupId: monthlySalaried }],
+  ])("name what `%s` covers, and nothing else", async (scope, names) => {
+    const none = { legalEntityId: null, payGroupId: null };
+    const both = { legalEntityId: recipherLtd, payGroupId: monthlySalaried };
+
+    await insertBulkGeneration({ scope, ...none, ...names });
+    await expect(insertBulkGeneration({ scope, ...both })).rejects.toThrow(
+      /bulk_generations_scope_check/,
+    );
+  });
+
+  it.each([
+    ["an end while running", { endedAt: new Date() }, /state_check/],
+    ["no end once finished", { state: "finished" }, /state_check/],
+    ["a day within a month", { fromMonth: "2031-01-02" }, /from_month_check/],
+    ["months out of order", { toMonth: "2030-12-01" }, /months_check/],
+  ])("refuse %s", async (_, columns, constraint) => {
+    await expect(insertBulkGeneration(columns)).rejects.toThrow(constraint);
+  });
+
+  it("cover a Cycle once, the Regular cycle too, each of its own Pay group", async () => {
+    const id = await insertBulkGeneration();
+    const cycle = await insertSupplementaryCycle();
+    const another = await insertSupplementaryCycle({}, weeklyHourly);
+    await insertCycle(id);
+    await insertCycle(id, { position: 1, supplementaryCycleId: cycle });
+
+    await expect(insertCycle(id, { position: 2 })).rejects.toThrow(
+      /bulk_generation_cycles_cycle_key/,
+    );
+    await expect(
+      insertCycle(id, { position: 2, supplementaryCycleId: another }),
+    ).rejects.toThrow(/bulk_generation_cycles_supplementary_cycle_fkey/);
+  });
+
+  it.each([
+    ["generated with no Generation", { outcome: "generated" }],
+    ["refused with no reason", { outcome: "refused" }],
+    ["a reason with no outcome", { refusal: "noMilestoneSet" }],
+    ["skipped with a reason", { outcome: "skipped", refusal: "outOfRange" }],
+  ])("refuse a Cycle %s", async (_, columns) => {
+    const id = await insertBulkGeneration();
+
+    await expect(insertCycle(id, columns)).rejects.toThrow(
+      /bulk_generation_cycles_outcome_check/,
+    );
+    await insertCycle(id, { outcome: "skipped" });
+  });
+});

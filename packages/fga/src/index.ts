@@ -41,6 +41,7 @@ export {
 } from "./lists.ts";
 export {
   administratorTuple,
+  canManageLegalEntities,
   canViewLegalEntities,
   canViewPaidWorkers,
   coveredByAccountTeam,

@@ -96,7 +96,7 @@ describe("/schedules", () => {
 
       for (const [{ legalEntityId }, says] of [
         [live, "Live to 31 Jan 2027"],
-        [none, "No live schedules"],
+        [none, "No Live Schedules"],
       ] as const) {
         const { legalName } = (await data.findLegalEntity(legalEntityId))!;
         const listed = within(await list()).getByRole("listitem", {
@@ -143,7 +143,7 @@ describe("/schedules", () => {
     ).toHaveAttribute("aria-current", "page");
     expect(
       await within(
-        screen.getByRole("region", { name: "Selected pay group" }),
+        screen.getByRole("region", { name: "Selected Pay group" }),
       ).findByRole("heading", { name: "Recipher Ltd Monthly salaried" }),
     ).toBeVisible();
   });
@@ -151,7 +151,7 @@ describe("/schedules", () => {
   it("says to pick a Pay group when none is chosen", async () => {
     renderAt("/schedules", data);
 
-    expect(await screen.findByText("Select a pay group")).toBeVisible();
+    expect(await screen.findByText("Select a Pay group")).toBeVisible();
   });
 
   it("searches by legal name, ignoring case", async () => {
@@ -163,7 +163,7 @@ describe("/schedules", () => {
     ]);
     expect(
       within(await list()).getByRole("searchbox", {
-        name: "Search legal entities",
+        name: "Search Legal Entities",
       }),
     ).toHaveValue("RECIPHER");
   });
@@ -172,8 +172,8 @@ describe("/schedules", () => {
     renderAt("/schedules?q=nothing-like-it", data);
 
     expect(
-      await within(await list()).findByText(/No legal entities match/),
-    ).toHaveTextContent("No legal entities match nothing-like-it.");
+      await within(await list()).findByText(/No Legal Entities match/),
+    ).toHaveTextContent("No Legal Entities match nothing-like-it.");
   });
 
   it("pages the Legal Entities, keeping the query, and shows the last for a page past the end", async () => {
@@ -221,7 +221,7 @@ describe("/schedules", () => {
     expect(await shown()).toEqual([
       {
         legalName: "Zephyr Open Ltd",
-        payGroups: ["Monthly", "Alpha monthly (archived)"],
+        payGroups: ["Monthly", "Alpha monthly (Archived)"],
       },
     ]);
 
@@ -236,7 +236,7 @@ describe("/schedules", () => {
       expect(await shown()).toEqual([
         {
           legalName: "Zephyr Archived Ltd",
-          payGroups: ["Monthly", "Alpha monthly (archived)"],
+          payGroups: ["Monthly", "Alpha monthly (Archived)"],
         },
       ]),
     );

@@ -1,6 +1,7 @@
 import { impersonationEnvironment } from "@poc/auth/infra";
 import {
   accountSource,
+  bulkGenerationEndedDetailType,
   carryOverExpiringDetailType,
   entitiesSource,
   fileRequestDetailTypes,
@@ -78,6 +79,7 @@ if (novu.length > 0) {
         payrollProviderDetailTypes.changed,
         payrollProviderMembershipsEndingDetailType,
         overseasBasisReviewDueDetailType,
+        bulkGenerationEndedDetailType,
       ],
     },
     handler: "packages/inbox/subscriber/handler.handler",

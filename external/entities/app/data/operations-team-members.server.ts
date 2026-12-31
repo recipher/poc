@@ -1,5 +1,6 @@
 // An Operations team's members (ADR 0109): who exchanges its files in the
-// Files App, if it's a Payroll team. Each is an email, kept with the team's History, and announced
+// Files App and manages the Legal Entities it operates (ADR 0127), if it's a
+// Payroll team. Each is an email, kept with the team's History, and announced
 // with the team; FGA follows through the tuple outbox.
 import { type Author, SYSTEM } from "@poc/db";
 import {

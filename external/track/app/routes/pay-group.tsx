@@ -50,7 +50,12 @@ export default function PayGroup({ loaderData }: Route.ComponentProps) {
           },
           {
             label: "Account",
-            value: <AccountLink account={payGroup.account} />,
+            value: (
+              <AccountLink
+                account={payGroup.account}
+                linked={payGroup.accountViewable}
+              />
+            ),
           },
           { label: "Frequency", value: payFrequencyName(payGroup.frequency) },
           {

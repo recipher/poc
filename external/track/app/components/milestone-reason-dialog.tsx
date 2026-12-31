@@ -52,7 +52,8 @@ export function MilestoneReasonDialog({
             {editing ? `Edit why ${name} is ${label}` : `Mark ${name} ${label}`}
           </DialogTitle>
           <DialogDescription>
-            Say why, in a line: Administrators see it on the Milestone.
+            Say why, in a line: Administrators and its Payroll team see it on
+            the Milestone.
           </DialogDescription>
         </DialogHeader>
         <fetcher.Form

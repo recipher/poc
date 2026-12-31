@@ -1,15 +1,14 @@
 import { data, redirect } from "react-router";
 
-import {
-  requireAdministrator,
-  requireAdministratorToWrite,
-} from "../lib/fga.server";
+import { isAdministrator, notPermitted } from "../lib/fga.server";
+import { requireLegalEntityManager } from "../lib/legal-entity-access.server";
 import { LegalEntityForm } from "../components/legal-entity-form";
 import { LegalEntityNotFound } from "../components/legal-entity-not-found";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import {
   fieldErrors,
   legalEntityEdit,
+  legalEntityTeamEdit,
 } from "../data/legal-entity-input.server";
 import { readForm } from "../lib/form-values.server";
 import {
@@ -36,13 +35,14 @@ import {
 import type { Route } from "./+types/legal-entity-edit";
 
 export async function loader({ url, params, context }: Route.LoaderArgs) {
-  await requireAdministrator(context);
+  await requireLegalEntityManager(context, params.id);
   const entities = context.get(entitiesDataContext);
-  const [legalEntity, allPayrollProviders, allOperationsTeams] =
+  const [legalEntity, allPayrollProviders, allOperationsTeams, administrator] =
     await Promise.all([
       entities.findLegalEntity(params.id),
       entities.listPayrollProviders(),
       entities.listOperationsTeams(),
+      isAdministrator(context),
     ]);
   if (!legalEntity) throw data(null, { status: 404 });
   if (legalEntity.archived)
@@ -54,7 +54,10 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
         !payrollProvider.archived ||
         payrollProvider.id === legalEntity.payrollProvider.id,
     ),
-    operationsTeams: allOperationsTeams.filter(mayOperateLegalEntities),
+    // Which team operates it is an Administrator's to choose (ADR 0127).
+    operationsTeams: administrator
+      ? allOperationsTeams.filter(mayOperateLegalEntities)
+      : undefined,
   };
 }
 
@@ -64,14 +67,23 @@ export async function action({
   params,
   context,
 }: Route.ActionArgs) {
-  await requireAdministratorToWrite(context);
+  await requireLegalEntityManager(context, params.id, { mutation: true });
+  const administrator = await isAdministrator(context, { mutation: true });
   const { values, invalid } = await readForm(request);
+  const entities = context.get(entitiesDataContext);
+  if (!administrator && values.operationsTeamId !== undefined) {
+    const legalEntity = await entities.findLegalEntity(params.id);
+    if (values.operationsTeamId !== legalEntity?.operationsTeam?.id) {
+      notPermitted();
+    }
+  }
 
-  const parsed = legalEntityEdit.safeParse(values);
+  const parsed = (
+    administrator ? legalEntityEdit : legalEntityTeamEdit
+  ).safeParse(values);
   if (!parsed.success) {
     return invalid(fieldErrors(parsed.error, legalEntityFields));
   }
-  const entities = context.get(entitiesDataContext);
   const edited = await entities.editLegalEntity(params.id, parsed.data);
   if (!edited.ok) {
     switch (edited.failure) {
@@ -91,7 +103,8 @@ export async function action({
       case "registrationNumberTaken":
         return invalid({
           registrationNumber: registrationNumberTaken(
-            edited.holder,
+            // It may be another team's, which a member isn't to learn of.
+            administrator ? edited.holder : undefined,
             parsed.data.country,
           ),
         });

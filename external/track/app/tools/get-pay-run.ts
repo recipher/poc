@@ -90,7 +90,7 @@ export const getPayRun = defineTool({
     if (!payRun) return notFound("Pay run");
     const total = payRun.milestones.length;
     const notes = [
-      ...(payRun.administrator ? [] : [withheldNote]),
+      ...(payRun.manages ? [] : [withheldNote]),
       ...(total > milestoneLimit ? [moreMilestonesNote(total)] : []),
     ];
     return {

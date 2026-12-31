@@ -28,9 +28,9 @@
  * `time-off` for the Worker alone (ADR 0079, `timesheet.ts`); and Files'
  * Events, for which it triggers `files-changed` or `files-critical` for those
  * on either side of a Transfer or File request and Administrators (ADR 0116,
- * `files.ts`); and Entities' about membership and an Overseas basis, for
- * which it triggers `access-given` for whoever was added, and
- * `entities-changed` for the rest (ADR 0116, `entities.ts`).
+ * `files.ts`); and Entities' about membership, an Overseas basis and a
+ * Bulk generation that ended, for which it triggers `access-given` for
+ * whoever was added, and `entities-changed` for the rest (ADR 0116, `entities.ts`).
  */
 
 import { writerPaused } from "@poc/auth/maintenance";

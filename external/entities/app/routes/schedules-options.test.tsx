@@ -27,7 +27,7 @@ afterEach(() => {
 });
 
 const pane = async () =>
-  within(await screen.findByRole("region", { name: "Selected pay group" }));
+  within(await screen.findByRole("region", { name: "Selected Pay group" }));
 
 const button = async (name: string | RegExp) =>
   (await pane()).findByRole("button", { name });

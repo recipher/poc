@@ -9,7 +9,7 @@ import type { Kysely, Selectable } from "kysely";
 import type { DB, PayRunNotes } from "../../db/types.ts";
 import { announceNoteAdded } from "./track-events.server.ts";
 
-/** A Note an Administrator keeps on a Pay run: never changed or removed. */
+/** A Note whoever manages a Pay run keeps on it: never changed or removed. */
 export interface PayRunNote {
   id: string;
   /** Plain text, trimmed, its line breaks kept. */

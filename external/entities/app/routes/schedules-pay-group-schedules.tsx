@@ -3,12 +3,11 @@ import { cn } from "@poc/ui/lib/utils";
 import { useState } from "react";
 import { data, redirect } from "react-router";
 
-import {
-  isAdministrator,
-  requireAdministratorToWrite,
-} from "../lib/fga.server";
 import { seenAs } from "../data/legal-entity-access.server";
-import { requirePayGroupView } from "../lib/legal-entity-access.server";
+import {
+  requirePayGroupManager,
+  requirePayGroupView,
+} from "../lib/legal-entity-access.server";
 import { AddOffCycle } from "../components/add-off-cycle";
 import { SchedulesApprovalBar } from "../components/schedules-approval-bar";
 import { Clashes } from "../components/schedules-clashes";
@@ -77,7 +76,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   const found = await entities.findSchedulePayGroup(params.payGroupId);
   if (!found) throw data(null, { status: 404 });
   const { payGroup, legalEntity, milestoneSet } = found;
-  const { whole, employerOfRecord } = seenAs(
+  const { whole, manages, employerOfRecord } = seenAs(
     await requirePayGroupView(context, {
       payGroupId: payGroup.id,
       accountId: legalEntity.accountId,
@@ -320,10 +319,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     parties,
     calendar,
     payGroupId: payGroup.id,
-    approves:
-      !payGroup.archived &&
-      !legalEntity.archived &&
-      (await isAdministrator(context)),
+    approves: manages && !payGroup.archived && !legalEntity.archived,
     entries: [
       ...shownCycles.flatMap(({ cycle, columns, periods }) =>
         periods.map((period) => ({
@@ -344,7 +340,7 @@ export async function action({
   params,
   context,
 }: Route.ActionArgs) {
-  await requireAdministratorToWrite(context);
+  await requirePayGroupManager(context, params.payGroupId, { mutation: true });
   const form = await request.formData();
   const entities = context.get(entitiesDataContext);
   const chosen = form.getAll("draft").map(String);
