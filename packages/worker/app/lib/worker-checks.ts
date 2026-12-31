@@ -16,7 +16,7 @@ export const workerMessages = {
   startDate: "Choose a date",
   serviceDate: "Choose a date, or leave it blank",
   leavingDate: "Choose a date, or leave it blank",
-  accountId: "Choose an account",
+  accountId: "Choose an Account",
 } as const;
 
 export const workerFields = [

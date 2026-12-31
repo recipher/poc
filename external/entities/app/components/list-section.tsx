@@ -66,7 +66,7 @@ export function ListSection<
           }}
           className="self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
         >
-          {archived ? "Hide archived" : "Show archived"}
+          {archived ? "Hide Archived" : "Show Archived"}
         </Link>
       </section>
       <section

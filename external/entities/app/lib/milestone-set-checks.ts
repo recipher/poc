@@ -34,7 +34,7 @@ export const milestoneSetMessages = {
   role: "Choose a role",
   roleTaken: "Another milestone already has this role",
   parties: "Choose at least one party",
-  accountExternalOnly: "Account is for external milestone sets only",
+  accountExternalOnly: "Account is for External milestone sets only",
 } as const;
 
 /**

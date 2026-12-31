@@ -445,7 +445,7 @@ export const correctingWorker = {
  * The seeded Worker whose Copy the suite's database setup Archives, by a
  * hand-made `Worker archived` through `receive` (`database.ts`): Callum
  * Reid, a Plumber on Brightside Homes, so every run starts with one
- * Archived Worker, among tom's, for Show archived.
+ * Archived Worker, among tom's, for Show Archived.
  */
 export const archivedWorker = {
   id: "01KW360H0040WBB0H0W32RDJE3",

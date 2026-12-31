@@ -114,7 +114,7 @@ export const sendRefusals = {
   requestClosed:
     "Our team has closed this request, so it can’t be answered now. You can still send these files without it.",
   payrollToWorker:
-    "A payroll input or payroll result can’t go to a worker, as it usually covers many people.",
+    "A payroll input or payroll result can’t go to a Worker, as it usually covers many people.",
   fileNotAllowed: "One of these files can’t be sent. Remove it and try again.",
   notArrived: "Some of the files didn’t arrive. Send them again.",
   alreadySent:

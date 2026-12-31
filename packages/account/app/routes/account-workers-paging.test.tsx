@@ -155,7 +155,7 @@ function renderAt(url: string) {
 }
 
 const pane = () =>
-  within(screen.getByRole("region", { name: "Selected account" }));
+  within(screen.getByRole("region", { name: "Selected Account" }));
 const workersPager = () =>
   within(pane().getByRole("navigation", { name: "Workers pages" }));
 /** The Workers tab's rows' names. */
@@ -269,7 +269,7 @@ describe("the account pages' other links", () => {
         /^\/accounts\/\w+\?page=2&size=5$/,
       );
     }
-    expect(screen.getByRole("link", { name: "Add account" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Add Account" })).toHaveAttribute(
       "href",
       "/accounts/new?page=2&size=5",
     );
@@ -284,7 +284,7 @@ describe("the account pages' other links", () => {
       "href",
       `/accounts/${paged.id}?size=5`,
     );
-    expect(list().getByRole("link", { name: "Show archived" })).toHaveAttribute(
+    expect(list().getByRole("link", { name: "Show Archived" })).toHaveAttribute(
       "href",
       "/?archived&size=5",
     );
@@ -330,7 +330,7 @@ describe("the account pages' other links", () => {
       "href",
       `/accounts/${paged.id}/edit?page=2&size=5`,
     );
-    expect(pane().getByRole("link", { name: "All accounts" })).toHaveAttribute(
+    expect(pane().getByRole("link", { name: "All Accounts" })).toHaveAttribute(
       "href",
       "/?page=2&size=5",
     );

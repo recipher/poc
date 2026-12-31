@@ -104,9 +104,9 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 
 function emptyMessage({ query, archived, misassigned, eor }: ListSearch) {
   const workers = [
-    archived && "archived",
-    misassigned && "misassigned",
-    eor ? "EOR workers" : "workers",
+    archived && "Archived",
+    misassigned && "Misassigned",
+    eor ? "EOR workers" : "Workers",
   ]
     .filter(Boolean)
     .join(" ");
@@ -186,7 +186,7 @@ function WorkerPage({
             <Button size="sm" asChild>
               <Link to={{ pathname: "/workers/new", search }}>
                 <PlusIcon aria-hidden className="size-4" />
-                Add worker
+                Add Worker
               </Link>
             </Button>
           )
@@ -219,8 +219,8 @@ function NoWorkers({
         {pathname === "/" ? (
           <EmptyState icon={UsersIcon}>
             {canCreate
-              ? "No workers on your accounts yet. Add one to see them here."
-              : "Your HR teams cover no workers yet."}
+              ? "No Workers on your Accounts yet. Add one to see them here."
+              : "Your HR teams cover no Workers yet."}
           </EmptyState>
         ) : (
           <Outlet />
@@ -230,7 +230,7 @@ function NoWorkers({
   );
 }
 
-const filterNames = { misassigned: "misassigned", eor: "EOR workers" };
+const filterNames = { misassigned: "Misassigned", eor: "EOR workers" };
 
 function filterLabel(filter: keyof typeof filterNames, list: ListSearch) {
   if (!list[filter]) return `Show ${filterNames[filter]}`;
@@ -274,7 +274,7 @@ function WorkersList({
           )}
         >
           <SearchInput
-            label="Search workers"
+            label="Search Workers"
             placeholder="Name or role"
             value={query}
             onSearch={onSearch}
@@ -332,7 +332,7 @@ function WorkersList({
           />
           <div className="flex flex-wrap gap-x-4 gap-y-1">
             <Link to={toggled("archived")} className={filterLink}>
-              {archived ? "Hide archived" : "Show archived"}
+              {archived ? "Hide Archived" : "Show Archived"}
             </Link>
             {administrator && (
               <Link to={toggled("misassigned")} className={filterLink}>
@@ -345,7 +345,7 @@ function WorkersList({
           </div>
         </section>
         <section
-          aria-label="Selected worker"
+          aria-label="Selected Worker"
           className={cn("min-w-0 flex-1 py-6 md:block", !selected && "hidden")}
         >
           <Outlet />

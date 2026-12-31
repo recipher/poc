@@ -200,7 +200,7 @@ describe("/schedules", () => {
     ).toHaveAttribute("href", "/schedules?q=acme&page=2&size=2");
   });
 
-  it("lists Archived Pay groups after the open ones, marked, and Archived Legal Entities only with Show archived", async () => {
+  it("lists Archived Pay groups after the open ones, marked, and Archived Legal Entities only with Show Archived", async () => {
     const archived = await addLegalEntity("Zephyr Archived Ltd");
     const archivedOld = await data.addPayGroup(archived, {
       ...monthlyPayGroup,
@@ -226,7 +226,7 @@ describe("/schedules", () => {
     ]);
 
     fireEvent.click(
-      within(await list()).getByRole("link", { name: "Show archived" }),
+      within(await list()).getByRole("link", { name: "Show Archived" }),
     );
 
     await waitFor(() =>
@@ -241,7 +241,7 @@ describe("/schedules", () => {
       ]),
     );
     expect(
-      within(await list()).getByRole("link", { name: "Hide archived" }),
+      within(await list()).getByRole("link", { name: "Hide Archived" }),
     ).toHaveAttribute("href", "/schedules?q=zephyr");
   });
 });

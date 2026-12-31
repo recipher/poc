@@ -10,7 +10,7 @@ export function ShowArchived({
   return (
     <label className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
       <Switch checked={checked} onCheckedChange={onCheckedChange} />
-      Show archived
+      Show Archived
     </label>
   );
 }

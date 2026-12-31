@@ -567,7 +567,7 @@ describe("renaming, Archiving and restoring a Type", () => {
     expect(await cell("House move")).toBeInTheDocument();
   });
 
-  it("hides an Archived Type until Show archived Types, then restores it", async () => {
+  it("hides an Archived Type until Show Archived Types, then restores it", async () => {
     await policies.addType({ name: "Retired leave", family: "leave" });
     open();
 
@@ -583,7 +583,7 @@ describe("renaming, Archiving and restoring a Type", () => {
     );
 
     fireEvent.click(
-      screen.getByRole("checkbox", { name: "Show archived Types" }),
+      screen.getByRole("checkbox", { name: "Show Archived Types" }),
     );
     fireEvent.click(
       await (

@@ -30,7 +30,7 @@ describe("a Region, by its Country's word for one", () => {
     ).toHaveTextContent(/^Acme Construction\d/);
     expect(list.getByRole("searchbox")).toHaveAttribute(
       "placeholder",
-      "Country, state, province or account",
+      "Country, state, province or Account",
     );
   });
 

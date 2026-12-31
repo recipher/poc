@@ -160,7 +160,7 @@ describe("the Accounts list's page size", () => {
 
     expect(await screen.findByText("Page 1 of 1")).toBeInTheDocument();
     expect(rows()).toHaveLength(28);
-    expect(list().getByRole("link", { name: "Show archived" })).toHaveAttribute(
+    expect(list().getByRole("link", { name: "Show Archived" })).toHaveAttribute(
       "href",
       "/?archived&size=100",
     );
@@ -176,18 +176,18 @@ describe("the Accounts list's page size", () => {
         /^\/accounts\/\w+\?q=paged&page=2&size=5$/,
       );
     }
-    expect(screen.getByRole("link", { name: "Add account" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Add Account" })).toHaveAttribute(
       "href",
       "/accounts/new?q=paged&page=2&size=5",
     );
-    expect(list().getByRole("link", { name: "Show archived" })).toHaveAttribute(
+    expect(list().getByRole("link", { name: "Show Archived" })).toHaveAttribute(
       "href",
       "/?q=paged&archived&size=5",
     );
 
     fireEvent.click(rows()[0]!);
 
-    await screen.findByRole("region", { name: "Selected account" });
+    await screen.findByRole("region", { name: "Selected Account" });
     await waitFor(() =>
       expect(rows()[0]).toHaveAttribute("aria-current", "page"),
     );
@@ -230,11 +230,11 @@ describe("the Accounts list's pages", () => {
     );
   });
 
-  it("sits below the list and above Show archived", async () => {
+  it("sits below the list and above Show Archived", async () => {
     renderAt("/");
 
     const nav = await screen.findByRole("navigation", { name: "Pages" });
-    const showArchived = list().getByRole("link", { name: "Show archived" });
+    const showArchived = list().getByRole("link", { name: "Show Archived" });
     expect(
       list().getByRole("list").compareDocumentPosition(nav) &
         Node.DOCUMENT_POSITION_FOLLOWING,
@@ -310,7 +310,7 @@ describe("the Accounts list's pages", () => {
 
     expect(
       (await screen.findByText("zzz", { selector: "strong" })).closest("p"),
-    ).toHaveTextContent(/^No accounts match zzz\.$/);
+    ).toHaveTextContent(/^No Accounts match zzz\.$/);
     expect(pager().getByText("Page 1 of 1")).toBeInTheDocument();
   });
 
@@ -321,14 +321,14 @@ describe("the Accounts list's pages", () => {
     for (const row of rows()) {
       expect(row.getAttribute("href")).toMatch(/^\/accounts\/\w+\?page=2$/);
     }
-    expect(screen.getByRole("link", { name: "Add account" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Add Account" })).toHaveAttribute(
       "href",
       "/accounts/new?page=2",
     );
 
     fireEvent.click(rows()[0]!);
 
-    await screen.findByRole("region", { name: "Selected account" });
+    await screen.findByRole("region", { name: "Selected Account" });
     await waitFor(() =>
       expect(rows()[0]).toHaveAttribute("aria-current", "page"),
     );
@@ -382,17 +382,17 @@ describe("the Accounts list's pages", () => {
 
     renderAt("/?q=thatch&page=2");
     await screen.findByText("Page 1 of 1");
-    expect(list().getByRole("link", { name: "Show archived" })).toHaveAttribute(
+    expect(list().getByRole("link", { name: "Show Archived" })).toHaveAttribute(
       "href",
       "/?q=thatch&archived",
     );
 
-    fireEvent.click(list().getByRole("link", { name: "Show archived" }));
+    fireEvent.click(list().getByRole("link", { name: "Show Archived" }));
 
     await screen.findByText("Page 1 of 2");
     fireEvent.click(pager().getByRole("link", { name: "Next page" }));
     await screen.findByText("Page 2 of 2");
-    expect(list().getByRole("link", { name: "Hide archived" })).toHaveAttribute(
+    expect(list().getByRole("link", { name: "Hide Archived" })).toHaveAttribute(
       "href",
       "/?q=thatch",
     );
@@ -406,7 +406,7 @@ describe("the Accounts list's pages", () => {
     await waitFor(() => expect(rows()).toHaveLength(3));
     expect(pager().getByText("Page 1 of 1")).toBeInTheDocument();
     expect(
-      list().getByRole("link", { name: "Hide archived" }),
+      list().getByRole("link", { name: "Hide Archived" }),
     ).toBeInTheDocument();
   });
 });

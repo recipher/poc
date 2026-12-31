@@ -165,7 +165,7 @@ export default function Worker({ loaderData }: Route.ComponentProps) {
         back={
           <Link
             to={{ pathname: "/", search }}
-            aria-label="All workers"
+            aria-label="All Workers"
             className="-ml-2 inline-flex size-9 shrink-0 items-center justify-center rounded-md hover:bg-muted md:hidden"
           >
             <ArrowLeftIcon aria-hidden className="size-5" />

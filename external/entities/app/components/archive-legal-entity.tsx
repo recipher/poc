@@ -34,7 +34,7 @@ export function ArchiveLegalEntity({
           <DialogTitle>Archive {legalName}?</DialogTitle>
           <DialogDescription>
             It leaves the list of legal entities but still opens by its link.
-            You can restore it from Show archived.
+            You can restore it from Show Archived.
             {drafts.count > 0 &&
               ` It discards ${drafts.count} draft ${drafts.count === 1 ? "schedule" : "schedules"} across ${drafts.cycles > drafts.payGroups ? `${drafts.cycles} cycles in ` : ""}${drafts.payGroups} pay ${drafts.payGroups === 1 ? "group" : "groups"}, which restoring won’t bring back.`}
           </DialogDescription>

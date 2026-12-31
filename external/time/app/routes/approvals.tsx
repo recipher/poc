@@ -111,7 +111,7 @@ export default function Approvals({ loaderData }: Route.ComponentProps) {
           )}
           {pages > 1 && (
             <Pager
-              label="Pages of accounts"
+              label="Pages of Accounts"
               page={current}
               pages={pages}
               href={String}

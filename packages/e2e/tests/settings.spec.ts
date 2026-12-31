@@ -213,7 +213,7 @@ async function saveWorker(app: FrameLocator, name: string) {
   await app.getByRole("button", { name: "Save" }).click();
   await expect(
     app
-      .getByRole("region", { name: "Selected worker" })
+      .getByRole("region", { name: "Selected Worker" })
       .getByRole("heading", { name }),
   ).toBeVisible();
 }
@@ -287,7 +287,7 @@ async function addAccountFor(browser: Browser, name: string, owner: string) {
     await form.getByRole("button", { name: "Save" }).click();
     await expect(
       form
-        .getByRole("region", { name: "Selected account" })
+        .getByRole("region", { name: "Selected Account" })
         .getByRole("heading", { name }),
     ).toBeVisible();
     accountUrl = alices.url();

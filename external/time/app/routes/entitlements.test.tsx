@@ -171,7 +171,7 @@ describe("the Entitlements Section", () => {
 
     expect(await workerNames()).toContain("Kenji Watanabe");
     fireEvent.change(
-      await screen.findByRole("searchbox", { name: "Search workers" }),
+      await screen.findByRole("searchbox", { name: "Search Workers" }),
       { target: { value: "acme" } },
     );
     await waitFor(() => expect(location()).toBe("/entitlements?q=acme"));
@@ -1092,7 +1092,7 @@ describe("the Carry-overs view", () => {
     await carryOvers();
     expect(location()).toBe("/entitlements?q=vanuatu&view=carry-overs");
     expect(
-      screen.getByRole("searchbox", { name: "Search workers" }),
+      screen.getByRole("searchbox", { name: "Search Workers" }),
     ).toHaveValue("vanuatu");
     fireEvent.click(
       within(screen.getByRole("navigation", { name: "View" })).getByRole(

@@ -170,7 +170,7 @@ describe("whom the send form offers", () => {
     renderAt("/transfers/new", { db, storage: bucket });
     fireEvent.click(
       await screen.findByRole("button", {
-        name: "Send to a worker or account with no legal entity",
+        name: "Send to a Worker or Account with no Legal Entity",
       }),
     );
     fireEvent.click(await person(/^Hannah Price/));
@@ -431,7 +431,7 @@ describe("the review", () => {
 
     expect(
       await screen.findByText(
-        "“Marcus Bell payslip.pdf” names Marcus Bell, another worker at Acme Construction Ltd.",
+        "“Marcus Bell payslip.pdf” names Marcus Bell, another Worker at Acme Construction Ltd.",
       ),
     ).toBeVisible();
     expect(send()).toBeEnabled();

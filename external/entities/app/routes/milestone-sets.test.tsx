@@ -323,7 +323,7 @@ describe("/milestones", () => {
     ).toHaveAttribute("href", "/milestones?q=e&kind=external&page=3&size=1");
   });
 
-  it("leaves Archived ones out, and Show archived lists only them, keeping the query", async () => {
+  it("leaves Archived ones out, and Show Archived lists only them, keeping the query", async () => {
     await addMilestoneSet(owner, { name: "Retired weekly", archived: true });
     renderAt("/milestones?frequency=weekly", data);
 
@@ -332,7 +332,7 @@ describe("/milestones", () => {
       "Weekly (internal)",
     ]);
     fireEvent.click(
-      within(await list()).getByRole("link", { name: "Show archived" }),
+      within(await list()).getByRole("link", { name: "Show Archived" }),
     );
 
     await waitFor(() =>
@@ -342,7 +342,7 @@ describe("/milestones", () => {
       expect(await shownNames()).toEqual(["Retired weekly"]),
     );
     expect(
-      within(await list()).getByRole("link", { name: "Hide archived" }),
+      within(await list()).getByRole("link", { name: "Hide Archived" }),
     ).toHaveAttribute("href", "/milestones?frequency=weekly");
   });
 
@@ -423,7 +423,7 @@ describe("/milestones/:id", () => {
     ]);
   });
 
-  it("opens an Archived one with Show archived off, badged, with no row highlighted", async () => {
+  it("opens an Archived one with Show Archived off, badged, with no row highlighted", async () => {
     const id = await addMilestoneSet(owner, {
       name: "Retired weekly",
       archived: true,

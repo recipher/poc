@@ -714,7 +714,7 @@ function SchedulingRulesRow({
  * Holidays, its Timesheet, and then the Types by Family. Each cell is what the row comes to once that layer has had its
  * say. Only the Policy's own column, the last, is edited, a cell opening
  * the dialog that sets it; another column's heading opens that Policy.
- * Archived Types show only with "Show archived Types", which the address
+ * Archived Types show only with "Show Archived Types", which the address
  * keeps. Under it, Add a Type. Narrow, it scrolls sideways, the Type column
  * pinned, and opens on the Policy's own. A note under it says where a Type's Waiting period doesn't match
  * the Leave year (`waitingPeriodNotesIn`).
@@ -1187,7 +1187,7 @@ export function PolicyGrid({
               )
             }
           />
-          Show archived Types
+          Show Archived Types
         </label>
         <span className="text-xs text-muted-foreground">
           {isDefault ? (

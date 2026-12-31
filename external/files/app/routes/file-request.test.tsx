@@ -74,7 +74,7 @@ describe("asking for files", () => {
     renderAt("/requests/new", staff);
     fireEvent.click(
       await screen.findByRole("button", {
-        name: "Ask a worker or account with no legal entity",
+        name: "Ask a Worker or Account with no Legal Entity",
       }),
     );
     await pick("Your operations team", "UK Payroll Team");
