@@ -7,11 +7,11 @@ import { cn } from "@poc/ui/lib/utils";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { pages } from "./data.ts";
-import { LayoutA, LayoutB, LayoutC, names, type Variant } from "./layouts.tsx";
+import { LayoutA, LayoutB, LayoutC, LayoutD, names, type Variant } from "./layouts.tsx";
 import { type State, useList } from "./parts.tsx";
 
-const variants: Variant[] = ["A", "B", "C"];
-const layouts = { A: LayoutA, B: LayoutB, C: LayoutC };
+const variants: Variant[] = ["D", "A", "B", "C"];
+const layouts = { A: LayoutA, B: LayoutB, C: LayoutC, D: LayoutD };
 const choices = {
   page: { accounts: "Accounts", runs: "Pay runs", team: "Team" },
   state: { list: "List", record: "Record open", "no-match": "No match", nothing: "Nothing yet", failed: "Couldn’t load", "not-found": "Not found" },
@@ -19,7 +19,7 @@ const choices = {
   theme: { light: "Light", dark: "Dark" },
 };
 type Params = { variant: Variant; page: string; state: string; width: string; theme: string };
-const read = (): Params => ({ variant: "A", page: "runs", state: "list", width: "both", theme: "light", ...Object.fromEntries(new URLSearchParams(location.search)) });
+const read = (): Params => ({ variant: "D", page: "runs", state: "list", width: "both", theme: "light", ...Object.fromEntries(new URLSearchParams(location.search)) });
 
 function Framed() {
   const { variant, page: key, state, theme } = read();
@@ -40,7 +40,7 @@ function Outer() {
   const [params, setParams] = useState(read);
   const search = `?${new URLSearchParams(params as never)}`;
   useEffect(() => { history.replaceState(null, "", search); }, [search]);
-  const step = (by: number) => setParams((p) => ({ ...p, variant: variants[(variants.indexOf(p.variant) + by + 3) % 3]! }));
+  const step = (by: number) => setParams((p) => ({ ...p, variant: variants[(variants.indexOf(p.variant) + by + 4) % 4]! }));
   useEffect(() => {
     const on = (e: KeyboardEvent) => { if (e.key === "ArrowRight") step(1); if (e.key === "ArrowLeft") step(-1); };
     addEventListener("keydown", on); return () => removeEventListener("keydown", on);

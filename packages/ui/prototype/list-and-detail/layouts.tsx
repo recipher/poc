@@ -14,8 +14,8 @@ import { type ReactNode, useState } from "react";
 import type { Item } from "./data.ts";
 import { Badges, Dates, FilterSelect, groups, ItemFlag, type List, link, Record } from "./parts.tsx";
 
-export type Variant = "A" | "B" | "C";
-export const names: { [V in Variant]: string } = { A: "Everything on show", B: "One Filter button", C: "Bar across the top" };
+export type Variant = "A" | "B" | "C" | "D";
+export const names: { [V in Variant]: string } = { A: "Everything on show", B: "One Filter button", C: "Bar across the top", D: "Chosen mix" };
 const Search = ({ list, className }: { list: List; className?: string }) => <SearchInput label={`Search ${list.page.many}`} placeholder={list.page.placeholder} value={list.query} onSearch={list.search} className={className} />;
 const Views = ({ list, fill }: { list: List; fill?: boolean }) => <>{list.page.views.map((v, n) => <ViewSwitch key={v.label} label={v.label} current={list.views[n]!} fill={fill} views={v.options.map((o) => ({ value: o, label: o }))} onChoose={(o) => list.setView(n, o)} />)}</>;
 const isPhone = () => matchMedia("(max-width: 767px)").matches;
@@ -138,6 +138,68 @@ export function LayoutB({ list }: { list: List }) {
             <Button variant="ghost" size="icon-sm" aria-label={`Previous ${page.one}`} disabled={index === 0} onClick={() => list.setChosen(found[index - 1]!.id)}><ChevronLeftIcon className="size-4" /></Button><Button variant="ghost" size="icon-sm" aria-label={`Next ${page.one}`} disabled={index === found.length - 1} onClick={() => list.setChosen(found[index + 1]!.id)}><ChevronRightIcon className="size-4" /></Button></span>}
         </div>}
         <div className="p-6 md:p-0">
+          {!chosen ? !quiet && <Message icon={page.Icon} title={`Choose ${/^[AEIOU]/.test(page.one) ? "an" : "a"} ${page.one}`}>Details show here.</Message>
+            : list.record ? <Record list={list} />
+            : <Message icon={page.Icon} title={`${page.one} not found`}>It may have been removed, or you may not have permission to see it.</Message>}
+        </div>
+      </section>
+    </main>
+  );
+}
+
+/* D, Johnny's pick, 31 Dec 2026: B's filters, paging, messages and phone, with A's badges on the right and C's lined rows. */
+export function LayoutD({ list }: { list: List }) {
+  const { page, found, at, chosen, state } = list;
+  const [phone] = useState(isPhone);
+  const chips = [...list.active, ...(list.archived ? [{ key: "archived", label: "Archived", clear: () => list.setArchived(false) }] : [])];
+  const start = (at - 1) * page.size, shown = found.slice(start, start + page.size);
+  const index = found.findIndex((i) => i.id === chosen);
+  const button = <Button variant="outline" aria-label={`Filter${chips.length ? `, ${chips.length} on` : ""}`}><FunnelIcon aria-hidden className="size-4" />Filter{chips.length > 0 && <span className="rounded-full bg-primary px-1.5 text-xs text-primary-foreground tabular-nums">{chips.length}</span>}</Button>;
+  const quiet = state === "nothing" || state === "failed";
+  return (
+    <main className="flex flex-1 flex-col md:flex-row">
+      <section aria-label={page.many} className={cn("flex flex-1 flex-col md:flex md:w-86 md:flex-none md:border-r", chosen && "hidden")}>
+        <div className="flex flex-col gap-3 border-b px-6 pt-6 pb-4">
+          <Views list={list} fill />
+          {state !== "nothing" && <div className="flex gap-2"><Search list={list} className="min-w-0 flex-1" />
+            {phone
+              ? <Sheet><SheetTrigger asChild>{button}</SheetTrigger><SheetContent side="bottom" className="gap-4 rounded-t-xl p-6"><SheetTitle>Filter {page.many}</SheetTitle><SheetDescription className="sr-only">Narrows the list</SheetDescription><FilterPanel list={list} /></SheetContent></Sheet>
+              : <Popover><PopoverTrigger asChild>{button}</PopoverTrigger><PopoverContent align="start" className="w-80 p-4"><FilterPanel list={list} /></PopoverContent></Popover>}
+          </div>}
+          {chips.length > 0 && <div className="flex flex-wrap items-center gap-1.5">
+            {chips.map((c) => <span key={c.key} className="flex max-w-full items-center gap-1 rounded-full bg-muted py-0.5 pr-1 pl-2.5 text-xs"><span className="truncate">{c.label}</span><button type="button" aria-label={`Remove ${c.label}`} onClick={c.clear} className="cursor-pointer rounded-full p-0.5 hover:bg-background"><XMarkIcon className="size-3.5" /></button></span>)}
+            <button type="button" onClick={() => { list.clear(); list.setArchived(false); }} className={cn(link, "text-xs")}>Clear filters</button>
+          </div>}
+        </div>
+        <div className="flex-1">
+          {state === "failed" ? <Message icon={ExclamationTriangleIcon} title={`Couldn’t load ${page.many}`} action={<Button size="sm" variant="outline">Try again</Button>}>Try again in a moment.</Message>
+            : state === "nothing" ? <Message icon={page.Icon} title={`No ${page.many} yet`} action={page.action && <Button size="sm" variant="outline">{page.action}</Button>}>{page.nothing}</Message>
+            : found.length === 0 ? <Message icon={MagnifyingGlassIcon} title={list.query ? <>No {page.many} match “{list.query}”</> : `No ${page.many} match`} action={<Button size="sm" variant="outline" onClick={() => { list.clear(); list.setArchived(false); }}>Clear {chips.length ? "search and filters" : "search"}</Button>}>{chips.length > 0 && `With ${chips.map((c) => c.label).join(", ")}.`}</Message>
+            : groups(shown).map((g, i) => (
+              <div key={i}>
+                {g.name && <h3 className="border-b bg-muted/50 px-6 py-1 text-xs font-medium text-muted-foreground">{g.name}</h3>}
+                <ul className="divide-y border-b">{g.items.map((item) => (
+                  <li key={item.id}><button type="button" aria-current={item.id === chosen ? "page" : undefined} onClick={() => list.setChosen(item.id)} className={cn("flex w-full cursor-pointer items-center gap-3 border-l-2 py-3 pr-6 pl-5.5 text-left hover:bg-muted/60", item.id === chosen ? "border-l-primary bg-muted" : "border-l-transparent")}>
+                    {/* Wraps, as badges beside it would cut a name or date short. */}
+                    <span className="flex min-w-0 flex-1 flex-col"><span className="flex items-center gap-2"><ItemFlag item={item} /><span className="min-w-0 font-medium break-words">{item.title}</span></span>
+                      {item.lines.map((l, n) => <span key={l} className={cn("text-muted-foreground", n ? "text-xs" : "text-sm")}>{l}</span>)}</span>
+                    <span className="flex shrink-0 flex-col items-end gap-1"><Badges item={item} /></span>
+                  </button></li>))}
+                </ul>
+              </div>))}
+        </div>
+        {!quiet && found.length > 0 && <nav aria-label="Pages" className="sticky bottom-0 flex items-center justify-between border-t bg-background px-6 py-2 text-sm text-muted-foreground ">
+          <span className="tabular-nums">{start + 1} to {start + shown.length} of {found.length}</span>
+          <span className="flex gap-1"><Button variant="ghost" size="icon-sm" aria-label="Previous page" disabled={at === 1} onClick={() => list.setAt(at - 1)}><ChevronLeftIcon className="size-4" /></Button><Button variant="ghost" size="icon-sm" aria-label="Next page" disabled={at === list.pages} onClick={() => list.setAt(at + 1)}><ChevronRightIcon className="size-4" /></Button></span>
+        </nav>}
+      </section>
+      <section aria-label={`Selected ${page.one}`} className={cn("min-w-0 flex-1 md:block", !chosen && "hidden")}>
+        {chosen && <div className="sticky top-0 z-10 flex items-center justify-between border-b bg-background px-4 py-2 md:hidden">
+          <Button variant="ghost" size="sm" onClick={() => list.setChosen(undefined)}><ArrowLeftIcon className="size-4" />{page.many}</Button>
+          {index >= 0 && <span className="flex items-center gap-1 text-sm text-muted-foreground tabular-nums">{index + 1} of {found.length}
+            <Button variant="ghost" size="icon-sm" aria-label={`Previous ${page.one}`} disabled={index === 0} onClick={() => list.setChosen(found[index - 1]!.id)}><ChevronLeftIcon className="size-4" /></Button><Button variant="ghost" size="icon-sm" aria-label={`Next ${page.one}`} disabled={index === found.length - 1} onClick={() => list.setChosen(found[index + 1]!.id)}><ChevronRightIcon className="size-4" /></Button></span>}
+        </div>}
+        <div className="p-6">
           {!chosen ? !quiet && <Message icon={page.Icon} title={`Choose ${/^[AEIOU]/.test(page.one) ? "an" : "a"} ${page.one}`}>Details show here.</Message>
             : list.record ? <Record list={list} />
             : <Message icon={page.Icon} title={`${page.one} not found`}>It may have been removed, or you may not have permission to see it.</Message>}
