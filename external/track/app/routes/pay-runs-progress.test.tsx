@@ -1,7 +1,13 @@
 import { testDb } from "@poc/db/testing";
 import { useNudges } from "@poc/nudge/react-router";
 import type { ScheduleMilestone } from "@poc/events";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { useRevalidator } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -38,7 +44,7 @@ async function anAccount(name = "Acme") {
   return account.id;
 }
 
-/** A Pay run of `accountId`, each Milestone its planned date and state. */
+/** A Pay run of `accountId`, its Milestones with no Parties unless given. */
 async function aPayRun(
   accountId: string,
   {
@@ -52,7 +58,12 @@ async function aPayRun(
     offCycle?: boolean;
     operationsTeamId?: string | null;
     payDate: string;
-    milestones: [name: string, plannedDate: string, state?: MilestoneState][];
+    milestones: [
+      name: string,
+      plannedDate: string,
+      state?: MilestoneState,
+      parties?: string[],
+    ][];
   },
 ) {
   const legalEntity = legalEntityRecord({
@@ -73,13 +84,16 @@ async function aPayRun(
       periodLastDay: null,
     }),
     milestones: milestones.map(
-      ([milestone, plannedDate], position): ScheduleMilestone => ({
+      (
+        [milestone, plannedDate, , parties = []],
+        position,
+      ): ScheduleMilestone => ({
         position,
         name: milestone,
         side: "before",
         plannedDate,
         role: null,
-        parties: [],
+        parties,
       }),
     ),
   });
@@ -463,6 +477,75 @@ describe("a row of Progress", () => {
   });
 });
 
+describe("the Parties of Progress", () => {
+  it("shows a row's next Milestone's, and every Milestone's once expanded, leaving out any Track doesn't know", async () => {
+    const team = operationsTeamRecord({ name: "North" });
+    await receive(db, operationsTeamEvent("Operations team added", team));
+    const accountId = await anAccount();
+    await aPayRun(accountId, {
+      payDate: "2027-01-29",
+      operationsTeamId: team.id,
+      milestones: [
+        ["Inputs due", "2027-01-12", "completed", ["account"]],
+        [
+          "Payroll approved",
+          "2027-01-20",
+          undefined,
+          ["operationsTeam", "payrollProvider", "bank", "account"],
+        ],
+        ["Pay date", "2027-01-29", undefined, ["legalEntity"]],
+        ["Close", "2027-01-30"],
+      ],
+    });
+    progressOf(accountId);
+
+    expect(await rowOf()).toContain("Parties: Acme, Payroll provider, North");
+    expect(screen.getAllByText(/Parties:/)).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: /^Milestones of/ }));
+
+    expect(
+      within(screen.getByRole("list", { name: /^Milestones of/ }))
+        .getAllByRole("listitem")
+        .map(
+          (item) =>
+            [...item.querySelectorAll("[data-field]")]
+              .map(({ textContent }) => textContent)
+              .find((text) => text.startsWith("Parties")) ?? null,
+        ),
+    ).toEqual([
+      "Parties: Acme",
+      "Parties: Acme, Payroll provider, North",
+      "Parties: Monthly staff Ltd",
+      null,
+    ]);
+    expect(document.body).not.toHaveTextContent(/waiting on|bank/i);
+  });
+
+  it("says nothing of them where none are known", async () => {
+    const accountId = await anAccount();
+    const { id } = await aPayRun(accountId, {
+      payDate: "2027-01-29",
+      milestones: [
+        ["Inputs due", "2027-01-20", undefined, ["account"]],
+        ["Pay date", "2027-01-29"],
+      ],
+    });
+    // As a Milestone Track held before it kept Parties.
+    await db
+      .updateTable("payRunMilestones")
+      .set({ parties: null })
+      .where("payRunId", "=", id)
+      .where("name", "=", "Inputs due")
+      .execute();
+    progressOf(accountId);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: /^Milestones of/ }),
+    );
+    expect(screen.queryByText(/Parties:/)).toBeNull();
+  });
+});
+
 describe("going to and from Progress", () => {
   const near = {
     payDate: "2027-01-29",
@@ -789,6 +872,177 @@ describe("the pages of Progress", () => {
 
     await screen.findByRole("region", { name: "Needs attention" });
     await pageShown("Page 1 of 2");
+  });
+});
+
+const accountPartyFilter = (count: number) => ({
+  name: `Account is a Party to the next milestone (${count})`,
+});
+
+describe("the Account as a Party filter of Progress", () => {
+  const involved = "/pay-runs?view=progress&account-party=yes";
+
+  /**
+   * Acme's 11 Overdue Pay runs, Crew 01 to 11, and Staff, starting soon,
+   * have the Account as a Party next. Overdue Bank, under way Provider and
+   * Completed Done don't, though each has it on another Milestone.
+   */
+  async function fifteen() {
+    const accountId = await anAccount();
+    const payRun = (
+      name: string,
+      payDate: string,
+      ...milestones: Parameters<typeof aPayRun>[1]["milestones"]
+    ) => aPayRun(accountId, { name, payDate, milestones });
+    for (let index = 1; index <= 11; index += 1) {
+      const day = String(index).padStart(2, "0");
+      await payRun(`Crew ${day}`, `2027-02-${day}`, [
+        "Inputs due",
+        "2027-01-14",
+        undefined,
+        ["account"],
+      ]);
+    }
+    await payRun("Staff", "2027-01-29", [
+      "Payroll approved",
+      "2027-01-20",
+      undefined,
+      ["legalEntity", "account"],
+    ]);
+    await payRun(
+      "Bank",
+      "2027-01-29",
+      ["Inputs due", "2027-01-14", undefined, ["legalEntity"]],
+      ["Payroll approved", "2027-01-20", undefined, ["account"]],
+    );
+    await payRun(
+      "Provider",
+      "2027-01-29",
+      ["Inputs due", "2027-01-12", "completed", ["account"]],
+      ["Payroll approved", "2027-01-20", "in-progress", ["payrollProvider"]],
+    );
+    await payRun("Done", "2027-01-08", [
+      "Inputs due",
+      "2027-01-05",
+      "completed",
+      ["account"],
+    ]);
+    return accountId;
+  }
+
+  it("narrows the rows, group counts and pages, but not the summary or its own count", async () => {
+    const accountId = await fifteen();
+    progressOf(accountId);
+    const filter = await screen.findByRole("checkbox", accountPartyFilter(12));
+    expect(filter).not.toBeChecked();
+    expect(headings()).toEqual(["Needs attention 12"]);
+    const said = await summary();
+    expect(said).toContain("12 need attention, 1 under way.");
+    fireEvent.click(screen.getByRole("link", { name: "Next page" }));
+    await screen.findByText("Page 2 of 2");
+
+    fireEvent.click(filter);
+
+    await waitFor(() => expect(headings()).toEqual(["Needs attention 11"]));
+    expect(location()).toBe(involved);
+    expect(screen.getByText("Page 1 of 2")).toBeVisible();
+    expect(titles()).not.toContain("Bank");
+    expect(await summary()).toBe(said);
+    expect(screen.getByRole("checkbox", accountPartyFilter(12))).toBeChecked();
+
+    fireEvent.click(screen.getByRole("link", { name: "Next page" }));
+    await screen.findByText("Page 2 of 2");
+    expect(headings()).toEqual(["Needs attention 11", "Starting soon 1"]);
+    expect(titles()).toEqual(["Crew 11", "Staff"]);
+
+    fireEvent.click(screen.getByRole("checkbox", accountPartyFilter(12)));
+    await waitFor(() => expect(headings()).toEqual(["Needs attention 12"]));
+    expect(location()).toBe("/pay-runs?view=progress");
+  });
+
+  it("counts what matches the search, Account and Payroll team, which keep it", async () => {
+    const teams = [testId("T"), testId("T")];
+    const accounts = [await anAccount("Acme"), await anAccount("Cobalt")];
+    for (const [name, account, team] of [
+      ["Acme crew", 0, 0],
+      ["Acme staff", 0, 1],
+      ["Cobalt crew", 1, 1],
+    ] as const) {
+      await aPayRun(accounts[account]!, {
+        name,
+        operationsTeamId: teams[team]!,
+        payDate: "2027-01-29",
+        milestones: [["Inputs due", "2027-01-20", undefined, ["account"]]],
+      });
+    }
+    renderAt(involved, { db, grants: viewerOf(...accounts) });
+    await screen.findByRole("checkbox", accountPartyFilter(3));
+
+    await pick("Account", "Acme");
+    expect(
+      await screen.findByRole("checkbox", accountPartyFilter(2)),
+    ).toBeChecked();
+    searchFor("crew");
+    expect(
+      await screen.findByRole("checkbox", accountPartyFilter(1)),
+    ).toBeChecked();
+    expect(titles()).toEqual(["Acme crew"]);
+
+    cleanup();
+    renderAt(`${involved}&operations-team=${teams[1]!}`, {
+      db,
+      grants: viewerOf(...accounts),
+    });
+    await screen.findByRole("checkbox", accountPartyFilter(2));
+    expect(titles()).toEqual(["Acme staff", "Cobalt crew"]);
+  });
+
+  it("is kept, with its page, when coming back from a Pay run, and dropped on the List", async () => {
+    const accountId = await fifteen();
+    renderAt(`${involved}&progress-page=2`, {
+      db,
+      grants: viewerOf(accountId),
+    });
+
+    fireEvent.click(await screen.findByRole("link", { name: "Crew 11" }));
+    fireEvent.click(
+      await screen.findByRole("link", { name: "Back to progress" }),
+    );
+    await waitFor(() => expect(titles()).toEqual(["Crew 11", "Staff"]));
+    expect(location()).toBe(`${involved}&progress-page=2`);
+
+    fireEvent.click(screen.getByRole("link", { name: "List" }));
+    await screen.findByRole("list", { name: "Pay runs" });
+    expect(location()).toBe("/pay-runs");
+  });
+
+  it("is left out when the Account is a Party to no current Pay run's next Milestone", async () => {
+    const accountId = await anAccount();
+    await aPayRun(accountId, {
+      name: "Provider",
+      payDate: "2027-01-29",
+      milestones: [
+        ["Inputs due", "2027-01-20", undefined, ["payrollProvider"]],
+        ["Payroll approved", "2027-01-22", undefined, ["account"]],
+      ],
+    });
+    // Too far ahead to be current.
+    await aPayRun(accountId, {
+      name: "Later",
+      payDate: farOff,
+      milestones: [["Inputs due", farOff, undefined, ["account"]]],
+    });
+    renderAt(involved, { db, grants: viewerOf(accountId) });
+
+    // An address that still asks for it says so, and how to clear it.
+    expect(await screen.findByText(/No current pay runs match/)).toBeVisible();
+    expect(await summary()).toContain("Nothing is blocked or overdue");
+    expect(screen.queryByRole("checkbox")).toBeNull();
+
+    fireEvent.click(screen.getByRole("link", { name: "Clear filters" }));
+    await waitFor(() => expect(titles()).toEqual(["Provider"]));
+    expect(location()).toBe("/pay-runs?view=progress");
+    expect(screen.queryByRole("checkbox")).toBeNull();
   });
 });
 

@@ -74,6 +74,8 @@ const noPayRuns: TrackData = {
     today: todayUtc(),
     payRuns: [],
     counts: { attention: 0, "under-way": 0, soon: 0, completed: 0 },
+    groupCounts: { attention: 0, "under-way": 0, soon: 0, completed: 0 },
+    accountPartyCount: 0,
     later: 0,
     nextPay: null,
     page: 1,

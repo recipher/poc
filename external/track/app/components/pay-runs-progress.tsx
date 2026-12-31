@@ -14,9 +14,10 @@ import {
   relativeDay,
   troubleOf,
 } from "../lib/pay-run-progress";
-import { searchForList } from "../lib/pay-run-views";
+import { searchForAccountParty, searchForList } from "../lib/pay-run-views";
 import { cycleKindLabels, milestoneStateLabels } from "../lib/pay-runs";
 import { ListPager } from "./list-pager";
+import { PartiesLine } from "./parties";
 
 function fillOf({ state, overdue }: ProgressMilestone) {
   if (state === "completed") return "bg-foreground";
@@ -69,6 +70,11 @@ function Milestones({
               <span className="text-destructive">, overdue</span>
             )}
           </span>
+          <PartiesLine
+            data-field
+            className="col-span-2 col-start-2 text-muted-foreground md:col-span-3"
+            parties={milestone.parties}
+          />
         </li>
       ))}
     </ol>
@@ -138,6 +144,11 @@ function Row({
               <span className="sr-only"> milestones</span> done
             </span>
           </div>
+          <PartiesLine
+            data-field
+            className="text-sm text-muted-foreground"
+            parties={payRun.nextMilestone?.parties ?? null}
+          />
         </div>
         <div className="flex flex-col text-right">
           <span data-field className="font-medium">
@@ -221,7 +232,10 @@ function NoneCurrent({ filtered }: { filtered: boolean }) {
     <p className="text-xl">
       No current pay runs match.{" "}
       <Link
-        to={{ pathname, search: searchWith(search, {}) }}
+        to={{
+          pathname,
+          search: searchForAccountParty(searchWith(search, {}), false),
+        }}
         className="underline underline-offset-4"
       >
         Clear filters
@@ -238,7 +252,9 @@ export function PayRunsProgressView({
   /** Whether a search or filter narrows it. */
   filtered: boolean;
 }) {
-  const { today, payRuns, counts, later, accounts, page, pages } = progress;
+  const { today, payRuns, groupCounts, later, accounts, page, pages } =
+    progress;
+  const matched = Object.values(progress.counts).some((count) => count > 0);
   const id = useId();
   // Held here, so a row stays open when a Nudge moves it to another group.
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
@@ -250,11 +266,8 @@ export function PayRunsProgressView({
     });
   return (
     <div className="flex max-w-5xl flex-col gap-8">
-      {payRuns.length > 0 ? (
-        <Summary {...progress} />
-      ) : (
-        <NoneCurrent filtered={filtered} />
-      )}
+      {matched && <Summary {...progress} />}
+      {payRuns.length === 0 && <NoneCurrent filtered={filtered} />}
       {progressGroups.map((group) => {
         const held = payRuns.filter((payRun) => payRun.group === group.id);
         if (held.length === 0) return null;
@@ -263,7 +276,7 @@ export function PayRunsProgressView({
             <h2 className="border-b px-2 pb-2 text-sm font-medium">
               <span id={`${id}-${group.id}`}>{group.label}</span>{" "}
               <span className="font-normal text-muted-foreground">
-                {counts[group.id]}
+                {groupCounts[group.id]}
               </span>
             </h2>
             <ul>
