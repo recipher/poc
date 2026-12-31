@@ -54,7 +54,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return [
     {
       title: loaderData
-        ? `Add a pay group to ${loaderData.legalEntity.legalName}`
+        ? `Add a Pay group to ${loaderData.legalEntity.legalName}`
         : "Legal Entities",
     },
   ];
@@ -68,7 +68,7 @@ export default function PayGroupNew({
     loaderData;
   return (
     <PayGroupForm
-      title={`Add a pay group to ${legalEntity.legalName}`}
+      title={`Add a Pay group to ${legalEntity.legalName}`}
       invalid={invalidIn(actionData)}
       legalEntityId={legalEntity.id}
       country={legalEntity.country}

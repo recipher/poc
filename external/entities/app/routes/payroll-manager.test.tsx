@@ -177,7 +177,7 @@ describe("a User who may view no Account's Legal Entities", () => {
   it("lists none", async () => {
     renderAt("/entities", data, { grants: nobody });
 
-    expect(await screen.findByText("No legal entities.")).toBeVisible();
+    expect(await screen.findByText("No Legal Entities.")).toBeVisible();
   });
 });
 

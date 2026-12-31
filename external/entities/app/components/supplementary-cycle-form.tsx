@@ -57,7 +57,7 @@ export function SupplementaryCycleForm({
     >
       <h2 className="text-xl font-semibold">{title}</h2>
       {!cycle && <input type="hidden" name="intent" value="add" />}
-      <FormSection title="The supplementary cycle">
+      <FormSection title="The Supplementary cycle">
         <p className="text-sm text-muted-foreground">
           Paid by {payGroupName}’s Parties: its Legal Entity, Account, Payroll
           provider and Operations team, on their Working days
@@ -67,7 +67,7 @@ export function SupplementaryCycleForm({
           payGroup={cycle}
           values={invalid?.values}
           prefillName={false}
-          nameHint="Unique within its pay group"
+          nameHint="Unique within its Pay group"
           milestoneSets={milestoneSets}
           milestoneSetKind={milestoneSetKind}
           structure={structure}

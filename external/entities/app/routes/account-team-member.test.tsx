@@ -55,7 +55,7 @@ async function employerOfRecord() {
   return { id, monthly, weekly };
 }
 
-async function tabs(name = "Legal entity") {
+async function tabs(name = "Legal Entity") {
   const strip = await screen.findByRole("navigation", { name });
   return within(strip)
     .getAllByRole("link")

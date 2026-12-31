@@ -29,7 +29,7 @@ test("a Payroll manager sees only their Account's Legal Entities, read-only", as
   const rows = list.getByRole("list", { name: "Legal Entities" });
   await expect(rows.locator("[data-legal-name]")).toHaveText(acmes);
   await expect(
-    page.getByRole("link", { name: "Add legal entity" }),
+    page.getByRole("link", { name: "Add Legal Entity" }),
   ).toHaveCount(0);
 
   // Its page, with nothing to change and no link to our internal records.
@@ -42,7 +42,7 @@ test("a Payroll manager sees only their Account's Legal Entities, read-only", as
     })
     .click();
   const legalEntity = page.getByRole("region", {
-    name: "Selected legal entity",
+    name: "Selected Legal Entity",
   });
   await expect(
     legalEntity.getByRole("heading", { name: "Acme Construction Ltd" }),

@@ -44,7 +44,7 @@ const archive = (id: string) =>
     .execute();
 
 const form = () =>
-  within(screen.getByRole("region", { name: "Selected legal entity" }));
+  within(screen.getByRole("region", { name: "Selected Legal Entity" }));
 const field = (label: string) => form().getByLabelText(label);
 
 function type(label: string, value: string) {
@@ -109,7 +109,7 @@ describe("/entities/:id/edit", () => {
 
     expect(field("Belongs to")).toHaveValue("Acme Construction");
     expect(field("Belongs to")).toHaveAttribute("readonly");
-    expect(form().getByText("A legal entity never moves")).toBeVisible();
+    expect(form().getByText("A Legal Entity never moves")).toBeVisible();
     expect(form().queryByRole("combobox", { name: "Belongs to" })).toBeNull();
     expect(field("Legal name")).toHaveValue("Acme Construction Ltd");
     expect(field("Country")).toHaveTextContent("United Kingdom");
@@ -250,7 +250,7 @@ describe("/entities/:id/edit", () => {
 
     await waitFor(() =>
       expect(errorFor("Registration number (optional)")).toBe(
-        "Fairway Lettings Private Limited already has this registration number in India (archived)",
+        "Fairway Lettings Private Limited already has this registration number in India (Archived)",
       ),
     );
   });
@@ -275,7 +275,7 @@ describe("/entities/:id/edit", () => {
       renderAt(`/entities/${id}/edit`, data);
 
       expect(
-        await screen.findByRole("heading", { name: "Legal entity not found" }),
+        await screen.findByRole("heading", { name: "Legal Entity not found" }),
       ).toBeVisible();
     },
   );
@@ -295,7 +295,7 @@ describe("saving Edit", () => {
 
     expect(
       await screen.findByText(
-        "Couldn’t save Harbour Property Group Ltda.: it was archived by someone else",
+        "Couldn’t save Harbour Property Group Ltda.: it was Archived by someone else",
       ),
     ).toBeVisible();
     await waitFor(() => expect(location()).toBe(`/entities/${id}?q=harbour`));
@@ -410,10 +410,10 @@ describe("Edit's Payroll provider", () => {
     await openEdit(`/entities/${id}/edit`, "Edit Behalten GmbH");
 
     expect(field("Payroll provider")).toHaveTextContent(
-      "Liffey Payroll Bureau (archived)",
+      "Liffey Payroll Bureau (Archived)",
     );
     expect(
-      await payrollProviderOption("Liffey Payroll Bureau (archived)"),
+      await payrollProviderOption("Liffey Payroll Bureau (Archived)"),
     ).toBeDefined();
     expect(
       screen
@@ -426,7 +426,7 @@ describe("Edit's Payroll provider", () => {
 
     await screen.findByRole("heading", { level: 2, name: "Behalten AG" });
     expect(
-      detail().getByRole("link", { name: "Liffey Payroll Bureau (archived)" }),
+      detail().getByRole("link", { name: "Liffey Payroll Bureau (Archived)" }),
     ).toBeVisible();
   });
 
@@ -440,7 +440,7 @@ describe("Edit's Payroll provider", () => {
 
     await waitFor(() =>
       expect(errorFor("Payroll provider")).toBe(
-        "That payroll provider is archived now",
+        "That Payroll provider is Archived now",
       ),
     );
   });
@@ -459,7 +459,7 @@ describe("Edit's Payroll provider", () => {
 
     await waitFor(() =>
       expect(errorFor("Payroll provider")).toBe(
-        "That payroll provider is no longer available",
+        "That Payroll provider is no longer available",
       ),
     );
   });
@@ -569,14 +569,14 @@ describe("Edit's Operations team", () => {
     await openEdit(`/entities/${id}/edit`, "Edit Ohne Team GmbH");
 
     expect(field("Operations team")).toHaveTextContent(
-      "Choose an operations team",
+      "Choose an Operations team",
     );
     save();
 
     expect(
       form().getByRole("button", { name: "Save (1 to fix)" }),
     ).toBeVisible();
-    expect(errorFor("Operations team")).toBe("Choose an operations team");
+    expect(errorFor("Operations team")).toBe("Choose an Operations team");
   });
 
   it("refuses a newly chosen one that was Archived meanwhile", async () => {
@@ -593,7 +593,7 @@ describe("Edit's Operations team", () => {
 
     await waitFor(() =>
       expect(errorFor("Operations team")).toBe(
-        "That operations team is archived now",
+        "That Operations team is Archived now",
       ),
     );
   });

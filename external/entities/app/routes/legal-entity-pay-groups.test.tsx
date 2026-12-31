@@ -92,7 +92,7 @@ describe("/entities/:id, its Pay groups", () => {
 
     expect(await rows()).toHaveLength(1);
     const tabs = within(
-      screen.getByRole("navigation", { name: "Legal entity" }),
+      screen.getByRole("navigation", { name: "Legal Entity" }),
     ).getAllByRole("link");
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       "Pay groups",
@@ -296,7 +296,7 @@ describe("/entities/:id, its Pay groups", () => {
       list.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(
-      screen.getByRole("link", { name: "Add pay group" }).parentElement,
+      screen.getByRole("link", { name: "Add Pay group" }).parentElement,
     ).toBe(toggle.closest("label")!.parentElement);
   });
 
@@ -319,7 +319,7 @@ describe("/entities/:id, its Pay groups", () => {
     renderAt(`/entities/${id}`, data);
 
     expect(await screen.findByRole("note")).toHaveTextContent(
-      /^No pay group yet: add one$/,
+      /^No Pay group yet: add one$/,
     );
     expect(screen.queryByRole("list", { name: "Pay groups" })).toBeNull();
   });
@@ -361,7 +361,7 @@ describe("/entities/:id, its Pay groups", () => {
 
     const [monthlyRow, weeklyRow] = await rows();
     const count = within(monthlyRow!).getByRole("link", {
-      name: "2 supplementary cycles",
+      name: "2 Supplementary cycles",
     });
     expect(count).toHaveAttribute(
       "href",

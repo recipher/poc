@@ -107,7 +107,7 @@ describe("/providers", () => {
   it("asks to select a payroll provider beside the list", async () => {
     renderAt("/providers", data);
 
-    expect(await screen.findByText("Select a payroll provider")).toBeVisible();
+    expect(await screen.findByText("Select a Payroll provider")).toBeVisible();
   });
 
   it("has Add payroll provider in the App header, keeping the query", async () => {
@@ -115,7 +115,7 @@ describe("/providers", () => {
 
     await list();
     expect(
-      screen.getByRole("link", { name: "Add payroll provider" }),
+      screen.getByRole("link", { name: "Add Payroll provider" }),
     ).toHaveAttribute("href", "/providers/new?country=GB&kind=external");
   });
 
@@ -128,7 +128,7 @@ describe("/providers", () => {
     ]);
     expect(
       within(await list()).getByRole("searchbox", {
-        name: "Search payroll providers",
+        name: "Search Payroll providers",
       }),
     ).toHaveValue("RECIPHER");
   });
@@ -137,7 +137,7 @@ describe("/providers", () => {
     renderAt("/providers?q=zzz", data);
 
     expect(
-      await within(await list()).findByText(/No payroll providers match/),
+      await within(await list()).findByText(/No Payroll providers match/),
     ).toBeVisible();
   });
 
@@ -150,7 +150,7 @@ describe("/providers", () => {
     );
     const options = await screen.findAllByRole("option");
     expect(options.map((option) => option.textContent)).toEqual([
-      "All countries",
+      "All Countries",
       "Germany",
       "Ireland",
       "Netherlands",
@@ -207,7 +207,7 @@ describe("/providers", () => {
     const [first] = await rows();
     expect(first).toHaveAttribute(
       "href",
-      expect.not.stringMatching(/country|kind|page|size/),
+      expect.not.stringMatching(/Country|kind|page|size/),
     );
   });
 
@@ -261,7 +261,7 @@ describe("/providers", () => {
 
     const column = await list();
     const selected = screen.getByRole("region", {
-      name: "Selected payroll provider",
+      name: "Selected Payroll provider",
     });
     expect(shownAt(column)).toEqual({ sm: true, md: true, lg: true });
     expect(shownAt(selected)).toEqual({ sm: false, md: true, lg: true });
@@ -303,7 +303,7 @@ describe("/providers/:id", () => {
     );
     expect(
       within(page).getByText(
-        "No legal entity or pay group uses this payroll provider yet.",
+        "No Legal Entity or Pay group uses this Payroll provider yet.",
       ),
     ).toBeVisible();
 
@@ -347,7 +347,7 @@ describe("/providers/:id", () => {
       }),
     ).toBeVisible();
     expect(
-      screen.getByRole("link", { name: "All payroll providers" }),
+      screen.getByRole("link", { name: "All Payroll providers" }),
     ).toHaveAttribute("href", "/providers?q=x");
   });
 
@@ -377,7 +377,7 @@ describe("/providers/:id", () => {
     await screen.findByRole("article");
     const column = screen.getByRole("region", { name: "Payroll Providers" });
     const selected = screen.getByRole("region", {
-      name: "Selected payroll provider",
+      name: "Selected Payroll provider",
     });
     expect(shownAt(column)).toEqual({ sm: false, md: true, lg: true });
     expect(shownAt(selected)).toEqual({ sm: true, md: true, lg: true });

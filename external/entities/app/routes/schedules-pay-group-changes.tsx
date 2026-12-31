@@ -26,6 +26,19 @@ const kindLabels: Record<string, string> = {
   discarded: "Discarded",
 };
 
+/**
+ * Why Drafts were discarded, with the glossary's capitals: a Change keeps its
+ * reason as `discardReasons` words it, and those stored never change.
+ */
+const reasonLabels: Partial<Record<string, string>> = {
+  "Pay group archived": "Pay group Archived",
+  "Legal entity archived": "Legal Entity Archived",
+  "Supplementary cycle archived": "Supplementary cycle Archived",
+  "Off-cycle archived": "Off-cycle Archived",
+  "Pay frequency or period start changed":
+    "Pay frequency or Period start changed",
+};
+
 interface ChangeDate {
   milestone: string;
   landed: string;
@@ -117,6 +130,8 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
         return {
           ...change,
           kind: kindLabels[scheduleKind] ?? scheduleKind,
+          reason:
+            change.reason && (reasonLabels[change.reason] ?? change.reason),
           subject: subjectOf(
             found.payGroup,
             cyclesById,

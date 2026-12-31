@@ -133,8 +133,8 @@ describe("milestoneSetInput", () => {
       }),
       {
         milestoneSetName: "Enter a name",
-        frequency: "Choose a pay frequency",
-        kind: "Choose internal or external",
+        frequency: "Choose a Pay frequency",
+        kind: "Choose Internal or External",
       },
     );
   });
@@ -166,10 +166,10 @@ describe("milestoneSetInput", () => {
 
   it("keeps each Milestone's name unique, ignoring case, the Pay date's included", () => {
     expectRefused(with_(weekly, { "milestones.3.name": "approval" }), {
-      "milestones.3.name": "There’s already a milestone called Approval",
+      "milestones.3.name": "There’s already a Milestone called Approval",
     });
     expectRefused(with_(weekly, { "milestones.0.name": "PAY DATE" }), {
-      "milestones.0.name": "There’s already a milestone called Pay date",
+      "milestones.0.name": "There’s already a Milestone called Pay date",
     });
   });
 
@@ -178,55 +178,55 @@ describe("milestoneSetInput", () => {
       "weekly",
       "7",
       "8",
-      "Enter 0 to 7 days: no more than one weekly pay period",
+      "Enter 0 to 7 days: no more than one weekly Pay period",
     ],
     [
       "fortnightly",
       "14",
       "15",
-      "Enter 0 to 14 days: no more than one fortnightly pay period",
+      "Enter 0 to 14 days: no more than one fortnightly Pay period",
     ],
     [
       "four-weekly",
       "28",
       "29",
-      "Enter 0 to 28 days: no more than one four-weekly pay period",
+      "Enter 0 to 28 days: no more than one four-weekly Pay period",
     ],
     [
       "semi-monthly",
       "15",
       "16",
-      "Enter 0 to 15 days: no more than one semi-monthly pay period",
+      "Enter 0 to 15 days: no more than one semi-monthly Pay period",
     ],
     [
       "monthly",
       "31",
       "32",
-      "Enter 0 to 31 days: no more than one monthly pay period",
+      "Enter 0 to 31 days: no more than one monthly Pay period",
     ],
     [
       "quarterly",
       "92",
       "93",
-      "Enter 0 to 92 days: no more than one quarterly pay period",
+      "Enter 0 to 92 days: no more than one quarterly Pay period",
     ],
     [
       "half-yearly",
       "184",
       "185",
-      "Enter 0 to 184 days: no more than one half-yearly pay period",
+      "Enter 0 to 184 days: no more than one half-yearly Pay period",
     ],
     [
       "annually",
       "366",
       "367",
-      "Enter 0 to 366 days: no more than one annual pay period",
+      "Enter 0 to 366 days: no more than one annual Pay period",
     ],
     [
       "off-cycle",
       "31",
       "32",
-      "Enter 0 to 31 days: no more than 31 days for an off-cycle",
+      "Enter 0 to 31 days: no more than 31 days for an Off-cycle",
     ],
   ])(
     "allows a %s gap from 0 to %s days, saying why for more",
@@ -243,7 +243,7 @@ describe("milestoneSetInput", () => {
   it.each(["", "-1", "1.5", "two"])("refuses %j days", (days) => {
     expectRefused(with_(weekly, { "milestones.0.days": days }), {
       "milestones.0.days":
-        "Enter 0 to 7 days: no more than one weekly pay period",
+        "Enter 0 to 7 days: no more than one weekly Pay period",
     });
   });
 
@@ -251,7 +251,7 @@ describe("milestoneSetInput", () => {
     expectRefused(
       with_(weekly, { frequency: undefined, "milestones.0.days": "x" }),
       {
-        frequency: "Choose a pay frequency",
+        frequency: "Choose a Pay frequency",
         "milestones.0.days": "Enter a number of days",
       },
     );
@@ -263,7 +263,7 @@ describe("milestoneSetInput", () => {
         "milestones.0.legalEntity": undefined,
         "milestones.0.account": undefined,
       }),
-      { "milestones.0.parties": "Choose at least one party" },
+      { "milestones.0.parties": "Choose at least one Party" },
     );
   });
 
@@ -312,7 +312,7 @@ describe("milestoneSetInput", () => {
 
   it("allows each role once in the set", () => {
     expectRefused(with_(weekly, { "milestones.3.role": "payroll-approval" }), {
-      "milestones.3.role": "Another milestone already has this role",
+      "milestones.3.role": "Another Milestone already has this role",
     });
     expectRefused(with_(weekly, { "milestones.3.role": "manager-signoff" }), {
       "milestones.3.role": "Choose a role",
@@ -321,7 +321,7 @@ describe("milestoneSetInput", () => {
 
   it("refuses a side that doesn't match a Milestone's place", () => {
     expectRefused(with_(weekly, { "milestones.3.side": "before" }), {
-      "milestones.3.side": "Move it before the pay date",
+      "milestones.3.side": "Move it before the Pay date",
     });
     expectRefused(with_(weekly, { "milestones.0.side": "sideways" }), {
       "milestones.0.side": "Choose before or after",

@@ -1541,7 +1541,7 @@ describe("calculateOffCycleSchedule", () => {
   const report = milestone("Report", "after", 2);
 
   it.each([
-    ["a working day stays", "2027-03-10", "2027-03-10"],
+    ["a Working day stays", "2027-03-10", "2027-03-10"],
     ["a Saturday moves to the Friday before", "2027-03-13", "2027-03-12"],
     ["a Sunday moves to the Friday before", "2027-03-14", "2027-03-12"],
   ])("pays on the picked date: %s", (_, picked, landed) => {

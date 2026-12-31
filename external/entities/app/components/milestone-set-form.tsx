@@ -192,7 +192,7 @@ export function MilestoneSetForm({
         <FormField
           {...checks.field("milestoneSetName")}
           label="Name"
-          hint="Unique within its pay frequency and kind"
+          hint="Unique within its Pay frequency and kind"
         >
           {(control) => (
             <Input
@@ -221,7 +221,7 @@ export function MilestoneSetForm({
                   }
                 >
                   <SelectTrigger {...control} className="w-full sm:w-56">
-                    <SelectValue placeholder="Choose a pay frequency" />
+                    <SelectValue placeholder="Choose a Pay frequency" />
                   </SelectTrigger>
                   <SelectContent>
                     {milestoneSetPools.map((each) => (
@@ -296,11 +296,11 @@ export function MilestoneSetForm({
           variant="outline"
           size="sm"
           className="self-start"
-          aria-label="Add milestone after the pay date"
+          aria-label="Add Milestone after the Pay date"
           onClick={() => setRows(addMilestone(rows, "after"))}
         >
           <PlusIcon aria-hidden className="size-4" />
-          Add milestone
+          Add Milestone
         </Button>
       </section>
       <div className="flex gap-2">
@@ -320,14 +320,14 @@ function announcementsFor(rows: readonly MilestoneRow[]): Announcements {
     const index = rows.findIndex(({ key }) => key === id);
     const row = rows[index];
     if (!row) return "nothing";
-    return row.name.trim() || `milestone ${index + 1}`;
+    return row.name.trim() || `Milestone ${index + 1}`;
   };
   return {
     onDragStart: ({ active }) => `Picked up ${nameOf(active.id)}.`,
     onDragOver: ({ active, over }) =>
       over
         ? `${nameOf(active.id)} is over ${nameOf(over.id)}.`
-        : `${nameOf(active.id)} is no longer over a milestone.`,
+        : `${nameOf(active.id)} is no longer over a Milestone.`,
     onDragEnd: ({ active, over }) =>
       over
         ? `${nameOf(active.id)} was dropped on ${nameOf(over.id)}.`
@@ -381,7 +381,7 @@ function FixedFrequencyAndKind({
         <dd>{milestoneSetKindNames[kind]}</dd>
       </dl>
       <p className="text-xs text-muted-foreground">
-        A milestone set’s pay frequency and kind never change
+        A Milestone set’s Pay frequency and kind never change
       </p>
       <input type="hidden" name="frequency" value={frequency} />
       <input type="hidden" name="kind" value={kind} />
@@ -470,11 +470,11 @@ function PayDateRow({
         variant="outline"
         size="sm"
         className="self-start"
-        aria-label="Add milestone before the pay date"
+        aria-label="Add Milestone before the Pay date"
         onClick={onAddBefore}
       >
         <PlusIcon aria-hidden className="size-4" />
-        Add milestone
+        Add Milestone
       </Button>
       <span className="flex items-baseline gap-2">
         <span data-name className="font-medium">

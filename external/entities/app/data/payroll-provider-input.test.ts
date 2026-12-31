@@ -49,19 +49,19 @@ describe("payrollProviderInput", () => {
     [
       "a Region that isn't the Country's",
       { ...valid, region: "GB-SCT" },
-      { region: "Choose one of the country’s regions" },
+      { region: "Choose one of the Country’s Regions" },
     ],
     [
       "a Region with no Country",
       { ...valid, country: "", region: "GB-SCT" },
-      { country: "Choose a country" },
+      { country: "Choose a Country" },
     ],
     [
       "a Region that isn't the Country's, and no name",
       { ...valid, payrollProviderName: "", region: "de-by" },
       {
         payrollProviderName: "Enter a name",
-        region: "Choose one of the country’s regions",
+        region: "Choose one of the Country’s Regions",
       },
     ],
     [
@@ -77,17 +77,17 @@ describe("payrollProviderInput", () => {
     [
       "no kind",
       { ...valid, kind: "" },
-      { kind: "Choose internal or external" },
+      { kind: "Choose Internal or External" },
     ],
     [
       "another kind",
       { ...valid, kind: "agency" },
-      { kind: "Choose internal or external" },
+      { kind: "Choose Internal or External" },
     ],
     [
       "an unknown Country",
       { ...valid, country: "XX" },
-      { country: "Choose a country" },
+      { country: "Choose a Country" },
     ],
   ];
 

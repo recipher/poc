@@ -132,7 +132,7 @@ describe("a Payroll provider's member, in the lists", () => {
       screen.queryByRole("combobox", { name: "Belongs to" }),
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByRole("link", { name: "Add legal entity" }),
+      screen.queryByRole("link", { name: "Add Legal Entity" }),
     ).not.toBeInTheDocument();
     expect(await tabsOf("Sections")).toEqual(["Legal Entities", "Schedules"]);
   });
@@ -143,7 +143,7 @@ describe("a Payroll provider's member, in the lists", () => {
         grants: member,
       });
       expect(
-        await screen.findByText("No legal entities match", { exact: false }),
+        await screen.findByText("No Legal Entities match", { exact: false }),
       ).toBeVisible();
     }
   });
@@ -219,7 +219,7 @@ describe("a Payroll provider's member, on a Legal Entity", () => {
     expect(detail("Registration number")).toHaveTextContent(`R${world.own}`);
     expect(detail("Pay group")).toHaveTextContent("Monthly");
     expect(page.queryByText("Payroll provider")).toBeNull();
-    expect(await tabsOf("Legal entity")).toEqual([
+    expect(await tabsOf("Legal Entity")).toEqual([
       "Pay groups",
       "Supplementary cycles",
       "Holidays",
@@ -233,7 +233,7 @@ describe("a Payroll provider's member, on a Legal Entity", () => {
     ).toEqual(["Monthly"]);
     fireEvent.click(page.getByRole("switch", { name: "Show Archived" }));
     expect(rows).toHaveTextContent("Old monthly");
-    expect(rows).toHaveTextContent("1 supplementary cycle");
+    expect(rows).toHaveTextContent("1 Supplementary cycle");
     expect(rows).not.toHaveTextContent(/Rival|Milestone set|Provider:/);
     expect(page.queryByRole("link", { name: /Edit|Add/ })).toBeNull();
     expect(page.queryByRole("button")).toBeNull();
@@ -308,13 +308,13 @@ describe("a Payroll provider's member, on a Legal Entity", () => {
     ],
     ["its Changes", `/entities/${world.own}/changes`],
     ["its Edit", `/entities/${world.own}/edit`],
-    ["Add pay group", `/entities/${world.own}/pay-groups/new`],
+    ["Add Pay group", `/entities/${world.own}/pay-groups/new`],
     [
       "a Pay group's Edit",
       `/entities/${world.own}/pay-groups/${world.monthly}/edit`,
     ],
     [
-      "Add supplementary cycle",
+      "Add Supplementary cycle",
       `/entities/${world.own}/pay-groups/${world.monthly}/supplementary-cycles/new`,
     ],
     [
@@ -328,7 +328,7 @@ describe("a Payroll provider's member, on a Legal Entity", () => {
     ],
     ["that one's Holidays", `/entities/${world.elsewhere}/holidays`],
     ["that one's Workers", `/entities/${world.elsewhere}/workers`],
-    ["Add legal entity", "/entities/new"],
+    ["Add Legal Entity", "/entities/new"],
     ["the Payroll Providers", "/providers"],
     ["their own Payroll provider", `/providers/${world.ours}`],
     [
@@ -369,7 +369,7 @@ describe("a Payroll provider's member, on a Pay group's Schedules", () => {
     );
     const table = await pane.findByRole("table", { name: "Schedules" });
     fireEvent.click(
-      pane.getByRole("switch", { name: "Periods without a schedule" }),
+      pane.getByRole("switch", { name: "Periods without a Schedule" }),
     );
     return within(table)
       .getAllByRole("row")
@@ -689,7 +689,7 @@ describe("someone who is a Payroll provider's member and more", () => {
     const workers = await screen.findByRole("list", { name: "Workers" });
     expect(workers).toHaveTextContent("Grace Hopper");
     expect(workers).not.toHaveTextContent("Alan Turing");
-    expect(await tabsOf("Legal entity")).toEqual([
+    expect(await tabsOf("Legal Entity")).toEqual([
       "Pay groups",
       "Supplementary cycles",
       "Workers",

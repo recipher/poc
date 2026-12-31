@@ -7,7 +7,7 @@ import { expect, open, sidewaysScroll, test } from "../test.ts";
 
 const pages = [
   {
-    name: "Legal entity",
+    name: "Legal Entity",
     path: "/entities/01KJ4M8Z2B3W5Q6R7T8V9XYZA1",
   },
   {

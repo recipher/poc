@@ -49,7 +49,7 @@ const approvals = {
 } as const;
 
 const form = () =>
-  within(screen.getByRole("region", { name: "Selected milestone set" }));
+  within(screen.getByRole("region", { name: "Selected Milestone set" }));
 
 const field = (label: string) =>
   within(form().getByRole("group", { name: "Milestone set" })).getByLabelText(
@@ -102,16 +102,16 @@ function fillRow(index: number, name: string, days: string) {
   const row = rowAt(index);
   type(row.name(), name);
   type(row.days(), days);
-  fireEvent.click(row.party("Legal entity"));
+  fireEvent.click(row.party("Legal Entity"));
 }
 
 const addBefore = () =>
   fireEvent.click(
-    form().getByRole("button", { name: "Add milestone before the pay date" }),
+    form().getByRole("button", { name: "Add Milestone before the Pay date" }),
   );
 const addAfter = () =>
   fireEvent.click(
-    form().getByRole("button", { name: "Add milestone after the pay date" }),
+    form().getByRole("button", { name: "Add Milestone after the Pay date" }),
   );
 
 const save = () =>
@@ -125,7 +125,7 @@ function errorFor(control: HTMLElement) {
 
 async function openAdd(url = "/milestones/new") {
   renderAt(url, data);
-  await screen.findByRole("heading", { name: "Add a milestone set" });
+  await screen.findByRole("heading", { name: "Add a Milestone set" });
 }
 
 async function openEdit(id: string, search = "") {
@@ -138,11 +138,11 @@ describe("/milestones/new", () => {
     renderAt("/milestones?q=weekly&kind=external", data);
 
     fireEvent.click(
-      await screen.findByRole("link", { name: "Add milestone set" }),
+      await screen.findByRole("link", { name: "Add Milestone set" }),
     );
 
     expect(
-      await screen.findByRole("heading", { name: "Add a milestone set" }),
+      await screen.findByRole("heading", { name: "Add a Milestone set" }),
     ).toBeVisible();
     expect(location()).toBe("/milestones/new?q=weekly&kind=external");
   });
@@ -152,7 +152,7 @@ describe("/milestones/new", () => {
 
     expect(field("Name")).toHaveValue("");
     expectNoSuggestions(field("Name"));
-    expect(field("Pay frequency")).toHaveTextContent("Choose a pay frequency");
+    expect(field("Pay frequency")).toHaveTextContent("Choose a Pay frequency");
     expect(radio("Internal")).not.toBeChecked();
     expect(radio("External")).not.toBeChecked();
     expect(order()).toEqual(["Pay date"]);
@@ -170,7 +170,7 @@ describe("/milestones/new", () => {
 
     const payDate = within(rows()[0]!);
     expect(payDate.getByText("Pay date")).toBeVisible();
-    expect(payDate.getByText("Legal entity")).toBeVisible();
+    expect(payDate.getByText("Legal Entity")).toBeVisible();
     expect(payDate.queryByRole("textbox")).not.toBeInTheDocument();
     expect(payDate.queryByRole("combobox")).not.toBeInTheDocument();
     expect(payDate.queryByRole("button", { name: "Remove" })).toBeNull();
@@ -193,7 +193,7 @@ describe("/milestones/new", () => {
     expect(within(rows()[0]!).getByText("0 to 7")).toBeVisible();
     expect(row.role()).toHaveTextContent("None");
     expect(within(row.parties()).getAllByRole("checkbox")).toHaveLength(4);
-    expect(row.party("Legal entity")).not.toBeChecked();
+    expect(row.party("Legal Entity")).not.toBeChecked();
     expect(row.party("Account")).not.toBeChecked();
     expect(row.party("Payroll provider")).not.toBeChecked();
     expect(row.party("Operations team")).not.toBeChecked();
@@ -258,7 +258,7 @@ describe("/milestones/new", () => {
       type(field("Name"), `Ops checked ${kind}`);
       addBefore();
       fillRow(0, "Checks", "1");
-      fireEvent.click(rowAt(0).party("Legal entity"));
+      fireEvent.click(rowAt(0).party("Legal Entity"));
       fireEvent.click(rowAt(0).party("Operations team"));
 
       save();
@@ -270,7 +270,7 @@ describe("/milestones/new", () => {
           .map((item) => item.textContent),
       ).toEqual([
         "ChecksOperations team1 day before Pay date",
-        "Pay dateLegal entity",
+        "Pay dateLegal Entity",
       ]);
     },
   );
@@ -351,9 +351,9 @@ describe("/milestones/new", () => {
         .getAllByRole("listitem")
         .map((item) => item.textContent),
     ).toEqual([
-      "ApprovalPayroll approvalLegal entity, Account2 days before Pay date",
-      "Pay dateLegal entity",
-      "PayslipsLegal entityOn the same day as Pay date",
+      "ApprovalPayroll approvalLegal Entity, Account2 days before Pay date",
+      "Pay dateLegal Entity",
+      "PayslipsLegal EntityOn the same day as Pay date",
     ]);
   });
 
@@ -364,7 +364,7 @@ describe("/milestones/new", () => {
     type(rowAt(0).days(), "8");
     fireEvent.focusOut(rowAt(0).days());
     expect(errorFor(rowAt(0).days())).toBe(
-      "Enter 0 to 7 days: no more than one weekly pay period",
+      "Enter 0 to 7 days: no more than one weekly Pay period",
     );
 
     type(rowAt(2).name(), "pay date");
@@ -376,10 +376,10 @@ describe("/milestones/new", () => {
     expect(errorFor(field("Name"))).toBe("Enter a name");
     expect(errorFor(rowAt(0).name())).toBe("Enter a name");
     expect(errorFor(rowAt(2).name())).toBe(
-      "There’s already a milestone called Pay date",
+      "There’s already a Milestone called Pay date",
     );
     expect(
-      within(rows()[0]!).getByText("Choose at least one party"),
+      within(rows()[0]!).getByText("Choose at least one Party"),
     ).toBeVisible();
   });
 
@@ -390,7 +390,7 @@ describe("/milestones/new", () => {
     fillRow(0, "Bonus pool agreed", "93");
     fireEvent.focusOut(rowAt(0).days());
     expect(errorFor(rowAt(0).days())).toBe(
-      "Enter 0 to 92 days: no more than one quarterly pay period",
+      "Enter 0 to 92 days: no more than one quarterly Pay period",
     );
 
     type(rowAt(0).days(), "92");
@@ -403,8 +403,8 @@ describe("/milestones/new", () => {
         .getAllByRole("listitem")
         .map((item) => item.textContent),
     ).toEqual([
-      "Bonus pool agreedLegal entity92 days before Pay date",
-      "Pay dateLegal entity",
+      "Bonus pool agreedLegal Entity92 days before Pay date",
+      "Pay dateLegal Entity",
     ]);
   });
 
@@ -421,7 +421,7 @@ describe("/milestones/new", () => {
     save();
 
     expect(errorFor(rowAt(2).role())).toBe(
-      "Another milestone already has this role",
+      "Another Milestone already has this role",
     );
   });
 
@@ -433,7 +433,7 @@ describe("/milestones/new", () => {
 
     await waitFor(() =>
       expect(errorFor(field("Name"))).toBe(
-        "There’s already an annual external milestone set called Annually (external)",
+        "There’s already an annual External milestone set called Annually (external)",
       ),
     );
   });
@@ -451,12 +451,12 @@ describe("/milestones/new", () => {
 
     await waitFor(() =>
       expect(errorFor(field("Name"))).toBe(
-        "There’s already a monthly internal milestone set called Monthly (internal)",
+        "There’s already a monthly Internal milestone set called Monthly (internal)",
       ),
     );
     expect(order()).toEqual(["Cutoff Before", "Payslips Before", "Pay date"]);
     expect(rowAt(1).days()).toHaveValue("1");
-    expect(rowAt(1).party("Legal entity")).toBeChecked();
+    expect(rowAt(1).party("Legal Entity")).toBeChecked();
     expect(location()).toBe("/milestones/new?frequency=monthly&kind=internal");
     await expectNoToast();
   });
@@ -470,7 +470,7 @@ describe("/milestones/new", () => {
 
     await waitFor(() =>
       expect(errorFor(field("Name"))).toBe(
-        "There’s already a weekly internal milestone set called Old weekly (archived)",
+        "There’s already a weekly Internal milestone set called Old weekly (Archived)",
       ),
     );
   });
@@ -508,7 +508,7 @@ describe("/milestones/new", () => {
     fillRow(0, "Funding", "32");
     fireEvent.focusOut(rowAt(0).days());
     expect(errorFor(rowAt(0).days())).toBe(
-      "Enter 0 to 31 days: no more than 31 days for an off-cycle",
+      "Enter 0 to 31 days: no more than 31 days for an Off-cycle",
     );
 
     type(rowAt(0).days(), "31");
@@ -526,13 +526,13 @@ describe("/milestones/new", () => {
 
   it("names the Off-cycle set already called that within the pool", async () => {
     await openAdd("/milestones/new?frequency=off-cycle&kind=external");
-    type(field("Name"), "off-cycle (external)");
+    type(field("Name"), "Off-cycle (external)");
 
     save();
 
     await waitFor(() =>
       expect(errorFor(field("Name"))).toBe(
-        "There’s already an off-cycle external milestone set called Off-cycle (external)",
+        "There’s already an Off-cycle External milestone set called Off-cycle (external)",
       ),
     );
   });
@@ -544,7 +544,7 @@ describe("/milestones/new", () => {
     renderAt("/milestones/new?frequency=weekly&kind=internal", data, {
       server,
     });
-    await screen.findByRole("heading", { name: "Add a milestone set" });
+    await screen.findByRole("heading", { name: "Add a Milestone set" });
     type(field("Name"), "Weekly with approval");
     addBefore();
     fillRow(0, "Approval", "1");
@@ -586,14 +586,14 @@ describe("/milestones/:id/edit", () => {
     expect(set.getByText("Weekly")).toBeVisible();
     expect(set.getByText("External")).toBeVisible();
     expect(
-      set.getByText("A milestone set’s pay frequency and kind never change"),
+      set.getByText("A Milestone set’s Pay frequency and kind never change"),
     ).toBeVisible();
     expect(order()).toEqual(["Approval Before", "Pay date", "Payslips After"]);
     expect(rowAt(0).days()).toHaveValue("2");
     expect(rowAt(0).role()).toHaveTextContent("Payroll approval");
     expect(rowAt(0).party("Account")).toBeChecked();
     expect(rowAt(2).party("Payroll provider")).toBeChecked();
-    expect(rowAt(2).party("Legal entity")).toBeChecked();
+    expect(rowAt(2).party("Legal Entity")).toBeChecked();
   });
 
   it("saves the Milestones as a new version, with a toast, keeping the search", async () => {
@@ -623,7 +623,7 @@ describe("/milestones/:id/edit", () => {
 
     await waitFor(() =>
       expect(errorFor(field("Name"))).toBe(
-        "There’s already a weekly external milestone set called Weekly (external)",
+        "There’s already a weekly External milestone set called Weekly (external)",
       ),
     );
 
@@ -648,7 +648,7 @@ describe("/milestones/:id/edit", () => {
 
     await waitFor(() =>
       expect(errorFor(rowAt(0).days())).toBe(
-        "Enter 0 to 31 days: no more than 31 days for an off-cycle",
+        "Enter 0 to 31 days: no more than 31 days for an Off-cycle",
       ),
     );
     type(rowAt(0).days(), "31");
@@ -691,7 +691,7 @@ describe("/milestones/:id/edit", () => {
 
     expect(
       await screen.findByText(
-        "Couldn’t save Weekly approvals: it was archived by someone else",
+        "Couldn’t save Weekly approvals: it was Archived by someone else",
       ),
     ).toBeVisible();
     await waitFor(() => expect(location()).toBe(`/milestones/${id}?q=weekly`));
@@ -731,10 +731,10 @@ describe("a saved set's Changes", () => {
       name: "Milestones",
     });
     expect(before).toHaveTextContent(
-      /^Payslips · Legal entity, Payroll provider · 1 day after Pay date$/,
+      /^Payslips · Legal Entity, Payroll provider · 1 day after Pay date$/,
     );
     expect(after).toHaveTextContent(
-      /^Payslips · Legal entity, Payroll provider · 1 day before Pay date$/,
+      /^Payslips · Legal Entity, Payroll provider · 1 day before Pay date$/,
     );
     expect(edited.getByText("Version 1 → Version 2")).toBeVisible();
   });
@@ -754,10 +754,10 @@ describe("a saved set's Changes", () => {
       name: "Milestones",
     });
     expect(before).toHaveTextContent(
-      /^Payslips · Legal entity, Payroll provider · 1 day after Pay date$/,
+      /^Payslips · Legal Entity, Payroll provider · 1 day after Pay date$/,
     );
     expect(after).toHaveTextContent(
-      /^Payslips · Legal entity, Payroll provider, Operations team · 1 day after Pay date$/,
+      /^Payslips · Legal Entity, Payroll provider, Operations team · 1 day after Pay date$/,
     );
     expect(edited.getByText("Version 1 → Version 2")).toBeVisible();
   });

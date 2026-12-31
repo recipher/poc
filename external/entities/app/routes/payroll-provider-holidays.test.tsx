@@ -230,7 +230,7 @@ describe("a Payroll provider's Closures and Worked Holidays", () => {
     fireEvent.click(remove);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn’t remove Holiday on 25 Dec 2026: its Payroll provider was archived",
+      "Couldn’t remove Holiday on 25 Dec 2026: its Payroll provider was Archived",
     );
   });
 

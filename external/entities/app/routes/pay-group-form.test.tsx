@@ -82,7 +82,7 @@ const archiveLegalEntity = (id: string) =>
     .execute();
 
 const form = () =>
-  within(screen.getByRole("region", { name: "Selected legal entity" }));
+  within(screen.getByRole("region", { name: "Selected Legal Entity" }));
 const field = (label: string) => form().getByLabelText(label);
 
 function type(label: string, value: string) {
@@ -144,7 +144,7 @@ describe("/entities/:id/pay-groups/new", () => {
     renderAt(`/entities/${id}?q=payroll`, data);
 
     await rowNames();
-    const add = screen.getByRole("link", { name: "Add pay group" });
+    const add = screen.getByRole("link", { name: "Add Pay group" });
     expect(add).toHaveAttribute(
       "href",
       `/entities/${id}/pay-groups/new?q=payroll`,
@@ -153,7 +153,7 @@ describe("/entities/:id/pay-groups/new", () => {
 
     expect(
       await screen.findByRole("heading", {
-        name: `Add a pay group to ${legalNameOf(id)}`,
+        name: `Add a Pay group to ${legalNameOf(id)}`,
       }),
     ).toBeVisible();
     expect(location()).toBe(`/entities/${id}/pay-groups/new?q=payroll`);
@@ -164,7 +164,7 @@ describe("/entities/:id/pay-groups/new", () => {
     const id = await addLegalEntity();
     await openAt(
       `/entities/${id}/pay-groups/new`,
-      `Add a pay group to ${legalNameOf(id)}`,
+      `Add a Pay group to ${legalNameOf(id)}`,
     );
 
     expect(field("Name")).toHaveValue("");
@@ -180,7 +180,7 @@ describe("/entities/:id/pay-groups/new", () => {
     await addPayGroup(id, "Monthly");
     await openAt(
       `/entities/${id}/pay-groups/new?q=payroll`,
-      `Add a pay group to ${legalNameOf(id)}`,
+      `Add a Pay group to ${legalNameOf(id)}`,
     );
 
     await choose("Pay frequency", "Weekly");
@@ -211,12 +211,12 @@ describe("/entities/:id/pay-groups/new", () => {
     const id = await addLegalEntity();
     await openAt(
       `/entities/${id}/pay-groups/new`,
-      `Add a pay group to ${legalNameOf(id)}`,
+      `Add a Pay group to ${legalNameOf(id)}`,
     );
 
     await choose("Pay frequency", "Quarterly");
     expect(
-      form().getByText("The 1st of a month one of its pay periods starts on"),
+      form().getByText("The 1st of a month one of its Pay periods starts on"),
     ).toBeVisible();
     await pickDate(field("Period start"), "2027-02-02");
     await choose("Pay date rule", "On a day of the month");
@@ -225,7 +225,7 @@ describe("/entities/:id/pay-groups/new", () => {
     save();
 
     expect(await errorFor("Period start")).toBe(
-      "Choose the 1st of a month: a quarterly pay period starts on one",
+      "Choose the 1st of a month: a quarterly Pay period starts on one",
     );
 
     await pickDate(field("Period start"), "2027-02-01");
@@ -243,7 +243,7 @@ describe("/entities/:id/pay-groups/new", () => {
     const id = await addLegalEntity();
     await openAt(
       `/entities/${id}/pay-groups/new`,
-      `Add a pay group to ${legalNameOf(id)}`,
+      `Add a Pay group to ${legalNameOf(id)}`,
     );
 
     save();
@@ -252,8 +252,8 @@ describe("/entities/:id/pay-groups/new", () => {
       form().getByRole("button", { name: "Save (3 to fix)" }),
     ).toBeVisible();
     expect(errorFor("Name")).toBe("Enter a name");
-    expect(errorFor("Pay frequency")).toBe("Choose a pay frequency");
-    expect(errorFor("Pay date rule")).toBe("Choose a pay date rule");
+    expect(errorFor("Pay frequency")).toBe("Choose a Pay frequency");
+    expect(errorFor("Pay date rule")).toBe("Choose a Pay date rule");
   });
 
   it("says when another of the Legal Entity's Pay groups has the name, ignoring case", async () => {
@@ -261,7 +261,7 @@ describe("/entities/:id/pay-groups/new", () => {
     await addPayGroup(id, "Monthly");
     await openAt(
       `/entities/${id}/pay-groups/new`,
-      `Add a pay group to ${legalNameOf(id)}`,
+      `Add a Pay group to ${legalNameOf(id)}`,
     );
 
     await choose("Pay frequency", "Monthly");
@@ -271,7 +271,7 @@ describe("/entities/:id/pay-groups/new", () => {
 
     await waitFor(() =>
       expect(errorFor("Name")).toBe(
-        `${legalNameOf(id)} already has a pay group called Monthly`,
+        `${legalNameOf(id)} already has a Pay group called Monthly`,
       ),
     );
     expect(field("Name")).toHaveValue("MONTHLY");
@@ -282,7 +282,7 @@ describe("/entities/:id/pay-groups/new", () => {
     await addPayGroup(id, "Weekly", { archived: true });
     await openAt(
       `/entities/${id}/pay-groups/new`,
-      `Add a pay group to ${legalNameOf(id)}`,
+      `Add a Pay group to ${legalNameOf(id)}`,
     );
 
     await choose("Pay frequency", "Monthly");
@@ -292,7 +292,7 @@ describe("/entities/:id/pay-groups/new", () => {
 
     await waitFor(() =>
       expect(errorFor("Name")).toBe(
-        `${legalNameOf(id)} already has a pay group called Weekly (archived)`,
+        `${legalNameOf(id)} already has a Pay group called Weekly (Archived)`,
       ),
     );
   });
@@ -313,7 +313,7 @@ describe("/entities/:id/pay-groups/new", () => {
       renderAt(`/entities/${id}/pay-groups/new`, data);
 
       expect(
-        await screen.findByRole("heading", { name: "Legal entity not found" }),
+        await screen.findByRole("heading", { name: "Legal Entity not found" }),
       ).toBeVisible();
     },
   );
@@ -323,7 +323,7 @@ describe("/entities/:id/pay-groups/new", () => {
     await addPayGroup(id, "Monthly");
     await openAt(
       `/entities/${id}/pay-groups/new?q=payroll`,
-      `Add a pay group to ${legalNameOf(id)}`,
+      `Add a Pay group to ${legalNameOf(id)}`,
     );
     await choose("Pay frequency", "Semi-monthly");
     await choose("Pay date rule", "On the last day of the period");
@@ -333,7 +333,7 @@ describe("/entities/:id/pay-groups/new", () => {
 
     expect(
       await screen.findByText(
-        `Couldn’t save ${legalNameOf(id)}: it was archived by someone else`,
+        `Couldn’t save ${legalNameOf(id)}: it was Archived by someone else`,
       ),
     ).toBeVisible();
     await waitFor(() => expect(location()).toBe(`/entities/${id}?q=payroll`));
@@ -346,7 +346,7 @@ describe("/entities/:id/pay-groups/new", () => {
       server: networkFailure,
     });
     await screen.findByRole("heading", {
-      name: `Add a pay group to ${legalNameOf(id)}`,
+      name: `Add a Pay group to ${legalNameOf(id)}`,
     });
     await choose("Pay frequency", "Monthly");
     await choose("Pay date rule", "On the last day of the period");
@@ -476,16 +476,16 @@ describe("/entities/:id/pay-groups/:payGroupId/edit", () => {
 
     await choose("Pay frequency", "Weekly");
 
-    expect(field("Pay date rule")).toHaveTextContent("Choose a pay date rule");
+    expect(field("Pay date rule")).toHaveTextContent("Choose a Pay date rule");
     await waitFor(() =>
-      expect(errorFor("Pay date rule")).toBe("Choose a pay date rule"),
+      expect(errorFor("Pay date rule")).toBe("Choose a Pay date rule"),
     );
     save();
     expect(
       form().getByRole("button", { name: "Save (2 to fix)" }),
     ).toBeVisible();
     expect(errorFor("Period start")).toBe(
-      "Choose the date a pay period starts",
+      "Choose the date a Pay period starts",
     );
   });
 
@@ -500,7 +500,7 @@ describe("/entities/:id/pay-groups/:payGroupId/edit", () => {
 
     await waitFor(() =>
       expect(errorFor("Name")).toBe(
-        `${legalNameOf(id)} already has a pay group called Weekly hourly (archived)`,
+        `${legalNameOf(id)} already has a Pay group called Weekly hourly (Archived)`,
       ),
     );
   });
@@ -532,7 +532,7 @@ describe("/entities/:id/pay-groups/:payGroupId/edit", () => {
     );
 
     expect(
-      await screen.findByRole("heading", { name: "Legal entity not found" }),
+      await screen.findByRole("heading", { name: "Legal Entity not found" }),
     ).toBeVisible();
   });
 
@@ -547,7 +547,7 @@ describe("/entities/:id/pay-groups/:payGroupId/edit", () => {
 
     expect(
       await screen.findByText(
-        `Couldn’t save ${legalNameOf(id)}: it was archived by someone else`,
+        `Couldn’t save ${legalNameOf(id)}: it was Archived by someone else`,
       ),
     ).toBeVisible();
     await waitFor(() => expect(location()).toBe(`/entities/${id}`));
@@ -562,7 +562,7 @@ describe("the Pay groups tab's links to the Pay group form", () => {
     renderAt(`/entities/${id}`, data);
 
     await rowNames();
-    expect(screen.queryByRole("link", { name: "Add pay group" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Add Pay group" })).toBeNull();
     expect(
       screen.queryByRole("button", { name: "Actions for Monthly" }),
     ).toBeNull();
@@ -573,7 +573,7 @@ describe("the Pay groups tab's links to the Pay group form", () => {
     renderAt(`/entities/${id}?q=payroll`, data);
 
     const note = await screen.findByRole("note");
-    expect(note).toHaveTextContent(/^No pay group yet: add one$/);
+    expect(note).toHaveTextContent(/^No Pay group yet: add one$/);
     expect(within(note).getByRole("link", { name: "add one" })).toHaveAttribute(
       "href",
       `/entities/${id}/pay-groups/new?q=payroll`,
@@ -589,7 +589,7 @@ describe("the Pay groups tab's links to the Pay group form", () => {
     renderAt(`/entities/${id}`, data);
 
     expect(await screen.findByRole("note")).toHaveTextContent(
-      /^No pay group yet$/,
+      /^No Pay group yet$/,
     );
     expect(screen.queryByRole("link", { name: "None" })).toBeNull();
     const payGroup = screen.getByText("Pay group", { selector: "dt" });
@@ -639,7 +639,7 @@ describe("the Pay group form, once the Pay group has Schedules (ADR 0060)", () =
       ?.textContent;
 
   const keepTheirDates =
-    "Live schedules keep their dates: generate again to apply a change";
+    "Live Schedules keep their dates: generate again to apply a change";
 
   it("shows the Pay frequency read-only, saying why, and hints that Live schedules keep their dates", async () => {
     await openEdit(await withSchedules("LT", true));
@@ -647,7 +647,7 @@ describe("the Pay group form, once the Pay group has Schedules (ADR 0060)", () =
     expect(field("Pay frequency")).toHaveValue("Monthly");
     expect(field("Pay frequency")).toHaveAttribute("readonly");
     expect(helpFor("Pay frequency")).toBe(
-      "Fixed: this pay group has live schedules",
+      "Fixed: this Pay group has Live Schedules",
     );
     expect(helpFor("Pay date rule")).toBe(keepTheirDates);
     expect(helpFor("Milestone set")).toBe(keepTheirDates);
@@ -671,7 +671,7 @@ describe("the Pay group form, once the Pay group has Schedules (ADR 0060)", () =
     expect(field("Period start")).toHaveValue("7 Dec 2026");
     expect(field("Period start")).toHaveAttribute("readonly");
     expect(helpFor("Period start")).toBe(
-      "Fixed: this pay group has live schedules",
+      "Fixed: this Pay group has Live Schedules",
     );
   });
 
@@ -688,7 +688,7 @@ describe("the Pay group form, once the Pay group has Schedules (ADR 0060)", () =
 
     await waitFor(() =>
       expect(errorFor("Pay frequency")).toBe(
-        "Fixed: this pay group has live schedules",
+        "Fixed: this Pay group has Live Schedules",
       ),
     );
     const [payGroup] = await data.listPayGroups(ids.legalEntityId);
@@ -700,7 +700,7 @@ describe("the Pay group form, once the Pay group has Schedules (ADR 0060)", () =
 
     expect(field("Pay frequency")).not.toHaveAttribute("readonly");
     expect(helpFor("Pay frequency")).toBe(
-      "Changing this discards 2 draft schedules",
+      "Changing this discards 2 Draft Schedules",
     );
     expect(helpFor("Pay date rule")).toBe("");
   });
@@ -716,7 +716,7 @@ describe("the Pay group form, once the Pay group has Schedules (ADR 0060)", () =
 
     await waitFor(() =>
       expect(errorFor("Pay frequency")).toBe(
-        "Fixed: this pay group has live schedules now",
+        "Fixed: this Pay group has Live Schedules now",
       ),
     );
     const [payGroup] = await data.listPayGroups(ids.legalEntityId);

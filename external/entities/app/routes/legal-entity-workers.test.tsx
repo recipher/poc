@@ -30,7 +30,7 @@ describe("/entities/:id/workers, for an Administrator", () => {
     renderAt(`/entities/${id}/workers?q=payroll`, data);
 
     const tabs = within(
-      await screen.findByRole("navigation", { name: "Legal entity" }),
+      await screen.findByRole("navigation", { name: "Legal Entity" }),
     ).getAllByRole("link");
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       "Pay groups",
@@ -125,9 +125,9 @@ describe("/entities/:id/workers, for an Administrator", () => {
     expect(options.map((option) => option.textContent)).toEqual([
       "All",
       "Monthly",
-      "Weekly (archived)",
+      "Weekly (Archived)",
     ]);
-    fireEvent.click(screen.getByRole("option", { name: "Weekly (archived)" }));
+    fireEvent.click(screen.getByRole("option", { name: "Weekly (Archived)" }));
 
     await waitFor(() =>
       expect(location()).toBe(
@@ -229,7 +229,7 @@ describe("/entities/:id/workers, for an Account's Owner", () => {
     });
 
     const tabs = within(
-      await screen.findByRole("navigation", { name: "Legal entity" }),
+      await screen.findByRole("navigation", { name: "Legal Entity" }),
     ).getAllByRole("link");
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       "Pay groups",
@@ -270,7 +270,7 @@ describe("/entities/:id/workers, for a Payroll manager", () => {
     });
 
     const tabs = within(
-      await screen.findByRole("navigation", { name: "Legal entity" }),
+      await screen.findByRole("navigation", { name: "Legal Entity" }),
     ).getAllByRole("link");
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       "Pay groups",

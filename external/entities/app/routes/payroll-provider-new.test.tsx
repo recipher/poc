@@ -28,7 +28,7 @@ afterEach(async () => {
 });
 
 const form = () =>
-  within(screen.getByRole("region", { name: "Selected payroll provider" }));
+  within(screen.getByRole("region", { name: "Selected Payroll provider" }));
 const field = (label: string) => form().getByLabelText(label);
 const radio = (name: string) => form().getByRole("radio", { name });
 
@@ -71,7 +71,7 @@ function errorFor(label: string) {
 
 async function openAdd(url = "/providers/new") {
   renderAt(url, data);
-  await screen.findByRole("heading", { name: "Add a payroll provider" });
+  await screen.findByRole("heading", { name: "Add a Payroll provider" });
 }
 
 async function fillIn(name: string) {
@@ -85,12 +85,12 @@ describe("/providers/new", () => {
     renderAt("/providers?q=payroll&kind=external", data);
 
     const add = await screen.findByRole("link", {
-      name: "Add payroll provider",
+      name: "Add Payroll provider",
     });
     fireEvent.click(add);
 
     expect(
-      await screen.findByRole("heading", { name: "Add a payroll provider" }),
+      await screen.findByRole("heading", { name: "Add a Payroll provider" }),
     ).toBeVisible();
     expect(location()).toBe("/providers/new?q=payroll&kind=external");
   });
@@ -99,7 +99,7 @@ describe("/providers/new", () => {
     await openAdd();
 
     expect(field("Name")).toHaveValue("");
-    expect(form().getByText("Unique within its country")).toBeVisible();
+    expect(form().getByText("Unique within its Country")).toBeVisible();
     expect(within(field("Kind")).getAllByRole("radio")).toEqual([
       radio("Internal"),
       radio("External"),
@@ -184,8 +184,8 @@ describe("/providers/new", () => {
     expect(
       form().getByRole("button", { name: "Save (3 to fix)" }),
     ).toBeVisible();
-    expect(errorFor("Kind")).toBe("Choose internal or external");
-    expect(errorFor("Country")).toBe("Choose a country");
+    expect(errorFor("Kind")).toBe("Choose Internal or External");
+    expect(errorFor("Country")).toBe("Choose a Country");
   });
 
   it("shows the server's errors when the browser doesn't check", async () => {
@@ -197,8 +197,8 @@ describe("/providers/new", () => {
     await waitFor(() =>
       expect(errorFor("Name")).toBe("Keep the name to 100 characters or fewer"),
     );
-    expect(errorFor("Kind")).toBe("Choose internal or external");
-    expect(errorFor("Country")).toBe("Choose a country");
+    expect(errorFor("Kind")).toBe("Choose Internal or External");
+    expect(errorFor("Country")).toBe("Choose a Country");
     expect(location()).toBe("/providers/new");
     await expectNoToast();
   });
@@ -212,7 +212,7 @@ describe("/providers/new", () => {
 
     await waitFor(() =>
       expect(errorFor("Name")).toBe(
-        "There’s already a payroll provider called Recipher Payroll in United Kingdom",
+        "There’s already a Payroll provider called Recipher Payroll in United Kingdom",
       ),
     );
     expect(field("Name")).toHaveValue("recipher payroll");
@@ -239,7 +239,7 @@ describe("/providers/new", () => {
 
     await waitFor(() =>
       expect(errorFor("Name")).toBe(
-        "There’s already a payroll provider called Defunct Payroll in Germany (archived)",
+        "There’s already a Payroll provider called Defunct Payroll in Germany (Archived)",
       ),
     );
   });
@@ -249,7 +249,7 @@ describe("/providers/new", () => {
     ["the server fails", serverError],
   ])("keeps the form with an error toast when %s", async (_case, server) => {
     renderAt("/providers/new?kind=external", data, { server });
-    await screen.findByRole("heading", { name: "Add a payroll provider" });
+    await screen.findByRole("heading", { name: "Add a Payroll provider" });
     await fillIn("Lohnbüro Berlin");
 
     save();

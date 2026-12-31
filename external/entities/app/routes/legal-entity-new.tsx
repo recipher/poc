@@ -121,7 +121,7 @@ export async function clientAction({
 }
 
 export function meta() {
-  return [{ title: "Add a legal entity" }];
+  return [{ title: "Add a Legal Entity" }];
 }
 
 export default function LegalEntityNew({
@@ -132,7 +132,7 @@ export default function LegalEntityNew({
 
   return (
     <LegalEntityForm
-      title="Add a legal entity"
+      title="Add a Legal Entity"
       accounts={loaderData.accounts}
       belongsTo={loaderData.belongsTo}
       payrollProviders={loaderData.payrollProviders}

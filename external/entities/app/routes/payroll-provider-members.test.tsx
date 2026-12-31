@@ -75,7 +75,7 @@ describe("a Payroll provider's Members tab", () => {
     renderAt(url, data);
     expect(
       await screen.findByText(
-        "Add one of the payroll provider’s email domains first.",
+        "Add one of the Payroll provider’s email domains first.",
       ),
     ).toBeVisible();
     expect(
@@ -159,7 +159,7 @@ describe("a Payroll provider's Members tab", () => {
     await add("member", "perry@elsewhere.test");
     expect(
       await screen.findByText(
-        "Enter an email at one of the payroll provider’s domains: paytech.test",
+        "Enter an email at one of the Payroll provider’s domains: paytech.test",
       ),
     ).toBeVisible();
 
@@ -228,7 +228,7 @@ describe("a Payroll provider's Members tab", () => {
       ),
     ).toBeVisible();
     expect(
-      await screen.findByText("This payroll provider has no members yet."),
+      await screen.findByText("This Payroll provider has no members yet."),
     ).toBeVisible();
   });
 
@@ -269,7 +269,7 @@ describe("a Payroll provider's other pages", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Archive" }));
 
     expect(await screen.findByRole("dialog")).toHaveTextContent(
-      "Its 1 member loses their access at once. No legal entity uses it.",
+      "Its 1 member loses their access at once. No Legal Entity uses it.",
     );
   });
 

@@ -336,7 +336,7 @@ export default function LegalEntity({ loaderData }: Route.ComponentProps) {
         }
       />
       <TabBar
-        label="Legal entity"
+        label="Legal Entity"
         tabs={tabs
           .filter((tab) => shows(tab, loaderData))
           .map((tab) => ({

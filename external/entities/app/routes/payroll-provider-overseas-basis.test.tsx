@@ -59,7 +59,7 @@ const saveIt = () =>
 async function choose(label: string, option: string) {
   // The list beside the page has a Country filter of its own.
   const select = within(
-    screen.getByRole("region", { name: "Selected payroll provider" }),
+    screen.getByRole("region", { name: "Selected Payroll provider" }),
   ).getByLabelText(label);
   fireEvent.click(select);
   fireEvent.keyDown(select, { key: "Enter" });
@@ -73,7 +73,7 @@ describe("a Payroll provider's Overseas basis tab", () => {
     await form();
     expect(
       screen.getByText(
-        "None is recorded, so files can’t be sent to this payroll provider.",
+        "None is recorded, so files can’t be sent to this Payroll provider.",
       ),
     ).toBeVisible();
 
@@ -97,7 +97,7 @@ describe("a Payroll provider's Overseas basis tab", () => {
     saveIt();
 
     expect(
-      await screen.findByText(`Saved the overseas basis of ${name}`),
+      await screen.findByText(`Saved the Overseas basis of ${name}`),
     ).toBeVisible();
     expect(
       await screen.findByText(
@@ -122,14 +122,14 @@ describe("a Payroll provider's Overseas basis tab", () => {
     renderAt(url, data);
 
     fireEvent.click(
-      await screen.findByRole("button", { name: "Remove overseas basis" }),
+      await screen.findByRole("button", { name: "Remove Overseas basis" }),
     );
     const dialog = await screen.findByRole("dialog");
     expect(dialog).toHaveTextContent(`Files can’t be sent to ${name}`);
     fireEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
 
     expect(
-      await screen.findByText(`Removed the overseas basis of ${name}`),
+      await screen.findByText(`Removed the Overseas basis of ${name}`),
     ).toBeVisible();
     await screen.findByText(/^None is recorded/);
     expect(await data.findOverseasBasis(id)).toBeNull();
@@ -152,7 +152,7 @@ describe("a Payroll provider's Overseas basis tab", () => {
 
     expect(
       await screen.findByText(
-        `It ended after ${formatDate(ended)}, so files can’t be sent to this payroll provider.`,
+        `It ended after ${formatDate(ended)}, so files can’t be sent to this Payroll provider.`,
       ),
     ).toBeVisible();
     expect(screen.getByLabelText("Reference")).toHaveValue("DPA-14");
@@ -165,7 +165,7 @@ describe("a Payroll provider's Overseas basis tab", () => {
     renderAt(url, data);
 
     expect(
-      await screen.findByText(/is in the UK, so it needs no overseas basis/),
+      await screen.findByText(/is in the UK, so it needs no Overseas basis/),
     ).toBeVisible();
     expect(
       screen.queryByRole("link", { name: "Overseas basis" }),
@@ -186,7 +186,7 @@ describe("a Payroll provider's Overseas basis tab", () => {
       screen.queryByRole("form", { name: "Overseas basis" }),
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: "Remove overseas basis" }),
+      screen.queryByRole("button", { name: "Remove Overseas basis" }),
     ).not.toBeInTheDocument();
   });
 
@@ -201,7 +201,7 @@ describe("a Payroll provider's Overseas basis tab", () => {
 
     expect(
       await screen.findByText(
-        `Couldn’t change the overseas basis of ${name}: its country has changed`,
+        `Couldn’t change the Overseas basis of ${name}: its Country has changed`,
       ),
     ).toBeVisible();
     expect(await data.findOverseasBasis(id)).toBeNull();
@@ -220,7 +220,7 @@ describe("a Payroll provider's Overseas basis tab", () => {
 
     expect(
       await screen.findByText(
-        `Couldn’t save the overseas basis of ${name}: something went wrong. Try again.`,
+        `Couldn’t save the Overseas basis of ${name}: something went wrong. Try again.`,
       ),
     ).toBeVisible();
     expect(screen.getByLabelText("Reference")).toHaveValue("DPA-15");
@@ -229,7 +229,7 @@ describe("a Payroll provider's Overseas basis tab", () => {
 
 describe("a Payroll provider's Edit", () => {
   const warning =
-    /^Changing the country removes the overseas basis, which was recorded for Ireland/;
+    /^Changing the Country removes the Overseas basis, which was recorded for Ireland/;
 
   it("says a new Country removes the basis before it does", async () => {
     const { id } = await providerIn();

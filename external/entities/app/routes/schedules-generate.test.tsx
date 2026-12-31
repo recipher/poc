@@ -245,7 +245,7 @@ describe("/schedules/generate", () => {
 
     fireEvent.click(within(result).getByRole("link", { name: "View" }));
     fireEvent.click(
-      await screen.findByRole("switch", { name: "Periods without a schedule" }),
+      await screen.findByRole("switch", { name: "Periods without a Schedule" }),
     );
 
     const [december, january, february] = await rows();
@@ -531,7 +531,7 @@ describe("/schedules/generate", () => {
       expect(
         shows.queryByRole("group", { name: "Whole year" }),
       ).not.toBeInTheDocument();
-      expect(shows.queryByText(/pay periods?/)).not.toBeInTheDocument();
+      expect(shows.queryByText(/Pay periods?/)).not.toBeInTheDocument();
       expect(shows.getByRole("button", { name: "Generate" })).toBeDisabled();
     },
   );
@@ -874,7 +874,7 @@ describe("/schedules/generate", () => {
     await waitFor(() => expect(location()).toBe("/schedules?q=payroll"));
     expect(
       await screen.findByText(
-        `Couldn’t start generating Schedules for ${legalName}: it was archived by someone else`,
+        `Couldn’t start generating Schedules for ${legalName}: it was Archived by someone else`,
       ),
     ).toBeInTheDocument();
   });
@@ -961,7 +961,7 @@ describe("/schedules/generate", () => {
     await waitFor(() => expect(location()).toBe(`/schedules/${payGroupId}`));
     expect(
       await screen.findByText(
-        "Couldn’t start generating Schedules for Monthly: it was archived by someone else",
+        "Couldn’t start generating Schedules for Monthly: it was Archived by someone else",
       ),
     ).toBeInTheDocument();
   });

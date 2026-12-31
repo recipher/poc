@@ -35,7 +35,7 @@ afterEach(async () => {
 });
 
 const form = () =>
-  within(screen.getByRole("region", { name: "Selected legal entity" }));
+  within(screen.getByRole("region", { name: "Selected Legal Entity" }));
 const field = (label: string) => form().getByLabelText(label);
 
 function type(label: string, value: string) {
@@ -84,7 +84,7 @@ async function openAdd(
 ) {
   renderAt(addAt(added, search), data);
   await screen.findByRole("heading", {
-    name: "Add a supplementary cycle to Monthly",
+    name: "Add a Supplementary cycle to Monthly",
   });
 }
 
@@ -104,12 +104,12 @@ describe("/entities/:id/pay-groups/:payGroupId/supplementary-cycles/new", () => 
     );
 
     fireEvent.click(
-      await screen.findByRole("link", { name: "Add supplementary cycle" }),
+      await screen.findByRole("link", { name: "Add Supplementary cycle" }),
     );
 
     expect(
       await screen.findByRole("heading", {
-        name: "Add a supplementary cycle to Monthly",
+        name: "Add a Supplementary cycle to Monthly",
       }),
     ).toBeVisible();
     expect(location()).toBe(addAt(added, "?q=payroll"));
@@ -209,7 +209,7 @@ describe("/entities/:id/pay-groups/:payGroupId/supplementary-cycles/new", () => 
     save();
 
     expect(await errorFor("Period start")).toBe(
-      "Choose the 1st of a month: a quarterly pay period starts on one",
+      "Choose the 1st of a month: a quarterly Pay period starts on one",
     );
   });
 
@@ -230,7 +230,7 @@ describe("/entities/:id/pay-groups/:payGroupId/supplementary-cycles/new", () => 
 
     await waitFor(() =>
       expect(errorFor("Name")).toBe(
-        "Monthly already has a cycle or off-cycle called Quarterly bonus (archived)",
+        "Monthly already has a Cycle or Off-cycle called Quarterly bonus (Archived)",
       ),
     );
     expect(field("Name")).toHaveValue("QUARTERLY BONUS");
@@ -248,7 +248,7 @@ describe("/entities/:id/pay-groups/:payGroupId/supplementary-cycles/new", () => 
 
     await waitFor(() =>
       expect(errorFor("Name")).toBe(
-        "Monthly already has a cycle or off-cycle called quarterly bonus",
+        "Monthly already has a Cycle or Off-cycle called quarterly bonus",
       ),
     );
   });
@@ -272,7 +272,7 @@ describe("/entities/:id/pay-groups/:payGroupId/supplementary-cycles/new", () => 
 
     await waitFor(() =>
       expect(errorFor("Milestone set")).toBe(
-        "That milestone set is archived now",
+        "That Milestone set is Archived now",
       ),
     );
   });
@@ -307,7 +307,7 @@ describe("/entities/:id/pay-groups/:payGroupId/supplementary-cycles/new", () => 
 
     expect(
       await screen.findByText(
-        "Couldn’t save Monthly: it was archived by someone else",
+        "Couldn’t save Monthly: it was Archived by someone else",
       ),
     ).toBeVisible();
   });
@@ -324,7 +324,7 @@ describe("/entities/:id/pay-groups/:payGroupId/supplementary-cycles/new", () => 
     );
 
     expect(
-      await screen.findByRole("heading", { name: "Legal entity not found" }),
+      await screen.findByRole("heading", { name: "Legal Entity not found" }),
     ).toBeVisible();
   });
 
@@ -332,7 +332,7 @@ describe("/entities/:id/pay-groups/:payGroupId/supplementary-cycles/new", () => 
     const added = await addSchedulablePayGroup(owner, data, "GB");
     renderAt(addAt(added), data, { server: networkFailure });
     await screen.findByRole("heading", {
-      name: "Add a supplementary cycle to Monthly",
+      name: "Add a Supplementary cycle to Monthly",
     });
     await fillQuarterly("Quarterly bonus");
 
@@ -440,10 +440,10 @@ describe("/entities/:id/pay-groups/:payGroupId/supplementary-cycles/:cycleId/edi
     expect(field("Pay frequency")).toHaveAttribute("readonly");
     expect(field("Period start")).toHaveAttribute("readonly");
     expect(helpFor("Pay frequency")).toBe(
-      "Fixed: this cycle has live schedules",
+      "Fixed: this Cycle has Live Schedules",
     );
     expect(helpFor("Pay date rule")).toBe(
-      "Live schedules keep their dates: generate again to apply a change",
+      "Live Schedules keep their dates: generate again to apply a change",
     );
   });
 
@@ -460,7 +460,7 @@ describe("/entities/:id/pay-groups/:payGroupId/supplementary-cycles/:cycleId/edi
 
     await waitFor(() =>
       expect(errorFor("Period start")).toBe(
-        "Fixed: this cycle has live schedules",
+        "Fixed: this Cycle has Live Schedules",
       ),
     );
     expect(
@@ -477,10 +477,10 @@ describe("/entities/:id/pay-groups/:payGroupId/supplementary-cycles/:cycleId/edi
 
     expect(field("Pay frequency")).not.toHaveAttribute("readonly");
     expect(helpFor("Pay frequency")).toBe(
-      "Changing this discards 2 draft schedules",
+      "Changing this discards 2 Draft Schedules",
     );
     expect(helpFor("Period start")).toBe(
-      "Changing this discards 2 draft schedules",
+      "Changing this discards 2 Draft Schedules",
     );
   });
 
@@ -515,7 +515,7 @@ describe("/entities/:id/pay-groups/:payGroupId/supplementary-cycles/:cycleId/edi
 
     await waitFor(() =>
       expect(errorFor("Period start")).toBe(
-        "Fixed: this cycle has live schedules now",
+        "Fixed: this Cycle has Live Schedules now",
       ),
     );
     expect(
@@ -552,7 +552,7 @@ describe("/entities/:id/pay-groups/:payGroupId/supplementary-cycles/:cycleId/edi
 
     expect(
       await screen.findByText(
-        "Couldn’t save Bonus: it was archived by someone else",
+        "Couldn’t save Bonus: it was Archived by someone else",
       ),
     ).toBeVisible();
   });
@@ -563,7 +563,7 @@ describe("/entities/:id/pay-groups/:payGroupId/supplementary-cycles/:cycleId/edi
     renderAt(editAt({ ...other, cycleId: ids.cycleId }), data);
 
     expect(
-      await screen.findByRole("heading", { name: "Legal entity not found" }),
+      await screen.findByRole("heading", { name: "Legal Entity not found" }),
     ).toBeVisible();
   });
 });

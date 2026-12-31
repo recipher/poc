@@ -50,7 +50,7 @@ const addMonthlySet = (
 ) => addMilestoneSet(owner, { name, frequency: "monthly", ...options });
 
 const form = () =>
-  within(screen.getByRole("region", { name: "Selected legal entity" }));
+  within(screen.getByRole("region", { name: "Selected Legal Entity" }));
 const field = (label: string) => form().getAllByLabelText(label)[0]!;
 
 async function choose(label: string, option: string) {
@@ -120,7 +120,7 @@ describe("a Pay group's Milestone set field", () => {
     const { id } = await addLegalEntity("Offers Ltd");
     await openAt(
       `/entities/${id}/pay-groups/new`,
-      "Add a pay group to Offers Ltd",
+      "Add a Pay group to Offers Ltd",
     );
 
     expect(field("Milestone set")).toHaveTextContent("Default");
@@ -142,7 +142,7 @@ describe("a Pay group's Milestone set field", () => {
     const { id } = await addLegalEntity("Resets Ltd");
     await openAt(
       `/entities/${id}/pay-groups/new`,
-      "Add a pay group to Resets Ltd",
+      "Add a Pay group to Resets Ltd",
     );
     await choose("Pay frequency", "Monthly");
     await choose("Milestone set", "Reset monthly");
@@ -165,7 +165,7 @@ describe("a Pay group's Milestone set field", () => {
     const { id } = await addLegalEntity("Names Ltd");
     await openAt(
       `/entities/${id}/pay-groups/new`,
-      "Add a pay group to Names Ltd",
+      "Add a Pay group to Names Ltd",
     );
     await choose("Pay frequency", "Monthly");
     await choose("Pay date rule", "On the last day of the period");
@@ -225,13 +225,13 @@ describe("a Pay group's Milestone set field", () => {
     await data.archiveMilestoneSet(set);
     await openAt(`/entities/${id}/pay-groups/${monthly}/edit`, "Edit Monthly");
 
-    expect(field("Milestone set")).toHaveTextContent("Kept monthly (archived)");
+    expect(field("Milestone set")).toHaveTextContent("Kept monthly (Archived)");
     fireEvent.change(field("Name"), { target: { value: "Monthly salaried" } });
     save();
 
     expect(await screen.findByText("Saved Monthly salaried")).toBeVisible();
     expect(milestoneSetLine(await row("Monthly salaried"))).toHaveTextContent(
-      "Milestone set: Kept monthly (archived)",
+      "Milestone set: Kept monthly (Archived)",
     );
   });
 
@@ -246,7 +246,7 @@ describe("a Pay group's Milestone set field", () => {
 
     await waitFor(() =>
       expect(errorFor("Milestone set")).toBe(
-        "That milestone set is archived now",
+        "That Milestone set is Archived now",
       ),
     );
   });
@@ -265,7 +265,7 @@ describe("a Pay group's Milestone set field", () => {
 
     await waitFor(() =>
       expect(errorFor("Milestone set")).toBe(
-        "That milestone set is for another pay frequency",
+        "That Milestone set is for another Pay frequency",
       ),
     );
   });
@@ -293,7 +293,7 @@ describe("a Pay group's Off-cycle milestone set", () => {
 
     await waitFor(() =>
       expect(errorFor("Milestone set")).toBe(
-        "That milestone set is for another pay frequency",
+        "That Milestone set is for another Pay frequency",
       ),
     );
   });
@@ -303,7 +303,7 @@ describe("Add a legal entity's First pay group's Milestone set", () => {
   it("offers the sets of the kind its Belongs to makes it", async () => {
     await addMonthlySet("Theirs monthly", { kind: "external" });
     renderAt("/entities/new", data);
-    await screen.findByRole("heading", { name: "Add a legal entity" });
+    await screen.findByRole("heading", { name: "Add a Legal Entity" });
     await choose("Pay frequency", "Monthly");
     expect(field("Milestone set")).toHaveTextContent(/^Default$/);
 

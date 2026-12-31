@@ -2,7 +2,7 @@
 // Pure, plain ISO dates. A clash only flags a day: it never refuses
 // anything.
 
-export const clashInWords = "Dates from more than one cycle on this day";
+export const clashInWords = "Dates from more than one Cycle on this day";
 
 export interface ClashingSchedule {
   cycle: string;

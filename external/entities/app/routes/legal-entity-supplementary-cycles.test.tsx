@@ -99,7 +99,7 @@ describe("/entities/:id/supplementary-cycles", () => {
 
     await groups();
     const tabs = within(
-      screen.getByRole("navigation", { name: "Legal entity" }),
+      screen.getByRole("navigation", { name: "Legal Entity" }),
     ).getAllByRole("link");
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       "Pay groups",
@@ -149,7 +149,7 @@ describe("/entities/:id/supplementary-cycles", () => {
 
     await groups();
     const adds = screen.getAllByRole("link", {
-      name: "Add supplementary cycle",
+      name: "Add Supplementary cycle",
     });
     expect(adds).toHaveLength(1);
     expect(adds[0]).toHaveAttribute(
@@ -166,7 +166,7 @@ describe("/entities/:id/supplementary-cycles", () => {
 
     expect(await groups()).toHaveLength(2);
     expect(
-      screen.queryByRole("link", { name: "Add supplementary cycle" }),
+      screen.queryByRole("link", { name: "Add Supplementary cycle" }),
     ).not.toBeInTheDocument();
   });
 
@@ -177,7 +177,7 @@ describe("/entities/:id/supplementary-cycles", () => {
 
     expect(await groups()).toHaveLength(2);
     expect(
-      screen.queryByRole("link", { name: "Add supplementary cycle" }),
+      screen.queryByRole("link", { name: "Add Supplementary cycle" }),
     ).not.toBeInTheDocument();
   });
 });
@@ -240,7 +240,7 @@ describe("Show Archived, on the last Add line", () => {
     const toggle = screen.getByRole("switch", { name: "Show Archived" });
     const line = toggle.closest("label")!.parentElement!;
     expect(
-      within(line).getByRole("link", { name: "Add supplementary cycle" }),
+      within(line).getByRole("link", { name: "Add Supplementary cycle" }),
     ).toHaveAttribute(
       "href",
       expect.stringContaining(`/pay-groups/${weeklyId}/`),
@@ -297,8 +297,8 @@ describe("a cycle's actions menu", () => {
     const items = await menuOf("Quarterly bonus");
     expect(items.map((item) => item.textContent)).toEqual([
       "Edit",
-      "View schedules",
-      "Generate schedules",
+      "View Schedules",
+      "Generate Schedules",
       "Archive",
     ]);
     expect(items[0]).toHaveAttribute(
@@ -319,7 +319,7 @@ describe("a cycle's actions menu", () => {
 
     const items = await menuOf("Old bonus");
     expect(items.map((item) => item.textContent)).toEqual([
-      "View schedules",
+      "View Schedules",
       "Restore",
     ]);
   });
@@ -357,7 +357,7 @@ describe("archiving and restoring a cycle", () => {
       name: "Archive Bonus?",
     });
     expect(dialog).toHaveTextContent(
-      "It discards its 2 draft schedules, which restoring won’t bring back.",
+      "It discards its 2 Draft Schedules, which restoring won’t bring back.",
     );
     fireEvent.click(within(dialog).getByRole("button", { name: "Archive" }));
 
@@ -432,7 +432,7 @@ describe("archiving and restoring a cycle", () => {
     fireEvent.click(await cycleAction("Bonus", "Restore"));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn’t restore Bonus: its pay group is archived",
+      "Couldn’t restore Bonus: its Pay group is Archived",
     );
     await waitFor(async () =>
       expect(

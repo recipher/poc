@@ -51,10 +51,10 @@ async function row(label: string) {
 
 async function openAdd() {
   fireEvent.click(
-    await within(await pane()).findByRole("button", { name: "Add off-cycle" }),
+    await within(await pane()).findByRole("button", { name: "Add Off-cycle" }),
   );
   const dialog = await screen.findByRole("dialog", {
-    name: /^Add an off-cycle to /,
+    name: /^Add an Off-cycle to /,
   });
   await waitFor(() =>
     expect(within(dialog).getByRole("button", { name: "Add" })).toBeEnabled(),
@@ -107,10 +107,10 @@ describe("adding an Off-cycle from the Schedules tab", () => {
     );
     expect(await screen.findByText("Added Retention payment")).toBeVisible();
     expect(
-      await within(await pane()).findByText("Generated its draft"),
+      await within(await pane()).findByText("Generated its Draft"),
     ).toBeVisible();
     const generation = within(
-      (await within(await pane()).findByText("Generated its draft")).closest(
+      (await within(await pane()).findByText("Generated its Draft")).closest(
         "a",
       )!,
     );
@@ -131,7 +131,7 @@ describe("adding an Off-cycle from the Schedules tab", () => {
     expect(
       dialog.getByRole("note", { name: "Before adding" }),
     ).toHaveTextContent(
-      "It will be added with no draft for this pay date:Entities doesn’t hold the Holidays for AD 2027",
+      "It will be added with no Draft for this Pay date:Entities doesn’t hold the Holidays for AD 2027",
     );
     fireEvent.click(dialog.getByRole("button", { name: "Add" }));
 
@@ -153,7 +153,7 @@ describe("adding an Off-cycle from the Schedules tab", () => {
 
     expect(
       await dialog.findByText(
-        new RegExp(`already has a cycle or off-cycle called ${cycle!.name}$`),
+        new RegExp(`already has a Cycle or Off-cycle called ${cycle!.name}$`),
       ),
     ).toBeVisible();
     expect(await data.listPayGroupOffCycles(added.payGroupId)).toEqual([]);
@@ -228,7 +228,7 @@ describe("an Off-cycle on the Schedules tab", () => {
     renderAt(`/schedules/${payGroupId}`, data);
 
     expect(
-      await screen.findByRole("switch", { name: "Periods without a schedule" }),
+      await screen.findByRole("switch", { name: "Periods without a Schedule" }),
     ).not.toBeChecked();
     expect(await row("Summer bonus")).toHaveAttribute("data-status", "none");
   });
@@ -463,7 +463,7 @@ describe("an Off-cycle's panel", () => {
     );
     const refusal = await within(await pane()).findByRole("alert");
     expect(refusal).toHaveTextContent(
-      "Off-cycle Retention payment is out of date: generate it again to approve it.",
+      "Off-cycle Retention payment is Out of date: generate it again to approve it.",
     );
     fireEvent.click(
       within(refusal).getByRole("button", { name: "Generate again" }),
@@ -475,7 +475,7 @@ describe("an Off-cycle's panel", () => {
       ),
     );
     expect(
-      (await within(await pane()).findAllByText("Generated its draft"))[0],
+      (await within(await pane()).findAllByText("Generated its Draft"))[0],
     ).toBeVisible();
   });
 

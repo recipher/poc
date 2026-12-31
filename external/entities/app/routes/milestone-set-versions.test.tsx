@@ -60,7 +60,7 @@ async function addBusy() {
 }
 
 const pane = () =>
-  screen.findByRole("region", { name: "Selected milestone set" });
+  screen.findByRole("region", { name: "Selected Milestone set" });
 
 describe("/milestones/:id/versions", () => {
   it("is a tab of the set's page, after Used by and before Changes, keeping the query", async () => {
@@ -282,7 +282,7 @@ describe("/milestones/:id/versions/:version", () => {
       await screen.findByRole("heading", { name: "Milestone set not found" }),
     ).toBeVisible();
     expect(
-      screen.getByRole("link", { name: "All milestone sets" }),
+      screen.getByRole("link", { name: "All Milestone sets" }),
     ).toHaveAttribute("href", "/milestones?q=x");
   });
 
@@ -310,7 +310,7 @@ describe("reverting a Milestone set", () => {
       name: "Revert Busy to version 2?",
     });
     expect(dialog).toHaveTextContent(
-      "This makes a new version, the latest, with version 2’s milestones.",
+      "This makes a new version, the latest, with version 2’s Milestones.",
     );
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await waitFor(() =>
@@ -380,7 +380,7 @@ describe("reverting a Milestone set", () => {
     await revert();
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn’t revert Stale to version 1: Funding: Enter 0 to 7 days: no more than one weekly pay period",
+      "Couldn’t revert Stale to version 1: Funding: Enter 0 to 7 days: no more than one weekly Pay period",
     );
     expect(screen.queryByRole("status")).toBeNull();
     expect(await data.listMilestoneSetVersions(id)).toHaveLength(2);
@@ -403,7 +403,7 @@ describe("reverting a Milestone set", () => {
     await revert();
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn’t revert Stale bonus to version 1: Funding: Enter 0 to 31 days: no more than 31 days for an off-cycle",
+      "Couldn’t revert Stale bonus to version 1: Funding: Enter 0 to 31 days: no more than 31 days for an Off-cycle",
     );
     expect(screen.queryByRole("status")).toBeNull();
     expect(await data.listMilestoneSetVersions(id)).toHaveLength(2);
@@ -419,7 +419,7 @@ describe("reverting a Milestone set", () => {
     await revert();
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn’t revert Busy to version 1: it’s archived now",
+      "Couldn’t revert Busy to version 1: it’s Archived now",
     );
     await waitFor(() => expect(location()).toBe(`/milestones/${id}`));
     expect(

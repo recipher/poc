@@ -93,7 +93,7 @@ async function listed() {
   return rows.map(
     (row) =>
       `${row.querySelector("[data-pay-group-name]")!.textContent}${
-        within(row).queryByText("Archived") ? " (archived)" : ""
+        within(row).queryByText("Archived") ? " (Archived)" : ""
       }`,
   );
 }
@@ -151,8 +151,8 @@ describe("the Pay groups tab's actions", () => {
     for (const name of ["Monthly", "Weekly"]) {
       expect(await actions(name)).toEqual([
         "Edit",
-        "View schedules",
-        "Generate schedules",
+        "View Schedules",
+        "Generate Schedules",
         "Archive",
       ]);
       expect(
@@ -160,7 +160,7 @@ describe("the Pay groups tab's actions", () => {
       ).not.toHaveAttribute("aria-disabled");
       await closeMenu();
     }
-    expect(await actions("Old")).toEqual(["Edit", "View schedules", "Restore"]);
+    expect(await actions("Old")).toEqual(["Edit", "View Schedules", "Restore"]);
   });
 
   it("goes to the Pay group's Schedules, or to generate them, from its menu", async () => {
@@ -170,10 +170,10 @@ describe("the Pay groups tab's actions", () => {
 
     const menu = await openPayGroupActions(await row("Monthly"), "Monthly");
     expect(
-      within(menu).getByRole("menuitem", { name: "View schedules" }),
+      within(menu).getByRole("menuitem", { name: "View Schedules" }),
     ).toHaveAttribute("href", `/schedules/${monthly}`);
     expect(
-      within(menu).getByRole("menuitem", { name: "Generate schedules" }),
+      within(menu).getByRole("menuitem", { name: "Generate Schedules" }),
     ).toHaveAttribute("href", `/schedules/generate?payGroup=${monthly}`);
   });
 
@@ -186,11 +186,11 @@ describe("the Pay groups tab's actions", () => {
     const archive = await action("Monthly", "Archive");
     expect(archive).toHaveAttribute("aria-disabled", "true");
     expect(archive).toHaveAccessibleDescription(
-      "A legal entity needs at least one pay group",
+      "A Legal Entity needs at least one Pay group",
     );
     expect(
       within(screen.getByRole("menu")).getByText(
-        "A legal entity needs at least one pay group",
+        "A Legal Entity needs at least one Pay group",
       ),
     ).toBeVisible();
 
@@ -239,7 +239,7 @@ describe("archiving a Pay group", () => {
       "Archived Monthly",
     );
     await waitFor(async () =>
-      expect(await listed()).toEqual(["Weekly", "Monthly (archived)"]),
+      expect(await listed()).toEqual(["Weekly", "Monthly (Archived)"]),
     );
     expect(headerPayGroups()).toBe(
       "Pay group: Weekly from Mon 5 Jan 2026 · paid 3 days after the period ends",
@@ -263,10 +263,10 @@ describe("archiving a Pay group", () => {
     await archive("Monthly");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn’t archive Monthly: a legal entity needs at least one pay group",
+      "Couldn’t archive Monthly: a Legal Entity needs at least one Pay group",
     );
     await waitFor(async () =>
-      expect(await listed()).toEqual(["Monthly", "Weekly (archived)"]),
+      expect(await listed()).toEqual(["Monthly", "Weekly (Archived)"]),
     );
     expect(await action("Monthly", "Archive")).toHaveAttribute(
       "aria-disabled",
@@ -335,7 +335,7 @@ describe("restoring a Pay group", () => {
     fireEvent.click(await action("Weekly", "Restore"));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn’t restore Weekly: its Legal Entity was archived",
+      "Couldn’t restore Weekly: its Legal Entity was Archived",
     );
     await waitFor(async () =>
       expect(
@@ -344,7 +344,7 @@ describe("restoring a Pay group", () => {
         ).queryAllByRole("button"),
       ).toEqual([]),
     );
-    expect(await listed()).toEqual(["Monthly", "Weekly (archived)"]);
+    expect(await listed()).toEqual(["Monthly", "Weekly (Archived)"]);
   });
 
   it("keeps the tab as it was when the server fails, with an error toast", async () => {
@@ -359,7 +359,7 @@ describe("restoring a Pay group", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Couldn’t restore Weekly: something went wrong. Try again.",
     );
-    expect(await listed()).toEqual(["Monthly", "Weekly (archived)"]);
+    expect(await listed()).toEqual(["Monthly", "Weekly (Archived)"]);
   });
 });
 
@@ -387,8 +387,8 @@ describe("restoring a Legal Entity", () => {
         }),
       ).toBeInTheDocument(),
     );
-    expect(await listed()).toEqual(["Monthly", "Weekly", "Old (archived)"]);
-    expect(await actions("Old")).toEqual(["Edit", "View schedules", "Restore"]);
+    expect(await listed()).toEqual(["Monthly", "Weekly", "Old (Archived)"]);
+    expect(await actions("Old")).toEqual(["Edit", "View Schedules", "Restore"]);
     await closeMenu();
     expect(await action("Monthly", "Archive")).not.toHaveAttribute(
       "aria-disabled",
@@ -424,7 +424,7 @@ describe("the Archive dialog", () => {
     expect(
       await screen.findByRole("dialog", { name: "Archive Monthly?" }),
     ).toHaveTextContent(
-      "It discards its 3 draft schedules, which restoring won’t bring back.",
+      "It discards its 3 Draft Schedules, which restoring won’t bring back.",
     );
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -458,7 +458,7 @@ describe("the Archive dialog", () => {
     expect(
       await screen.findByRole("dialog", { name: "Archive Monthly?" }),
     ).toHaveTextContent(
-      "It discards 5 draft schedules across 2 cycles, which restoring won’t bring back.",
+      "It discards 5 Draft Schedules across 2 Cycles, which restoring won’t bring back.",
     );
   });
 });

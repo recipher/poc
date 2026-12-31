@@ -76,9 +76,9 @@ export const mostOperationsTeamNameCharacters = 100;
 export const operationsTeamMessages = {
   name: "Enter a name",
   shorterName: `Keep the name to ${mostOperationsTeamNameCharacters} characters or fewer`,
-  kind: "Choose a team kind",
+  kind: "Choose a Team kind",
   fixedKind: "A team’s kind never changes",
-  country: "Choose a country",
+  country: "Choose a Country",
   region: regionMessage,
 } as const;
 
@@ -87,7 +87,7 @@ export function operationsTeamNameTaken(holder: {
   name: string;
   archived: boolean;
 }) {
-  return `There’s already an operations team called ${holder.name}${holder.archived ? " (archived)" : ""}`;
+  return `There’s already an Operations team called ${holder.name}${holder.archived ? " (Archived)" : ""}`;
 }
 
 /**
@@ -149,12 +149,12 @@ export type OperationsTeamRefusal =
  * form says it, on its `operationsTeamId` field.
  */
 export const operationsTeamRefusals = {
-  operationsTeamArchived: "That operations team is archived now",
-  operationsTeamNotPayroll: "That operations team isn’t a payroll team",
-  operationsTeamUnavailable: "That operations team is no longer available",
+  operationsTeamArchived: "That Operations team is Archived now",
+  operationsTeamNotPayroll: "That Operations team isn’t a Payroll team",
+  operationsTeamUnavailable: "That Operations team is no longer available",
 } as const satisfies Record<OperationsTeamRefusal, string>;
 
 /** "1 legal entity", "3 legal entities": how many a team operates. */
 export function legalEntityCount(count: number) {
-  return count === 1 ? "1 legal entity" : `${count} legal entities`;
+  return count === 1 ? "1 Legal Entity" : `${count} Legal Entities`;
 }

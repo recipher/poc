@@ -45,7 +45,7 @@ const byName = (_value: string, search: string, keywords?: string[]) =>
     : 0;
 
 const nameOf = ({ name, archived }: PayrollProvider) =>
-  archived ? `${name} (archived)` : name;
+  archived ? `${name} (Archived)` : name;
 
 function countryFirst(
   payrollProviders: readonly PayrollProvider[],
@@ -146,7 +146,7 @@ export function PayrollProviderPicker({
         className="w-(--radix-popover-trigger-width) p-0"
       >
         <Command filter={byName}>
-          <CommandInput placeholder="Search payroll providers" />
+          <CommandInput placeholder="Search Payroll providers" />
           <CommandList>
             <CommandEmpty>Nothing matches.</CommandEmpty>
             <CommandItem

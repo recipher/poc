@@ -55,13 +55,13 @@ export default function PayrollProviderUsedBy({
       <Alert role="note" className="border-0 bg-transparent px-0">
         <InformationCircleIcon aria-hidden className="size-4" />
         <AlertTitle>
-          No legal entity or pay group uses this payroll provider yet.
+          No Legal Entity or Pay group uses this Payroll provider yet.
         </AlertTitle>
       </Alert>
     );
   }
   return (
-    <ul aria-label="Legal entities" className="flex flex-col divide-y">
+    <ul aria-label="Legal Entities" className="flex flex-col divide-y">
       {legalEntities.map((legalEntity) => (
         <li
           key={legalEntity.id}
@@ -83,7 +83,7 @@ export default function PayrollProviderUsedBy({
           </span>
           {legalEntity.payGroups.length > 0 && (
             <ul
-              aria-label={`${legalEntity.legalName}’s pay groups`}
+              aria-label={`${legalEntity.legalName}’s Pay groups`}
               className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm [&>li+li]:before:text-muted-foreground [&>li+li]:before:content-['·']"
             >
               {legalEntity.payGroups.map((payGroup) => (

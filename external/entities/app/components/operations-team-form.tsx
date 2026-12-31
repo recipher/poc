@@ -62,13 +62,15 @@ function RegionPicker({
   "id" | "aria-label" | "aria-invalid" | "aria-describedby"
 >) {
   const regions = country ? regionsOf(country) : [];
+  // "Region" is a glossary term; what a Country calls its own isn't.
+  const noun = regionNoun(country);
   return (
     <Combobox
       // A new country remounts it, so it starts with none.
       key={country}
       {...props}
       options={regions.map(({ code, name }) => ({ value: code, label: name }))}
-      none={`No ${regionNoun(country).toLowerCase()}`}
+      none={`No ${noun === "Region" ? noun : noun.toLowerCase()}`}
       searchPlaceholder="Search by name"
       defaultValue={defaultValue ?? ""}
       disabled={regions.length === 0}
@@ -116,7 +118,7 @@ export function OperationsTeamForm({
     >
       <h2 className="text-xl font-semibold">{title}</h2>
       {!operationsTeam && <input type="hidden" name="intent" value="add" />}
-      <FormSection title="The operations team">
+      <FormSection title="The Operations team">
         <FormField
           {...checks.field("operationsTeamName")}
           label="Name"
@@ -156,7 +158,7 @@ export function OperationsTeamForm({
             {(control) => (
               <Select name="kind" defaultValue={values?.kind || undefined}>
                 <SelectTrigger {...control} className="w-full">
-                  <SelectValue placeholder="Choose a team kind" />
+                  <SelectValue placeholder="Choose a Team kind" />
                 </SelectTrigger>
                 <SelectContent>
                   {teamKinds.map((kind) => (
@@ -201,7 +203,7 @@ export function OperationsTeamForm({
             <ExclamationTriangleIcon aria-hidden className="size-4" />
             <AlertTitle>
               {operationsTeam.name} operates {legalEntityCount(legalEntities)},
-              whose schedules follow its country and region.
+              whose Schedules follow its Country and Region.
             </AlertTitle>
           </Alert>
         )}

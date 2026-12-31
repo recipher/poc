@@ -57,8 +57,8 @@ export default function MilestoneSets({ loaderData }: Route.ComponentProps) {
   return (
     <ListSection
       label="Milestone Sets"
-      selectedLabel="Selected milestone set"
-      things="milestone sets"
+      selectedLabel="Selected Milestone set"
+      things="Milestone sets"
       path={milestoneSetsPath}
       list={listSearch}
       pages={pages}
@@ -67,7 +67,7 @@ export default function MilestoneSets({ loaderData }: Route.ComponentProps) {
       filters={
         <>
           <SearchInput
-            label="Search milestone sets"
+            label="Search Milestone sets"
             placeholder="Name"
             value={query}
             onSearch={(changed) => navigateList({ query: changed })}

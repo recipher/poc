@@ -29,7 +29,7 @@ afterEach(async () => {
 });
 
 const pane = () =>
-  screen.getByRole("region", { name: "Selected payroll provider" });
+  screen.getByRole("region", { name: "Selected Payroll provider" });
 
 const header = () =>
   within(pane()).getByRole("heading", { level: 2 }).closest("header")!;
@@ -114,7 +114,7 @@ describe("archiving a Payroll provider", () => {
       name: "Archive Recipher Payroll?",
     });
     expect(dialog).toHaveTextContent(
-      /It has no members\. \d+ legal entities still use it: it stays on them and their pay groups\. It can’t be newly chosen\. You can restore it from Show Archived, which brings back memberships that haven’t ended\./,
+      /It has no members\. \d+ Legal Entities still use it: it stays on them and their Pay groups\. It can’t be newly chosen\. You can restore it from Show Archived, which brings back memberships that haven’t ended\./,
     );
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await waitFor(() =>

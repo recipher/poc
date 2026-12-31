@@ -144,7 +144,7 @@ export default function MilestoneSetUsedBy({
     return (
       <Alert role="note" className="border-0 bg-transparent px-0">
         <InformationCircleIcon aria-hidden className="size-4" />
-        <AlertTitle>No pay group uses this milestone set yet.</AlertTitle>
+        <AlertTitle>No Pay group uses this Milestone set yet.</AlertTitle>
       </Alert>
     );
   }

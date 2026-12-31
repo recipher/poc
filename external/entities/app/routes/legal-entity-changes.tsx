@@ -59,7 +59,7 @@ function fieldsOf(
       label: "Payroll provider",
       format: (value) =>
         value === followsLegalEntity
-          ? "Same as legal entity"
+          ? "Same as Legal Entity"
           : typeof value === "string"
             ? (payrollProviders.find(({ id }) => id === value)?.name ?? value)
             : rawValue(value),

@@ -32,7 +32,7 @@ const refusalsOf = (party: PartyRef["party"]) =>
     alreadyWorked: "it’s already worked",
     notWorked: "it’s no longer worked",
     closed: "it’s a Closure",
-    archived: `its ${partyNames[party]} was archived`,
+    archived: `its ${partyNames[party]} was Archived`,
     noDate: "choose a date",
   }) as const;
 

@@ -98,7 +98,7 @@ const section = async () =>
     { name: "Operations Teams" },
   );
 
-const formName = /^(Add an operations team|Edit .+)$/;
+const formName = /^(Add an Operations team|Edit .+)$/;
 const form = () => within(screen.getByRole("form", { name: formName }));
 const field = (label: string) => form().getByLabelText(label);
 
@@ -179,7 +179,7 @@ describe("/teams", () => {
   it("asks to select an operations team beside the list", async () => {
     renderAt("/teams", data);
 
-    expect(await screen.findByText("Select an operations team")).toBeVisible();
+    expect(await screen.findByText("Select an Operations team")).toBeVisible();
   });
 
   it("is the last section, current, keeping its query", async () => {
@@ -204,7 +204,7 @@ describe("/teams", () => {
     ]);
     expect(
       within(await list()).getByRole("searchbox", {
-        name: "Search operations teams",
+        name: "Search Operations teams",
       }),
     ).toHaveValue("LAND");
   });
@@ -213,7 +213,7 @@ describe("/teams", () => {
     renderAt("/teams?q=zzz", data);
 
     expect(
-      await within(await list()).findByText(/No operations teams match/),
+      await within(await list()).findByText(/No Operations teams match/),
     ).toBeVisible();
   });
 
@@ -226,7 +226,7 @@ describe("/teams", () => {
     );
     const options = await screen.findAllByRole("option");
     expect(options.map((option) => option.textContent)).toEqual([
-      "All countries",
+      "All Countries",
       "Netherlands",
       "Portugal",
       "United Kingdom",
@@ -305,7 +305,7 @@ describe("/teams", () => {
     renderAt("/teams?country=IE", data);
 
     expect(
-      await within(await list()).findByText("No operations teams."),
+      await within(await list()).findByText("No Operations teams."),
     ).toBeVisible();
     fireEvent.click(
       within(await list()).getByRole("link", { name: "Show Archived" }),
@@ -339,7 +339,7 @@ describe("/teams", () => {
 
     const column = await list();
     const selected = screen.getByRole("region", {
-      name: "Selected operations team",
+      name: "Selected Operations team",
     });
     expect(shownAt(column)).toEqual({ sm: true, md: true, lg: true });
     expect(shownAt(selected)).toEqual({ sm: false, md: true, lg: true });
@@ -382,9 +382,9 @@ describe("/teams/new", () => {
   async function openAdd(search = "") {
     renderAt(`/teams${search}`, data);
     fireEvent.click(
-      await screen.findByRole("link", { name: "Add operations team" }),
+      await screen.findByRole("link", { name: "Add Operations team" }),
     );
-    await screen.findByRole("heading", { name: "Add an operations team" });
+    await screen.findByRole("heading", { name: "Add an Operations team" });
   }
 
   it("opens beside the list from the App header, asking for a name, Team kind, Country and Region", async () => {
@@ -394,7 +394,7 @@ describe("/teams/new", () => {
     expect(await shownNames()).toHaveLength(6);
     expect(field("Name")).toHaveValue("");
     expect(form().getByText("Unique across every team")).toBeVisible();
-    expect(field("Team kind")).toHaveTextContent("Choose a team kind");
+    expect(field("Team kind")).toHaveTextContent("Choose a Team kind");
     expect(field("Country")).toHaveTextContent("Choose a country");
     expect(field("Region (optional)")).toBeDisabled();
     expectNoSuggestions(field("Name"));
@@ -474,7 +474,7 @@ describe("/teams/new", () => {
 
     save();
 
-    expect(errorFor("Team kind")).toBe("Choose a team kind");
+    expect(errorFor("Team kind")).toBe("Choose a Team kind");
     expect(
       form().getByRole("button", { name: "Save (1 to fix)" }),
     ).toBeVisible();
@@ -490,7 +490,7 @@ describe("/teams/new", () => {
     saveUnchecked();
 
     await waitFor(() =>
-      expect(errorFor("Team kind")).toBe("Choose a team kind"),
+      expect(errorFor("Team kind")).toBe("Choose a Team kind"),
     );
     expect(
       (await data.searchOperationsTeams("Sneaky")).operationsTeams,
@@ -500,17 +500,17 @@ describe("/teams/new", () => {
   it("names the team already called that, ignoring case, whatever its Country", async () => {
     await openAdd();
 
-    type("Name", "uk payroll team");
+    type("Name", "uk Payroll team");
     await choose("Team kind", "Payroll");
     await choose("Country", "Ireland");
     save();
 
     await waitFor(() =>
       expect(errorFor("Name")).toBe(
-        "There’s already an operations team called UK Payroll Team",
+        "There’s already an Operations team called UK Payroll Team",
       ),
     );
-    expect(field("Name")).toHaveValue("uk payroll team");
+    expect(field("Name")).toHaveValue("uk Payroll team");
     await expectNoToast();
   });
 
@@ -535,7 +535,7 @@ describe("/teams/new", () => {
 
     await waitFor(() =>
       expect(errorFor("Name")).toBe(
-        "There’s already an operations team called Defunct Team (archived)",
+        "There’s already an Operations team called Defunct Team (Archived)",
       ),
     );
   });
@@ -549,8 +549,8 @@ describe("/teams/new", () => {
     await waitFor(() =>
       expect(errorFor("Name")).toBe("Keep the name to 100 characters or fewer"),
     );
-    expect(errorFor("Team kind")).toBe("Choose a team kind");
-    expect(errorFor("Country")).toBe("Choose a country");
+    expect(errorFor("Team kind")).toBe("Choose a Team kind");
+    expect(errorFor("Country")).toBe("Choose a Country");
     expect(location()).toBe("/teams/new");
   });
 
@@ -559,7 +559,7 @@ describe("/teams/new", () => {
     ["the server fails", serverError],
   ])("keeps the form with an error toast when %s", async (_case, server) => {
     renderAt("/teams/new", data, { server });
-    await screen.findByRole("heading", { name: "Add an operations team" });
+    await screen.findByRole("heading", { name: "Add an Operations team" });
     type("Name", "Dublin Payroll Team");
     await choose("Team kind", "Payroll");
     await choose("Country", "Ireland");
@@ -579,7 +579,7 @@ describe("/teams/new", () => {
 
     fireEvent.click(form().getByRole("link", { name: "Cancel" }));
 
-    expect(await screen.findByText("Select an operations team")).toBeVisible();
+    expect(await screen.findByText("Select an Operations team")).toBeVisible();
     expect(location()).toBe("/teams?q=uk");
   });
 });
@@ -697,7 +697,7 @@ describe("/teams/:id", () => {
       ),
     );
     expect(
-      within(page).getByRole("link", { name: "All operations teams" }),
+      within(page).getByRole("link", { name: "All Operations teams" }),
     ).toHaveAttribute("href", "/teams?q=uk");
   });
 
@@ -729,7 +729,7 @@ describe("/teams/:id", () => {
         "UK Payroll Team",
       ]);
       expect(
-        screen.getByRole("link", { name: "All operations teams" }),
+        screen.getByRole("link", { name: "All Operations teams" }),
       ).toHaveAttribute("href", "/teams?q=uk");
     },
   );
@@ -740,7 +740,7 @@ describe("/teams/:id", () => {
     await teamPage("UK Payroll Team");
     expect(shownAt(await list())).toEqual({ sm: false, md: true, lg: true });
     expect(
-      shownAt(screen.getByRole("region", { name: "Selected operations team" })),
+      shownAt(screen.getByRole("region", { name: "Selected Operations team" })),
     ).toEqual({ sm: true, md: true, lg: true });
   });
 });
@@ -894,12 +894,12 @@ describe("/teams/:id/edit", () => {
   it("refuses another team's name, ignoring case", async () => {
     await openEdit(ukPayrollTeam, "UK Payroll Team");
 
-    type("Name", "scotland payroll team");
+    type("Name", "scotland Payroll team");
     save();
 
     await waitFor(() =>
       expect(errorFor("Name")).toBe(
-        "There’s already an operations team called Scotland Payroll Team",
+        "There’s already an Operations team called Scotland Payroll Team",
       ),
     );
     expect(await data.findOperationsTeam(ukPayrollTeam)).toMatchObject({
@@ -961,7 +961,7 @@ describe("/teams/:id/edit for an Archived team", () => {
 
     expect(
       await screen.findByText(
-        "Couldn’t save Closing Payroll Team: it was archived by someone else",
+        "Couldn’t save Closing Payroll Team: it was Archived by someone else",
       ),
     ).toBeVisible();
     await teamPage("Closing Payroll Team");
@@ -974,7 +974,7 @@ describe("/teams/:id/edit for an Archived team", () => {
 
 describe("/teams/:id/edit's warning on a new Country or Region", () => {
   const warning = () =>
-    screen.queryByText(/operates \d+ legal entit(y|ies), whose/);
+    screen.queryByText(/operates \d+ Legal Entit(y|ies), whose/);
 
   it("says how many Legal Entities it operates once its Country changes, and still saves", async () => {
     const id = await add("Moving Payroll Team");
@@ -987,7 +987,7 @@ describe("/teams/:id/edit's warning on a new Country or Region", () => {
     await choose("Country", "Germany");
 
     expect(warning()).toHaveTextContent(
-      "Moving Payroll Team operates 2 legal entities",
+      "Moving Payroll Team operates 2 Legal Entities",
     );
     save();
     expect(await screen.findByText("Saved Moving Payroll Team")).toBeVisible();
@@ -1001,7 +1001,7 @@ describe("/teams/:id/edit's warning on a new Country or Region", () => {
     await pick("Nation (optional)", "Wales");
 
     expect(warning()).toHaveTextContent(
-      "UK Payroll Team operates 8 legal entities",
+      "UK Payroll Team operates 8 Legal Entities",
     );
   });
 
@@ -1027,7 +1027,7 @@ describe("/teams/:id/edit's warning on a new Country or Region", () => {
 
 describe("/teams/:id's Used by", () => {
   async function usedBy() {
-    return within(await screen.findByRole("list", { name: "Legal entities" }))
+    return within(await screen.findByRole("list", { name: "Legal Entities" }))
       .getAllByRole("listitem")
       .map((row) => row.textContent);
   }
@@ -1060,7 +1060,7 @@ describe("/teams/:id's Used by", () => {
 
     expect(
       await screen.findByText(
-        "This operations team operates no legal entity yet.",
+        "This Operations team operates no Legal Entity yet.",
       ),
     ).toBeVisible();
   });
@@ -1108,7 +1108,7 @@ describe("/teams/:id's Archive", () => {
       name: "Archive",
     });
     expect(archive).toBeDisabled();
-    expect(archive).toHaveAccessibleDescription("It operates 8 legal entities");
+    expect(archive).toHaveAccessibleDescription("It operates 8 Legal Entities");
   });
 
   it("is refused, with the count, when it's come to operate one since the page opened", async () => {
@@ -1129,7 +1129,7 @@ describe("/teams/:id's Archive", () => {
 
     expect(
       await screen.findByText(
-        "Couldn’t archive Taken Payroll Team: it operates 1 legal entity",
+        "Couldn’t archive Taken Payroll Team: it operates 1 Legal Entity",
       ),
     ).toBeVisible();
     expect(await data.findOperationsTeam(id)).toMatchObject({

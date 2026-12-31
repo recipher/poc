@@ -59,7 +59,7 @@ export async function clientAction({
 }
 
 export function meta() {
-  return [{ title: "Add a payroll provider" }];
+  return [{ title: "Add a Payroll provider" }];
 }
 
 export default function PayrollProviderNew({
@@ -70,7 +70,7 @@ export default function PayrollProviderNew({
 
   return (
     <PayrollProviderForm
-      title="Add a payroll provider"
+      title="Add a Payroll provider"
       initial={loaderData}
       invalid={invalidIn(actionData)}
       cancelTo={{ pathname: payrollProvidersPath, search }}

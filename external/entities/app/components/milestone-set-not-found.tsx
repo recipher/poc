@@ -9,7 +9,7 @@ export function BackToMilestoneSets() {
   return (
     <BackToList
       to={{ pathname: milestoneSetsPath, search }}
-      label="All milestone sets"
+      label="All Milestone sets"
     />
   );
 }
@@ -20,7 +20,7 @@ export function MilestoneSetNotFound({ error }: { error: unknown }) {
       error={error}
       back={<BackToMilestoneSets />}
       heading="Milestone set not found"
-      hint="Pick a milestone set from the list."
+      hint="Pick a Milestone set from the list."
     />
   );
 }

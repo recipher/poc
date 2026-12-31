@@ -261,7 +261,7 @@ describe("the Year calendar", () => {
     const toggles = screen.getByRole("group", { name: "Holidays of" });
     fireEvent.click(within(toggles).getByRole("button", { name: /Legal/ }));
     expect(
-      within(toggles).getByRole("button", { name: /Legal entity/ }),
+      within(toggles).getByRole("button", { name: /Legal Entity/ }),
     ).toHaveAttribute("aria-pressed", "false");
     expect(underlines("Fri 25 Dec 2026")).toEqual([
       "account",
@@ -273,7 +273,7 @@ describe("the Year calendar", () => {
   it("says in a tooltip everything on a day", async () => {
     renderYear();
     const text = await tooltipOf(day("Mon 30 Nov 2026"));
-    expect(text).toContain("St Andrew’s Day: Legal entity");
+    expect(text).toContain("St Andrew’s Day: Legal Entity");
     expect(text).toContain("Pay date · Regular Nov 2026");
   });
 
@@ -302,7 +302,7 @@ describe("the Year calendar", () => {
     fireEvent.click(screen.getByRole("button", { name: "2027" }));
     expect(
       within(month("February 2027")).getByRole("listitem"),
-    ).toHaveTextContent("Regular Feb 2027No schedule");
+    ).toHaveTextContent("Regular Feb 2027No Schedule");
   });
 
   it("lists the chosen day's Holidays, with whose, and its Milestones", () => {
@@ -321,7 +321,7 @@ describe("the Year calendar", () => {
     ).toBeInTheDocument();
     expect(chosen().getByText("St Andrew’s Day")).toBeInTheDocument();
     expect(
-      chosen().getByText("Legal entity, Acme Construction (Scotland) Ltd"),
+      chosen().getByText("Legal Entity, Acme Construction (Scotland) Ltd"),
     ).toBeInTheDocument();
     const milestone = chosen().getByRole("button", {
       name: /Pay date · Regular Nov 2026/,
@@ -333,7 +333,7 @@ describe("the Year calendar", () => {
     fireEvent.click(day("Fri 25 Dec 2026"));
     expect(
       chosen().getByText(
-        "Legal entity, Acme Construction (Scotland) Ltd; Account, Acme Construction; Payroll provider, Liffey Payroll Ltd",
+        "Legal Entity, Acme Construction (Scotland) Ltd; Account, Acme Construction; Payroll provider, Liffey Payroll Ltd",
       ),
     ).toBeInTheDocument();
   });
@@ -396,7 +396,7 @@ describe("the Year calendar, by Cycle", () => {
     expect(day("Thu 31 Dec 2026")).toHaveAttribute("data-clash");
     expect(day("Tue 22 Dec 2026")).not.toHaveAttribute("data-clash");
     expect(await tooltipOf(day("Thu 31 Dec 2026"))).toContain(
-      "Dates from more than one cycle on this day",
+      "Dates from more than one Cycle on this day",
     );
   });
 });

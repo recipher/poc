@@ -185,7 +185,7 @@ describe("a Payroll team member, in the lists", () => {
 
     expect(await linksOf("Sections")).toEqual(["Legal Entities", "Schedules"]);
     expect(
-      screen.queryByRole("link", { name: "Add legal entity" }),
+      screen.queryByRole("link", { name: "Add Legal Entity" }),
     ).not.toBeInTheDocument();
   });
 });
@@ -194,7 +194,7 @@ describe("a Payroll team member, on a Legal Entity", () => {
   it("sees all of one their team operates, with every tab", async () => {
     renderAt(`/entities/${own.id}`, data, { grants: member });
 
-    expect(await linksOf("Legal entity")).toEqual([
+    expect(await linksOf("Legal Entity")).toEqual([
       "Pay groups",
       "Supplementary cycles",
       "Workers",
@@ -206,7 +206,7 @@ describe("a Payroll team member, on a Legal Entity", () => {
   it("isn't linked to what only others may open", async () => {
     renderAt(`/entities/${own.id}`, data, { grants: member });
 
-    await linksOf("Legal entity");
+    await linksOf("Legal Entity");
     for (const label of ["Belongs to", "Payroll provider", "Operations team"]) {
       const value = screen.getByText(label, {
         selector: "dt",
@@ -340,9 +340,9 @@ describe("a Payroll team member who is a Payroll manager too", () => {
 });
 
 it.each([
-  ["Add legal entity", "/entities/new"],
+  ["Add Legal Entity", "/entities/new"],
   ["the Payroll Providers", "/providers"],
-  ["Add payroll provider", "/providers/new"],
+  ["Add Payroll provider", "/providers/new"],
   [
     "the Payroll provider of their Legal Entity",
     `/providers/${own.payrollProviderId}`,

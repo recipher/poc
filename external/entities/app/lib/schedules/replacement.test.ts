@@ -45,7 +45,7 @@ describe("replacementOf", () => {
 
     expect(
       replacementOf(offCycle("2027-01-16"), offCycle("2027-02-10")).inputs,
-    ).toEqual(["Picked pay date Sat 16 Jan → Wed 10 Feb"]);
+    ).toEqual(["Picked Pay date Sat 16 Jan → Wed 10 Feb"]);
     expect(
       replacementOf(offCycle("2027-01-16"), offCycle("2027-01-16")).inputs,
     ).toEqual([]);
@@ -82,7 +82,7 @@ describe("replacementOf", () => {
           },
         },
       },
-      "Legal entity’s region none → GB-SCT",
+      "Legal Entity’s Region none → GB-SCT",
     ],
     [
       "a different Party",

@@ -19,7 +19,7 @@ test("an Administrator, as FGA says, signs in and sees the Legal Entities", asyn
     "Schedules",
     "Operations Teams",
   ]);
-  await expect(page.getByText("Select a legal entity")).toBeVisible();
+  await expect(page.getByText("Select a Legal Entity")).toBeVisible();
   // In Isolation, Entities draws the header itself, with the User's name.
   await expect(page.getByText(users.alice.name)).toBeVisible();
 });

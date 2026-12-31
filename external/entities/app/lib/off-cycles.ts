@@ -32,7 +32,7 @@ export function cycleNameTaken(
   payGroupName: string,
   holder: { name: string; archived: boolean },
 ) {
-  return `${payGroupName} already has a cycle or off-cycle called ${holder.name}${holder.archived ? " (archived)" : ""}`;
+  return `${payGroupName} already has a Cycle or Off-cycle called ${holder.name}${holder.archived ? " (Archived)" : ""}`;
 }
 
 /** Why an Off-cycle whose picked Pay date is past can't be generated. */

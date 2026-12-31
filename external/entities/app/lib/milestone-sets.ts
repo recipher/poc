@@ -102,7 +102,7 @@ export const partiesOf = (parties: Parties): Parties =>
   ) as Parties;
 
 export const partyNames: Record<Party, string> = {
-  legalEntity: "Legal entity",
+  legalEntity: "Legal Entity",
   account: "Account",
   payrollProvider: "Payroll provider",
   operationsTeam: "Operations team",

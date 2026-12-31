@@ -77,8 +77,8 @@ export default function OperationsTeams({ loaderData }: Route.ComponentProps) {
   return (
     <ListSection
       label="Operations Teams"
-      selectedLabel="Selected operations team"
-      things="operations teams"
+      selectedLabel="Selected Operations team"
+      things="Operations teams"
       path={operationsTeamsPath}
       list={listSearch}
       pages={pages}
@@ -87,7 +87,7 @@ export default function OperationsTeams({ loaderData }: Route.ComponentProps) {
       filters={
         <>
           <SearchInput
-            label="Search operations teams"
+            label="Search Operations teams"
             placeholder="Name"
             value={query}
             onSearch={(changed) => navigateList({ query: changed })}
@@ -105,7 +105,7 @@ export default function OperationsTeams({ loaderData }: Route.ComponentProps) {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={all}>All countries</SelectItem>
+                <SelectItem value={all}>All Countries</SelectItem>
                 {countries.length > 0 && <SelectSeparator />}
                 {countries.map((each) => (
                   <SelectItem key={each} value={each}>

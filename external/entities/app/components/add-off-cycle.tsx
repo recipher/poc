@@ -52,7 +52,7 @@ export function AddOffCycle({
       trigger={
         <Button size="sm" variant="outline">
           <PlusIcon aria-hidden className="size-4" />
-          Add off-cycle
+          Add Off-cycle
         </Button>
       }
     />
@@ -121,8 +121,8 @@ function OffCycleForm({
     result?.refusal ??
     (offers.data?.closed
       ? offCycle
-        ? "This pay group is archived, so its off-cycles can’t be changed."
-        : "This pay group is archived, so off-cycles can’t be added to it."
+        ? "This Pay group is Archived, so its Off-cycles can’t be changed."
+        : "This Pay group is Archived, so Off-cycles can’t be added to it."
       : undefined);
   const reasons =
     offered && payDate
@@ -137,7 +137,7 @@ function OffCycleForm({
   ) {
     choices.push({
       value: offCycle.milestoneSetId,
-      label: offCycle.milestoneSetName ?? "Its milestone set",
+      label: offCycle.milestoneSetName ?? "Its Milestone set",
     });
   }
 
@@ -160,12 +160,12 @@ function OffCycleForm({
         <DialogTitle>
           {offCycle
             ? `Edit ${offCycle.name}`
-            : `Add an off-cycle to ${payGroupName}`}
+            : `Add an Off-cycle to ${payGroupName}`}
         </DialogTitle>
         <DialogDescription>
           {offCycle
-            ? "Saving generates nothing: its draft schedule is then out of date until you generate it again."
-            : "A one-off payment on a pay date you pick. Adding it generates its draft schedule."}
+            ? "Saving generates nothing: its Draft Schedule is then Out of date until you generate it again."
+            : "A one-off payment on a Pay date you pick. Adding it generates its Draft Schedule."}
         </DialogDescription>
       </DialogHeader>
       <saving.Form
@@ -196,7 +196,7 @@ function OffCycleForm({
           name="payDate"
           id="off-cycle-pay-date"
           label="Pay date"
-          hint="Moved to the working day before, should it fall on a non-working day"
+          hint="Moved to the Working day before, should it fall on a non-working day"
           error={errors.payDate}
         >
           {(control) => (
@@ -284,8 +284,8 @@ function Unmade({
     >
       <p className="font-medium">
         {editing
-          ? "It can’t be generated for this pay date:"
-          : "It will be added with no draft for this pay date:"}
+          ? "It can’t be generated for this Pay date:"
+          : "It will be added with no Draft for this Pay date:"}
       </p>
       <UnmadeReasons reasons={reasons} />
     </div>

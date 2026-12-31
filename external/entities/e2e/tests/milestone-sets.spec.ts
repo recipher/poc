@@ -26,9 +26,9 @@ test("an Administrator drags a Milestone across the Pay date by keyboard, and it
     page,
     `${entitiesUrl}/milestones/new?frequency=weekly&kind=internal`,
   );
-  const form = page.getByRole("region", { name: "Selected milestone set" });
+  const form = page.getByRole("region", { name: "Selected Milestone set" });
   await expect(
-    form.getByRole("heading", { name: "Add a milestone set" }),
+    form.getByRole("heading", { name: "Add a Milestone set" }),
   ).toBeVisible();
   await form
     .getByRole("group", { name: "Milestone set" })
@@ -37,7 +37,7 @@ test("an Administrator drags a Milestone across the Pay date by keyboard, and it
 
   // Approval, then Cutoff, before the Pay date.
   const addBefore = form.getByRole("button", {
-    name: "Add milestone before the pay date",
+    name: "Add Milestone before the Pay date",
   });
   const milestones = form.getByRole("list", { name: "Milestones" });
   const rowAt = (index: number) => milestones.getByRole("listitem").nth(index);
@@ -49,7 +49,7 @@ test("an Administrator drags a Milestone across the Pay date by keyboard, and it
   ] as const) {
     await rowAt(index).getByLabel("Name").fill(name);
     await rowAt(index).getByLabel("Days").fill(days);
-    await rowAt(index).getByRole("checkbox", { name: "Legal entity" }).check();
+    await rowAt(index).getByRole("checkbox", { name: "Legal Entity" }).check();
   }
   expect(await order(milestones)).toEqual(["Approval", "Cutoff", "Pay date"]);
 

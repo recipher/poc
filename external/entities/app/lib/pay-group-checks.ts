@@ -21,11 +21,11 @@ export const mostPayGroupNameCharacters = 100;
 export const payGroupMessages = {
   name: "Enter a name",
   shorterName: `Keep the name to ${mostPayGroupNameCharacters} characters or fewer`,
-  frequency: "Choose a pay frequency",
-  periodStart: "Choose the date a pay period starts",
-  ruleKind: "Choose a pay date rule",
+  frequency: "Choose a Pay frequency",
+  periodStart: "Choose the date a Pay period starts",
+  ruleKind: "Choose a Pay date rule",
   dayOfMonthFrequencies:
-    "A day of the month is for monthly, quarterly, half-yearly or annual pay groups only",
+    "A day of the month is for monthly, quarterly, half-yearly or annual Pay groups only",
   weekday: "Choose a weekday",
   weekdayPlacement: "Choose which one",
   day: `Enter a day of the month from 1 to ${mostDayOfMonth}`,
@@ -40,7 +40,7 @@ export function payGroupNameTaken(
   legalName: string,
   holder: { name: string; archived: boolean },
 ) {
-  return `${legalName} already has a pay group called ${holder.name}${holder.archived ? " (archived)" : ""}`;
+  return `${legalName} already has a Pay group called ${holder.name}${holder.archived ? " (Archived)" : ""}`;
 }
 
 /**
@@ -48,7 +48,7 @@ export function payGroupNameTaken(
  * length, so a Pay date falls in its own period or the next.
  */
 export function daysMessage(frequency: PayFrequency) {
-  return `Enter 1 to ${payPeriodDays[frequency]} days: no more than one ${payPeriodAdjectives[frequency]} pay period`;
+  return `Enter 1 to ${payPeriodDays[frequency]} days: no more than one ${payPeriodAdjectives[frequency]} Pay period`;
 }
 
 /**
@@ -56,7 +56,7 @@ export function daysMessage(frequency: PayFrequency) {
  * the 1st of a month (ADR 0090).
  */
 export function firstOfMonthMessage(frequency: PayFrequency) {
-  return `Choose the 1st of a month: a ${payPeriodAdjectives[frequency]} pay period starts on one`;
+  return `Choose the 1st of a month: a ${payPeriodAdjectives[frequency]} Pay period starts on one`;
 }
 
 /**

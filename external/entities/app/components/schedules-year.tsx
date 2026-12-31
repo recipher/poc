@@ -437,7 +437,7 @@ function ChosenDay({
       </h4>
       {off.length > 0 && holidays.length === 0 && (
         <p className="text-muted-foreground">
-          Not a working day for {partiesInWords(off, parties)}
+          Not a Working day for {partiesInWords(off, parties)}
         </p>
       )}
       {holidays.map(({ name, parties: keeping }) => (

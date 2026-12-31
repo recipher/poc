@@ -116,22 +116,22 @@ describe("a User who isn't an Administrator", () => {
     ],
     ["a Payroll provider's Holidays", `/providers/${recipherPayroll}/holidays`],
     ["a Payroll provider's Changes", `/providers/${recipherPayroll}/changes`],
-    ["Add payroll provider", "/providers/new"],
+    ["Add Payroll provider", "/providers/new"],
     ["a Payroll provider's Edit", `/providers/${recipherPayroll}/edit`],
     ["the Milestone sets list", "/milestones"],
     ["a Milestone set", `/milestones/${milestoneSet}`],
     ["a Milestone set's Versions", `/milestones/${milestoneSet}/versions`],
     ["a Milestone set's version", `/milestones/${milestoneSet}/versions/1`],
     ["a Milestone set's Changes", `/milestones/${milestoneSet}/changes`],
-    ["Add milestone set", "/milestones/new"],
+    ["Add Milestone set", "/milestones/new"],
     ["a Milestone set's Edit", `/milestones/${milestoneSet}/edit`],
     ["the Operations teams", "/teams"],
     ["an Operations team's old address", "/settings/operations-teams/new"],
     ["Settings' old address", "/settings"],
-    ["Add operations team", "/teams/new"],
+    ["Add Operations team", "/teams/new"],
     ["an Operations team", `/teams/${ukPayrollTeam}`],
     ["an Operations team's Members", `/teams/${ukPayrollTeam}/members`],
-    ["Edit operations team", `/teams/${ukPayrollTeam}/edit`],
+    ["Edit Operations team", `/teams/${ukPayrollTeam}/edit`],
     [
       "Used by's old address",
       `/settings/operations-teams/${ukPayrollTeam}/used-by`,
@@ -140,15 +140,15 @@ describe("a User who isn't an Administrator", () => {
     ["the Working weeks' old address", "/settings/working-weeks"],
     ["their Changes' old address", "/settings/changes"],
     ["a Legal Entity's History", `/entities/${recipherLtd}/changes`],
-    ["Add legal entity", "/entities/new"],
+    ["Add Legal Entity", "/entities/new"],
     ["a Legal Entity's Edit", `/entities/${recipherLtd}/edit`],
-    ["Add pay group", `/entities/${recipherLtd}/pay-groups/new`],
+    ["Add Pay group", `/entities/${recipherLtd}/pay-groups/new`],
     [
       "a Pay group's Edit",
       `/entities/${payGroup.legalEntityId}/pay-groups/${payGroup.id}/edit`,
     ],
     [
-      "Add supplementary cycle",
+      "Add Supplementary cycle",
       `/entities/${payGroup.legalEntityId}/pay-groups/${payGroup.id}/supplementary-cycles/new`,
     ],
     ["Generate", "/schedules/generate"],
@@ -324,7 +324,7 @@ describe("the controls", () => {
 
     await screen.findByRole("list", { name: "Legal Entities" });
     expect(
-      screen.queryByRole("link", { name: "Add legal entity" }),
+      screen.queryByRole("link", { name: "Add Legal Entity" }),
     ).not.toBeInTheDocument();
   });
 
@@ -344,7 +344,7 @@ describe("the controls", () => {
       screen.queryByRole("button", { name: /^Actions for/ }),
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByRole("link", { name: "Add pay group" }),
+      screen.queryByRole("link", { name: "Add Pay group" }),
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("link", { name: "Changes" }),
@@ -362,7 +362,7 @@ describe("the controls", () => {
     expect(
       screen.getByRole("button", { name: /^Actions for/ }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Add pay group" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Add Pay group" })).toBeVisible();
     expect(screen.getByRole("link", { name: "Changes" })).toBeVisible();
   });
 
@@ -438,7 +438,7 @@ describe("the controls", () => {
 
     await screen.findByRole("region", { name: "Result" });
     expect(
-      screen.getByRole("button", { name: "Approve its 2 drafts…" }),
+      screen.getByRole("button", { name: "Approve its 2 Drafts…" }),
     ).toBeVisible();
   });
 });

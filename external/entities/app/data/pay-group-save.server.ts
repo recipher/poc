@@ -68,7 +68,7 @@ export async function savePayGroup(
         const legalEntity = await entities.findLegalEntity(legalEntityId);
         return invalid({
           payGroupName: payGroupNameTaken(
-            legalEntity?.legalName ?? "Its legal entity",
+            legalEntity?.legalName ?? "Its Legal Entity",
             saved.holder,
           ),
         });

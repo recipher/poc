@@ -134,7 +134,7 @@ describe("/milestones/:id, its Used by tab", () => {
     renderAt(`/milestones/${set}`, data);
 
     expect(
-      await screen.findByText("No pay group uses this milestone set yet."),
+      await screen.findByText("No Pay group uses this Milestone set yet."),
     ).toBeVisible();
   });
 
@@ -217,7 +217,7 @@ describe("/milestones/:id, its Used by tab", () => {
       `/entities/${id}/supplementary-cycles#supplementary-cycle-${quarterly}`,
     );
     expect(
-      screen.queryByText("No pay group uses this milestone set yet."),
+      screen.queryByText("No Pay group uses this Milestone set yet."),
     ).toBeNull();
   });
 
@@ -249,7 +249,7 @@ describe("/milestones/:id, its Used by tab", () => {
 
   it("lists the open Off-cycles that use it, each with its Pay group and Legal Entity, linking to its Schedules tab", async () => {
     const set = await addMilestoneSet(owner, {
-      name: "Bonus off-cycle",
+      name: "Bonus Off-cycle",
       frequency: null,
     });
     const { payGroup } = await addLegalEntity("Off-cycle Pays Ltd");
@@ -287,7 +287,7 @@ describe("/milestones/:id, its Used by tab", () => {
     renderAt(`/milestones/${set}`, data);
 
     expect(
-      await screen.findByText("No pay group uses this milestone set yet."),
+      await screen.findByText("No Pay group uses this Milestone set yet."),
     ).toBeVisible();
     expect(screen.queryByRole("list", { name: "Name it" })).toBeNull();
   });

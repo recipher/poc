@@ -34,7 +34,7 @@ const replacing: TimelineEntry = {
   draft: {
     id: "draft-1",
     review: "Replaces version 1",
-    inputs: ["Payroll provider’s country LU → SI"],
+    inputs: ["Payroll provider’s Country LU → SI"],
     outOfDate: false,
   },
   versions: [
@@ -95,7 +95,7 @@ describe("TimelineRow", () => {
       "",
       "Thu 31 Dec",
       "Regular",
-      "Dec 2026Replaces version 1Payroll provider’s country LU → SI",
+      "Dec 2026Replaces version 1Payroll provider’s Country LU → SI",
       "Cutoff Fri 25 Dec→Funding Tue 29 Dec → Mon 28 Dec→Pay date Thu 31 Dec",
     ]);
     expect(row).toHaveAttribute("data-status", "draft");
@@ -186,7 +186,7 @@ describe("TimelineRow", () => {
       within(row!)
         .getAllByRole("cell")
         .map((cell) => cell.textContent),
-    ).toEqual(["No schedule", "", "", "Regular", "Jan 2027No schedule", ""]);
+    ).toEqual(["No Schedule", "", "", "Regular", "Jan 2027No Schedule", ""]);
     expect(row).toHaveClass("text-muted-foreground");
     expect(within(row!).queryByRole("checkbox")).toBeNull();
     expect(within(row!).queryByRole("button")).toBeNull();
@@ -215,6 +215,6 @@ describe("TimelineRow", () => {
       await tooltipOf(
         chip("Cutoff").querySelector("[data-slot=tooltip-trigger]")!,
       ),
-    ).toBe("Dates from more than one cycle on this day");
+    ).toBe("Dates from more than one Cycle on this day");
   });
 });

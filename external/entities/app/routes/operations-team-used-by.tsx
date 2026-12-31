@@ -40,13 +40,13 @@ export default function OperationsTeamUsedBy({
       <Alert role="note" className="border-0 bg-transparent px-0">
         <InformationCircleIcon aria-hidden className="size-4" />
         <AlertTitle>
-          This operations team operates no legal entity yet.
+          This Operations team operates no Legal Entity yet.
         </AlertTitle>
       </Alert>
     );
   }
   return (
-    <ul aria-label="Legal entities" className="flex flex-col divide-y">
+    <ul aria-label="Legal Entities" className="flex flex-col divide-y">
       {legalEntities.map((legalEntity) => (
         <li key={legalEntity.id} className="flex items-center gap-2 py-2">
           <Flag
