@@ -245,8 +245,9 @@ function MilestoneChip({
   const tone = toneOf(period.status);
   const label = (
     <>
-      <span className="truncate">{date.milestone}</span>{" "}
-      <span className="shrink-0 opacity-60">
+      <span className="min-w-0 truncate">{date.milestone}</span>{" "}
+      {/* The period gives way before the Milestone does; the tooltip has it in full. */}
+      <span className="min-w-0 shrink-[9999] truncate opacity-60">
         {shortPeriodLabel(period.label)}
       </span>
     </>
