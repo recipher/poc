@@ -1,13 +1,24 @@
 import { ArrowLeftIcon } from "@heroicons/react/20/solid";
+import { cn } from "@poc/ui/lib/utils";
 import { isRouteErrorResponse, Link, useLocation } from "react-router";
 
+import { isProgress } from "../lib/pay-run-views";
+
+/**
+ * The way back to the view the Pay run was opened from: Progress, or the
+ * List, which a wide screen shows beside it.
+ */
 export function BackToList() {
   const { search } = useLocation();
+  const progress = isProgress(search);
   return (
     <Link
       to={{ pathname: "/pay-runs", search }}
-      aria-label="All pay runs"
-      className="-ml-2 inline-flex size-9 shrink-0 items-center justify-center self-start rounded-md hover:bg-muted md:hidden"
+      aria-label={progress ? "Back to progress" : "All pay runs"}
+      className={cn(
+        "-ml-2 inline-flex size-9 shrink-0 items-center justify-center self-start rounded-md hover:bg-muted",
+        !progress && "md:hidden",
+      )}
     >
       <ArrowLeftIcon aria-hidden className="size-5" />
     </Link>
