@@ -17,6 +17,7 @@ import {
   holdCountryYears,
   receiveAccount,
 } from "../test/schedules.ts";
+import { generateSchedulesIn } from "./schedule-generation.server.ts";
 import { applyCountryYears } from "./holiday-country-years.server.ts";
 import {
   createEntitiesData,
@@ -537,6 +538,34 @@ describe("generateSchedules", () => {
       ]),
     );
     expect(await data.listDrafts(payGroupId)).toHaveLength(2);
+  });
+});
+
+describe("generateSchedulesIn", () => {
+  it("leaves no Generation, Draft or Change when its caller's transaction rolls back", async () => {
+    const { payGroupId } = await addSchedulablePayGroup(owner, data, "PT");
+    await holdCountryYears(owner, "PT", { 2026: {}, 2027: {} });
+    const callersOwnWriteFailed = new Error("The caller's own write failed");
+
+    let generated: Generated | undefined;
+    await expect(
+      db.transaction().execute(async (trx) => {
+        generated = await generateSchedulesIn(
+          trx,
+          alice,
+          regularCycleOf(payGroupId),
+          { from: "2026-12-01", to: "2026-12-01" },
+        );
+        throw callersOwnWriteFailed;
+      }),
+    ).rejects.toBe(callersOwnWriteFailed);
+
+    expect(outcomesOf(generated!)).toEqual([
+      { first: "2026-12-01", kind: "drafted" },
+    ]);
+    expect(await data.listGenerations(payGroupId)).toEqual([]);
+    expect(await data.listDrafts(payGroupId)).toEqual([]);
+    expect(await changesOf(payGroupId, "2026-12-01")).toEqual([]);
   });
 });
 

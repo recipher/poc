@@ -15,7 +15,7 @@ import type {
 import { schedulesPath, useScheduleSearch } from "../lib/schedule-search";
 import {
   draftedSummary,
-  unmadeReasonWords,
+  skippedPeriodWords,
 } from "../lib/schedules/generations";
 import {
   payPeriodContaining,
@@ -230,9 +230,7 @@ function generationShown(
     ),
     skipped: periods.flatMap((period) =>
       period.kind === "skipped"
-        ? [
-            `${period.label} · ${period.reasons.map(unmadeReasonWords).join(", ")}`,
-          ]
+        ? [skippedPeriodWords(period.label, period.reasons)]
         : [],
     ),
     drafts: periods.flatMap((period) => {
