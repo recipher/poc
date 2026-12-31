@@ -45,13 +45,17 @@ import PayRunNotes, {
   action as payRunNotesAction,
   loader as payRunNotesLoader,
 } from "../routes/pay-run-notes";
-import PayRuns, { loader as payRunsLoader } from "../routes/pay-runs";
+import PayRuns, {
+  loader as payRunsLoader,
+  shouldRevalidate as payRunsShouldRevalidate,
+} from "../routes/pay-runs";
 import PayRunsIndex from "../routes/pay-runs-index";
 import ScheduledPayRun, {
   ErrorBoundary as ScheduledPayRunError,
   loader as scheduledPayRunLoader,
 } from "../routes/scheduled-pay-run";
 import Sections from "../routes/sections";
+import { todayUtc } from "../lib/pay-runs";
 import { TestRoot, TestRootError } from "./test-root";
 
 export interface RenderOptions {
@@ -65,6 +69,15 @@ export interface RenderOptions {
 
 const noPayRuns: TrackData = {
   listPayRuns: async () => [],
+  readPayRunsProgress: async () => ({
+    held: false,
+    today: todayUtc(),
+    payRuns: [],
+    counts: { attention: 0, "under-way": 0, soon: 0, completed: 0 },
+    later: 0,
+    nextPay: null,
+    severalAccounts: false,
+  }),
   listPayGroups: async () => ({
     payGroups: [],
     accounts: [],
@@ -131,6 +144,7 @@ export function renderAt(url: string, options: RenderOptions = {}) {
                 path: "pay-runs",
                 Component: PayRuns,
                 loader: payRunsLoader,
+                shouldRevalidate: payRunsShouldRevalidate,
                 children: [
                   { index: true, Component: PayRunsIndex },
                   {

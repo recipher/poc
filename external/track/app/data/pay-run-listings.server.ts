@@ -90,6 +90,21 @@ export const liveMilestones = (db: Kysely<DB>, ids: string[]) =>
 export type MilestoneRow = Awaited<ReturnType<typeof liveMilestones>>[number];
 
 /**
+ * The open one of a Pay run's live `milestones`, in order, planned first, and
+ * of those on a day the first in order.
+ */
+export const nextOf = <T extends Pick<MilestoneRow, "state" | "plannedDate">>(
+  milestones: readonly T[],
+) =>
+  milestones
+    .filter(({ state }) => isOpen(state))
+    .reduce<T | undefined>(
+      (first, milestone) =>
+        first && first.plannedDate <= milestone.plannedDate ? first : milestone,
+      undefined,
+    );
+
+/**
  * What a Pay run's live Milestones, in order, say of it today, `cancelled`
  * when its Off-cycle is Archived: a Cancelled one is never Overdue.
  */
@@ -98,13 +113,7 @@ function progressOf(
   today: string,
   cancelled: boolean,
 ) {
-  const next = milestones
-    .filter(({ state }) => isOpen(state))
-    .reduce<MilestoneRow | undefined>(
-      (first, milestone) =>
-        first && first.plannedDate <= milestone.plannedDate ? first : milestone,
-      undefined,
-    );
+  const next = nextOf(milestones);
   const status = payRunStatusOf(
     milestones.map(({ state }) => state),
     { cancelled },
