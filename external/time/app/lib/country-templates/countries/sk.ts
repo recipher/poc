@@ -1,8 +1,6 @@
 import { cutForPartTimers } from "../part-timers.ts";
 import type { CountryTemplate } from "../template.ts";
 
-const checked = "2026-12-28";
-
 export const slovakia: CountryTemplate = {
   country: "SK",
   version: 2,
@@ -133,7 +131,7 @@ export const slovakia: CountryTemplate = {
       url: "https://static.slov-lex.sk/static/SK/ZZ/2001/311/20261202.html",
       what: "Labour Code, in force from 2 December 2026: ss 100 to 116, 141 and 166 to 168",
       kind: "statute",
-      checked,
+      checked: "2026-12-31",
     },
   ],
   cannotHold: [

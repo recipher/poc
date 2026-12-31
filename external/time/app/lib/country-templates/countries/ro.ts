@@ -98,7 +98,7 @@ export const romania: CountryTemplate = {
       url: "https://www.dreptonline.ro/legislatie/codul_muncii.php",
       what: "Labour Code, an older consolidation: arts 145 to 153",
       kind: "statute",
-      checked,
+      checked: "2026-12-31",
     },
     {
       url: "https://www.rubinian.com/legea-210-1999-concediul-paternal",

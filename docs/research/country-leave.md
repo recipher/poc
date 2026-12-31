@@ -213,7 +213,7 @@ These templates cite only secondary sources:
 
 <!-- templates: secondary-only -->
 
-Afghanistan, Cyprus, Greece.
+Cyprus, Greece.
 
 <!-- /templates -->
 
@@ -372,7 +372,7 @@ In the JSON, `grade` and `suggestedPolicy` are as each agent gave them, before a
 
 | Country              | Annual leave the template gives                            | Grade      | Best source |
 | -------------------- | ---------------------------------------------------------- | ---------- | ----------- |
-| Afghanistan          | 20 Working days                                            | Workaround | Secondary   |
+| Afghanistan          | 20 Working days                                            | Workaround | Statute     |
 | Armenia              | 20 Working days                                            | Fits       | Statute     |
 | Azerbaijan           | 30 to 36 calendar days, counting every day except Holidays | Workaround | Statute     |
 | Bahrain              | 30 calendar days, counting every day except Holidays       | Fits       | Statute     |

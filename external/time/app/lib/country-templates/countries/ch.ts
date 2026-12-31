@@ -105,7 +105,7 @@ export const switzerland: CountryTemplate = {
       url: "https://www.fedlex.admin.ch/eli/cc/27/317_321_377/de",
       what: "Code of Obligations, arts 329 to 329j, in the text of 1 January 2026",
       kind: "statute",
-      checked,
+      checked: "2026-12-31",
     },
     {
       url: "https://www.ch.ch/fr/travail/famille-et-travail/conge-de-paternite-ou-conge-de-l-autre-parent/",

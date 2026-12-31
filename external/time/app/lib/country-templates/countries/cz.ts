@@ -145,7 +145,7 @@ export const czechia: CountryTemplate = {
       url: "https://www.zakonyprolidi.cz/cs/2006-262",
       what: "Labour Code: ss 195 to 198 and 211 to 223",
       kind: "statute",
-      checked,
+      checked: "2026-12-31",
     },
     {
       url: "https://www.zakonyprolidi.cz/cs/2006-590",

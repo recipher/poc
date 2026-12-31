@@ -1,7 +1,5 @@
 import type { CountryTemplate } from "../template.ts";
 
-const checked = "2026-12-28";
-
 export const latvia: CountryTemplate = {
   country: "LV",
   version: 2,
@@ -101,7 +99,7 @@ export const latvia: CountryTemplate = {
       url: "https://likumi.lv/ta/en/en/id/26019-labour-law",
       what: "Labour Law, consolidated: ss 74 and 149 to 155",
       kind: "statute",
-      checked,
+      checked: "2026-12-31",
     },
   ],
   cannotHold: [

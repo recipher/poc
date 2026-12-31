@@ -1,7 +1,5 @@
 import type { CountryTemplate } from "../template.ts";
 
-const checked = "2026-12-28";
-
 /** Nepal’s statutory minimum, by the Labour Act 2017. */
 export const nepal: CountryTemplate = {
   country: "NP",
@@ -104,7 +102,7 @@ export const nepal: CountryTemplate = {
       url: "https://faolex.fao.org/docs/pdf/NEP225978.pdf",
       what: "Labour Act 2017, Law Commission’s English: ss.40 to 51",
       kind: "statute",
-      checked,
+      checked: "2026-12-31",
     },
   ],
   cannotHold: [

@@ -146,7 +146,7 @@ export const kyrgyzstan: CountryTemplate = {
       url: "https://faolex.fao.org/docs/pdf/kyr241866.pdf",
       what: "Labour Code of 23 January 2025, in Russian: arts. 68 to 77 and 148",
       kind: "statute",
-      checked,
+      checked: "2026-12-31",
     },
     {
       url: "https://24.kg/obschestvo/335498_ejegodnyiy_otpusk_vkyirgyizstane_kak_ikogda_rabotodatel_obyazan_ego_predostavit/",

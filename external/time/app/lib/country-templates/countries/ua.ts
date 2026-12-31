@@ -4,7 +4,7 @@ const checked = "2026-12-28";
 
 export const ukraine: CountryTemplate = {
   country: "UA",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -163,6 +163,12 @@ export const ukraine: CountryTemplate = {
       what: "Law on Leave: art 19, extra leave for parents",
       kind: "statute",
       checked,
+    },
+    {
+      url: "https://kodeksy.com.ua/pro_vidpustki/statja-24.htm",
+      what: "Law on Leave: art 24, compensation for unused leave on dismissal",
+      kind: "statute",
+      checked: "2026-12-31",
     },
     {
       url: "https://kodeksy.com.ua/pro_vidpustki/statja-25.htm",

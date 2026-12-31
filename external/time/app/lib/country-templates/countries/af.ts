@@ -5,7 +5,7 @@ const checked = "2026-12-28";
 /** Afghanistan’s statutory minimum, by the Labour Law of 2007 as others report it. */
 export const afghanistan: CountryTemplate = {
   country: "AF",
-  version: 3,
+  version: 4,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -143,6 +143,12 @@ export const afghanistan: CountryTemplate = {
     marriage: "The law’s urgent leave.",
   },
   sources: [
+    {
+      url: "https://natlex.ilo.org/dyn/natlex2/natlex2/files/download/78309/AFG78309.pdf",
+      what: "Labour Law (2007), art. 50(2): unused annual leave on separation",
+      kind: "statute",
+      checked: "2026-12-31",
+    },
     {
       url: "https://wageindicator.org/fa-af/work-in-afghanistan/labour-law/annual-leave-and-holidays",
       what: "WageIndicator, in Persian: annual leave by arts. 42 to 50 of the Labour Law",

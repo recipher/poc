@@ -4,7 +4,7 @@ const checked = "2026-12-28";
 
 export const russia: CountryTemplate = {
   country: "RU",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -137,6 +137,12 @@ export const russia: CountryTemplate = {
       what: "Labour Code: art 125, one part of 14 days",
       kind: "statute",
       checked,
+    },
+    {
+      url: "https://www.zakonrf.info/tk/127/",
+      what: "Labour Code: art 127, unused leave on dismissal",
+      kind: "statute",
+      checked: "2026-12-31",
     },
     {
       url: "https://www.zakonrf.info/tk/128/",

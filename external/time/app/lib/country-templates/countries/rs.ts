@@ -110,7 +110,7 @@ export const serbia: CountryTemplate = {
       url: "https://www.paragraf.rs/propisi/zakon_o_radu.html",
       what: "Labour Law, consolidated: arts 68 to 77, 94 and 94a",
       kind: "statute",
-      checked,
+      checked: "2026-12-31",
     },
     {
       url: "https://www.paragraf.rs/dnevne-vesti/290926/290926-vest9.html",

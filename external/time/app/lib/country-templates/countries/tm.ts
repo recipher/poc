@@ -135,7 +135,7 @@ export const turkmenistan: CountryTemplate = {
       url: "https://prg.kz/m/amp/document/31348675/5/970000",
       what: "Labour Code in Russian, as of 22 November 2025: arts. 85 to 106",
       kind: "statute",
-      checked,
+      checked: "2026-12-31",
     },
     {
       url: "https://gratanet.com/publications/gils-employment-law-turkmenistan",

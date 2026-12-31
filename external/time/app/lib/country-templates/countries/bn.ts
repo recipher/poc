@@ -100,7 +100,7 @@ export const brunei: CountryTemplate = {
       url: "https://aipalync.org/document/view/2226",
       what: "Employment Order 2009, Government Gazette: ss.71, 72 and 91",
       kind: "statute",
-      checked,
+      checked: "2026-12-31",
     },
     {
       url: "https://www.biposervice.com/wp-content/uploads/2022/11/BIPO-Times-November-2022-en.pdf",

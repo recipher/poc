@@ -139,7 +139,7 @@ export const kuwait: CountryTemplate = {
       url: "https://www.alkarama.org/sites/default/files/2017-06/Law%20Of%20Labor_AR.pdf",
       what: "Labour Law 6 of 2010 in Arabic, before the change of 2017: arts. 69 to 74",
       kind: "statute",
-      checked,
+      checked: "2026-12-31",
     },
     {
       url: "https://www.mohamah.net/law/?p=150794",

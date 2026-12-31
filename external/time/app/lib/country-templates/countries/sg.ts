@@ -4,7 +4,7 @@ const checked = "2026-12-28";
 
 export const singapore: CountryTemplate = {
   country: "SG",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -125,6 +125,12 @@ export const singapore: CountryTemplate = {
       what: "Annual leave carried over for 12 months, for those under Part 4 of the Employment Act",
       kind: "official",
       checked,
+    },
+    {
+      url: "https://sso.agc.gov.sg/Act/EmA1968?ProvIds=P110-#pr88A-",
+      what: "Employment Act 1968: s.88A, annual leave and proportionate share",
+      kind: "statute",
+      checked: "2026-12-31",
     },
     {
       url: "https://sso.agc.gov.sg/Act/EmA1968?ProvIds=P110-#pr89-",

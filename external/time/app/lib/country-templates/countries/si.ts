@@ -115,7 +115,7 @@ export const slovenia: CountryTemplate = {
       url: "https://pisrs.si/api/datoteke/integracije/358535670",
       what: "The same act, consolidated version 14: arts 159 to 165",
       kind: "statute",
-      checked,
+      checked: "2026-12-31",
     },
     {
       url: "https://www.gov.si/teme/pravice-ob-rojstvu-otroka/",

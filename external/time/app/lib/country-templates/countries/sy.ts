@@ -154,7 +154,7 @@ export const syria: CountryTemplate = {
       url: "https://watchlist.org/wp-content/uploads/labour-law-no.-17-of-2010.pdf",
       what: "Labour Law 17 of 2010, in English: arts. 121 and 155 to 176. It misprints the first 14 days as 24",
       kind: "statute",
-      checked,
+      checked: "2026-12-31",
     },
     {
       url: "https://www.mohamah.net/law/%d9%86%d8%b5%d9%88%d8%b5-%d9%88-%d9%85%d9%88%d8%a7%d8%af-%d8%a7%d9%84%d9%82%d8%a7%d9%86%d9%88%d9%86-%d8%b1%d9%82%d9%85-17-%d9%84%d9%84%d8%b9%d8%a7%d9%85-2010-%d8%a7%d9%84%d9%85%d8%aa%d8%b9%d9%84%d9%82/",

@@ -141,7 +141,7 @@ export const poland: CountryTemplate = {
       url: "https://api.sejm.gov.pl/eli/acts/DU/2025/277/text.pdf",
       what: "Labour Code, consolidated 2025: arts 154 to 168, 180, 182³ and 291",
       kind: "statute",
-      checked,
+      checked: "2026-12-31",
     },
     {
       url: "https://api.sejm.gov.pl/eli/acts/DU/2014/1632/text.pdf",

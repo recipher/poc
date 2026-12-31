@@ -100,7 +100,7 @@ export const china: CountryTemplate = {
       url: "https://www.gov.cn/gongbao/content/2009/content_1265995.htm",
       what: "Implementing Measures for annual leave in enterprises: arts.3 to 6",
       kind: "statute",
-      checked,
+      checked: "2026-12-31",
     },
     {
       url: "https://english.shanghai.gov.cn/en-PaidLeave/20231216/c778dd9402a74e5c855504f0877e9c8c.html",

@@ -108,7 +108,7 @@ export const croatia: CountryTemplate = {
       url: "https://www.zakon.hr/z/307/Zakon-o-radu",
       what: "Labour Act, consolidated: arts 77 to 87",
       kind: "statute",
-      checked,
+      checked: "2026-12-31",
     },
     {
       url: "https://www.zakon.hr/z/214/Zakon-o-rodiljnim-i-roditeljskim-potporama",

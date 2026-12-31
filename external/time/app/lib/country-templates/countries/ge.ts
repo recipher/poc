@@ -1,7 +1,5 @@
 import type { CountryTemplate } from "../template.ts";
 
-const checked = "2026-12-28";
-
 export const georgia: CountryTemplate = {
   country: "GE",
   version: 2,
@@ -88,7 +86,7 @@ export const georgia: CountryTemplate = {
       url: "https://matsne.gov.ge/en/document/view/1155567",
       what: "Labour Code, the official English text, its publication of 16 September 2026: arts. 31 to 38 and 46",
       kind: "statute",
-      checked,
+      checked: "2026-12-31",
     },
   ],
   cannotHold: [
