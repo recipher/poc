@@ -1,5 +1,6 @@
 import { Pager } from "@poc/ui/components/pager";
 import { SearchInput } from "@poc/ui/components/search-input";
+import { ViewSwitch } from "@poc/ui/components/view-switch";
 import { cn } from "@poc/ui/lib/utils";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
@@ -328,6 +329,8 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
   };
   const href = (changes: Partial<EntitlementsSearch>) =>
     pathname + entitlementsSearchFor({ ...search, ...changes });
+  const viewHref = (to: EntitlementsSearch["view"]) =>
+    href({ view: to, filter: undefined, page: 1, coming: undefined });
   const wantLook = carryOvers.rows.filter(({ wantsLook }) => wantsLook).length;
 
   return (
@@ -346,48 +349,40 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
             })
           }
         />
-        <nav
-          aria-label="View"
-          className="flex gap-1 rounded-md border p-0.5 text-sm"
-        >
-          {(
-            [
-              ["entitlements", "Entitlements"],
-              ["carry-overs", "Carry-overs"],
-            ] as const
-          ).map(([key, name]) => (
-            <Link
-              key={key}
-              to={href({
-                view: key,
-                filter: undefined,
-                page: 1,
-                coming: undefined,
-              })}
-              preventScrollReset
-              aria-current={view === key ? "page" : undefined}
-              className={cn(
-                "flex items-center gap-1.5 rounded px-3 py-1",
-                view === key
-                  ? "bg-muted font-medium"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {name}
-              {key === "carry-overs" && wantLook > 0 && (
+        <ViewSwitch
+          label="View"
+          current={view}
+          views={[
+            {
+              value: "entitlements",
+              label: "Entitlements",
+              href: viewHref("entitlements"),
+            },
+            {
+              value: "carry-overs",
+              label: (
                 <>
-                  <span
-                    aria-hidden
-                    className="rounded-full bg-amber-100 px-1.5 text-xs text-amber-900 tabular-nums dark:bg-amber-950 dark:text-amber-200"
-                  >
-                    {wantLook}
-                  </span>
-                  <span className="sr-only">, {wantLook} want a look</span>
+                  Carry-overs
+                  {wantLook > 0 && (
+                    <>
+                      <span
+                        aria-hidden
+                        className="rounded-full bg-amber-100 px-1.5 text-xs text-amber-900 tabular-nums dark:bg-amber-950 dark:text-amber-200"
+                      >
+                        {wantLook}
+                      </span>
+                      <span className="sr-only">, {wantLook} want a look</span>
+                    </>
+                  )}
                 </>
-              )}
-            </Link>
-          ))}
-        </nav>
+              ),
+              href: viewHref("carry-overs"),
+            },
+          ]}
+          renderLink={({ href: to, ...link }) => (
+            <Link to={to} preventScrollReset {...link} />
+          )}
+        />
       </div>
       {view === "carry-overs" ? (
         <CarryOversView

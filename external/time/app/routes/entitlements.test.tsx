@@ -1057,7 +1057,7 @@ describe("the Carry-overs view", () => {
   it("counts as wanting a look the days that lapsed, and unused days within 28 days of their expiry date", async () => {
     open("/entitlements?q=vanuatu", "2026-03-02");
     expect(
-      within(await screen.findByRole("navigation", { name: "View" })).getByRole(
+      within(await screen.findByRole("group", { name: "View" })).getByRole(
         "link",
         { name: /^Carry-overs/ },
       ),
@@ -1066,7 +1066,7 @@ describe("the Carry-overs view", () => {
 
     open("/entitlements?q=vanuatu", "2026-03-03");
     expect(
-      within(await screen.findByRole("navigation", { name: "View" })).getByRole(
+      within(await screen.findByRole("group", { name: "View" })).getByRole(
         "link",
         { name: /^Carry-overs/ },
       ),
@@ -1076,9 +1076,7 @@ describe("the Carry-overs view", () => {
   it("switches between Entitlements and Carry-overs, keeping the search, with a count of those that want a look", async () => {
     open("/entitlements?q=vanuatu", "2026-03-03");
 
-    const views = within(
-      await screen.findByRole("navigation", { name: "View" }),
-    );
+    const views = within(await screen.findByRole("group", { name: "View" }));
     expect(views.getByRole("link", { name: "Entitlements" })).toHaveAttribute(
       "aria-current",
       "page",
@@ -1093,10 +1091,9 @@ describe("the Carry-overs view", () => {
       screen.getByRole("searchbox", { name: "Search Workers" }),
     ).toHaveValue("vanuatu");
     fireEvent.click(
-      within(screen.getByRole("navigation", { name: "View" })).getByRole(
-        "link",
-        { name: "Entitlements" },
-      ),
+      within(screen.getByRole("group", { name: "View" })).getByRole("link", {
+        name: "Entitlements",
+      }),
     );
     await table();
     expect(location()).toBe("/entitlements?q=vanuatu");
@@ -1120,10 +1117,9 @@ describe("the Carry-overs view", () => {
       }),
     ).toHaveAttribute("href", "/entitlements?view=carry-overs&filter=lapsed");
     expect(
-      within(screen.getByRole("navigation", { name: "View" })).getByRole(
-        "link",
-        { name: "Entitlements" },
-      ),
+      within(screen.getByRole("group", { name: "View" })).getByRole("link", {
+        name: "Entitlements",
+      }),
     ).toHaveAttribute("href", "/entitlements");
   });
 
