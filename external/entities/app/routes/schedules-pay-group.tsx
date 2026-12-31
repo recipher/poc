@@ -52,7 +52,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     whole || payrollProvider
       ? await partiesOf(entities, payGroup.payrollProviderId, legalEntity.id)
       : undefined;
-  const restore = administrator ? " Restore it to generate." : "";
+  const restore = by.manages ? " Restore it to generate." : "";
   return {
     payGroup: { id: payGroup.id, name: payGroup.name },
     legalEntity: {
@@ -70,7 +70,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     payGroupsLinked: whole || payrollProvider,
     // Track's viewers are Entities', but for Payroll providers' members.
     tracked: whole || employerOfRecord,
-    generatable: !payGroup.archived && !legalEntity.archived,
+    generatable: by.manages && !payGroup.archived && !legalEntity.archived,
     readOnly: payGroup.archived
       ? `Archived: its live schedules stay readable.${restore}`
       : legalEntity.archived

@@ -272,6 +272,38 @@ export async function listFilterAs(
   return { viewable, payrollProviders, operationsTeams };
 }
 
+/**
+ * The Operations teams whose Legal Entities a User manages, or `all` for an
+ * Administrator, who manages one with no team too: {@link mayManageAs} for
+ * many Legal Entities at once, which `legalEntityManagedBy` asks in SQL.
+ */
+export type ManagedTeams = Viewable;
+
+export const managedTeamsIn = ({
+  viewable,
+  operationsTeams,
+}: Pick<ListFilter, "viewable" | "operationsTeams">): ManagedTeams =>
+  viewable === "all" ? "all" : [...operationsTeams];
+
+/**
+ * {@link managedTeamsIn} for `asker`'s User, each team confirmed by a live
+ * Check: for a page, or a write with `{ mutation: true }`.
+ */
+export async function managedTeamsAs(
+  entities: Pick<EntitiesData, "memberOperationsTeams">,
+  asker: Asker,
+  options?: AskOptions,
+): Promise<ManagedTeams> {
+  if (await isAdministratorAs(asker, options)) return "all";
+  const listed = await entities.memberOperationsTeams(asker);
+  const confirmed = await Promise.all(
+    listed.map((id) =>
+      asker.check(`operations_team:${id}`, canManageLegalEntities, options),
+    ),
+  );
+  return listed.filter((_, index) => confirmed[index]);
+}
+
 /** What a list of Legal Entities is filtered by, as {@link listFilterAs} says. */
 export interface ListFilter {
   viewable: Viewable;

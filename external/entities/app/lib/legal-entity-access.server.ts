@@ -6,7 +6,10 @@ import {
   type LegalEntityView,
   legalEntityViewAs,
   type ListFilter,
+  type ManagedTeams,
   listFilterAs,
+  managedTeamsAs,
+  managedTeamsIn,
   mayManageAs,
   paidWorkersSeenAs,
   type Within,
@@ -88,6 +91,34 @@ export function requirePayGroupManager(
   options?: AskOptions,
 ): Promise<void> {
   return requireManager(context, { by: "payGroup", payGroupId: id }, options);
+}
+
+const managesAny = (teams: ManagedTeams) => teams === "all" || teams.length > 0;
+
+/**
+ * Whether the request's User may generate Schedules at all, to be offered the
+ * form: an Administrator, or a member of a Payroll team, as a list has it.
+ */
+export async function mayGenerate(
+  context: Readonly<RouterContextProvider>,
+): Promise<boolean> {
+  return managesAny(managedTeamsIn(await listFilter(context)));
+}
+
+/**
+ * The teams whose Legal Entities the request's User manages, asked live, or
+ * Not permitted for whoever has none.
+ */
+export async function requireManagedTeams(
+  context: Readonly<RouterContextProvider>,
+  options?: AskOptions,
+): Promise<ManagedTeams> {
+  const entities = context.get(entitiesDataContext);
+  const teams = await askFga(context, (asker) =>
+    managedTeamsAs(entities, asker, options),
+  );
+  if (!managesAny(teams)) notPermitted();
+  return teams;
 }
 
 async function requireManager(

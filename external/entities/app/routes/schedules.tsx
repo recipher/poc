@@ -6,7 +6,7 @@ import { NavLink } from "react-router";
 
 import { ListSection } from "../components/list-section";
 import { entitiesDataContext } from "../data/legal-entities.server";
-import { isAdministrator } from "../lib/fga.server";
+import { managedTeamsIn } from "../data/legal-entity-access.server";
 import { listFilter } from "../lib/legal-entity-access.server";
 import {
   bulkGenerationsPath,
@@ -23,13 +23,11 @@ export async function loader({ url, context }: Route.LoaderArgs) {
   // `url`, not `request.url`, which ends `.data` on a client-side navigation.
   const list = scheduleListSearchOf(url.search);
   const filter = await listFilter(context);
-  const [page, administrator] = await Promise.all([
-    context
-      .get(entitiesDataContext)
-      .searchSchedules(list.query, { ...list, ...filter }),
-    isAdministrator(context),
-  ]);
-  return { ...list, ...page, administrator };
+  const page = await context
+    .get(entitiesDataContext)
+    .searchSchedules(list.query, { ...list, ...filter });
+  const teams = managedTeamsIn(filter);
+  return { ...list, ...page, generates: teams === "all" || teams.length > 0 };
 }
 
 export function meta() {
@@ -37,7 +35,7 @@ export function meta() {
 }
 
 export default function Schedules({ loaderData }: Route.ComponentProps) {
-  const { query, archived, size, legalEntities, page, pages, administrator } =
+  const { query, archived, size, legalEntities, page, pages, generates } =
     loaderData;
   const search = useScheduleSearch();
   const navigateList = useScheduleListNavigate();
@@ -61,7 +59,7 @@ export default function Schedules({ loaderData }: Route.ComponentProps) {
             value={query}
             onSearch={(changed) => navigateList({ query: changed })}
           />
-          {administrator && (
+          {generates && (
             <NavLink
               to={{ pathname: bulkGenerationsPath, search }}
               className={({ isActive }) =>

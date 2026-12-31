@@ -6,6 +6,7 @@ import type { Country } from "@poc/ui/lib/countries";
 import { expressionBuilder, sql, type Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import type { ManagedTeams } from "./legal-entity-access.server.ts";
 import type { LegalEntityUser } from "../lib/legal-entity-users.ts";
 import {
   operatesLegalEntities,
@@ -96,6 +97,16 @@ export function legalEntityOperatedBy(operationsTeamIds: readonly string[]) {
     "=",
     sql<string>`any(${operationsTeamIds}::text[])`,
   );
+}
+
+/**
+ * Whether the outer query's `legal_entities` row is one that whoever manages
+ * those of `teams` manages: `mayManageAs`, in SQL.
+ */
+export function legalEntityManagedBy(teams: ManagedTeams) {
+  return teams === "all"
+    ? expressionBuilder<DB, "legalEntities">().lit(true)
+    : legalEntityOperatedBy(teams);
 }
 
 export const operationsTeamColumns = [

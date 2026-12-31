@@ -15,11 +15,8 @@ import { BulkGenerationStopped } from "../components/bulk-generation-stopped";
 import { BulkGenerationTotals } from "../components/bulk-generation-totals";
 import { BackToSchedules } from "../components/schedule-pay-group-not-found";
 import { entitiesDataContext } from "../data/legal-entities.server";
-import {
-  notPermitted,
-  requireAdministrator,
-  requireAdministratorToWrite,
-} from "../lib/fga.server";
+import { notPermitted } from "../lib/fga.server";
+import { requireManagedTeams } from "../lib/legal-entity-access.server";
 import {
   bulkGenerationPageAt,
   keepScheduleSearch,
@@ -30,12 +27,14 @@ import { toastSubmission } from "../lib/submission-toast";
 import type { Route } from "./+types/schedules-bulk-generation";
 
 export async function loader({ params, context }: Route.LoaderArgs) {
-  await requireAdministrator(context);
+  const teams = await requireManagedTeams(context);
   const entities = context.get(entitiesDataContext);
   const bulkGeneration = await entities.findBulkGeneration(
     params.bulkGenerationId,
   );
   if (!bulkGeneration) throw data(null, { status: 404 });
+  // An Administrator sees everyone's.
+  if (teams !== "all" && !bulkGeneration.mine) notPermitted();
   return {
     bulkGeneration,
     // Left out while it runs, as the page asks every 2 s.
@@ -43,16 +42,18 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       bulkGeneration.state === "running"
         ? null
         : bulkGenerationResultsOf(
-            await entities.listBulkGenerationCycles(bulkGeneration.id),
+            await entities.listBulkGenerationCycles(bulkGeneration.id, teams),
           ),
   };
 }
 
 /** Generates the rest of a stopped one. */
 export async function action({ params, url, context }: Route.ActionArgs) {
-  await requireAdministratorToWrite(context);
+  const teams = await requireManagedTeams(context, { mutation: true });
   const id = params.bulkGenerationId;
-  const relaunched = await context.get(entitiesDataContext).generateRest(id);
+  const relaunched = await context
+    .get(entitiesDataContext)
+    .generateRest(id, teams);
   if (relaunched.ok) {
     return redirect(
       createPath(bulkGenerationPageAt(id, keepScheduleSearch(url.search))),

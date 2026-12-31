@@ -2,7 +2,7 @@ import { Link } from "react-router";
 
 import { BackToSchedules } from "../components/schedule-pay-group-not-found";
 import { entitiesDataContext } from "../data/legal-entities.server";
-import { requireAdministrator } from "../lib/fga.server";
+import { requireManagedTeams } from "../lib/legal-entity-access.server";
 import {
   bulkGenerationPageAt,
   useScheduleSearch,
@@ -17,11 +17,11 @@ import { whenFormat } from "../lib/when-format";
 import type { Route } from "./+types/schedules-bulk-generations";
 
 export async function loader({ context }: Route.LoaderArgs) {
-  await requireAdministrator(context);
+  const teams = await requireManagedTeams(context);
   return {
     bulkGenerations: await context
       .get(entitiesDataContext)
-      .listRecentBulkGenerations(),
+      .listRecentBulkGenerations({ mine: teams !== "all" }),
   };
 }
 

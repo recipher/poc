@@ -78,7 +78,7 @@ import {
   hasPayGroupRunBy,
   payGroupRunBy,
 } from "./payroll-provider-use.server.ts";
-import type { ListFilter } from "./legal-entity-access.server.ts";
+import type { ListFilter, ManagedTeams } from "./legal-entity-access.server.ts";
 import { legalEntityOperatedBy } from "./operations-teams.server.ts";
 import { legalEntityViewable, paysWorkersOf } from "./workers.server.ts";
 
@@ -137,7 +137,9 @@ export interface SchedulesData {
   findSchedulePayGroup(
     id: string | undefined,
   ): Promise<SchedulePayGroup | undefined>;
-  listGeneratableLegalEntities(): Promise<GeneratableLegalEntity[]>;
+  listGeneratableLegalEntities(
+    teams?: ManagedTeams,
+  ): Promise<GeneratableLegalEntity[]>;
   generateSchedules(
     cycle: CycleKey,
     range: { from: string; to: string },
@@ -477,8 +479,8 @@ export function createSchedulesData(
       };
     },
 
-    async listGeneratableLegalEntities() {
-      const rows = await generatablePayGroups(db)
+    async listGeneratableLegalEntities(teams = "all") {
+      const rows = await generatablePayGroups(db, teams)
         .select([
           "legalEntities.id as legalEntityId",
           "legalEntities.legalName",

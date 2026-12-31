@@ -22,10 +22,12 @@ import {
   useNavigation,
 } from "react-router";
 
+import type { ManagedTeams } from "../data/legal-entity-access.server";
 import {
-  requireAdministrator,
-  requireAdministratorToWrite,
-} from "../lib/fga.server";
+  requireLegalEntityManager,
+  requireManagedTeams,
+  requirePayGroupManager,
+} from "../lib/legal-entity-access.server";
 import {
   BackToSchedules,
   SchedulePayGroupNotFound,
@@ -73,10 +75,10 @@ import type { UnmadeReason } from "../lib/schedules/schedule";
 import type { Route } from "./+types/schedules-generate";
 
 export async function loader({ url, context }: Route.LoaderArgs) {
-  await requireAdministrator(context);
+  const teams = await requireManagedTeams(context);
   const entities = context.get(entitiesDataContext);
   const [legalEntities, found] = await Promise.all([
-    entities.listGeneratableLegalEntities(),
+    entities.listGeneratableLegalEntities(teams),
     entities.findSchedulePayGroup(
       url.searchParams.get("payGroup") ?? undefined,
     ),
@@ -85,11 +87,14 @@ export async function loader({ url, context }: Route.LoaderArgs) {
   return {
     legalEntities,
     chosen:
-      found && !found.payGroup.archived && !found.legalEntity.archived
+      found &&
+      legalEntities.some(({ payGroups }) =>
+        payGroups.some(({ id }) => id === found.payGroup.id),
+      )
         ? await chosenOf(entities, found, url.searchParams)
         : null,
     bulk: scope
-      ? await bulkOf(entities, legalEntities, scope, url.searchParams)
+      ? await bulkOf(entities, legalEntities, scope, url.searchParams, teams)
       : null,
   };
 }
@@ -117,6 +122,7 @@ async function bulkOf(
   legalEntities: readonly GeneratableLegalEntity[],
   scope: BulkGenerationScope,
   params: URLSearchParams,
+  teams: ManagedTeams,
 ) {
   const chosen = bulkChoiceOf(legalEntities, scope);
   if (!chosen) return null;
@@ -138,7 +144,7 @@ async function bulkOf(
       label: payPeriodLabel(month, "monthly"),
     })),
     range,
-    size: await entities.sizeOfBulkGeneration(scope, range),
+    size: await entities.sizeOfBulkGeneration(scope, range, teams),
   };
 }
 
@@ -228,14 +234,27 @@ function rangeIn(params: URLSearchParams, periods: readonly PayPeriod[]) {
 const regular = "regular";
 
 export async function action({ request, url, context }: Route.ActionArgs) {
-  await requireAdministratorToWrite(context);
   const form = await request.formData();
   const payGroupId = String(form.get("payGroup") ?? "");
   const entities = context.get(entitiesDataContext);
   const page = schedulePayGroupPageOf(url, payGroupId);
   const scope = bulkScopeIn(form);
   if (scope) {
-    const started = await entities.startBulkGeneration(scope, monthsIn(form));
+    const teams = await requireManagedTeams(context, { mutation: true });
+    if (scope.kind === "legal-entity") {
+      await requireLegalEntityManager(context, scope.legalEntityId, {
+        mutation: true,
+      });
+    } else if (scope.kind === "pay-group") {
+      await requirePayGroupManager(context, scope.payGroupId, {
+        mutation: true,
+      });
+    }
+    const started = await entities.startBulkGeneration(
+      scope,
+      monthsIn(form),
+      teams,
+    );
     if (started.ok) {
       return redirect(
         createPath(
@@ -260,6 +279,7 @@ export async function action({ request, url, context }: Route.ActionArgs) {
           : goneMeanwhile(entities, payGroupId, started.failure, page);
     }
   }
+  await requirePayGroupManager(context, payGroupId, { mutation: true });
   const generated = await entities.generateSchedules(
     cycleKeyFrom(
       payGroupId,

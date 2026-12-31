@@ -4,7 +4,6 @@ import { data, Link } from "react-router";
 
 import { ApproveSchedules } from "../components/approve-schedules";
 import { entitiesDataContext } from "../data/legal-entities.server";
-import { isAdministrator } from "../lib/fga.server";
 import { requirePayGroupManager } from "../lib/legal-entity-access.server";
 import type {
   CycleGenerationListing,
@@ -151,10 +150,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   return {
     payGroupId: payGroup.id,
     payGroupName: payGroup.name,
-    approves:
-      !payGroup.archived &&
-      !legalEntity.archived &&
-      (await isAdministrator(context)),
+    approves: !payGroup.archived && !legalEntity.archived,
     generations: listed.map((generation) =>
       generation.kind === "cycle"
         ? cycleGenerationShown(generation)
