@@ -26,6 +26,10 @@ export type Worker = Pick<WorkerCopies, "id" | "name" | "email">;
 export const leaveOnly =
   "This covers Leave only, not Absence or parental leave. Team shows everyone who's off.";
 
+/** As {@link leaveOnly}, for the requests waiting. */
+export const requestsLeaveOnly =
+  "This covers Leave only, not Absence or parental leave. Team's Requests lists those too.";
+
 /** Who a request waits for under the default Approval workflow. */
 export const anyApprover =
   "a Workforce manager, an HR manager, the Account Owner or the HR team";

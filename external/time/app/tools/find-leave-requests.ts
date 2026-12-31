@@ -10,6 +10,7 @@ import {
   approvedForOf,
   leaveNote,
   leaveOnlyRule,
+  requestsLeaveOnly,
   teamLeave,
   teamLeaveOf,
   teamLeavePage,
@@ -18,7 +19,7 @@ import {
 
 /** For an Administrator alone, with no number, whether there are any or not. */
 const nobodyElseNote =
-  "Requests that nobody else can decide aren't counted here: Team lists them for an Administrator under “Nobody else can decide”, at this result's `link`. Say so, and never that nothing needs an Administrator.";
+  "Requests that nobody else can decide aren't counted here: Team's Requests lists them for an Administrator under “Nobody else can decide”, at this result's `link`. Say both that they aren't counted and where they're listed, and never that nothing needs an Administrator.";
 
 /**
  * The requests waiting for the User to decide: the Requested Leave they
@@ -75,7 +76,7 @@ export const findLeaveRequests = defineTool({
       found.leave.map((leave) => teamLeaveOf(leave, waiting)),
       (requests) => ({
         note: [
-          leaveNote(requests),
+          leaveNote(requests, requestsLeaveOnly),
           ...(approvedFor.policies ? [nobodyElseNote] : []),
         ].join(" "),
         total: found.total,

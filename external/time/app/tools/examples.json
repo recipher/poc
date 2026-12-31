@@ -1671,7 +1671,7 @@
   },
   "find_leave_requests": {
     "two-waiting": {
-      "note": "This covers Leave only, not Absence or parental leave. Team shows everyone who's off.",
+      "note": "This covers Leave only, not Absence or parental leave. Team's Requests lists those too.",
       "total": 2,
       "page": 1,
       "pages": 1,
@@ -1705,7 +1705,7 @@
       ]
     },
     "none-an-administrator-could-decide": {
-      "note": "This covers Leave only, not Absence or parental leave. Team shows everyone who's off. Requests that nobody else can decide aren't counted here: Team lists them for an Administrator under “Nobody else can decide”, at this result's `link`. Say so, and never that nothing needs an Administrator.",
+      "note": "This covers Leave only, not Absence or parental leave. Team's Requests lists those too. Requests that nobody else can decide aren't counted here: Team's Requests lists them for an Administrator under “Nobody else can decide”, at this result's `link`. Say both that they aren't counted and where they're listed, and never that nothing needs an Administrator.",
       "total": 0,
       "page": 1,
       "pages": 1,
@@ -1713,7 +1713,7 @@
       "requests": []
     },
     "nothing-waiting": {
-      "note": "This covers Leave only, not Absence or parental leave. Team shows everyone who's off.",
+      "note": "This covers Leave only, not Absence or parental leave. Team's Requests lists those too.",
       "total": 0,
       "page": 1,
       "pages": 1,

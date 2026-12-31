@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { noCarryOver } from "../lib/policies.ts";
 import {
-  leaveOnly,
+  requestsLeaveOnly,
   nobodyToApproveFor,
   resultOf,
   toolFixtures,
@@ -64,7 +64,7 @@ describe("find_leave_requests", () => {
     const tools = team.toolsFor([first, second], today);
 
     expect(await resultOf(tools.run("find_leave_requests", {}))).toEqual({
-      note: leaveOnly,
+      note: requestsLeaveOnly,
       total: 2,
       page: 1,
       pages: 1,
@@ -129,7 +129,7 @@ describe("find_leave_requests", () => {
     const after = await tools.run("find_leave_requests", {});
     expect(JSON.stringify(after)).toBe(before);
     expect(await resultOf(Promise.resolve(after))).toMatchObject({
-      note: leaveOnly,
+      note: requestsLeaveOnly,
       total: 1,
     });
   });
@@ -137,7 +137,7 @@ describe("find_leave_requests", () => {
   it("carries the same note when nothing is waiting", async () => {
     const tools = team.toolsFor([await team.aWorker()], today);
     expect(await resultOf(tools.run("find_leave_requests", {}))).toEqual({
-      note: leaveOnly,
+      note: requestsLeaveOnly,
       total: 0,
       page: 1,
       pages: 1,
@@ -275,7 +275,7 @@ describe("find_leave_requests", () => {
       requests: [],
     });
     expect(found.note).toBe(
-      `${leaveOnly} Requests that nobody else can decide aren't counted here: Team lists them for an Administrator under “Nobody else can decide”, at this result's \`link\`. Say so, and never that nothing needs an Administrator.`,
+      `${requestsLeaveOnly} Requests that nobody else can decide aren't counted here: Team's Requests lists them for an Administrator under “Nobody else can decide”, at this result's \`link\`. Say both that they aren't counted and where they're listed, and never that nothing needs an Administrator.`,
     );
   });
 

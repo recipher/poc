@@ -29,15 +29,26 @@ import {
 import { shortName } from "./lists.ts";
 
 /**
- * What every Team Tool's `note` starts with, the same whether or not anything
+ * What a Team Tool's `note` starts with, the same whether or not anything
  * was left out of the result, so that it never says a Worker has Absence or leave
  * for an Arrival.
  */
 export const leaveOnly =
   "This covers Leave only, not Absence or parental leave. Team shows everyone who's off.";
 
-export const leaveNote = (leave: Parameters<typeof calendarDaysNote>[0]) =>
-  [leaveOnly, calendarDaysNote(leave)]
+/**
+ * As {@link leaveOnly}, for the requests waiting: it names the page whose
+ * link the result gives, as a model links "Team" alone to an address it
+ * makes up.
+ */
+export const requestsLeaveOnly =
+  "This covers Leave only, not Absence or parental leave. Team's Requests lists those too.";
+
+export const leaveNote = (
+  leave: Parameters<typeof calendarDaysNote>[0],
+  covers = leaveOnly,
+) =>
+  [covers, calendarDaysNote(leave)]
     .filter((sentence) => sentence !== false)
     .join(" ");
 
