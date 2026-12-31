@@ -122,7 +122,7 @@ export const uzbekistan: CountryTemplate = {
       url: "https://lex.uz/ru/docs/6257291",
       what: "Labour Code in Russian: arts. 217 to 233 and 404",
       kind: "statute",
-      checked,
+      checked: "2026-12-31",
     },
     {
       url: "https://www.ey.com/en_uz/technical/tax-alerts/2026/02/uzbekistan-legislative-updates-payroll-labor-december-2025-january-2026",

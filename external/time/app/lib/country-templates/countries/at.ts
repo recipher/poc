@@ -4,7 +4,7 @@ const checked = "2026-12-28";
 
 export const austria: CountryTemplate = {
   country: "AT",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -107,6 +107,12 @@ export const austria: CountryTemplate = {
       what: "Urlaubsgesetz, consolidated",
       kind: "statute",
       checked,
+    },
+    {
+      url: "https://www.jusline.at/gesetz/urlaubsg/paragraf/10",
+      what: "Urlaubsgesetz § 10: pro-rata leave compensation on termination",
+      kind: "statute",
+      checked: "2026-12-31",
     },
     {
       url: "https://www.wko.at/service/arbeitsrecht-sozialrecht/Urlaubsanspruch.html",

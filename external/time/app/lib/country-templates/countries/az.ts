@@ -142,7 +142,7 @@ export const azerbaijan: CountryTemplate = {
       url: "https://www.family.gov.az/store/media/NewFolder/Labor%20Code%20of%20the%20Republic%20of%20%20Azerbaijan.doc",
       what: "Labour Code in English, an older text: arts. 114 to 117, 125, and 130 to 137",
       kind: "statute",
-      checked,
+      checked: "2026-12-31",
     },
     {
       url: "https://chambers.com/practice-guides/guides/employment-2026/azerbaijan/trends-and-developments",

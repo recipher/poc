@@ -104,7 +104,7 @@ export const montenegro: CountryTemplate = {
       url: "https://wapi.gov.me/download/5708ed78-5d80-492f-89f1-daa147732dc8?version=1.0",
       what: "Labour Law, consolidated 2026 text on the Government’s site: arts 79 to 88 and 126 to 127",
       kind: "statute",
-      checked,
+      checked: "2026-12-31",
     },
     {
       url: "https://bdkadvokati.com/montenegro-adopts-amendments-to-the-labour-act",

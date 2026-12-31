@@ -164,7 +164,7 @@ export const jordan: CountryTemplate = {
       url: "https://antislaverylaw.ac.uk/wp-content/uploads/2019/08/Jordan-LABOUR-CODE.pdf",
       what: "Labour Code, in English: s. 65",
       kind: "statute",
-      checked,
+      checked: "2026-12-31",
     },
     {
       url: "https://en.royanews.tv/news/58055/Jordan-extends-maternity-leave-to-90-days-in-new-labor-law-amendments",

@@ -4,7 +4,7 @@ const checked = "2026-12-28";
 
 export const ireland: CountryTemplate = {
   country: "IE",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -111,7 +111,13 @@ export const ireland: CountryTemplate = {
       url: "https://revisedacts.lawreform.ie/eli/1997/act/20/section/19/revised/en/html",
       what: "Organisation of Working Time Act 1997, s 19",
       kind: "statute",
-      checked,
+      checked: "2026-12-31",
+    },
+    {
+      url: "https://revisedacts.lawreform.ie/eli/1997/act/20/section/23/revised/en/html",
+      what: "Organisation of Working Time Act 1997, s 23: compensation on cesser of employment",
+      kind: "statute",
+      checked: "2026-12-31",
     },
     {
       url: "https://www.workplacerelations.ie/en/what_you_should_know/leave/annual-leave/",

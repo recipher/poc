@@ -1,7 +1,5 @@
 import type { CountryTemplate } from "../template.ts";
 
-const checked = "2026-12-28";
-
 export const estonia: CountryTemplate = {
   country: "EE",
   version: 2,
@@ -106,7 +104,7 @@ export const estonia: CountryTemplate = {
       url: "https://www.riigiteataja.ee/public-api/api/v1/akt/103072026035/blob-html",
       what: "Employment Contracts Act, in force from 1 October 2026: ss 38, 42, 54 to 60, 68 and 69",
       kind: "statute",
-      checked,
+      checked: "2026-12-31",
     },
   ],
   cannotHold: [

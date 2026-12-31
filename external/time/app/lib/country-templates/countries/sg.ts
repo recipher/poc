@@ -130,7 +130,7 @@ export const singapore: CountryTemplate = {
       url: "https://sso.agc.gov.sg/Act/EmA1968?ProvIds=P110-#pr89-",
       what: "Employment Act 1968: s.89, sick leave",
       kind: "statute",
-      checked,
+      checked: "2026-12-31",
     },
     {
       url: "https://www.mom.gov.sg/employment-practices/leave/sick-leave/special-situations",

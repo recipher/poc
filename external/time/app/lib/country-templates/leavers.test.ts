@@ -28,33 +28,60 @@ import {
  */
 const shareIsTheLaws: Partial<Record<TemplateTypeKey, readonly string[]>> = {
   annual: [
-    // By the part of the year worked, or its months or weeks. In Argentina,
-    // by art. 156, whoever has worked half the year too.
-    ...[
-      "AR",
-      "AT",
-      "BG",
-      "BN",
-      "CH",
-      "CN",
-      "CZ",
-      "GB",
-      "GH",
-      "HR",
-      "HU",
-      "IE",
-      "IM",
-      "JO",
-    ],
-    ...["LI", "ME", "PL", "PS", "RO", "RS", "SG", "SI", "SK", "SY"],
+    // By the part of the year worked, or its months or weeks.
+    "AR", // Ley de Contrato de Trabajo 20.744, art. 156
+    "AT", // Urlaubsgesetz, § 10(1)
+    "BG", // Labour Code, art. 224(1)
+    "BN", // Employment Order 2009, s. 71(2)
+    "CH", // Code of Obligations, art. 329a(3)
+    "CN", // Implementation Measures for Paid Annual Leave, art. 12
+    "CZ", // Labour Code 262/2006 Sb., §§ 213(3)–(4), 222(2)
+    "GB", // unchecked: legislation.gov.uk/uksi/1998/1833/regulation/14 returned 503
+    "GH",
+    "HR", // Labour Act (Zakon o radu), art. 78(2)
+    "HU", // Labour Code (2012. évi I. tv.), §§ 121(1), 125
+    "IE", // Organisation of Working Time Act 1997, ss. 19(1), 23(1)
+    "IM",
+    "JO", // Labour Code (Law No. 8 of 1996), arts. 61(2), 63
+    "LI", // ABGB, § 1173a art. 30(2)
+    "ME", // Labour Law (Zakon o radu), art. 79(3)
+    "PL", // Labour Code (Kodeks pracy), art. 155¹ § 1
+    "PS", // Labour Law No. 7 of 2000, art. 74(1)
+    "RO", // Labour Code (Codul muncii), arts. 145(4), 146(3)
+    "RS", // Labour Law (Zakon o radu), arts. 72, 76
+    "SG", // Employment Act 1968, s. 88A(2)
+    "SI", // Employment Relationships Act (ZDR-1), art. 161(1)
+    "SK", // Labour Code (311/2001 Z. z.), §§ 101, 102
+    "SY", // Labour Law No. 17 of 2010, arts. 155(e), 163
     // By the working year, which the whole of may be taken in after a wait.
-    ...["AF", "AM", "AZ", "BY", "EE", "GE", "KG", "KW", "KZ", "LT", "LV"],
-    ...["MD", "MN", "OM", "RU", "TJ", "TM", "UA", "UZ"],
+    "AF", // Labour Law (2007), art. 50(2)
+    "AM", // Labour Code, art. 170(1.1), (2)
+    "AZ", // Labour Code, art. 144(2), (4)
+    "BY", // unchecked: pravo.by and etalonline.by timed out
+    "EE", // Employment Contracts Act, §§ 68(1), (3), 71
+    "GE", // Labour Code, art. 31(5)
+    "KG", // Labour Code (2025), art. 76(1)
+    "KW", // Law No. 6 of 2010, arts. 70, 73
+    "KZ", // Labour Code, art. 96(2)
+    "LT", // unchecked: infolex.lt and e-tar.lt returned 403
+    "LV", // Labour Law, ss. 149(5), 152
+    "MD", // unchecked: legis.md returned 403
+    "MN", // Labour Law (2021), art. 110(3)
+    "OM", // Labour Law (RD 53/2023), art. 81
+    "RU", // Labour Code, art. 127(1)
+    "TJ", // Labour Code, art. 118(4)
+    "TM", // Labour Code, art. 109(3)
+    "UA", // Law on Leave, art. 24(1)
+    "UZ", // Labour Code, arts. 224, 234(1)
     // By the year worked, given here from that year's first day, not after it.
-    ...["CA-NB", "CA-QC"],
+    "CA-NB",
+    "CA-QC",
   ],
   // By the time worked in the year, for whoever hasn't worked all of it.
-  sickness: ["MT", "NP"],
+  sickness: [
+    "MT", // Minimum Special Leave Entitlement Regulations (S.L. 452.101), reg. 3(4)
+    "NP", // Labour Act 2017, s. 44(1)
+  ],
 };
 
 const layerOf = (template: CountryTemplate): PolicyLayer => ({

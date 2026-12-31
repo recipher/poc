@@ -1,8 +1,6 @@
 import { cutForPartTimers } from "../part-timers.ts";
 import type { CountryTemplate } from "../template.ts";
 
-const checked = "2026-12-28";
-
 export const hungary: CountryTemplate = {
   country: "HU",
   version: 3,
@@ -115,7 +113,7 @@ export const hungary: CountryTemplate = {
       url: "https://net.jogtar.hu/jogszabaly?docid=a1200001.tv",
       what: "Labour Code (Act I of 2012): ss 55, 115 to 128",
       kind: "statute",
-      checked,
+      checked: "2026-12-31",
     },
   ],
   cannotHold: [

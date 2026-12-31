@@ -108,7 +108,7 @@ export const liechtenstein: CountryTemplate = {
       url: "https://www.gesetze.li/konso/pdf/1003001000",
       what: "Civil Code (ABGB) § 1173a, arts 29 to 34b, in the version of 1 April 2026",
       kind: "statute",
-      checked,
+      checked: "2026-12-31",
     },
     {
       url: "https://www.llv.li/serviceportal2/amtsstellen/stabstelle-regierungskanzlei/bua_027_postulatsbeantwortung-trauerzeit.pdf",

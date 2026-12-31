@@ -184,7 +184,7 @@ export const oman: CountryTemplate = {
       url: "https://decree.om/2023/rd20230053/",
       what: "Labour Law, Royal Decree 53 of 2023, in English: arts. 77 to 84",
       kind: "statute",
-      checked,
+      checked: "2026-12-31",
     },
     {
       url: "https://decree.om/2023/rd20230052/",

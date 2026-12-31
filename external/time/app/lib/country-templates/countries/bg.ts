@@ -1,8 +1,6 @@
 import { cutForPartTimers } from "../part-timers.ts";
 import type { CountryTemplate } from "../template.ts";
 
-const checked = "2026-12-28";
-
 export const bulgaria: CountryTemplate = {
   country: "BG",
   version: 2,
@@ -101,7 +99,7 @@ export const bulgaria: CountryTemplate = {
       url: "https://lex.bg/laws/ldoc/1594373121",
       what: "Labour Code, consolidated: arts 155, 157, 163, 164в, 168, 173, 176, 176а, 305 and 319",
       kind: "statute",
-      checked,
+      checked: "2026-12-31",
     },
   ],
   cannotHold: [

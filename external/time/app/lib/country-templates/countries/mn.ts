@@ -103,7 +103,7 @@ export const mongolia: CountryTemplate = {
       url: "https://legalinfo.mn/en/edtl/16532053891911",
       what: "Labour Law 2021, official English: arts.96 to 100 and 137 to 139",
       kind: "statute",
-      checked,
+      checked: "2026-12-31",
     },
     {
       url: "https://www.mondaq.com/employee-benefits-compensation/1172352/procedure-for-determining-the-average-salary-and-for-granting-annual-leave-and-calculating-annual-leave-pay",

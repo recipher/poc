@@ -147,7 +147,7 @@ export const kazakhstan: CountryTemplate = {
       url: "https://prg.kz/m/amp/document/38910832/9/970000",
       what: "Labour Code: arts. 97 to 99",
       kind: "statute",
-      checked,
+      checked: "2026-12-31",
     },
   ],
   cannotHold: [

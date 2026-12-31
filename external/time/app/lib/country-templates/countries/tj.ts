@@ -147,7 +147,7 @@ export const tajikistan: CountryTemplate = {
       url: "https://prg.kz/m/amp/document/31960488/5/890000/",
       what: "Labour Code in Russian: arts. 92 to 118",
       kind: "statute",
-      checked,
+      checked: "2026-12-31",
     },
     {
       url: "https://prg.kz/m/amp/document/31960488/8/2210000",

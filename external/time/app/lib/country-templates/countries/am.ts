@@ -146,7 +146,7 @@ export const armenia: CountryTemplate = {
       url: "https://arlis.am/en/acts/224991",
       what: "Labour Code, the official English translation, with changes to 22 January 2025: arts. 113, 158 to 167, 172, 176 and 176.1",
       kind: "statute",
-      checked,
+      checked: "2026-12-31",
     },
     {
       url: "https://gratanet.com/news/armenia-modernizes-labor-law-key-amendments-to-the-labor-code-effective-january-2026",

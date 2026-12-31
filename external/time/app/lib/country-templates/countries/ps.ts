@@ -1,7 +1,5 @@
 import type { CountryTemplate } from "../template.ts";
 
-const checked = "2026-12-28";
-
 /** Palestine’s statutory minimum, by Labour Law 7 of 2000. */
 export const palestine: CountryTemplate = {
   country: "PS",
@@ -126,7 +124,7 @@ export const palestine: CountryTemplate = {
       url: "https://faolex.fao.org/docs/pdf/pal228232E.pdf",
       what: "Labour Law 7 of 2000, in English: arts. 73 to 79 and 103",
       kind: "statute",
-      checked,
+      checked: "2026-12-31",
     },
   ],
   cannotHold: [

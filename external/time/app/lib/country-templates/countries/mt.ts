@@ -146,7 +146,7 @@ export const malta: CountryTemplate = {
       url: "https://legislation.mt/eli/sl/452.101/eng/pdf",
       what: "Minimum Special Leave Entitlement Regulations: sickness, deaths and marriage",
       kind: "statute",
-      checked,
+      checked: "2026-12-31",
     },
     {
       url: "https://legislation.mt/eli/sl/452.91/eng/pdf",
