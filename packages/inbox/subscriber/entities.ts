@@ -4,13 +4,15 @@
  * Payroll provider, that they now have access, in words that fit the team's
  * Team kind (ADR 0123); an Operations team's other
  * members and the other Administrators, when an Administrator adds
- * themselves; and Administrators, of Entities' reminders (ADR 0074). Someone
- * whose membership ends is never told.
+ * themselves; Administrators, of Entities' reminders (ADR 0074); and whoever
+ * started a Bulk generation, when it ends. Someone whose membership ends is
+ * never told.
  */
 
 import {
   accountsPage,
   type AppPage,
+  bulkGenerationPage,
   filesToDoPage,
   operationsTeamMembersPage,
   payrollProviderMembersPage,
@@ -20,6 +22,8 @@ import {
 } from "@poc/chrome/record-pages";
 import {
   type Author,
+  type BulkGenerationEndedDetail,
+  bulkGenerationEndedDetailType,
   type EntitiesEvent,
   type OperationsTeamDetail,
   operationsTeamDetailTypes,
@@ -250,6 +254,39 @@ const reminders = async (users: UserLister, words: Words, page: AppPage) =>
     notification(entitiesChanged, email, words, page),
   );
 
+/** How a Bulk generation ended, and how many of its Cycles had problems. */
+function bulkGenerationEnded({
+  outcome,
+  cycles: { total, done, problems },
+}: BulkGenerationEndedDetail): Words {
+  const had = `${problems || "none"} had problems.`;
+  return outcome === "finished"
+    ? {
+        subject: "Bulk generation finished",
+        body: `${total} ${total === 1 ? "Cycle" : "Cycles"} done: ${had}`,
+      }
+    : {
+        subject: "Bulk generation stopped",
+        body: `It stopped after ${done} of ${total} Cycles: ${had} Open it to generate the rest.`,
+      };
+}
+
+/** A Bulk generation ended: told of only to whoever started it. */
+function starterNotifications(
+  detail: BulkGenerationEndedDetail,
+): EntitiesNotification[] {
+  const to = subscriberId(detail.by.email);
+  if (!to || detail.by.id === "system") return [];
+  return [
+    notification(
+      entitiesChanged,
+      to,
+      bulkGenerationEnded(detail),
+      bulkGenerationPage(detail.bulkGenerationId),
+    ),
+  ];
+}
+
 /**
  * The Notifications one of Entities' Events makes, one for each User told.
  * None for any other Event, such as a record announced again, which only
@@ -277,6 +314,8 @@ export async function entitiesNotifications(
         overseasBasisDue(event.detail),
         payrollProviderOverseasBasisPage(event.detail.payrollProviderId),
       );
+    case bulkGenerationEndedDetailType:
+      return starterNotifications(event.detail);
     default:
       return [];
   }

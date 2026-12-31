@@ -9,6 +9,7 @@ import { randomUUID } from "node:crypto";
 
 import {
   accountSource,
+  bulkGenerationEndedDetailType,
   entitiesSource,
   filesSource,
   holidaysDetailTypes,
@@ -84,6 +85,7 @@ const detailTypesOf: Partial<
       payrollProviderDetailTypes.changed,
       payrollProviderMembershipsEndingDetailType,
       overseasBasisReviewDueDetailType,
+      bulkGenerationEndedDetailType,
     ],
   },
   account: {

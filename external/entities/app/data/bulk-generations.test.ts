@@ -1,6 +1,12 @@
 // @vitest-environment node
 import { newId } from "@poc/db";
 import { testDb } from "@poc/db/testing";
+import {
+  bulkGenerationEndedDetail,
+  bulkGenerationEndedDetailType,
+  type BulkGenerationEndedDetail,
+  type EntitiesEvent,
+} from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
 import { readHistory } from "@poc/history";
 import { sql } from "kysely";
@@ -36,6 +42,9 @@ const owner = await testDb<DB>({ owner: true });
 
 let launches: LaunchedBulkGeneration[] = [];
 
+/** Every Event published, by any User's write or a run given it. */
+const bus = memoryPublisher<EntitiesEvent>();
+
 /** Entities' data as a User of its own, so that each test may start one. */
 function asUser(
   launch = async (launched: LaunchedBulkGeneration) => {
@@ -48,7 +57,7 @@ function asUser(
     name: `User ${id}`,
     email: `${id}@example.com`,
   };
-  const data = createEntitiesData(db, user, memoryPublisher(), undefined, {
+  const data = createEntitiesData(db, user, bus, undefined, {
     launchBulkGeneration: launch,
   });
   return { user, data };
@@ -1172,6 +1181,130 @@ describe("generating the rest", () => {
       cycles: { total: 2, done: 1 },
     });
     expect(logged).toHaveBeenCalledOnce();
+  });
+});
+
+describe("announcing that a Bulk generation ended", () => {
+  /** The `Bulk generation ended` Events of `id` published. */
+  const endingsOf = (id: string): BulkGenerationEndedDetail[] =>
+    bus.published.flatMap((event) =>
+      event.detailType === bulkGenerationEndedDetailType &&
+      event.detail.bulkGenerationId === id
+        ? [bulkGenerationEndedDetail.parse(event.detail)]
+        : [],
+    );
+
+  /** Its Events still in the outbox. */
+  const waiting = async (id: string) =>
+    (await db.selectFrom("outbox").select("detail").execute()).filter(
+      ({ detail }) => JSON.stringify(detail).includes(id),
+    );
+
+  it("says who started it, that it finished, and how many Cycles it covered, did and had problems with", async () => {
+    const { user, data } = asUser();
+    const added = await addSchedulablePayGroup(owner, data, "MT");
+    await holdCountryYears(owner, "MT", { 2026: {}, 2027: {}, 2028: {} });
+    const { cycleId } = await addSupplementaryCycle(owner, data, added);
+    const id = await start(data, added.payGroupId);
+    await archive("supplementaryCycles", cycleId);
+
+    await runBulkGeneration(db, { id, launch: 1 }, { publisher: bus });
+
+    expect((await found(id)).state).toBe("finished");
+    expect(endingsOf(id)).toEqual([
+      {
+        id: expect.any(String),
+        by: user,
+        bulkGenerationId: id,
+        outcome: "finished",
+        cycles: { total: 2, done: 2, problems: 1 },
+      },
+    ]);
+    expect(await waiting(id)).toEqual([]);
+  });
+
+  it("counts a Cycle whose Generation skipped a Pay period as a problem, as its page does", async () => {
+    const { data } = asUser();
+    // No Country-year is held, so every Pay period is skipped.
+    const { payGroupId } = await addSchedulablePayGroup(owner, data, "CY");
+    const id = await start(data, payGroupId);
+
+    await runBulkGeneration(db, { id, launch: 1 }, { publisher: bus });
+
+    expect(await outcomesOf(id)).toEqual([
+      { cycle: regularCycleOf(payGroupId), outcome: "generated" },
+    ]);
+    expect(endingsOf(id)).toMatchObject([
+      { outcome: "finished", cycles: { total: 1, done: 1, problems: 1 } },
+    ]);
+  });
+
+  it("announces one that stopped itself, then again, with a new id, when it finishes", async () => {
+    const { data } = asUser();
+    const added = await addSchedulablePayGroup(owner, data, "SI");
+    await addSupplementaryCycle(owner, data, added);
+    await holdCountryYears(owner, "SI", { 2026: {}, 2027: {}, 2028: {} });
+    const id = await start(data, added.payGroupId);
+    await outOfTimeAfterRegular(added.payGroupId, id);
+
+    await runBulkGeneration(db, { id, launch: 1 }, { publisher: bus });
+    await data.generateRest(id);
+    await runBulkGeneration(db, { id, launch: 2 }, { publisher: bus });
+    // A late or repeated run ends nothing, so says nothing.
+    await runBulkGeneration(db, { id, launch: 1 }, { publisher: bus });
+    await runBulkGeneration(db, { id, launch: 2 }, { publisher: bus });
+
+    const endings = endingsOf(id);
+    expect(endings).toMatchObject([
+      { outcome: "stopped", cycles: { total: 2, done: 1, problems: 0 } },
+      { outcome: "finished", cycles: { total: 2, done: 2, problems: 0 } },
+    ]);
+    expect(new Set([id, ...endings.map((ending) => ending.id)]).size).toBe(3);
+  });
+
+  it("says nothing of one that was cut off, nor of one that couldn't be launched", async () => {
+    vi.spyOn(console, "error").mockReturnValue();
+    const { data } = asUser();
+    const { payGroupId } = await addSchedulablePayGroup(owner, data, "SI");
+
+    const cutOff = await start(data, payGroupId);
+    await launchedAgo(cutOff, 16);
+    await runBulkGeneration(db, { id: cutOff, launch: 1 }, { publisher: bus });
+    // Starting another is when it's marked stopped.
+    const unlaunched = await startFor(
+      asUser(async () => {
+        throw new Error("No Lambda");
+      }).data,
+      { kind: "pay-group", payGroupId },
+    );
+    await start(data, payGroupId);
+
+    for (const id of [cutOff, unlaunched]) {
+      expect((await found(id)).state).toBe("stopped");
+      expect(endingsOf(id)).toEqual([]);
+      expect(await waiting(id)).toEqual([]);
+    }
+  });
+
+  it("leaves its Event in the outbox for the sweep when it can't be published, and still ends", async () => {
+    const logged = vi.spyOn(console, "error").mockReturnValue();
+    const { data } = asUser();
+    const { payGroupId } = await addSchedulablePayGroup(owner, data, "SI");
+    const id = await start(data, payGroupId);
+
+    await runBulkGeneration(
+      db,
+      { id, launch: 1 },
+      { publisher: memoryPublisher({ throws: new Error("Throttled") }) },
+    );
+
+    expect((await found(id)).state).toBe("finished");
+    expect(await waiting(id)).toHaveLength(1);
+    expect(logged).toHaveBeenCalledOnce();
+    // The next to drain it publishes it.
+    await runBulkGeneration(db, { id, launch: 1 }, { publisher: bus });
+    expect(endingsOf(id)).toHaveLength(1);
+    expect(await waiting(id)).toEqual([]);
   });
 });
 
