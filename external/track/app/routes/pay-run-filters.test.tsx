@@ -113,7 +113,7 @@ describe("the Pay runs list's filters", () => {
   it("keep a filter picked in the address, with the view, and in a Pay run opened from the list", async () => {
     renderAt(`/pay-runs?view=active`, { db });
 
-    await pick("Operations team", "UK Payroll");
+    await pick("Payroll team", "UK Payroll");
 
     await waitFor(() =>
       expect(location()).toBe(

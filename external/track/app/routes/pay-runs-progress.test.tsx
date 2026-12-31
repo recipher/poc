@@ -646,7 +646,7 @@ describe("searching and filtering Progress", () => {
     const { south, grants } = await twoAccounts();
     renderAt("/pay-runs?view=progress&q=c", { db, grants });
 
-    await pick("Operations team", "South");
+    await pick("Payroll team", "South");
 
     await waitFor(() => expect(titles()).toEqual(["Cobalt crew"]));
     fireEvent.click(screen.getByRole("link", { name: "List" }));
@@ -659,7 +659,7 @@ describe("searching and filtering Progress", () => {
       screen.getByRole("searchbox", { name: "Search pay runs" }),
     ).toHaveValue("c");
     expect(
-      screen.getByRole("combobox", { name: "Operations team" }),
+      screen.getByRole("combobox", { name: "Payroll team" }),
     ).toHaveTextContent("South");
   });
 

@@ -104,7 +104,7 @@ export function ProgressFilterBar({
       )}
       {operationsTeams.length > 1 && (
         <FilterSelect
-          label="Operations team"
+          label="Payroll team"
           value={filters.operationsTeamId}
           options={operationsTeams}
           onChange={(operationsTeamId) => change({ operationsTeamId })}
@@ -143,7 +143,7 @@ export function PayRunFilterBar({
           onChange={(legalEntityId) => change({ legalEntityId })}
         />
         <FilterSelect
-          label="Operations team"
+          label="Payroll team"
           value={filters.operationsTeamId}
           options={options.operationsTeams}
           onChange={(operationsTeamId) => change({ operationsTeamId })}
