@@ -5,6 +5,7 @@
 import { type Kysely, sql } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import type { PartyNames } from "../lib/parties.ts";
 import {
   type CycleKind,
   isOpen,
@@ -73,6 +74,7 @@ export const liveMilestones = (db: Kysely<DB>, ids: string[]) =>
           "side",
           "role",
           "plannedDate",
+          "parties",
           "state",
           "reason",
           "completedAt",
@@ -198,6 +200,14 @@ export const payRunRows = (db: Kysely<DB>) =>
 export type PayRunRow = Awaited<
   ReturnType<ReturnType<typeof payRunRows>["executeTakeFirstOrThrow"]>
 >;
+
+/** What the Pay run `row`'s Copies name each kind of Party now. */
+export const partyNamesOf = (row: PayRunRow): PartyNames => ({
+  account: row.accountName,
+  legalEntity: row.legalEntityName,
+  payrollProvider: row.payrollProviderName,
+  operationsTeam: row.operationsTeamName,
+});
 
 /** The record `id` names, by its Copy's `name` or else its id, if any. */
 export const namedOf = (

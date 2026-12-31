@@ -289,6 +289,7 @@ describe("editing a reason", () => {
           .map((cell) => cell.textContent),
       ).toEqual([
         "Payroll approved",
+        "",
         "25 Jan 2027",
         "Blocked",
         "",

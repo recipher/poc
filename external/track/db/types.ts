@@ -122,6 +122,7 @@ export interface PayRunMilestones {
   createdAt: Generated<Timestamp>;
   id: string;
   name: string;
+  parties: string[] | null;
   payRunId: string;
   plannedDate: string;
   position: number;

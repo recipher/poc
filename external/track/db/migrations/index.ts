@@ -13,6 +13,7 @@ import * as createWorkerCopies from "./2026122341_1138_create_worker_copies.ts";
 import * as createOutbox from "./2026122341_1141_create_outbox.ts";
 import * as addAccountCopiesEmails from "./2026122342_1138_add_account_copies_emails.ts";
 import * as makePayRunNotesAddOnly from "./2026122400_1145_make_pay_run_notes_add_only.ts";
+import * as addPayRunMilestoneParties from "./2026123100_1616_add_pay_run_milestone_parties.ts";
 
 /** Track's migrations, by name, in the order they run. */
 export const migrations: Migrations = {
@@ -31,4 +32,5 @@ export const migrations: Migrations = {
   "2026122341_1141_create_outbox": createOutbox,
   "2026122342_1138_add_account_copies_emails": addAccountCopiesEmails,
   "2026122400_1145_make_pay_run_notes_add_only": makePayRunNotesAddOnly,
+  "2026123100_1616_add_pay_run_milestone_parties": addPayRunMilestoneParties,
 };

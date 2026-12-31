@@ -158,9 +158,9 @@ describe("a Pay run's page", () => {
             .map((cell) => cell.textContent),
         ),
     ).toEqual([
-      ["Inputs due", "18 Jan 2027", "Pending", "", ""],
-      ["Payroll approved", "25 Jan 2027", "Pending", "", ""],
-      ["Pay date", "29 Jan 2027", "Pending", "", ""],
+      ["Inputs due", "", "18 Jan 2027", "Pending", "", ""],
+      ["Payroll approved", "", "25 Jan 2027", "Pending", "", ""],
+      ["Pay date", "Acme Payroll Ltd", "29 Jan 2027", "Pending", "", ""],
     ]);
   });
 

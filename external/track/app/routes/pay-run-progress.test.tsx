@@ -108,6 +108,7 @@ describe("the Milestone state menu", () => {
     await choose("Inputs due", "In progress");
     await expectCells("Inputs due", [
       "Inputs due",
+      "",
       "18 Jan 2027",
       "In progress",
       "",
@@ -117,6 +118,7 @@ describe("the Milestone state menu", () => {
     await choose("Inputs due", "Completed");
     await expectCells("Inputs due", [
       "Inputs due",
+      "",
       "18 Jan 2027",
       "Completed",
       "4 Jan 2027, by A User",
@@ -126,6 +128,7 @@ describe("the Milestone state menu", () => {
     await choose("Inputs due", "Pending");
     await expectCells("Inputs due", [
       "Inputs due",
+      "",
       "18 Jan 2027",
       "Pending",
       "",
@@ -150,6 +153,7 @@ describe("the Milestone state menu", () => {
 
     await expectCells("Payroll approved", [
       "Payroll approved",
+      "",
       "25 Jan 2027",
       "Blocked",
       "",

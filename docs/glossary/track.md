@@ -2,7 +2,7 @@
 
 Live progress tracking for every **Live** **Schedule** — **Regular cycles**, **Supplementary cycles**, and **Off-cycles** — as the Track **App** keeps it.
 
-Uses **App** from [Platform](platform.md), **Administrator**, **Account Owner**, **Payroll manager** and **Operations team member** from [Identity](identity.md), **Author**, **Note**, **History** and **Archived** from [Records](records.md), and **Schedule**, **Schedule version**, **Live**, **Superseded**, **Cycle**, **Regular cycle**, **Supplementary cycle**, **Off-cycle**, **Pay period**, **Pay date**, **Milestone**, **Milestone role** and **Payroll team** from [Entities](entities.md).
+Uses **App** from [Platform](platform.md), **Administrator**, **Account Owner**, **Payroll manager** and **Operations team member** from [Identity](identity.md), **Author**, **Note**, **History** and **Archived** from [Records](records.md), and **Schedule**, **Schedule version**, **Live**, **Superseded**, **Cycle**, **Regular cycle**, **Supplementary cycle**, **Off-cycle**, **Pay period**, **Pay date**, **Milestone**, **Milestone role**, **Party** and **Payroll team** from [Entities](entities.md).
 
 ## Language
 

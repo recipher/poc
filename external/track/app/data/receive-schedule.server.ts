@@ -160,6 +160,7 @@ async function addMilestones(
         side: milestone.side,
         role: milestone.role,
         plannedDate: milestone.plannedDate,
+        parties: milestone.parties,
       })),
     )
     .returningAll()
@@ -349,6 +350,8 @@ async function supersede(
         side: milestone.side,
         role: milestone.role,
         plannedDate: milestone.plannedDate,
+        // Part of the plan, not progress: no Change, no version bump.
+        parties: milestone.parties,
         ...(moved ? { version: from.version + 1, updatedAt: new Date() } : {}),
       })
       .where("id", "=", from.id)

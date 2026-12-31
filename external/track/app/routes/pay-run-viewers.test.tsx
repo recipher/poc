@@ -133,13 +133,13 @@ describe("an Account's Owner, Payroll manager or Account team member", () => {
       within(table)
         .getAllByRole("columnheader")
         .map((header) => header.textContent),
-    ).toEqual(["Milestone", "Planned", "State", "Completed"]);
+    ).toEqual(["Milestone", "Parties", "Planned", "State", "Completed"]);
     expect(within(table).queryByRole("button")).toBeNull();
     expect(
       within(table)
         .getAllByRole("row")
         .slice(1)
-        .map((row) => within(row).getAllByRole("cell")[2]!.textContent),
+        .map((row) => within(row).getAllByRole("cell")[3]!.textContent),
     ).toEqual(["Completed", "Blocked", "Pending"]);
     expect(screen.queryByText("Waiting on the bank")).toBeNull();
     expect(screen.queryByText(/by A User/)).toBeNull();
