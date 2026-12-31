@@ -114,7 +114,8 @@ async function runNextCycle(
 
 /**
  * Takes the Bulk generation's row lock in `trx`, and says who started it and
- * whether `launched` has run out of time, or is `undefined` once it isn't running under `launched`.
+ * whether `launched` has run out of time, or is `undefined` once it isn't
+ * running under `launched`.
  */
 async function holdLaunch(
   trx: Transaction<DB>,
