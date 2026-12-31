@@ -10,6 +10,7 @@ import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { noCarryOver } from "../lib/policies.ts";
 import type { Timesheet } from "../lib/policies.ts";
+import { worker } from "../test/worker.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { createTimesheetData } from "./timesheet.server.ts";
@@ -24,7 +25,7 @@ const iso = expect.stringMatching(/^\d{4}-\d\d-\d\dT.*Z$/);
 
 const inCountry = (country: string) =>
   seededWorkers.find((worker) => worker.country === country)!;
-const sanne = seededWorkers.find((worker) => worker.name === "Sanne Visser")!;
+const sanne = worker("Sanne Visser");
 const inigo = inCountry("ES");
 const kenji = inCountry("JP");
 const newcomer = inCountry("FR");

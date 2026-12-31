@@ -11,7 +11,6 @@ import {
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { seededAccount } from "../../db/seeded-accounts.ts";
-import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { createPoliciesData } from "../data/policies.server";
 import { createTimeOffData } from "../data/time-off.server";
@@ -21,6 +20,7 @@ import { createWorkingPatternsData } from "../data/working-patterns.server";
 import { doesNotCount, noCarryOver } from "../lib/policies";
 import { contextOf, renderAt } from "../test/render";
 import { setUpDay } from "../test/set-up-day.ts";
+import { worker } from "../test/worker.ts";
 import { action as timeOffAction } from "./team-worker-time-off";
 import { action as timesheetAction } from "./team-worker-timesheet";
 import { action as workingPatternAction } from "./team-worker-working-pattern";
@@ -41,8 +41,6 @@ const timeOff = createTimeOffData(db, helen, memoryPublisher());
 const timesheet = createTimesheetData(db, helen, memoryPublisher());
 const workingPatterns = createWorkingPatternsData(db, helen, memoryPublisher());
 
-const worker = (name: string) =>
-  seededWorkers.find((worker) => worker.name === name)!;
 const oliver = worker("Oliver Bennett");
 const callum = worker("Callum Reid");
 /** Unallocated. */

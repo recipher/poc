@@ -5,7 +5,6 @@ import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { sql } from "kysely";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { createPoliciesData } from "../data/policies.server";
 import { createTimeOffData } from "../data/time-off.server";
@@ -16,6 +15,7 @@ import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
 import { setUpDay } from "../test/set-up-day.ts";
 import { decideAsShown } from "../../db/decide-as-shown.ts";
+import { worker } from "../test/worker.ts";
 
 // Asking for leave of a Type counted per Rolling period (ADR 0103), in the
 // form and on the request's card in Team: Carer's leave, 5 days in any 12
@@ -27,7 +27,7 @@ const data = createTimeData(db);
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const policies = createPoliciesData(db, alice, memoryPublisher());
 const approver = createTimeOffData(db, alice, memoryPublisher());
-const oliver = seededWorkers.find(({ name }) => name === "Oliver Bennett")!;
+const oliver = worker("Oliver Bennett");
 const own = createTimeOffData(
   db,
   { id: "auth0|oliver", name: oliver.name, email: oliver.email },

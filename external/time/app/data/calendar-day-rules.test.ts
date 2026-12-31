@@ -4,7 +4,6 @@ import { requirementNotYetBookedDetail } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import type { DayCount } from "../lib/day-counts.ts";
 import {
@@ -15,6 +14,7 @@ import {
 import type { SchedulingRule } from "../lib/scheduling.ts";
 import { workerYearOf } from "../lib/worker-year.server.ts";
 import { contextOf } from "../test/render.tsx";
+import { worker } from "../test/worker.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { remindRequirements } from "./requirement-reminders.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
@@ -200,7 +200,7 @@ describe("half days in the Scheduling rules of a Type saved in calendar days", (
 
 describe("a Worker's Time off of a Type in calendar days under Scheduling rules", () => {
   // Sione, in Tonga, which Time holds no Holidays for: Monday to Friday.
-  const sione = seededWorkers.find(({ name }) => name === "Sione Taufa")!;
+  const sione = worker("Sione Taufa");
   let every = "";
   let exceptSundays = "";
 

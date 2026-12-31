@@ -9,13 +9,13 @@ import { sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { seededAccount } from "../../db/seeded-accounts.ts";
-import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import {
   doesNotCount,
   noCarryOver,
   type TypeSettings,
 } from "../lib/policies.ts";
+import { worker } from "../test/worker.ts";
 import type { NewTimeOff } from "./own-time-off.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
@@ -160,8 +160,6 @@ describe("removing a Policy that sets its Standard day", () => {
 });
 
 describe("counting by the Standard day", () => {
-  const worker = (name: string) =>
-    seededWorkers.find((worker) => worker.name === name)!;
   const sione = worker("Sione Taufa");
   const catalina = worker("Catalina Muñoz");
   const acme = seededAccount("Acme Construction");

@@ -13,6 +13,7 @@ import {
   type TypeSettings,
   type WaitingPeriodSetting,
 } from "../lib/policies.ts";
+import { worker } from "../test/worker.ts";
 import { makeCarryOvers } from "./carry-overs.server.ts";
 import { readCarryOvers } from "./held-carry-overs.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
@@ -25,8 +26,6 @@ const owner = await testDb<DB>({ owner: true });
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 
-const worker = (name: string) =>
-  seededWorkers.find((worker) => worker.name === name)!;
 const credited = worker("Luka Kovačević");
 const booking = worker("Lotte Peeters");
 const leaving = worker("Tendai Moyo");

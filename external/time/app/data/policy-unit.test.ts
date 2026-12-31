@@ -17,6 +17,7 @@ import {
 import { workerYearOf } from "../lib/worker-year.server.ts";
 import { contextOf } from "../test/render.tsx";
 import { setUpDay } from "../test/set-up-day.ts";
+import { worker } from "../test/worker.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { createTimeData } from "./workers.server.ts";
@@ -28,9 +29,6 @@ const policies = createPoliciesData(db, alice, memoryPublisher());
 const publisher = memoryPublisher<TimeEvent>();
 const timeOff = createTimeOffData(db, alice, publisher);
 const today = "2026-06-15";
-
-const worker = (name: string) =>
-  seededWorkers.find((worker) => worker.name === name)!;
 
 beforeEach(() => {
   publisher.published.length = 0;

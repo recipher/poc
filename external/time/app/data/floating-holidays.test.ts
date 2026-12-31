@@ -5,12 +5,12 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { seededCountryYears } from "../../db/seeded-holiday-country-years.ts";
 import { seededAccount } from "../../db/seeded-accounts.ts";
-import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { noCarryOver } from "../lib/policies.ts";
 import { workerYearOf } from "../lib/worker-year.server.ts";
 import { contextOf } from "../test/render.tsx";
 import { setUpDay } from "../test/set-up-day.ts";
+import { worker } from "../test/worker.ts";
 import { createEntitlementsData } from "./entitlements.server.ts";
 import { entitlementsPageData } from "./entitlements-page.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
@@ -27,8 +27,6 @@ const entitlements = createEntitlementsData(db, alice, memoryPublisher());
 const timeOff = createTimeOffData(db, alice, memoryPublisher());
 const today = "2026-06-15";
 
-const worker = (name: string) =>
-  seededWorkers.find((worker) => worker.name === name)!;
 const oliver = worker("Oliver Bennett");
 const callum = worker("Callum Reid");
 
