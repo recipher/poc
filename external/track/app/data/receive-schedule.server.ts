@@ -56,7 +56,8 @@ const inOrder = (schedule: ScheduleRecord) =>
  * - **A lower version**, arriving late: the Pay run stays as it is, and
  *   the version is kept as a Superseded snapshot of its plan alone, once
  *   however often it comes, with no Change.
- * - **The same version**, delivered again: nothing.
+ * - **The same version**, delivered again: it fills in the Parties of live
+ *   Milestones that lack them (see `fillInParties`), and nothing else.
  *
  * A Pay run made announces `Pay run added`, and one superseded `Pay run
  * changed`, in the same transaction (ADR 0068); nothing else does.
@@ -106,7 +107,13 @@ export async function receiveSchedule(
     }
 
     const payRun = await heldPayRun(trx, schedule);
-    if (!payRun || schedule.number === payRun.scheduleNumber) return;
+    if (!payRun) return;
+    if (schedule.number === payRun.scheduleNumber) {
+      if (schedule.id === payRun.scheduleId) {
+        await fillInParties(trx, payRun.id, schedule);
+      }
+      return;
+    }
     if (schedule.number < payRun.scheduleNumber) {
       await keepLateVersion(trx, payRun.id, schedule);
       return;
@@ -174,6 +181,30 @@ async function addMilestones(
       before: null,
       after: milestoneFields(row),
     });
+  }
+}
+
+/**
+ * Gives the live Milestones of the Pay run `payRunId`, which holds
+ * `schedule`, the Parties `schedule` plans for their positions, only where
+ * Track doesn't know them: those it took in before it kept Parties. As
+ * Parties are part of the plan, not progress, it writes no Change, bumps no
+ * version or updated time and announces nothing.
+ */
+async function fillInParties(
+  trx: Transaction<DB>,
+  payRunId: string,
+  schedule: ScheduleRecord,
+) {
+  for (const { position, parties } of schedule.milestones) {
+    await trx
+      .updateTable("payRunMilestones")
+      .set({ parties })
+      .where("payRunId", "=", payRunId)
+      .where("position", "=", position)
+      .where("removed", "=", false)
+      .where("parties", "is", null)
+      .execute();
   }
 }
 
