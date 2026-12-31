@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-import { seededWorkers } from "../../db/seeded-workers.ts";
+import { worker } from "../../app/test/worker.ts";
 import {
   e2eConnection,
   link,
@@ -46,7 +46,7 @@ async function runTheJob(): Promise<string> {
   return stdout;
 }
 
-const inigo = seededWorkers.find(({ name }) => name === "Íñigo Fernández")!;
+const inigo = worker("Íñigo Fernández");
 
 test("reminds each Required Worker once of their Missing days, then nobody", async ({
   request,

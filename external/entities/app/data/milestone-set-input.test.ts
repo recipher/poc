@@ -306,7 +306,7 @@ describe("milestoneSetInput", () => {
 
   it("refuses Account on an Internal set", () => {
     expectRefused(with_(weekly, { kind: "internal" }), {
-      "milestones.0.parties": "Account is for external milestone sets only",
+      "milestones.0.parties": "Account is for External milestone sets only",
     });
   });
 

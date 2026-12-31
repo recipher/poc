@@ -4,7 +4,6 @@ import type { Grants } from "@poc/fga/testing";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { createEntitlementsData } from "../data/entitlements.server";
 import { createPoliciesData } from "../data/policies.server";
@@ -16,6 +15,7 @@ import { noCarryOver } from "../lib/policies";
 import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
 import { setUpDay } from "../test/set-up-day.ts";
+import { worker } from "../test/worker.ts";
 
 // Each Balance a card that explains itself, with its Allowance drawn
 // across the Leave year. The Default Policy has a 7h 30m Standard day, so a
@@ -32,8 +32,6 @@ const timeOff = createTimeOffData(db, alice, memoryPublisher());
 const patterns = createWorkingPatternsData(db, alice, memoryPublisher());
 const entitlements = createEntitlementsData(db, alice, memoryPublisher());
 
-const worker = (name: string) =>
-  seededWorkers.find((worker) => worker.name === name)!;
 const oliver = worker("Oliver Bennett");
 const hannah = worker("Hannah Price");
 const lotte = worker("Lotte Peeters");

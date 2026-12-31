@@ -59,7 +59,7 @@ test.describe("an Administrator", () => {
     await page.goto(`${urls.shell}/account/accounts/${acme.id}`);
     await expect(
       appIn(page)
-        .getByRole("region", { name: "Selected account" })
+        .getByRole("region", { name: "Selected Account" })
         .getByRole("heading", { name: acme.name }),
     ).toBeVisible();
 

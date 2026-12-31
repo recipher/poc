@@ -6,7 +6,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { readCarryOvers } from "../app/data/held-carry-overs.server.ts";
 import { createTimeOffData } from "../app/data/time-off.server.ts";
-import { seededWorkers } from "./seeded-workers.ts";
+import { worker } from "../app/test/worker.ts";
 import { seedParentalLeave } from "./seed-parental-leave.ts";
 import { seedRecords } from "./seed-records.ts";
 import type { DB } from "./types.ts";
@@ -19,8 +19,7 @@ const owner = await testDb<DB>({ owner: true });
 
 const today = "2027-02-10";
 const timeOff = createTimeOffData(owner, SYSTEM, memoryPublisher());
-const workerId = (name: string) =>
-  seededWorkers.find((worker) => worker.name === name)!.id;
+const workerId = (name: string) => worker(name).id;
 
 beforeAll(async () => {
   await seedRecords(owner, today);

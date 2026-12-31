@@ -10,8 +10,8 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { readCarryOvers } from "../app/data/held-carry-overs.server.ts";
 import { createPoliciesData } from "../app/data/policies.server.ts";
 import { noCarryOver } from "../app/lib/policies.ts";
+import { worker } from "../app/test/worker.ts";
 import { carryOverJob } from "./carry-over-job.ts";
-import { seededWorkers } from "./seeded-workers.ts";
 import type { DB } from "./types.ts";
 import { setUpDay } from "../app/test/set-up-day.ts";
 
@@ -25,8 +25,6 @@ const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
-const worker = (name: string) =>
-  seededWorkers.find((worker) => worker.name === name)!;
 // In the Default Policy, the Leave year from 1 January.
 const luka = worker("Luka Kovačević");
 const oliver = worker("Oliver Bennett");

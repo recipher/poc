@@ -15,10 +15,10 @@ import { waitingPeriodIn, waitingPeriodText } from "../app/lib/policies.ts";
 import { allowanceInFullText, serviceLineOf } from "../app/lib/steps-text.ts";
 import { workerYearOf } from "../app/lib/worker-year.server.ts";
 import { contextOf } from "../app/test/render.tsx";
+import { worker } from "../app/test/worker.ts";
 import { seedLeaveYears } from "./seed-leave-years.ts";
 import { seededAccount } from "./seeded-accounts.ts";
 import { seededOn } from "./seeded-on.ts";
-import { seededWorkers } from "./seeded-workers.ts";
 import { localSeedOn } from "./seed.ts";
 
 // Leave years by each Worker's Start date (ADR 0104, ADR 0106), seeded on an
@@ -34,8 +34,7 @@ const { owner, warned } = await seededOn(today, (db) =>
 const policies = createPoliciesData(owner, SYSTEM, memoryPublisher());
 const timeOff = createTimeOffData(owner, SYSTEM, memoryPublisher());
 
-const idOf = (name: string) =>
-  seededWorkers.find((worker) => worker.name === name)!.id;
+const idOf = (name: string) => worker(name).id;
 
 /** What the Policy at `country` (and `accountId`) sets of its Leave year and Annual leave. */
 async function schemeAt(country: Country, accountId: string | null) {

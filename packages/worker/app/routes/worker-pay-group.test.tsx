@@ -170,12 +170,12 @@ function renderAt(url: string, grants?: Grants) {
   render(<Stub initialEntries={[url]} />);
 }
 
-const pane = () => screen.getByRole("region", { name: "Selected worker" });
+const pane = () => screen.getByRole("region", { name: "Selected Worker" });
 
 /** The Worker's Pay group, as its page's details show it. */
 async function shownPayGroup() {
   const region = await screen.findByRole("region", {
-    name: "Selected worker",
+    name: "Selected Worker",
   });
   const term = await within(region).findByText("Pay group", {
     selector: "dt",
@@ -380,7 +380,7 @@ describe("the Misassigned filter", () => {
     renderAt("/");
     await screen.findByRole("heading", { level: 1, name: "Worker" });
 
-    const show = within(list()).getByRole("link", { name: "Show misassigned" });
+    const show = within(list()).getByRole("link", { name: "Show Misassigned" });
     expect(show).toHaveAttribute("href", "/?misassigned");
     fireEvent.click(show);
 
@@ -395,17 +395,17 @@ describe("the Misassigned filter", () => {
     ).toHaveAttribute("href", "/");
   });
 
-  it("combines with Show archived", async () => {
+  it("combines with Show Archived", async () => {
     renderAt("/?misassigned");
     await within(
       await screen.findByRole("region", { name: "Workers" }),
     ).findByRole("link", { name: "Show all" });
 
     expect(
-      within(list()).getByRole("link", { name: "Show archived" }),
+      within(list()).getByRole("link", { name: "Show Archived" }),
     ).toHaveAttribute("href", "/?archived&misassigned");
     expect(listed()).toEqual([]);
-    expect(within(list()).getByText("No misassigned workers.")).toBeVisible();
+    expect(within(list()).getByText("No Misassigned Workers.")).toBeVisible();
   });
 
   it("isn't offered to anyone else, nor followed from the URL", async () => {
@@ -415,7 +415,7 @@ describe("the Misassigned filter", () => {
     await screen.findByRole("heading", { level: 1, name: "Worker" });
 
     expect(
-      within(list()).queryByRole("link", { name: "Show misassigned" }),
+      within(list()).queryByRole("link", { name: "Show Misassigned" }),
     ).toBeNull();
     expect(listed().join()).toContain("Catalina Muñoz");
   });
@@ -484,24 +484,24 @@ describe("the EOR workers filter", () => {
     expect(listed()[0]).toContain("Sanne Visser");
   });
 
-  it("combines with Show archived and Show misassigned, each link dropping only its own", async () => {
+  it("combines with Show Archived and Show Misassigned, each link dropping only its own", async () => {
     renderAt("/?misassigned&eor");
     await within(
       await screen.findByRole("region", { name: "Workers" }),
-    ).findByRole("link", { name: "Show archived" });
+    ).findByRole("link", { name: "Show Archived" });
 
     expect(
-      within(list()).getByRole("link", { name: "Show archived" }),
+      within(list()).getByRole("link", { name: "Show Archived" }),
     ).toHaveAttribute("href", "/?archived&misassigned&eor");
     expect(
       within(list()).getByRole("link", { name: "Show all EOR workers" }),
     ).toHaveAttribute("href", "/?eor");
     expect(
-      within(list()).getByRole("link", { name: "Show all misassigned" }),
+      within(list()).getByRole("link", { name: "Show all Misassigned" }),
     ).toHaveAttribute("href", "/?misassigned");
     expect(listed()).toEqual([]);
     expect(
-      within(list()).getByText("No misassigned EOR workers."),
+      within(list()).getByText("No Misassigned EOR workers."),
     ).toBeVisible();
   });
 });
@@ -618,7 +618,7 @@ describe("the Pay group picker", () => {
     fireEvent.click(within(pane()).getByRole("combobox", { name: "Account" }));
     fireEvent.click(
       within(await screen.findByRole("listbox")).getByRole("option", {
-        name: "No account",
+        name: "No Account",
       }),
     );
     expect(await offered()).toEqual(["None"]);
@@ -682,14 +682,14 @@ describe("the Pay group picker", () => {
 
   it("is offered on a new Worker's form to an Administrator, starting at None", async () => {
     renderAt("/workers/new");
-    await screen.findByRole("heading", { name: "New worker" });
+    await screen.findByRole("heading", { name: "New Worker" });
 
     expect(picker()).toHaveTextContent("None");
   });
 
   it("isn't offered to anyone else, on a new Worker's form", async () => {
     renderAt("/workers/new", ownerOf([acme.id]));
-    await screen.findByRole("heading", { name: "New worker" });
+    await screen.findByRole("heading", { name: "New Worker" });
 
     expect(
       within(pane()).queryByRole("combobox", { name: "Pay group" }),
@@ -819,7 +819,7 @@ describe("the new and edit actions", () => {
       init: { status: 400 },
       data: {
         errors: {
-          accountId: `${mismatchIn} Monthly, Acme Construction Ltd belongs to another account`,
+          accountId: `${mismatchIn} Monthly, Acme Construction Ltd belongs to another Account`,
         },
       },
     });
@@ -852,7 +852,7 @@ describe("the new and edit actions", () => {
   });
 });
 
-const mismatchIn = "Change or clear their pay group first:";
+const mismatchIn = "Change or clear their Pay group first:";
 
 describe("a Country or Account edit that would break the Pay group", () => {
   it("is refused beside the Country when an Administrator leaves the Pay group as it is", async () => {
@@ -871,7 +871,7 @@ describe("a Country or Account edit that would break the Pay group", () => {
       within(pane()).getByRole("combobox", { name: "Country" });
     await waitFor(() =>
       expect(country()).toHaveAccessibleDescription(
-        `${mismatchIn} Monthly, Acme Construction Ltd is registered in another country`,
+        `${mismatchIn} Monthly, Acme Construction Ltd is registered in another Country`,
       ),
     );
     await expectNoToast();
@@ -928,7 +928,7 @@ describe("a Country or Account edit that would break the Pay group", () => {
       within(pane()).getByRole("combobox", { name: "Country" });
     await waitFor(() =>
       expect(country()).toHaveAccessibleDescription(
-        `${mismatchIn} Monthly, Acme Construction Ltd is registered in another country`,
+        `${mismatchIn} Monthly, Acme Construction Ltd is registered in another Country`,
       ),
     );
     await expectNoToast();

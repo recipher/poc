@@ -44,7 +44,7 @@ export function ArchivePayrollProvider({
             {legalEntities === 0
               ? "No legal entity uses it. "
               : `${counted(legalEntities, "legal entity still uses", "legal entities still use")} it: it stays on them and their pay groups. `}
-            It can’t be newly chosen. You can restore it from Show archived,
+            It can’t be newly chosen. You can restore it from Show Archived,
             which brings back memberships that haven’t ended.
           </DialogDescription>
         </DialogHeader>

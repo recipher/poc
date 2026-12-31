@@ -129,7 +129,7 @@ function renderAt(
 }
 
 const pane = () =>
-  within(screen.getByRole("region", { name: "Selected account" }));
+  within(screen.getByRole("region", { name: "Selected Account" }));
 
 /** Each Note shown, top to bottom. */
 async function notes() {

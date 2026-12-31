@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
+import { worker } from "../app/test/worker.ts";
 import { seededOn } from "./seeded-on.ts";
-import { seededWorkers } from "./seeded-workers.ts";
 
 // Seeded on a day when what's dated from today meets what's dated from
 // the Leave year: on Monday 15 February 2027, 9 days ago is Saturday 6
@@ -11,7 +11,7 @@ import { seededWorkers } from "./seeded-workers.ts";
 
 const today = "2027-02-15";
 const { owner, warned } = await seededOn(today);
-const hannah = seededWorkers.find(({ name }) => name === "Hannah Price")!.id;
+const hannah = worker("Hannah Price").id;
 
 describe("Time's seed, on 15 February 2027", () => {
   it("leaves nothing out", () => {

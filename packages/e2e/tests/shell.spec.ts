@@ -93,7 +93,7 @@ test.describe("an app at the shell's URL", () => {
     // Slower than the search's debounce, so each keystroke searches.
     const app = appIn(page);
     await app
-      .getByRole("searchbox", { name: "Search workers" })
+      .getByRole("searchbox", { name: "Search Workers" })
       .pressSequentially("plumb", { delay: 300 });
 
     await expect(page).toHaveURL(`${urls.shell}/worker?q=plumb`);

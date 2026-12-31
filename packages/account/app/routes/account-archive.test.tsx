@@ -113,7 +113,7 @@ function renderAt(url: string, server?: () => never) {
   render(<Stub initialEntries={[url]} />);
 }
 
-const pane = () => screen.getByRole("region", { name: "Selected account" });
+const pane = () => screen.getByRole("region", { name: "Selected Account" });
 const list = () => screen.getByRole("region", { name: "Accounts" });
 const listed = () =>
   within(list())
@@ -237,13 +237,13 @@ describe("an Archive or restore that fails unexpectedly", () => {
 });
 
 describe("showing archived Accounts", () => {
-  it("lists only Archived Accounts behind Show archived, and searches them", async () => {
+  it("lists only Archived Accounts behind Show Archived, and searches them", async () => {
     await data.archiveAccount(seeded("Dunmore Estates").id);
     await data.archiveAccount(seeded("Evergreen Maintenance").id);
     renderAt("/");
     await screen.findByRole("region", { name: "Accounts" });
 
-    const show = within(list()).getByRole("link", { name: "Show archived" });
+    const show = within(list()).getByRole("link", { name: "Show Archived" });
     expect(show).toHaveAttribute("href", "/?archived");
     fireEvent.click(show);
 
@@ -267,7 +267,7 @@ describe("showing archived Accounts", () => {
     await waitFor(() => expect(listed()).toHaveLength(1));
     expect(listed()[0]).toContain("Dunmore Estates");
     expect(
-      within(list()).getByRole("link", { name: "Hide archived" }),
+      within(list()).getByRole("link", { name: "Hide Archived" }),
     ).toHaveAttribute("href", "/?q=estates");
   });
 
@@ -276,7 +276,7 @@ describe("showing archived Accounts", () => {
 
     expect(
       (await screen.findByText("zzz", { selector: "strong" })).closest("p"),
-    ).toHaveTextContent(/^No archived accounts match zzz\.$/);
+    ).toHaveTextContent(/^No Archived Accounts match zzz\.$/);
   });
 });
 
@@ -375,7 +375,7 @@ describe("an edit to an Account Archived since its form opened", () => {
     ).toBeInTheDocument();
     expect(within(pane()).getByText("Archived")).toBeInTheDocument();
     expect(
-      within(pane()).getByRole("link", { name: "All accounts" }),
+      within(pane()).getByRole("link", { name: "All Accounts" }),
     ).toHaveAttribute("href", "/?q=g");
     // Long enough for a wrong "Saved" toast to have replaced it.
     await new Promise((resolve) => setTimeout(resolve, 100));

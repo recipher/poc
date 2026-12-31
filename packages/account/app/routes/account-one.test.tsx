@@ -83,10 +83,10 @@ function expectNoList() {
   ).not.toBeInTheDocument();
   expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
   expect(
-    screen.queryByRole("link", { name: "Add account" }),
+    screen.queryByRole("link", { name: "Add Account" }),
   ).not.toBeInTheDocument();
   expect(
-    screen.queryByRole("link", { name: "All accounts" }),
+    screen.queryByRole("link", { name: "All Accounts" }),
   ).not.toBeInTheDocument();
 }
 
@@ -182,12 +182,12 @@ async function expectAccountHeading() {
 }
 
 describe("Account's App header", () => {
-  it("heads the list with Account, offering Add account with can_create", async () => {
+  it("heads the list with Account, offering Add Account with can_create", async () => {
     renderAt("/?q=e", fakeAsker(administratorGrants()));
 
     await expectAccountHeading();
     expect(
-      appHeader().getByRole("link", { name: "Add account" }),
+      appHeader().getByRole("link", { name: "Add Account" }),
     ).toHaveAttribute("href", "/accounts/new?q=e");
     // The list column's own heading and button are gone; it's still named.
     const list = await screen.findByRole("region", { name: "Accounts" });
@@ -195,7 +195,7 @@ describe("Account's App header", () => {
     expect(within(list).queryByRole("link", { name: /Add/ })).toBeNull();
   });
 
-  it("offers no Add account without can_create", async () => {
+  it("offers no Add Account without can_create", async () => {
     renderAt("/", fakeAsker(ownerOf(acme.id, granite.id)));
 
     await expectAccountHeading();
@@ -203,19 +203,19 @@ describe("Account's App header", () => {
       await screen.findByRole("region", { name: "Accounts" }),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("link", { name: "Add account" }),
+      screen.queryByRole("link", { name: "Add Account" }),
     ).not.toBeInTheDocument();
   });
 
-  it("keeps Add account while the add form is open", async () => {
+  it("keeps Add Account while the add form is open", async () => {
     renderAt("/accounts/new", fakeAsker(administratorGrants()));
 
     expect(
-      await screen.findByRole("heading", { level: 2, name: "New account" }),
+      await screen.findByRole("heading", { level: 2, name: "New Account" }),
     ).toBeInTheDocument();
     await expectAccountHeading();
     expect(
-      appHeader().getByRole("link", { name: "Add account" }),
+      appHeader().getByRole("link", { name: "Add Account" }),
     ).toBeInTheDocument();
   });
 

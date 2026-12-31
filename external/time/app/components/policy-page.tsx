@@ -446,7 +446,7 @@ export function PolicyPage({
                     </Link>
                     <span className="text-xs text-muted-foreground">
                       {worker.accountId
-                        ? (worker.accountName ?? "Unknown account")
+                        ? (worker.accountName ?? "Unknown Account")
                         : "Unallocated"}{" "}
                       ·{" "}
                       {isCountry(worker.country)

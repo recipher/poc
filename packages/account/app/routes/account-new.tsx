@@ -44,7 +44,7 @@ export async function clientAction({
 }
 
 export function meta() {
-  return [{ title: "New account" }];
+  return [{ title: "New Account" }];
 }
 
 /** A blank Account to add, beside the list. */
@@ -53,7 +53,7 @@ export default function AccountNew({ actionData }: Route.ComponentProps) {
 
   return (
     <AccountForm
-      title="New account"
+      title="New Account"
       invalid={invalidIn(actionData)}
       cancelTo={{ pathname: "/", search }}
     />

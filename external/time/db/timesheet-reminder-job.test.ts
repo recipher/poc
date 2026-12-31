@@ -8,7 +8,7 @@ import { sql } from "kysely";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { createPoliciesData } from "../app/data/policies.server.ts";
-import { seededWorkers } from "./seeded-workers.ts";
+import { worker } from "../app/test/worker.ts";
 import { timesheetReminderJob } from "./timesheet-reminder-job.ts";
 import type { DB } from "./types.ts";
 
@@ -23,7 +23,7 @@ const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
-const inigo = seededWorkers.find(({ name }) => name === "Íñigo Fernández")!;
+const inigo = worker("Íñigo Fernández");
 
 /** Five past noon UTC on Saturday 6 June 2026. */
 const now = () => new Date("2026-06-06T12:05:00Z");

@@ -60,7 +60,7 @@ export async function clientAction({
 }
 
 export function meta() {
-  return [{ title: "New worker" }];
+  return [{ title: "New Worker" }];
 }
 
 export default function WorkerNew({
@@ -71,7 +71,7 @@ export default function WorkerNew({
 
   return (
     <WorkerForm
-      title="New worker"
+      title="New Worker"
       accounts={loaderData.accounts}
       accountRequired={loaderData.accountRequired}
       accountId={loaderData.accountId}

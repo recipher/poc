@@ -531,7 +531,7 @@ describe("/entities/new", () => {
     save();
 
     await waitFor(() =>
-      expect(errorFor("Belongs to")).toBe("That account is archived now"),
+      expect(errorFor("Belongs to")).toBe("That Account is Archived now"),
     );
     expect(field("Legal name")).toHaveValue("Cobalt GmbH");
     await expectNoToast();
@@ -550,7 +550,7 @@ describe("/entities/new", () => {
 
     await waitFor(() =>
       expect(errorFor("Belongs to")).toBe(
-        "That account is no longer available",
+        "That Account is no longer available",
       ),
     );
   });

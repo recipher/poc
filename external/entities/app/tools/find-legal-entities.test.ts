@@ -217,7 +217,7 @@ describe("find_legal_entities", () => {
       expect((await find({ query: "Dunmore" })).total).toBe(0);
     });
 
-    it("are the only ones found when asked for, as the list's Show archived does", async () => {
+    it("are the only ones found when asked for, as the list's Show Archived does", async () => {
       const found = await find({ archived: true });
       expect(found.total).toBe(1);
       expect(found.legalEntities[0]).toMatchObject({

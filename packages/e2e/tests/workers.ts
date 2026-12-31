@@ -34,7 +34,7 @@ export async function addWorker(
   await app.getByRole("button", { name: "Save" }).click();
   await expect(
     app
-      .getByRole("region", { name: "Selected worker" })
+      .getByRole("region", { name: "Selected Worker" })
       .getByRole("heading", { name }),
   ).toBeVisible();
   return page.url();

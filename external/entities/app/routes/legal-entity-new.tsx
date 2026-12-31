@@ -69,9 +69,9 @@ function refusal(
 ) {
   switch (added.failure) {
     case "accountArchived":
-      return { belongsTo: "That account is archived now" };
+      return { belongsTo: "That Account is Archived now" };
     case "accountUnavailable":
-      return { belongsTo: "That account is no longer available" };
+      return { belongsTo: "That Account is no longer available" };
     case "payrollProviderArchived":
     case "payrollProviderUnavailable":
       return payrollProviderRefused(

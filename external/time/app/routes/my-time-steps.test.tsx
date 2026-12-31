@@ -13,7 +13,6 @@ import {
 import { beforeAll, expect, it } from "vitest";
 
 import { decideAsShown } from "../../db/decide-as-shown.ts";
-import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { createPoliciesData } from "../data/policies.server";
 import { createTimeOffData } from "../data/time-off.server";
@@ -25,6 +24,7 @@ import { setApprovalWorkflow } from "../test/approval-workflow";
 import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
 import { setUpDay } from "../test/set-up-day.ts";
+import { worker } from "../test/worker.ts";
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -33,7 +33,7 @@ const as = (name: string) =>
   createTimeOffData(db, person(name), memoryPublisher());
 const policies = createPoliciesData(db, person("Alice"), memoryPublisher());
 
-const sanne = seededWorkers.find(({ name }) => name === "Sanne Visser")!;
+const sanne = worker("Sanne Visser");
 const today = "2026-06-15";
 
 const typeIds: Record<string, string> = {};

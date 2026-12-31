@@ -34,7 +34,7 @@ async function save(app: FrameLocator, name: string) {
   await app.getByRole("button", { name: "Save" }).click();
   await expect(
     app
-      .getByRole("region", { name: "Selected worker" })
+      .getByRole("region", { name: "Selected Worker" })
       .getByRole("heading", { name }),
   ).toBeVisible();
 }
@@ -148,7 +148,7 @@ test.describe("the bell", () => {
     await expect(page).toHaveURL(`${urls.shell}/worker/workers/${workerId}`);
     await expect(
       appIn(page)
-        .getByRole("region", { name: "Selected worker" })
+        .getByRole("region", { name: "Selected Worker" })
         .getByRole("heading", { name }),
     ).toBeVisible();
     await expect(bell).toHaveAccessibleName(
@@ -200,7 +200,7 @@ async function addAccountFor(
   await app.getByRole("button", { name: "Save" }).click();
   await expect(
     app
-      .getByRole("region", { name: "Selected account" })
+      .getByRole("region", { name: "Selected Account" })
       .getByRole("heading", { name }),
   ).toBeVisible();
   const id = new URL(page.url()).pathname.split("/").at(-1)!;

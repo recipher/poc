@@ -5,12 +5,12 @@ import type { Kysely } from "kysely";
 import { describe, expect, it } from "vitest";
 
 import { createPoliciesData } from "../app/data/policies.server.ts";
+import { worker } from "../app/test/worker.ts";
 import { seedLeaveYears } from "./seed-leave-years.ts";
 import { seedRecords } from "./seed-records.ts";
 import { seedSteps } from "./seed-steps.ts";
 import { seededAccount } from "./seeded-accounts.ts";
 import { seededOn } from "./seeded-on.ts";
-import { seededWorkers } from "./seeded-workers.ts";
 import type { DB } from "./types.ts";
 
 // The Leave years by the Start date's seed, on a stage seeded before it,
@@ -25,7 +25,7 @@ const maria = {
   name: "Maria Costa",
   email: "maria@example.com",
 };
-const lee = seededWorkers.find(({ name }) => name === "Lee Ji-woo")!;
+const lee = worker("Lee Ji-woo");
 
 /** Maria, an Administrator, adds Austria's Policy; Lee's Copy has just come. */
 async function meanwhile(db: Kysely<DB>) {

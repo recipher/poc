@@ -214,7 +214,7 @@ describe("the root route's gate", () => {
       await screen.findByRole("heading", { name: "Not permitted" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("There are no workers here for you to see."),
+      screen.getByText("There are no Workers here for you to see."),
     ).toBeInTheDocument();
     expect(screen.queryByText("The page")).not.toBeInTheDocument();
     expect(screen.getByTestId("user")).toHaveTextContent("Alice");

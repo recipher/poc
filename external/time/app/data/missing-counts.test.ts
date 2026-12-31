@@ -7,6 +7,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import type { Timesheet } from "../lib/policies.ts";
+import { worker } from "../test/worker.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimesheetData } from "./timesheet.server.ts";
 
@@ -14,11 +15,9 @@ const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
-const named = (name: string) =>
-  seededWorkers.find((worker) => worker.name === name)!;
-const inigo = named("Íñigo Fernández");
-const kenji = named("Kenji Watanabe");
-const sanne = named("Sanne Visser");
+const inigo = worker("Íñigo Fernández");
+const kenji = worker("Kenji Watanabe");
+const sanne = worker("Sanne Visser");
 const archived = seededWorkers.find((worker) => worker.country === "SN")!;
 
 const now = new Date("2026-06-20T12:00:00Z");

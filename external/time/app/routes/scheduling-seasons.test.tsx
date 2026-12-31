@@ -4,7 +4,6 @@ import type { Grants } from "@poc/fga/testing";
 import { cleanup, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
-import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { createPoliciesData } from "../data/policies.server";
 import { createTimeOffData } from "../data/time-off.server";
@@ -12,6 +11,7 @@ import { createTimeData } from "../data/workers.server";
 import { noCarryOver } from "../lib/policies";
 import { renderAt } from "../test/render";
 import { setUpDay } from "../test/set-up-day.ts";
+import { worker } from "../test/worker.ts";
 
 // A Requirement with a Season on the Balance card: Denmark's 3 weeks in
 // one go between 1 May and 30 September, its Leave year from 1
@@ -27,7 +27,7 @@ const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const policies = createPoliciesData(db, alice, memoryPublisher());
 const timeOff = createTimeOffData(db, alice, memoryPublisher());
 
-const sanne = seededWorkers.find(({ name }) => name === "Sanne Visser")!;
+const sanne = worker("Sanne Visser");
 let annual = "";
 
 beforeAll(async () => {

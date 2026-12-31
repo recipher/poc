@@ -51,7 +51,7 @@ test.describe("a Workforce manager", () => {
     );
 
     // Adds one from the Account's Workers tab, offered only her Account.
-    await app.getByRole("link", { name: "Add worker" }).click();
+    await app.getByRole("link", { name: "Add Worker" }).click();
     await expect(page).toHaveURL(
       `${urls.shell}/worker/workers/new?account=${acmeId}`,
     );
@@ -59,7 +59,7 @@ test.describe("a Workforce manager", () => {
     await expect(account).toHaveText("Acme Construction");
     await open(account, app.getByRole("listbox"));
     await expect(app.getByRole("option")).toHaveText([
-      "Choose an account",
+      "Choose an Account",
       "Acme Construction",
     ]);
     await page.keyboard.press("Escape");
@@ -72,7 +72,7 @@ test.describe("a Workforce manager", () => {
     await chooseCountry(app, "Portugal");
     await pickDate(app, "Start date", "2026-03-01");
     await app.getByRole("button", { name: "Save" }).click();
-    const pane = app.getByRole("region", { name: "Selected worker" });
+    const pane = app.getByRole("region", { name: "Selected Worker" });
     await expect(pane.getByRole("heading", { name })).toBeVisible();
 
     // Edits it, with no way to move it to another Account or Pay group.

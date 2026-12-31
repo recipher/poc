@@ -317,7 +317,7 @@ describe("an Account's Account members tab", () => {
   );
 
   const coversAccount =
-    "Someone in an Account team that covers this account can only be given a role by its owner or an Administrator";
+    "Someone in an Account team that covers this Account can only be given a role by its Owner or an Administrator";
 
   it("refuses an Account team member adding someone whose team covers it, on the email", async () => {
     const id = await addAccount();

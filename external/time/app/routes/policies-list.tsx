@@ -326,7 +326,7 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
       >
         <SearchInput
           label="Search Policies"
-          placeholder="Country, state, province or account"
+          placeholder="Country, state, province or Account"
           value={query}
           onSearch={(typed) => {
             setQuery(typed);
@@ -348,7 +348,7 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
                 policy.country === null
                   ? "Default"
                   : isAccountsForCountry(policy)
-                    ? (policy.accountName ?? "Unknown account")
+                    ? (policy.accountName ?? "Unknown Account")
                     : policyName(policy, policy.accountName);
               // Else a Region's looks like the Accounts' above it.
               const region = isRegions(policy)

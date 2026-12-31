@@ -65,8 +65,8 @@ test.describe("an Administrator's Home", () => {
 
     const figures = partOf(home, "Key figures").getByRole("link");
     await expect(figures).toHaveText([
-      /^Active workers\s*\d+of \d+ Workers$/,
-      /^Open accounts\s*\d+of \d+ Accounts$/,
+      /^Active Workers\s*\d+of \d+ Workers$/,
+      /^Open Accounts\s*\d+of \d+ Accounts$/,
       /^Legal Entities\s*\d+\d+ Pay groups$/,
       /^Active Pay runs\s*\d+[34] Overdue · 2 Blocked$/,
     ]);
@@ -115,7 +115,7 @@ test.describe("an Administrator's Home", () => {
     await expect(page).toHaveURL(/\/worker\/workers\/\w+$/);
     await expect(
       appIn(page)
-        .getByRole("region", { name: "Selected worker" })
+        .getByRole("region", { name: "Selected Worker" })
         .getByRole("heading", { name: "Priyanka Nair" }),
     ).toBeVisible();
   });
@@ -203,7 +203,7 @@ async function giveMei(browser: Browser, account: string): Promise<string> {
   await app.getByRole("button", { name: "Save" }).click();
   await expect(
     app
-      .getByRole("region", { name: "Selected account" })
+      .getByRole("region", { name: "Selected Account" })
       .getByRole("heading", { name: account }),
   ).toBeVisible();
   const id = new URL(page.url()).pathname.split("/").at(-1)!;
@@ -222,9 +222,9 @@ async function giveMei(browser: Browser, account: string): Promise<string> {
   await app.getByRole("button", { name: "Save" }).click();
   await expect(
     app
-      .getByRole("region", { name: "Selected worker" })
+      .getByRole("region", { name: "Selected Worker" })
       .getByRole("heading", { name: users.mei.name })
-      .or(app.getByText("Another worker has this email")),
+      .or(app.getByText("Another Worker has this email")),
   ).toBeVisible();
 
   await context.close();
@@ -524,7 +524,7 @@ test.describe("Home while other Apps are under Maintenance", () => {
     await expect(marksIn(changes)).toBeVisible();
     await expect(changes.getByText("Priyanka Nair")).toBeVisible();
 
-    await figures.getByRole("link", { name: /Active workers/ }).click();
+    await figures.getByRole("link", { name: /Active Workers/ }).click();
 
     await expect(page).toHaveURL(`${maintenanceUrls.shell}/worker`);
     await expect(

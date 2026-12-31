@@ -51,7 +51,7 @@ test.describe(`${users.lea.name}, after a death`, () => {
       await sara.page.setViewportSize({ width: 1280, height: 800 });
       await open(sara.page, `${timeUrl}/team/${bereavedWorker.id}`);
       const selected = sara.page.getByRole("region", {
-        name: "Selected worker",
+        name: "Selected Worker",
       });
       const toDecide = selected.getByRole("region", { name: "To decide" });
       await expect(toDecide).toContainText(`${whatFor} · 12 Jun 2026`);

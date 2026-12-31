@@ -225,9 +225,9 @@ function emptyMessage({
   missing,
 }: Pick<ListSearch, "query" | "archived" | "decide" | "missing">) {
   const workers = [
-    archived ? "archived workers" : "workers",
+    archived ? "Archived Workers" : "Workers",
     decide && "with something to decide",
-    missing && "with missing days",
+    missing && "with Missing days",
   ]
     .filter(Boolean)
     .join(" ");
@@ -262,7 +262,7 @@ function groupsOf<Worker extends ListedWorker>(workers: readonly Worker[]) {
       group = {
         key,
         name: worker.accountId
-          ? (worker.accountName ?? "Unknown account")
+          ? (worker.accountName ?? "Unknown Account")
           : "Unallocated",
         workers: [],
       };
@@ -373,8 +373,8 @@ export default function Team({ loaderData }: Route.ComponentProps) {
             )}
           />
           <SearchInput
-            label="Search workers"
-            placeholder="Name, role or account"
+            label="Search Workers"
+            placeholder="Name, role or Account"
             value={query}
             onSearch={onSearch}
           />
@@ -390,7 +390,7 @@ export default function Team({ loaderData }: Route.ComponentProps) {
                 checked={missing}
                 onChange={(missing) => narrow({ missing })}
               >
-                Only with missing days ({missingDays})
+                Only with Missing days ({missingDays})
               </Narrowing>
             </>
           )}
@@ -432,7 +432,7 @@ export default function Team({ loaderData }: Route.ComponentProps) {
                 }}
                 className={filterLink}
               >
-                All accounts
+                All Accounts
               </Link>
             </div>
           )}
@@ -462,7 +462,7 @@ export default function Team({ loaderData }: Route.ComponentProps) {
             <div className="flex flex-col gap-3">
               {groupsOf(workers).map((group) => (
                 <div key={group.key} className="flex flex-col gap-1">
-                  {group.name !== "Unknown account" ? (
+                  {group.name !== "Unknown Account" ? (
                     <Link
                       to={{
                         pathname: sectionPaths.team,
@@ -559,13 +559,13 @@ export default function Team({ loaderData }: Route.ComponentProps) {
                 }}
                 className={filterLink}
               >
-                {archived ? "Hide archived" : "Show archived"}
+                {archived ? "Hide Archived" : "Show Archived"}
               </Link>
             </div>
           )}
         </section>
         <section
-          aria-label="Selected worker"
+          aria-label="Selected Worker"
           className={cn(
             "min-w-0 flex-1 md:block md:py-6",
             !selected && "hidden",

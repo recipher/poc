@@ -98,7 +98,7 @@ export default function PayGroups({ loaderData }: Route.ComponentProps) {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={all}>All accounts</SelectItem>
+              <SelectItem value={all}>All Accounts</SelectItem>
               {accounts.map((account) => (
                 <SelectItem key={account.id} value={account.id}>
                   {account.name}
@@ -130,7 +130,7 @@ export default function PayGroups({ loaderData }: Route.ComponentProps) {
             checked={search.archived}
             onCheckedChange={(archived) => searchWith({ archived })}
           />
-          Show archived
+          Show Archived
         </label>
         {total === 0 ? (
           <p className="text-sm text-muted-foreground">

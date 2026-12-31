@@ -2,7 +2,6 @@
 import { resultLimitBytes } from "@poc/tools";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { seededWorkers } from "../../db/seeded-workers.ts";
 import { doesNotCount, noCarryOver } from "../lib/policies.ts";
 import {
   resultOf as shared,
@@ -11,12 +10,11 @@ import {
 } from "../test/tool-fixtures.ts";
 import { timeToolsAs } from "../test/tools.ts";
 import { setUpDay } from "../test/set-up-day.ts";
+import { worker } from "../test/worker.ts";
 
 const { owner, time, policies, approver, timeOffOf, toolsForOwner } =
   await toolFixtures();
 
-const worker = (name: string) =>
-  seededWorkers.find((worker) => worker.name === name)!;
 /** In England, on Acme Construction, since 2020. */
 const oliver = worker("Oliver Bennett");
 /** Started on 13 April 2026. */

@@ -115,7 +115,7 @@ describe("archiving a Legal Entity", () => {
       name: "Archive Recipher Ltd?",
     });
     expect(dialog).toHaveTextContent(
-      "It leaves the list of legal entities but still opens by its link. You can restore it from Show archived.",
+      "It leaves the list of legal entities but still opens by its link. You can restore it from Show Archived.",
     );
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await waitFor(() =>
