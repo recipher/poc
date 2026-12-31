@@ -89,8 +89,8 @@ export async function twoPayrollTeams(db: Kysely<DB>) {
       supersededScheduleId: schedule.id,
     });
     await receive(db, scheduleEvent(latest));
-    /** Gives the Legal Entity to another team, or to none. */
     let version = legalEntity.version;
+    /** Gives the Legal Entity to another team, or to none. */
     const giveTo = (team: string | null) =>
       receive(
         db,

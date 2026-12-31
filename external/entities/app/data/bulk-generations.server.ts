@@ -128,26 +128,26 @@ export interface BulkGenerationsData {
    * Starts one over `months`, those outside the schedulable ones left out,
    * and by default all of them, and launches it. One that can't be launched
    * is marked stopped, and still starts. What it covers is settled as it
-   * starts: what whoever manages `teams`' may generate, by default everything.
+   * starts: what whoever manages `teams`' may generate.
    */
   startBulkGeneration(
     scope: BulkGenerationScope,
+    teams: ManagedTeams,
     months?: Months,
-    teams?: ManagedTeams,
   ): Promise<StartBulkGenerationResult>;
   /** What one started now, over `months`, would cover for them. */
   sizeOfBulkGeneration(
     scope: BulkGenerationScope,
     months: Months,
-    teams?: ManagedTeams,
+    teams: ManagedTeams,
   ): Promise<BulkGenerationSize>;
   /**
    * Launches again the User's own one that stopped or was cut off, for the
    * Cycles that have no outcome yet. One that can't be launched is marked
    * stopped again. `alreadyRunning` may name this one. A Cycle left whose
-   * Legal Entity isn't one of `teams`', by default everyone's, is skipped.
+   * Legal Entity isn't one of `teams`' is skipped.
    */
-  generateRest(id: string, teams?: ManagedTeams): Promise<GenerateRestResult>;
+  generateRest(id: string, teams: ManagedTeams): Promise<GenerateRestResult>;
   findBulkGeneration(id: string): Promise<BulkGeneration | undefined>;
   /** The latest 20 anyone started, or only the User's own, latest first. */
   listRecentBulkGenerations(options?: {
@@ -155,11 +155,11 @@ export interface BulkGenerationsData {
   }): Promise<BulkGeneration[]>;
   /**
    * Its Cycles, by Legal Entity, Pay group, then as it takes them: those of
-   * the Legal Entities `teams` operate now, by default all of them.
+   * the Legal Entities whoever manages `teams`' manages now.
    */
   listBulkGenerationCycles(
     id: string,
-    teams?: ManagedTeams,
+    teams: ManagedTeams,
   ): Promise<BulkGenerationCycle[]>;
 }
 
@@ -292,8 +292,8 @@ export function createBulkGenerationsData(
 
   async function start(
     scope: BulkGenerationScope,
+    teams: ManagedTeams,
     months?: Months,
-    teams: ManagedTeams = "all",
   ): Promise<StartBulkGenerationResult> {
     if (
       (scope.kind === "legal-entity" && !ulid.test(scope.legalEntityId)) ||
@@ -375,13 +375,13 @@ export function createBulkGenerationsData(
   return {
     startBulkGeneration: start,
 
-    async generateRest(id, teams = "all") {
+    async generateRest(id, teams) {
       if (!ulid.test(id)) return { ok: false, failure: "notFound" };
       const relaunched = await unlessRunning(() => relaunch(id, teams));
       return relaunched.ok ? launch(relaunched.value) : relaunched;
     },
 
-    async sizeOfBulkGeneration(scope, months, teams = "all") {
+    async sizeOfBulkGeneration(scope, months, teams) {
       const cycles = await coveredCycles(db, scope, months, teams);
       return {
         cycles: cycles.length,
@@ -413,7 +413,7 @@ export function createBulkGenerationsData(
       return rows.map((row) => bulkGenerationOf(row, author));
     },
 
-    async listBulkGenerationCycles(id, teams = "all") {
+    async listBulkGenerationCycles(id, teams) {
       const rows = await db
         .selectFrom("bulkGenerationCycles as covered")
         .innerJoin("payGroups", "payGroups.id", "covered.payGroupId")

@@ -33,9 +33,8 @@ type app
     # manager of any Account, or an HR manager of one (ADR 0062).
     define workforce_manager: [user]
     define hr_manager: [user]
-    # On app:files, written by Entities while a User is a member of any
-    # Payroll team (ADR 0109). It will be written on app:entities and
-    # app:track too, for Payroll teams alone (ADR 0127).
+    # On app:files, app:entities and app:track, written by Entities while a
+    # User is a member of any Payroll team (ADRs 0109, 0127).
     define operations_member: [user]
     # On app:files and app:entities, written by Entities while a User is a
     # member of any Payroll provider (ADR 0110).

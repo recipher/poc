@@ -178,8 +178,8 @@ export async function action({ request, url, context }: Route.ActionArgs) {
     }
     const started = await entities.startBulkGeneration(
       scope,
-      monthsIn(form),
       teams,
+      monthsIn(form),
     );
     if (started.ok) {
       return redirect(

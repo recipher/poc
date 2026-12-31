@@ -7,7 +7,7 @@ import { NavLink } from "react-router";
 import { ListSection } from "../components/list-section";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { managedTeamsIn } from "../data/legal-entity-access.server";
-import { listFilter } from "../lib/legal-entity-access.server";
+import { listFilter, managesAny } from "../lib/legal-entity-access.server";
 import {
   bulkGenerationsPath,
   scheduleListSearchOf,
@@ -26,8 +26,7 @@ export async function loader({ url, context }: Route.LoaderArgs) {
   const page = await context
     .get(entitiesDataContext)
     .searchSchedules(list.query, { ...list, ...filter });
-  const teams = managedTeamsIn(filter);
-  return { ...list, ...page, generates: teams === "all" || teams.length > 0 };
+  return { ...list, ...page, generates: managesAny(managedTeamsIn(filter)) };
 }
 
 export function meta() {

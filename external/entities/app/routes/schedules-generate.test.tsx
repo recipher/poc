@@ -926,10 +926,13 @@ describe("/schedules/generate", () => {
   it("refuses All cycles while the User has a Bulk generation running, with a link to it", async () => {
     const data = asUser();
     const { payGroupId } = await addSchedulablePayGroup(owner, data, "EE");
-    const running = await data.startBulkGeneration({
-      kind: "pay-group",
-      payGroupId,
-    });
+    const running = await data.startBulkGeneration(
+      {
+        kind: "pay-group",
+        payGroupId,
+      },
+      "all",
+    );
     if (!running.ok) throw new Error(running.failure);
     renderAt(
       `/schedules/generate?payGroup=${payGroupId}&q=payroll&cycle=all`,

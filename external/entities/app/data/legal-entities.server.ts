@@ -269,7 +269,7 @@ export interface EntitiesData
    */
   memberPayrollProviders(asker: Asker): Promise<string[]>;
   /**
-   * The Operations teams whose Legal Entities a list shows `asker`'s User for
+   * The Payroll teams whose Legal Entities a list shows `asker`'s User for
    * managing them (ADR 0127), cached as `viewableAccounts` is. None for an
    * Administrator, whom `viewableAccounts` shows every one.
    */
@@ -596,7 +596,15 @@ export function createEntitiesData(
         listCache(db),
         { relation: canManageLegalEntities },
       );
-      return listed === "all" ? [] : listed;
+      if (listed === "all" || listed.length === 0) return [];
+      // FGA answers the same for a team of any Team kind, which it doesn't know.
+      const payroll = await db
+        .selectFrom("operationsTeams")
+        .select("id")
+        .where("id", "in", listed)
+        .where("kind", "=", "payroll")
+        .execute();
+      return payroll.map(({ id }) => id);
     },
 
     async operatingTeam(within) {

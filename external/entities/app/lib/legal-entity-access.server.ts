@@ -93,7 +93,9 @@ export function requirePayGroupManager(
   return requireManager(context, { by: "payGroup", payGroupId: id }, options);
 }
 
-const managesAny = (teams: ManagedTeams) => teams === "all" || teams.length > 0;
+/** Whether `teams` are any at all, so whoever manages theirs may generate. */
+export const managesAny = (teams: ManagedTeams) =>
+  teams === "all" || teams.length > 0;
 
 /**
  * Whether the request's User may generate Schedules at all, to be offered the

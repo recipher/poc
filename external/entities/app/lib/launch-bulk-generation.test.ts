@@ -48,10 +48,13 @@ async function start() {
     { launchBulkGeneration },
   );
   const { payGroupId } = await addSchedulablePayGroup(owner, data, "PL");
-  const started = await data.startBulkGeneration({
-    kind: "pay-group",
-    payGroupId,
-  });
+  const started = await data.startBulkGeneration(
+    {
+      kind: "pay-group",
+      payGroupId,
+    },
+    "all",
+  );
   if (!started.ok) throw new Error(started.failure);
   const { id } = started.value;
   return { id, state: async () => (await data.findBulkGeneration(id))?.state };

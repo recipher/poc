@@ -67,10 +67,13 @@ async function started() {
   const { cycleId } = await addSupplementaryCycle(owner, data, added, {
     name: "Quarterly bonus",
   });
-  const result = await data.startBulkGeneration({
-    kind: "pay-group",
-    payGroupId: added.payGroupId,
-  });
+  const result = await data.startBulkGeneration(
+    {
+      kind: "pay-group",
+      payGroupId: added.payGroupId,
+    },
+    "all",
+  );
   if (!result.ok) throw new Error(result.failure);
   const { id } = result.value;
   return {
@@ -127,10 +130,13 @@ async function ranWithProblems() {
   const quarterly = await addSupplementaryCycle(owner, data, added, {
     name: "Quarterly bonus",
   });
-  const result = await data.startBulkGeneration({
-    kind: "pay-group",
-    payGroupId,
-  });
+  const result = await data.startBulkGeneration(
+    {
+      kind: "pay-group",
+      payGroupId,
+    },
+    "all",
+  );
   if (!result.ok) throw new Error(result.failure);
   await owner
     .updateTable("supplementaryCycles")
@@ -405,10 +411,13 @@ describe("/schedules/bulk-generations/:id", () => {
   it("refuses the rest while the User has another running, with a link to it", async () => {
     const { data, id, path, payGroupId } = await started();
     await cutOff(id);
-    const other = await data.startBulkGeneration({
-      kind: "pay-group",
-      payGroupId,
-    });
+    const other = await data.startBulkGeneration(
+      {
+        kind: "pay-group",
+        payGroupId,
+      },
+      "all",
+    );
     if (!other.ok) throw new Error(other.failure);
     renderAt(`${path}?q=payroll`, data);
 
@@ -428,7 +437,7 @@ describe("/schedules/bulk-generations/:id", () => {
     await cutOff(id);
     renderAt(path, data);
     const button = await screen.findByRole("button", generateTheRest);
-    await data.generateRest(id);
+    await data.generateRest(id, "all");
 
     fireEvent.click(button);
 

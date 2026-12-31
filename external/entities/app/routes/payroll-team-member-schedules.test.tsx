@@ -157,6 +157,35 @@ describe("the generate form, for a Payroll team member", () => {
     ).toBeVisible();
   });
 
+  it.each(["account", "hr", "finance", "onboarding"] as const)(
+    "isn't for a member of a team of the Team kind %s, whom FGA answers the same for",
+    async (kind) => {
+      const added = await asAda.addOperationsTeam({
+        name: `The ${kind} team`,
+        kind,
+        country: "GB",
+        region: null,
+      });
+      const grants = teamMemberOf(added.ok ? added.value.id : "");
+      for (const loader of [generateForm, bulkGenerations]) {
+        await expect(call(loader, {}, { grants })).rejects.toMatchObject(
+          refused,
+        );
+      }
+
+      renderAt("/schedules", asMia, { grants });
+      expect(
+        await screen.findByRole("link", { name: "Schedules" }),
+      ).toBeVisible();
+      expect(
+        screen.queryByRole("link", { name: "Generate schedules" }),
+      ).toBeNull();
+      expect(
+        screen.queryByRole("link", { name: "Recent bulk generations" }),
+      ).toBeNull();
+    },
+  );
+
   it("isn't for a Payroll manager, or a member of no team", async () => {
     for (const grants of [
       { "app:entities": ["can_view"], ...payrollManagerOf(own.accountId) },
@@ -373,7 +402,7 @@ describe("a Bulk generation, by a Payroll team member", () => {
 
   const covers = async (id: string) => [
     ...new Set(
-      (await asAda.listBulkGenerationCycles(id)).map(
+      (await asAda.listBulkGenerationCycles(id, "all")).map(
         ({ legalEntity }) => legalEntity.id,
       ),
     ),
@@ -472,7 +501,7 @@ describe("a Bulk generation, by a Payroll team member", () => {
     await world.giveTo(own.id, world.theirs);
     await runBulkGeneration(db, { id, launch: 1 });
 
-    const cycles = await asAda.listBulkGenerationCycles(id);
+    const cycles = await asAda.listBulkGenerationCycles(id, "all");
     expect(cycles.map(({ outcome }) => outcome)).toEqual(
       cycles.map(() => "generated"),
     );
@@ -488,7 +517,7 @@ describe("a Bulk generation, by a Payroll team member", () => {
     ).toEqual(saved);
     await runBulkGeneration(db, { id, launch: 2 });
 
-    const cycles = await asAda.listBulkGenerationCycles(id);
+    const cycles = await asAda.listBulkGenerationCycles(id, "all");
     expect(
       cycles.map(({ legalEntity, outcome }) => [legalEntity.id, outcome]),
     ).toEqual([

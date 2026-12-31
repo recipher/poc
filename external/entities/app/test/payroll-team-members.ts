@@ -1,3 +1,8 @@
+import {
+  canManageLegalEntities,
+  canViewLegalEntities,
+  canViewPaidWorkers,
+} from "@poc/fga";
 import { newId } from "@poc/db";
 import type { Grants } from "@poc/fga/testing";
 import type { Country } from "@poc/ui/lib/countries";
@@ -34,7 +39,7 @@ export const teamMemberOf = (...ids: string[]): Grants => ({
         "can_view",
         "can_exchange_files",
         "can_recall_files",
-        "can_manage_legal_entities",
+        canManageLegalEntities,
       ],
     ]),
   ),
@@ -44,8 +49,8 @@ export const teamMemberOf = (...ids: string[]): Grants => ({
 export const payrollManagerOf = (accountId: string): Grants => ({
   [`account:${accountId}`]: [
     "can_view",
-    "can_view_legal_entities",
-    "can_view_paid_workers",
+    canViewLegalEntities,
+    canViewPaidWorkers,
   ],
 });
 

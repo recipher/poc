@@ -138,7 +138,7 @@ export interface SchedulesData {
     id: string | undefined,
   ): Promise<SchedulePayGroup | undefined>;
   listGeneratableLegalEntities(
-    teams?: ManagedTeams,
+    teams: ManagedTeams,
   ): Promise<GeneratableLegalEntity[]>;
   generateSchedules(
     cycle: CycleKey,
@@ -479,7 +479,7 @@ export function createSchedulesData(
       };
     },
 
-    async listGeneratableLegalEntities(teams = "all") {
+    async listGeneratableLegalEntities(teams) {
       const rows = await generatablePayGroups(db, teams)
         .select([
           "legalEntities.id as legalEntityId",
