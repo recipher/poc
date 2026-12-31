@@ -1,3 +1,4 @@
+import { newId } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import type { LegalEntityEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
@@ -33,6 +34,16 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
 });
+
+/** Entities' data as a User of its own, with no Bulk generation running. */
+function asUser() {
+  const id = newId();
+  return createEntitiesData(
+    db,
+    { id: `auth0|${id}`, name: "Bob", email: "bob@example.com" },
+    memoryPublisher<LegalEntityEvent>(),
+  );
+}
 
 async function legalNameOf(id: string) {
   const { legalName } = await owner
@@ -377,7 +388,7 @@ describe("/schedules/generate", () => {
     expect(location()).toBe(`/schedules/${payGroupId}?q=payroll`);
   });
 
-  it("offers the Regular cycle and the Pay group's open Supplementary cycles, the Regular first", async () => {
+  it("offers the Regular cycle and the Pay group's open Supplementary cycles, the Regular first, then all of them", async () => {
     const added = await addSchedulablePayGroup(owner, data, "PL");
     await addSupplementaryCycle(owner, data, added, {
       name: "Quarterly bonus",
@@ -394,7 +405,11 @@ describe("/schedules/generate", () => {
     renderAt(`/schedules/generate?payGroup=${added.payGroupId}`, data);
 
     expect(await shown("Cycle")).toBe("Regular");
-    expect(await options("Cycle")).toEqual(["Regular", "Quarterly bonus"]);
+    expect(await options("Cycle")).toEqual([
+      "Regular",
+      "Quarterly bonus",
+      "All cycles",
+    ]);
   });
 
   it("offers a Supplementary cycle's own periods, once it's chosen", async () => {
@@ -678,7 +693,93 @@ describe("/schedules/generate", () => {
     await waitFor(async () => expect(await shown("To")).toBe("Dec 2027"));
     expect(await shown("From")).toBe("Dec 2026");
     expect(await shown("Pay group")).toBe("Weekly staff");
-    expect((await form()).queryByLabelText("Cycle")).not.toBeInTheDocument();
+    expect(await shown("Cycle")).toBe("Regular");
+  });
+
+  it("offers All cycles of a Pay group with only its Regular cycle, over every period, with none to choose", async () => {
+    const { payGroupId } = await addSchedulablePayGroup(owner, data, "PL");
+    renderAt(
+      `/schedules/generate?payGroup=${payGroupId}&q=payroll&from=2027-01-01&to=2027-01-01`,
+      data,
+    );
+    expect(await shown("Cycle")).toBe("Regular");
+
+    await choose("Cycle", "All cycles");
+
+    await waitFor(() =>
+      expect(location()).toBe(
+        `/schedules/generate?payGroup=${payGroupId}&q=payroll&cycle=all`,
+      ),
+    );
+    await waitFor(async () => expect(await shown("Cycle")).toBe("All cycles"));
+    const shows = await form();
+    for (const label of ["From", "To"]) {
+      expect(shows.queryByLabelText(label)).not.toBeInTheDocument();
+    }
+    expect(shows.getByRole("button", { name: "Generate" })).toBeEnabled();
+  });
+
+  it("starts a Bulk generation for All cycles, landing on its page", async () => {
+    const data = asUser();
+    const added = await addSchedulablePayGroup(owner, data, "EE");
+    await addSupplementaryCycle(owner, data, added);
+    renderAt(
+      `/schedules/generate?payGroup=${added.payGroupId}&q=payroll&cycle=all`,
+      data,
+    );
+
+    fireEvent.click((await form()).getByRole("button", { name: "Generate" }));
+
+    const page = await within(await pane()).findByRole("article", {
+      name: "Bulk generation",
+    });
+    expect(page).toHaveTextContent("0 of 2 cycles");
+    expect(location()).toMatch(
+      /^\/schedules\/bulk-generations\/\w{26}\?q=payroll$/,
+    );
+    expect(
+      await screen.findByText("Started generating schedules for Monthly"),
+    ).toBeInTheDocument();
+  });
+
+  it("refuses All cycles while the User has a Bulk generation running, with a link to it", async () => {
+    const data = asUser();
+    const { payGroupId } = await addSchedulablePayGroup(owner, data, "EE");
+    const running = await data.startBulkGeneration({
+      kind: "pay-group",
+      payGroupId,
+    });
+    if (!running.ok) throw new Error(running.failure);
+    renderAt(
+      `/schedules/generate?payGroup=${payGroupId}&q=payroll&cycle=all`,
+      data,
+    );
+
+    fireEvent.click((await form()).getByRole("button", { name: "Generate" }));
+
+    const alert = await (await form()).findByRole("alert");
+    expect(alert).toHaveTextContent("You have a bulk generation running");
+    expect(within(alert).getByRole("link")).toHaveAttribute(
+      "href",
+      `/schedules/bulk-generations/${running.value.id}?q=payroll`,
+    );
+  });
+
+  it("leaves for the Pay group's page when it's Archived before All cycles starts", async () => {
+    const data = asUser();
+    const { payGroupId } = await addSchedulablePayGroup(owner, data, "EE");
+    renderAt(`/schedules/generate?payGroup=${payGroupId}&cycle=all`, data);
+    const generate = (await form()).getByRole("button", { name: "Generate" });
+    await archivePayGroup(payGroupId);
+
+    fireEvent.click(generate);
+
+    await waitFor(() => expect(location()).toBe(`/schedules/${payGroupId}`));
+    expect(
+      await screen.findByText(
+        "Couldn’t start generating schedules for Monthly: it was archived by someone else",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("generates for the Pay group chosen in the form, landing on its Generation's result", async () => {

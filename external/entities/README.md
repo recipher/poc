@@ -18,6 +18,7 @@ Routes live in `app/routes.ts` (Sections in `app/routes/sections.tsx`), and load
 - **Milestone sets**: versions are immutable (`never_change` trigger, [ADR 0052](../../docs/adr/0052-schedules-are-built-against-a-milestone-set-version-which-never-changes.md)); gaps are calendar days away from the Pay date ([ADR 0051](../../docs/adr/0051-a-milestones-gap-is-calendar-days-and-schedules-move-it-off-non-working-days-away-from-the-pay-date.md)). The default set for a Pay frequency and kind cannot be Archived. Off-cycle Milestone sets have `frequency` null (with a 31-day gap cap) and never cross with Pay group frequencies. Migrations seed all 18 defaults on every stage, production included.
 - **Schedules** ([ADR 0057](../../docs/adr/0057-a-schedule-is-one-record-in-three-states-and-entities-app-may-delete-only-drafts.md), [ADR 0059](../../docs/adr/0059-a-schedule-copies-what-it-was-built-from-except-holidays.md)): a Schedule is `draft`, `live` or `superseded` (`schedules_guard` trigger allows `entities_app` to delete Drafts only). Drafts are recalculated on every list and approval; any mismatch with current inputs marks them **Out of date** and blocks approval. Holidays are read live from Entities’ Copy; Closures and Worked Holidays falling in a Schedule’s span are snapshotted into `schedules.parties`. Working weeks come from Entities’ Copy of Holidays’ Working weeks ([ADR 0122](../../docs/adr/0122-holidays-keeps-each-countrys-working-week-and-entities-and-time-hold-copies.md), [Holidays’ README](../holidays/README.md#working-weeks)).
 - **Operations teams** ([ADR 0109](../../docs/adr/0109-operations-team-members-are-kept-by-entities-and-only-they-open-its-files.md)): each has one **Team kind** ([ADR 0123](../../docs/adr/0123-hr-and-account-teams-reach-records-by-country-through-coverage-objects-in-fga.md)), chosen when it’s added and never changed; the database takes a team added without one, as a server a deploy behind adds it, as a Payroll team. Only a **Payroll team** operates Legal Entities and has its members exchange files; an HR or Account team’s members reach the records it covers, and a Finance or Onboarding team’s gain nothing. The form offers, and the server takes from it, only `offeredTeamKinds` (`app/lib/operations-teams.ts`), though the data module adds a team of every kind. A team cannot be Archived while operating any Legal Entity (Archived included, enforced under lock). Members must be at `OWN_EMAIL_DOMAINS`; if `OWN_EMAIL_DOMAINS` is unset, member additions and External provider domains are refused and `Email changed` Events fail and retry rather than dropping memberships.
+- **Bulk generations** (`app/data/bulk-generation*.server.ts`): each Cycle is generated in a transaction of its own that locks the Bulk generation’s row, then the Pay group’s, always in that order. A run writes only while the Bulk generation is running under the launch it was given, so a late or repeated one changes nothing. One still running 15 minutes after `launched_at` counts as stopped wherever it’s read, and is marked so when its User next starts one.
 
 ## Who sees what
 
@@ -43,7 +44,7 @@ Home calls `GET /home` with Home’s credential via [`homeEndpoint`](../../packa
 
 Set up as [every External App is](../../docs/external-apps.md#setup), with slug `entities`, SST app `poc-entities`, deploy client `poc-entities-deploy`, FGA read client `entities` (`FgaEntitiesClientId`, `FgaEntitiesClientSecret`), and dev port 5182.
 
-Entities also needs a second hand-made FGA client, `entities-writer` (write/delete tuples permission only), whose secrets `FgaEntitiesWriterClientId` and `FgaEntitiesWriterClientSecret` are read from `FGA_ENTITIES_WRITER_CLIENT_ID` and `FGA_ENTITIES_WRITER_CLIENT_SECRET`. Beyond the shared resources, Entities deploys `EntitiesSubscriber`, `EntitiesOutboxSweep` (drains both Event and tuple outboxes), and `EntitiesDailyJob`.
+Entities also needs a second hand-made FGA client, `entities-writer` (write/delete tuples permission only), whose secrets `FgaEntitiesWriterClientId` and `FgaEntitiesWriterClientSecret` are read from `FGA_ENTITIES_WRITER_CLIENT_ID` and `FGA_ENTITIES_WRITER_CLIENT_SECRET`. Beyond the shared resources, Entities deploys `EntitiesSubscriber`, `EntitiesOutboxSweep` (drains both Event and tuple outboxes), `EntitiesDailyJob`, and `EntitiesBulkGeneration` (15 minutes, retries off), which the site invokes. In Isolation a Bulk generation runs in the server process instead.
 
 ## Per stage
 
@@ -63,7 +64,7 @@ Laid out as [every External App’s](../../docs/external-apps.md#the-database) (
 
 ## Events
 
-- **Announced (`poc.entities`, through outbox)**: Legal Entities (including Closures, Worked Holidays, `operationsTeamId`, `payrollProviderId`), Pay groups, Operations teams (with members), Payroll providers (with members and `{ country, reviewDate }` Overseas basis), Supplementary cycles, Off-cycles, and Live Schedules (`Schedule approved`, carrying `supersededScheduleId`). Milestone sets and Draft/Superseded Schedules announce nothing. The `Bus` link is held only by the site, migrator, sweep, daily job and subscriber.
+- **Announced (`poc.entities`, through outbox)**: Legal Entities (including Closures, Worked Holidays, `operationsTeamId`, `payrollProviderId`), Pay groups, Operations teams (with members), Payroll providers (with members and `{ country, reviewDate }` Overseas basis), Supplementary cycles, Off-cycles, and Live Schedules (`Schedule approved`, carrying `supersededScheduleId`). Milestone sets and Draft/Superseded Schedules announce nothing. The `Bus` link is held only by the site, migrator, sweep, daily job, subscriber and Bulk generation’s Lambda.
 - **Heard (`EntitiesSubscriber`)**: `poc.account` (updates `account_copies` including Closures/Worked Holidays, clears `list_cache` for affected Owners/members), `poc.worker` (`worker_copies`), `poc.holidays` (`holiday_country_years`, `working_week_copies`), and `poc.settings` (`Email changed` updates/ends team and provider memberships). Runs with `maximumConcurrency: 2` and a 30 s Lambda timeout because Holiday Syncs/announces burst hundreds of snapshots.
 - **No Nudges**: Entities’ pages refetch on navigation rather than subscribing to Nudges.
 
@@ -110,7 +111,7 @@ Entities writes Operations team and Payroll provider tuples from a `tuple_outbox
 
 ## Maintenance
 
-Honours Maintenance [as every External App does](../../docs/external-apps.md#maintenance): pages return 503, `EntitiesSubscriber` pauses, and `EntitiesOutboxSweep` and `EntitiesDailyJob` skip their runs.
+Honours Maintenance [as every External App does](../../docs/external-apps.md#maintenance): pages return 503, `EntitiesSubscriber` pauses, and `EntitiesOutboxSweep` and `EntitiesDailyJob` skip their runs. `EntitiesBulkGeneration` doesn’t read the switch: a Bulk generation already running finishes, and the maintenance page stops new ones.
 
 ## Checks
 
