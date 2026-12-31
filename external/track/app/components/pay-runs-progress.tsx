@@ -4,6 +4,7 @@ import { cn } from "@poc/ui/lib/utils";
 import { useId, useState } from "react";
 import { Link, useLocation } from "react-router";
 
+import { searchWith } from "../lib/pay-run-filters";
 import {
   doneOf,
   type PayRunProgress,
@@ -15,6 +16,7 @@ import {
 } from "../lib/pay-run-progress";
 import { searchForList } from "../lib/pay-run-views";
 import { cycleKindLabels, milestoneStateLabels } from "../lib/pay-runs";
+import { ListPager } from "./list-pager";
 
 function fillOf({ state, overdue }: ProgressMilestone) {
   if (state === "completed") return "bg-foreground";
@@ -212,12 +214,31 @@ function Later({ later }: { later: number }) {
   );
 }
 
+function NoneCurrent({ filtered }: { filtered: boolean }) {
+  const { pathname, search } = useLocation();
+  if (!filtered) return <p className="text-xl">No current pay runs.</p>;
+  return (
+    <p className="text-xl">
+      No current pay runs match.{" "}
+      <Link
+        to={{ pathname, search: searchWith(search, {}) }}
+        className="underline underline-offset-4"
+      >
+        Clear filters
+      </Link>
+    </p>
+  );
+}
+
 export function PayRunsProgressView({
   progress,
+  filtered,
 }: {
   progress: PayRunsProgress;
+  /** Whether a search or filter narrows it. */
+  filtered: boolean;
 }) {
-  const { today, payRuns, counts, later, severalAccounts } = progress;
+  const { today, payRuns, counts, later, accounts, page, pages } = progress;
   const id = useId();
   // Held here, so a row stays open when a Nudge moves it to another group.
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
@@ -232,7 +253,7 @@ export function PayRunsProgressView({
       {payRuns.length > 0 ? (
         <Summary {...progress} />
       ) : (
-        <p className="text-xl">No current pay runs.</p>
+        <NoneCurrent filtered={filtered} />
       )}
       {progressGroups.map((group) => {
         const held = payRuns.filter((payRun) => payRun.group === group.id);
@@ -251,7 +272,7 @@ export function PayRunsProgressView({
                   key={payRun.id}
                   payRun={payRun}
                   today={today}
-                  showAccount={severalAccounts}
+                  showAccount={accounts.length > 1}
                   open={open.has(payRun.id)}
                   onToggle={() => toggle(payRun.id)}
                 />
@@ -260,6 +281,9 @@ export function PayRunsProgressView({
           </section>
         );
       })}
+      {pages > 1 && (
+        <ListPager page={page} pages={pages} parameter="progress-page" />
+      )}
       {later > 0 && <Later later={later} />}
     </div>
   );

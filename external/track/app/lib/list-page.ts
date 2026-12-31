@@ -17,18 +17,32 @@ export function pageOfList<Item>(
   };
 }
 
-export const askedPageOf = (search: string) =>
-  pageOf(new URLSearchParams(search).get("page"));
+/**
+ * The parameters that hold a page. Progress has one of its own, since a Pay
+ * run opened from it keeps its address, beside a List with pages too.
+ */
+export type PageParameter = "page" | "progress-page";
 
-export function searchForPage(search: string, page: number) {
+export const askedPageOf = (
+  search: string,
+  parameter: PageParameter = "page",
+) => pageOf(new URLSearchParams(search).get(parameter));
+
+export function searchForPage(
+  search: string,
+  page: number,
+  parameter: PageParameter = "page",
+) {
   const params = new URLSearchParams(search);
-  if (page > 1) params.set("page", String(page));
-  else firstPage(params);
+  if (page > 1) params.set(parameter, String(page));
+  else params.delete(parameter);
   return searchOf(params);
 }
 
+/** `params` back on page one, of the List and of Progress. */
 export function firstPage(params: URLSearchParams) {
-  params.delete("page");
+  params.delete("page" satisfies PageParameter);
+  params.delete("progress-page" satisfies PageParameter);
   return params;
 }
 

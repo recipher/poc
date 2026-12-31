@@ -2,7 +2,7 @@ import { ArrowLeftIcon } from "@heroicons/react/20/solid";
 import { cn } from "@poc/ui/lib/utils";
 import { isRouteErrorResponse, Link, useLocation } from "react-router";
 
-import { isProgress } from "../lib/pay-run-views";
+import { isProgress, searchBackToProgress } from "../lib/pay-run-views";
 
 /**
  * The way back to the view the Pay run was opened from: Progress, or the
@@ -13,7 +13,10 @@ export function BackToList() {
   const progress = isProgress(search);
   return (
     <Link
-      to={{ pathname: "/pay-runs", search }}
+      to={{
+        pathname: "/pay-runs",
+        search: progress ? searchBackToProgress(search) : search,
+      }}
       aria-label={progress ? "Back to progress" : "All pay runs"}
       className={cn(
         "-ml-2 inline-flex size-9 shrink-0 items-center justify-center self-start rounded-md hover:bg-muted",

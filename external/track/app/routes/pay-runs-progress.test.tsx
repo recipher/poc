@@ -16,6 +16,8 @@ import {
   legalEntityRecord,
   offCycleEvent,
   offCycleRecord,
+  operationsTeamEvent,
+  operationsTeamRecord,
   payGroupEvent,
   payGroupRecord,
   scheduleEvent,
@@ -529,6 +531,264 @@ describe("going to and from Progress", () => {
     await waitFor(() =>
       expect(within(underWay).getByText("In progress")).toBeVisible(),
     );
+  });
+});
+
+const headings = () =>
+  screen
+    .queryAllByRole("heading", { level: 2 })
+    .map(({ textContent }) => textContent);
+
+const titles = () =>
+  screen
+    .queryAllByRole("region")
+    .flatMap((region) => within(region).getAllByRole("link"))
+    .map(({ textContent }) => textContent);
+
+async function pick(filter: string, option: string) {
+  fireEvent.keyDown(await screen.findByRole("combobox", { name: filter }), {
+    key: "Enter",
+  });
+  fireEvent.click(await screen.findByRole("option", { name: option }));
+}
+
+function searchFor(text: string) {
+  const box = screen.getByRole("searchbox", { name: "Search pay runs" });
+  fireEvent.change(box, { target: { value: text } });
+  fireEvent.submit(screen.getByRole("search"));
+}
+
+/**
+ * Two Accounts, each with its own Payroll team: Acme's Pay runs need
+ * attention, are under way and are planned further ahead, and Cobalt's
+ * needs attention.
+ */
+async function twoAccounts() {
+  async function aTeam(name: string) {
+    const team = operationsTeamRecord({ name });
+    await receive(db, operationsTeamEvent("Operations team added", team));
+    return team.id;
+  }
+  const acme = await anAccount("Acme");
+  const cobalt = await anAccount("Cobalt");
+  const north = await aTeam("North");
+  const south = await aTeam("South");
+  await aPayRun(acme, {
+    name: "Acme weekly",
+    operationsTeamId: north,
+    payDate: "2027-01-20",
+    milestones: [["Inputs due", "2027-01-14"]],
+  });
+  await aPayRun(acme, {
+    name: "Acme monthly",
+    operationsTeamId: north,
+    payDate: "2027-01-29",
+    milestones: [["Inputs due", "2027-01-20", "in-progress"]],
+  });
+  await aPayRun(acme, {
+    name: "Acme directors",
+    operationsTeamId: north,
+    payDate: farOff,
+    milestones: [["Inputs due", farOff]],
+  });
+  await aPayRun(cobalt, {
+    name: "Cobalt crew",
+    operationsTeamId: south,
+    payDate: "2027-01-18",
+    milestones: [["Inputs due", "2027-01-13"]],
+  });
+  return { acme, cobalt, north, south, grants: viewerOf(acme, cobalt) };
+}
+
+describe("searching and filtering Progress", () => {
+  it.each([
+    ["Pay group", "acme WEEK", "Acme weekly"],
+    ["Legal Entity", "crew ltd", "Cobalt crew"],
+  ])("searches by %s", async (_, text, found) => {
+    const { grants } = await twoAccounts();
+    renderAt("/pay-runs?view=progress", { db, grants });
+    await screen.findByRole("region", { name: "Under way" });
+
+    searchFor(text);
+
+    await waitFor(() => expect(titles()).toEqual([found]));
+    expect(location()).toBe(
+      `/pay-runs?view=progress&${new URLSearchParams({ q: text })}`,
+    );
+  });
+
+  it("narrows it to an Account, with its summary, group counts and later count, still naming each row's Account", async () => {
+    const { acme, grants } = await twoAccounts();
+    renderAt("/pay-runs?view=progress", { db, grants });
+    await screen.findByRole("region", { name: "Under way" });
+    expect(headings()).toEqual(["Needs attention 2", "Under way 1"]);
+
+    await pick("Account", "Acme");
+
+    await waitFor(() =>
+      expect(titles()).toEqual(["Acme weekly", "Acme monthly"]),
+    );
+    expect(location()).toBe(`/pay-runs?view=progress&account=${acme}`);
+    expect(headings()).toEqual(["Needs attention 1", "Under way 1"]);
+    expect(await summary()).toBe(
+      "1 needs attention, 1 under way. Next pay date 20 Jan 2027: Acme weekly.",
+    );
+    expect(
+      screen.getByText(/1 pay run is planned further ahead/),
+    ).toBeVisible();
+    expect((await rowOf("Acme weekly"))[0]).toBe("Acme · Acme weekly Ltd");
+
+    await pick("Account", "Account: All");
+    await waitFor(() => expect(titles()).toHaveLength(3));
+  });
+
+  it("narrows it to a Payroll team, and keeps that when switching view", async () => {
+    const { south, grants } = await twoAccounts();
+    renderAt("/pay-runs?view=progress&q=c", { db, grants });
+
+    await pick("Operations team", "South");
+
+    await waitFor(() => expect(titles()).toEqual(["Cobalt crew"]));
+    fireEvent.click(screen.getByRole("link", { name: "List" }));
+    const list = await screen.findByRole("list", { name: "Pay runs" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+    expect(location()).toBe(`/pay-runs?q=c&operations-team=${south}`);
+    fireEvent.click(screen.getByRole("link", { name: "Progress" }));
+    await waitFor(() => expect(titles()).toEqual(["Cobalt crew"]));
+    expect(
+      screen.getByRole("searchbox", { name: "Search pay runs" }),
+    ).toHaveValue("c");
+    expect(
+      screen.getByRole("combobox", { name: "Operations team" }),
+    ).toHaveTextContent("South");
+  });
+
+  it("offers no filter with only one choice", async () => {
+    const { acme } = await twoAccounts();
+    progressOf(acme);
+
+    expect(await screen.findByRole("searchbox")).toBeVisible();
+    expect(screen.queryByRole("combobox")).toBeNull();
+  });
+
+  it("says when nothing matches, and clears the filters", async () => {
+    const { acme, grants } = await twoAccounts();
+    renderAt(`/pay-runs?view=progress&q=nobody&account=${acme}`, {
+      db,
+      grants,
+    });
+
+    expect(await screen.findByText(/No current pay runs match/)).toBeVisible();
+    expect(screen.queryByText(/further ahead/)).toBeNull();
+    fireEvent.click(screen.getByRole("link", { name: "Clear filters" }));
+
+    await waitFor(() => expect(titles()).toHaveLength(3));
+    expect(location()).toBe("/pay-runs?view=progress");
+    expect(screen.getByRole("searchbox")).toHaveValue("");
+  });
+});
+
+describe("the pages of Progress", () => {
+  /** 12 Overdue Pay runs, 01 to 12, and one starting soon. */
+  async function thirteen() {
+    const accountId = await anAccount();
+    const day = (index: number) => String(index).padStart(2, "0");
+    let last = { id: "" };
+    for (let index = 1; index <= 12; index += 1) {
+      last = await aPayRun(accountId, {
+        name: `Crew ${day(index)}`,
+        payDate: `2027-02-${day(index)}`,
+        milestones: [["Inputs due", "2027-01-14"]],
+      });
+    }
+    await aPayRun(accountId, {
+      name: "Staff",
+      payDate: "2027-01-29",
+      milestones: [["Inputs due", "2027-01-20"]],
+    });
+    return { accountId, twelfth: last.id };
+  }
+
+  const pageShown = async (text: string) =>
+    expect(await screen.findByText(text)).toBeVisible();
+
+  it("run across the groups, a group that crosses them repeating its heading, with every page in the counts", async () => {
+    const { accountId } = await thirteen();
+    progressOf(accountId);
+
+    await pageShown("Page 1 of 2");
+    const said = await summary();
+    expect(said).toContain("12 need attention");
+    expect(headings()).toEqual(["Needs attention 12"]);
+    expect(titles()).toHaveLength(10);
+
+    fireEvent.click(screen.getByRole("link", { name: "Next page" }));
+    await pageShown("Page 2 of 2");
+    expect(headings()).toEqual(["Needs attention 12", "Starting soon 1"]);
+    expect(titles()).toEqual(["Crew 11", "Crew 12", "Staff"]);
+    expect(await summary()).toBe(said);
+  });
+
+  it("go back to the first on a search, and on changing view", async () => {
+    const { accountId } = await thirteen();
+    progressOf(accountId);
+    const turn = async () => {
+      fireEvent.click(await screen.findByRole("link", { name: "Next page" }));
+      await pageShown("Page 2 of 2");
+    };
+
+    await turn();
+    searchFor("crew");
+    await waitFor(() => expect(titles()).toHaveLength(10));
+    await pageShown("Page 1 of 2");
+    expect(location()).toBe("/pay-runs?view=progress&q=crew");
+
+    await turn();
+    fireEvent.click(screen.getByRole("link", { name: "List" }));
+    await screen.findByRole("list", { name: "Pay runs" });
+    await pageShown("Page 1 of 2");
+    await turn();
+    fireEvent.click(screen.getByRole("link", { name: "Progress" }));
+    await screen.findByRole("region", { name: "Needs attention" });
+    await pageShown("Page 1 of 2");
+  });
+
+  it("are kept with the search when coming back from a Pay run, whose List has pages of its own", async () => {
+    const { accountId, twelfth } = await thirteen();
+    renderAt("/pay-runs?view=progress&q=crew", {
+      db,
+      grants: viewerOf(accountId),
+    });
+    fireEvent.click(await screen.findByRole("link", { name: "Next page" }));
+    fireEvent.click(await screen.findByRole("link", { name: "Crew 12" }));
+
+    await screen.findByRole("list", { name: "Pay runs" });
+    expect(location()).toMatch(`/pay-runs/${twelfth}?`);
+    await pageShown("Page 1 of 2");
+    fireEvent.click(screen.getByRole("link", { name: "Next page" }));
+    await pageShown("Page 2 of 2");
+    fireEvent.click(screen.getByRole("link", { name: "Previous page" }));
+    await pageShown("Page 1 of 2");
+
+    fireEvent.click(screen.getByRole("link", { name: "Back to progress" }));
+    await waitFor(() => expect(titles()).toEqual(["Crew 11", "Crew 12"]));
+    await pageShown("Page 2 of 2");
+    expect(screen.getByRole("searchbox")).toHaveValue("crew");
+  });
+
+  it("go back to the first when the List beside a Pay run is searched", async () => {
+    const { accountId } = await thirteen();
+    progressOf(accountId);
+    fireEvent.click(await screen.findByRole("link", { name: "Next page" }));
+    fireEvent.click(await screen.findByRole("link", { name: "Crew 12" }));
+    await screen.findByRole("list", { name: "Pay runs" });
+
+    searchFor("crew");
+    await waitFor(() => expect(location()).toMatch("q=crew"));
+    fireEvent.click(screen.getByRole("link", { name: "Back to progress" }));
+
+    await screen.findByRole("region", { name: "Needs attention" });
+    await pageShown("Page 1 of 2");
   });
 });
 
