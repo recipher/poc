@@ -477,6 +477,7 @@ describe("a Blocked User's Connections", () => {
     const note = (await screen.findByText(remainingNotice)).closest(
       "[role=note]",
     );
+    expect(note).toHaveClass("border-destructive", "p-4");
     expect(note).toHaveTextContent(
       "If you unblock them before ending their Connections, External agents they connected may be able to read as them again.",
     );
@@ -586,6 +587,8 @@ describe("a Blocked User's Connections", () => {
     const note = (await screen.findByText(checkErrorNotice)).closest(
       "[role=note]",
     );
+    expect(note).toHaveClass("p-4");
+    expect(note).not.toHaveClass("border-destructive");
     expect(note).toHaveTextContent(
       "If you unblock them, External agents they connected may still be able to read as them.",
     );
