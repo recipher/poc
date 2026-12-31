@@ -5,6 +5,7 @@ import { AppHeader } from "@poc/chrome/components/app-header";
 import { Button } from "@poc/ui/components/button";
 import { Pager } from "@poc/ui/components/pager";
 import { SearchInput } from "@poc/ui/components/search-input";
+import { ViewSwitch } from "@poc/ui/components/view-switch";
 import { cn } from "@poc/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
@@ -34,6 +35,10 @@ export default function UsersLayout({
   const router = useRouter();
   const { data, error } = useQuery(usersQuery(listSearch));
   const paneOpen = pathname !== "/";
+  // Each view starts at its first page, keeping the search, size and the User
+  // selected open.
+  const viewHref = (administrators: boolean) =>
+    pathname + searchFor({ ...listSearch, administrators, page: 1 });
 
   return (
     <div className="flex min-h-svh flex-col">
@@ -72,35 +77,20 @@ export default function UsersLayout({
               )
             }
           />
-          {/* Each view starts at its first page, keeping the search, size
-              and the User selected open. */}
-          <div
-            role="group"
-            aria-label="Show"
-            className="flex gap-1 rounded-md bg-muted p-1 text-sm"
-          >
-            {[
-              { label: "All", value: false },
-              { label: "Administrators", value: true },
-            ].map(({ label, value }) => (
-              <Link
-                key={label}
-                href={
-                  pathname +
-                  searchFor({ ...listSearch, administrators: value, page: 1 })
-                }
-                scroll={false}
-                aria-current={administrators === value ? "page" : undefined}
-                className={cn(
-                  "flex-1 rounded px-2 py-1 text-center text-muted-foreground hover:text-foreground",
-                  administrators === value &&
-                    "bg-background text-foreground shadow-sm",
-                )}
-              >
-                {label}
-              </Link>
-            ))}
-          </div>
+          <ViewSwitch
+            label="Show"
+            current={administrators ? "administrators" : "all"}
+            views={[
+              { value: "all", label: "All", href: viewHref(false) },
+              {
+                value: "administrators",
+                label: "Administrators",
+                href: viewHref(true),
+              },
+            ]}
+            renderLink={(props) => <Link scroll={false} {...props} />}
+            fill
+          />
           {error ? (
             <p role="alert" className="text-destructive">
               Couldn’t load Users: {error.message}
