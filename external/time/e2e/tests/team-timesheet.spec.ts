@@ -60,7 +60,7 @@ test("tom corrects Kenji's day from Team's Timesheet tab, announced at the Bus, 
       .getByRole("checkbox", { name: "Only with Missing days (9)" })
       .click();
     await expect(page).toHaveURL(`${timeUrl}/team?missing=1`);
-    await expect(list.getByRole("link", { name: /missing/ })).toHaveCount(1);
+    await expect(list.getByRole("link", { name: /Missing/ })).toHaveCount(1);
     await expect(row).toHaveAttribute("href", `/team/${id}?missing=1`);
 
     await open(page, `${timeUrl}/team/${id}`);

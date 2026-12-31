@@ -87,7 +87,7 @@ describe("Missing days on Team's list", () => {
     expect(within(await row(inigo.name)).getByText("5 Missing")).toBeVisible();
     expect(within(await row(kenji.name)).getByText("5 Missing")).toBeVisible();
     expect(
-      within(await row(sanne.name)).queryByText(/missing/),
+      within(await row(sanne.name)).queryByText(/Missing/),
     ).not.toBeInTheDocument();
     expect(
       (await shown()).getByRole("checkbox", {
@@ -158,7 +158,7 @@ describe("Missing days on Team's list", () => {
     renderAt("/team", data, kenjiApprover);
 
     expect(
-      within(await row(kenji.name)).queryByText(/missing/),
+      within(await row(kenji.name)).queryByText(/Missing/),
     ).not.toBeInTheDocument();
   });
 
