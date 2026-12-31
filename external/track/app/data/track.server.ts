@@ -21,6 +21,7 @@ import {
   isActive,
   isOverdue,
   type MilestoneState,
+  type Party,
   type PayRunStatus,
   todayUtc,
 } from "../lib/pay-runs.ts";
@@ -150,6 +151,8 @@ export interface PayRunMilestone {
   side: string;
   role: string | null;
   plannedDate: string;
+  /** PROTOTYPE: sample data's alone, as Track keeps none yet. */
+  parties?: readonly Party[];
   state: MilestoneState;
   /** Open and planned before today's UTC date. */
   overdue: boolean;

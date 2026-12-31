@@ -9,6 +9,7 @@ import {
   type CycleKind,
   isOpen,
   isOverdue,
+  type Party,
   type PayRunStatus,
   payRunStatusOf,
 } from "../lib/pay-runs.ts";
@@ -51,7 +52,12 @@ export interface PayRunListing {
    * (`active` in its `app/data/pay-runs.server.ts`): change one, change the
    * other.
    */
-  nextMilestone: { name: string; plannedDate: string } | null;
+  nextMilestone: {
+    name: string;
+    plannedDate: string;
+    /** PROTOTYPE: sample data's alone, as Track keeps none yet. */
+    parties?: readonly Party[];
+  } | null;
   /**
    * Whether any of its parents, its Account, Legal Entity, Pay group,
    * Supplementary cycle or Off-cycle, is Archived, as Track's Copies say.

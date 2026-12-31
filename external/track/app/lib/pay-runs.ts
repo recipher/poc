@@ -6,6 +6,15 @@ export const cycleKindLabels: Record<CycleKind, string> = {
   "off-cycle": "Off-cycle",
 };
 
+/** PROTOTYPE: a Milestone's Parties, as Entities' Schedule Events name them. */
+export const partyLabels = {
+  account: "Account",
+  legalEntity: "Legal entity",
+  payrollProvider: "Payroll provider",
+  operationsTeam: "Operations team",
+} as const;
+export type Party = keyof typeof partyLabels;
+
 export type MilestoneState =
   "pending" | "in-progress" | "blocked" | "completed" | "skipped";
 

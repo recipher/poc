@@ -14,6 +14,7 @@ import { formatDate } from "@poc/ui/lib/date";
 import { data } from "react-router";
 
 import { MilestoneStateMenu } from "../components/milestone-state-menu";
+import { PartyNames } from "../components/party-names";
 import { OverdueBadge } from "../components/pay-run-badges";
 import {
   type MilestoneState,
@@ -32,6 +33,13 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   if (!payRun) throw data(null, { status: 404 });
   return {
     milestones: payRun.milestones,
+    // PROTOTYPE: who the Parties are.
+    records: {
+      account: payRun.account,
+      legalEntity: payRun.legalEntity,
+      operationsTeam: payRun.operationsTeam,
+      payrollProvider: payRun.payrollProvider,
+    },
     manages: payRun.manages,
     locked: payRun.locked,
   };
@@ -86,12 +94,14 @@ function completion(milestone: {
 }
 
 export default function PayRunMilestones({ loaderData }: Route.ComponentProps) {
-  const { milestones, manages, locked } = loaderData;
+  const { milestones, records, manages, locked } = loaderData;
+  const withParties = milestones.some(({ parties }) => parties);
   return (
     <Table aria-label="Milestones">
       <TableHeader>
         <TableRow>
           <TableHead>Milestone</TableHead>
+          {withParties && <TableHead>Parties</TableHead>}
           <TableHead>Planned</TableHead>
           <TableHead>State</TableHead>
           <TableHead>Completed</TableHead>
@@ -102,6 +112,14 @@ export default function PayRunMilestones({ loaderData }: Route.ComponentProps) {
         {milestones.map((milestone) => (
           <TableRow key={milestone.id}>
             <TableCell>{milestone.name}</TableCell>
+            {withParties && (
+              <TableCell className="whitespace-normal text-muted-foreground">
+                <PartyNames
+                  parties={milestone.parties ?? []}
+                  records={records}
+                />
+              </TableCell>
+            )}
             <TableCell>
               <span className="flex items-center gap-2">
                 {formatDate(milestone.plannedDate)}

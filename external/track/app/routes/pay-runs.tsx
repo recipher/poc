@@ -6,7 +6,9 @@ import { Link, NavLink, Outlet, useLocation } from "react-router";
 
 import { ListPager } from "../components/list-pager";
 import { NoPayRuns } from "../components/no-pay-runs";
+import { PartyNames } from "../components/party-names";
 import { PayRunFilterBar } from "../components/pay-run-filters";
+import { ProgressPrototype } from "../components/progress-prototype/prototype";
 import { OverdueBadge, PayRunStatusBadge } from "../components/pay-run-badges";
 import type { PayRunView } from "../data/track.server";
 import { askedPageOf, firstPage, pageOfList } from "../lib/list-page";
@@ -48,7 +50,26 @@ export async function loader({ url, context }: Route.LoaderArgs) {
     found,
     askedPageOf(url.search),
   );
-  return { view, filters, filterOptions, payRuns, ...paged };
+  // PROTOTYPE, never merge to main: `?variant=` shows a progress view, which
+  // needs the Milestones of every Pay run near today.
+  const near = (payDate: string) =>
+    Math.abs(Date.parse(payDate) - Date.now()) < 60 * 86_400_000;
+  const progress =
+    import.meta.env.DEV && url.searchParams.has("variant")
+      ? await readTrack(context, async (track) => {
+          const all = await track.listPayRuns({ view: "all" });
+          const read = await Promise.all(
+            all
+              .filter(
+                ({ payDate, status, overdue }) =>
+                  status !== "cancelled" && (near(payDate) || overdue),
+              )
+              .map(({ id }) => track.readPayRun(id)),
+          );
+          return read.filter((payRun) => payRun !== undefined);
+        })
+      : null;
+  return { view, filters, filterOptions, payRuns, progress, ...paged };
 }
 
 export function meta() {
@@ -62,8 +83,15 @@ export default function PayRuns({ loaderData }: Route.ComponentProps) {
   useNudges({ kinds: ["pay-run"] });
   const { payGroupId } = filters;
   const { pathname, search } = useLocation();
+  const progressParams = new URLSearchParams(search);
+  progressParams.set("variant", "A");
+  const progressSearch = `?${progressParams}`;
   const selected = pathname.replace(/\/$/, "") !== "/pay-runs";
   const filtered = isFiltered(filters);
+
+  if (loaderData.progress && !selected) {
+    return <ProgressPrototype live={loaderData.progress} />;
+  }
 
   // A Pay run's address still gets its page, which says it's not found.
   // With none at all to see, filtered or not, it says nothing of others'.
@@ -95,6 +123,20 @@ export default function PayRuns({ loaderData }: Route.ComponentProps) {
           >
             Back to {payRuns[0]?.payGroup.name ?? "the pay group"}
           </Link>
+        )}
+        {/* PROTOTYPE: the way to the progress view. */}
+        {import.meta.env.DEV && (
+          <div className="flex w-fit gap-1 rounded-md bg-muted p-1 text-sm">
+            <Link
+              to={{ pathname: "/pay-runs", search: progressSearch }}
+              className="rounded-sm px-3 py-1 text-muted-foreground"
+            >
+              Progress
+            </Link>
+            <span className="rounded-sm bg-background px-3 py-1 font-medium">
+              List
+            </span>
+          </div>
         )}
         <div
           role="group"
@@ -169,6 +211,15 @@ export default function PayRuns({ loaderData }: Route.ComponentProps) {
                   <span data-field className="text-sm text-muted-foreground">
                     Next: {payRun.nextMilestone.name},{" "}
                     {formatDate(payRun.nextMilestone.plannedDate)}
+                  </span>
+                )}
+                {payRun.nextMilestone?.parties && (
+                  <span className="text-sm text-muted-foreground">
+                    Parties:{" "}
+                    <PartyNames
+                      parties={payRun.nextMilestone.parties}
+                      records={payRun}
+                    />
                   </span>
                 )}
               </NavLink>

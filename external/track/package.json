@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "sst dev",
+    "prototype": "vite --config prototype-harness/vite.config.ts",
     "dev:isolated": "sst shell --target Track -- env POC_ISOLATED=1 APP_URL=http://track.poc.localhost:5184 react-router dev",
     "deploy": "sst deploy",
     "deploy:qa": "sst deploy --stage qa",
