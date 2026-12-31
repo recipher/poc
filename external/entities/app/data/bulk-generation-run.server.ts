@@ -14,11 +14,7 @@ import type { DB } from "../../db/types.ts";
 import { isProblem } from "../lib/schedules/bulk-generation-results.ts";
 import type { BulkRefusal } from "../lib/schedules/bulk-generations.ts";
 import type { PeriodOutcome } from "../lib/schedules/generations.ts";
-import {
-  regularCycleOf,
-  supplementaryCycleKeyOf,
-  type CycleKey,
-} from "../lib/schedules/schedule-keys.ts";
+import { cycleKeyFrom, type CycleKey } from "../lib/schedules/schedule-keys.ts";
 import { generateInBulkIn } from "./schedule-generation.server.ts";
 
 /**
@@ -195,10 +191,7 @@ async function nextCycle(
   return (
     row && {
       position: row.position,
-      cycle:
-        row.supplementaryCycleId === null
-          ? regularCycleOf(row.payGroupId)
-          : supplementaryCycleKeyOf(row.payGroupId, row.supplementaryCycleId),
+      cycle: cycleKeyFrom(row.payGroupId, row.supplementaryCycleId),
       from: row.fromFirstDay,
       to: row.toFirstDay,
     }

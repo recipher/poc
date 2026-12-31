@@ -1,24 +1,20 @@
 import { Button } from "@poc/ui/components/button";
-import { Form, Link, useNavigation } from "react-router";
+import { Form, useNavigation } from "react-router";
 
 import type { BulkGeneration } from "../data/bulk-generations.server";
-import {
-  bulkGenerationPageAt,
-  useScheduleSearch,
-} from "../lib/schedule-search";
+import { BulkGenerationRunning } from "./bulk-generation-running";
 
 /**
  * What a stopped Bulk generation left undone, which the User who started it
- * can have generated. `running` is the one of theirs that kept it from being.
+ * can have generated. `runningId` is the one of theirs that kept it from being.
  */
 export function BulkGenerationStopped({
   bulkGeneration: { cycles, mine },
-  running,
+  runningId,
 }: {
   bulkGeneration: BulkGeneration;
-  running?: string;
+  runningId?: string;
 }) {
-  const search = useScheduleSearch();
   const submitting = useNavigation().state === "submitting";
   const left = cycles.total - cycles.done;
   return (
@@ -27,17 +23,11 @@ export function BulkGenerationStopped({
         It stopped with {left} {left === 1 ? "cycle" : "cycles"} left. The
         drafts it made are kept.
       </p>
-      {running && (
-        <p role="alert" className="font-medium text-destructive">
+      {runningId && (
+        <BulkGenerationRunning bulkGenerationId={runningId}>
           You have another bulk generation running, and can generate the rest of
-          this one once it ends.{" "}
-          <Link
-            to={bulkGenerationPageAt(running, search)}
-            className="underline"
-          >
-            See how it’s doing
-          </Link>
-        </p>
+          this one once it ends.
+        </BulkGenerationRunning>
       )}
       {mine && left > 0 && (
         <Form method="post" preventScrollReset>

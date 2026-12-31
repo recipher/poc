@@ -491,7 +491,7 @@ describe("starting a Bulk generation, refused", () => {
     expect(await data.startBulkGeneration(scope)).toEqual({
       ok: false,
       failure: "alreadyRunning",
-      running,
+      runningId: running,
     });
     expect(await asUser().data.startBulkGeneration(scope)).toEqual({
       ok: true,
@@ -1231,7 +1231,7 @@ describe("generating the rest", () => {
     expect(await data.generateRest(id)).toEqual({
       ok: false,
       failure: "alreadyRunning",
-      running,
+      runningId: running,
     });
     expect((await found(id)).state).toBe("stopped");
 
@@ -1252,7 +1252,7 @@ describe("generating the rest", () => {
     expect(asked).toContainEqual({
       ok: false,
       failure: "alreadyRunning",
-      running: id,
+      runningId: id,
     });
     expect(launches).toEqual([{ id, launch: 2 }]);
   });

@@ -18,9 +18,8 @@ import {
   type PayPeriodStructure,
 } from "../lib/schedules/pay-periods.ts";
 import {
-  regularCycleOf,
+  cycleKeyFrom,
   supplementaryCycleIdOf,
-  supplementaryCycleKeyOf,
   type CycleKey,
 } from "../lib/schedules/schedule-keys.ts";
 import { ulid } from "../lib/ulid.ts";
@@ -45,11 +44,11 @@ export interface BulkGenerationOptions {
   launchBulkGeneration?: LaunchBulkGeneration;
 }
 
-/** The User has one running, `running`. */
+/** The User has one running, `runningId`. */
 interface AlreadyRunning {
   ok: false;
   failure: "alreadyRunning";
-  running: string;
+  runningId: string;
 }
 
 /** `nothingCovered`: no open Cycle of it has a Pay period in its months. */
@@ -188,7 +187,7 @@ export function createBulkGenerationsData(
       : "nothingCovered";
   }
 
-  async function runningId(): Promise<string | undefined> {
+  async function findRunningId(): Promise<string | undefined> {
     const running = await db
       .selectFrom("bulkGenerations")
       .select("id")
@@ -256,10 +255,10 @@ export function createBulkGenerationsData(
       if (!isUniqueClash(error, "bulk_generations_one_running_key")) {
         throw error;
       }
-      const running = await runningId();
+      const runningId = await findRunningId();
       // It ended since: nothing's in the way now.
-      if (!running) return unlessRunning(launching);
-      return { ok: false, failure: "alreadyRunning", running };
+      if (!runningId) return unlessRunning(launching);
+      return { ok: false, failure: "alreadyRunning", runningId };
     }
   }
 
@@ -320,7 +319,7 @@ export function createBulkGenerationsData(
         return { ok: false, failure: "notMine" } as const;
       }
       if (held.state === "running") {
-        return { ok: false, failure: "alreadyRunning", running: id } as const;
+        return { ok: false, failure: "alreadyRunning", runningId: id } as const;
       }
       if (!held.anyLeft) return { ok: false, failure: "nothingLeft" } as const;
       const launched = { id, launch: held.launch + 1 };
@@ -413,10 +412,7 @@ export function createBulkGenerationsData(
         .orderBy("covered.position")
         .execute();
       return rows.map((row) => ({
-        cycle:
-          row.supplementaryCycleId === null
-            ? regularCycleOf(row.payGroupId)
-            : supplementaryCycleKeyOf(row.payGroupId, row.supplementaryCycleId),
+        cycle: cycleKeyFrom(row.payGroupId, row.supplementaryCycleId),
         cycleName: row.cycleName,
         structure:
           row.cycleFrequency === null
