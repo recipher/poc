@@ -82,5 +82,10 @@
   },
   "allowScripts": {
     "fsevents": false
+  },
+  "overrides": {
+    "@openfga/sdk": {
+      "axios": "^1.23.0"
+    }
   }
 }
