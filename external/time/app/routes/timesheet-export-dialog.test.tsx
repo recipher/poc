@@ -77,7 +77,7 @@ beforeAll(async () => {
 async function openExport() {
   fireEvent.click(await screen.findByRole("button", { name: "Export" }));
   return within(
-    await screen.findByRole("dialog", { name: "Export timesheet" }),
+    await screen.findByRole("dialog", { name: "Export Timesheet" }),
   );
 }
 

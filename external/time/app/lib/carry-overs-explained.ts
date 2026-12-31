@@ -24,6 +24,7 @@ import {
   unusedExpiring,
   wontLapseText,
 } from "./carry-overs.ts";
+import { causeText } from "./cause-text.ts";
 import { addDays, dayMonthText, shortDayText } from "./days.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
 import { leaveYearDatesText } from "./leave-year-names.ts";
@@ -390,7 +391,7 @@ export function carryOverEntryText(
       ? ` The Allowance went from ${daysText(fixing.allowance.before)} to ${daysText(fixing.allowance.after)}.`
       : "";
     sentences.push(
-      `Fixed again on ${shortDayText(fixing.at.slice(0, 10))}: ${fixing.cause}.${moved}${changed}${was.length > 0 ? ` Before, ${was.join(" and ")}.` : ""}`,
+      `Fixed again on ${shortDayText(fixing.at.slice(0, 10))}: ${causeText(fixing.cause)}.${moved}${changed}${was.length > 0 ? ` Before, ${was.join(" and ")}.` : ""}`,
     );
   }
   if (carryOver.cutFrom) {
@@ -529,7 +530,7 @@ export function noCarryOverText(
   }
   const lastDay = addDays(bounds.start, -1);
   if (lastDay < goLive) {
-    return `None: the Leave year before ended on ${shortDayText(lastDay)}, before carry-over began on ${shortDayText(goLive)}.`;
+    return `None: the Leave year before ended on ${shortDayText(lastDay)}, before Carry-over began on ${shortDayText(goLive)}.`;
   }
   return "None yet: the System makes one the day after the Leave year before ends.";
 }

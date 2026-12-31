@@ -37,7 +37,7 @@ test("a Payroll provider abroad with none can't be sent to", async ({
   page,
 }) => {
   await open(page, `${filesUrl}/transfers/new`);
-  await page.getByRole("combobox", { name: "Legal entity" }).click();
+  await page.getByRole("combobox", { name: "Legal Entity" }).click();
   await page.getByRole("option", { name: refusedProvider.legalEntity }).click();
   await page
     .getByRole("radio", { name: new RegExp(`^${refusedProvider.name}`) })

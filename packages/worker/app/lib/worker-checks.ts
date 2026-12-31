@@ -10,8 +10,8 @@ export const workerMessages = {
   role: "Enter a role",
   location: "Enter a location",
   status: "Choose a status",
-  country: "Choose a country",
-  region: "Choose one of the country’s regions",
+  country: "Choose a Country",
+  region: "Choose one of the Country’s Regions",
   email: "Enter a valid email",
   startDate: "Choose a date",
   serviceDate: "Choose a date, or leave it blank",
@@ -51,16 +51,16 @@ export type DatesOutOfOrder =
 
 export const datesMessages = {
   startAfterLeaving: {
-    startDate: "Choose a date on or before their leaving date",
+    startDate: "Choose a date on or before their Leaving date",
   },
   leavingBeforeStart: {
-    leavingDate: "Choose a date on or after their start date",
+    leavingDate: "Choose a date on or after their Start date",
   },
   startNotAfterService: {
-    startDate: "Choose a date after their service date",
+    startDate: "Choose a date after their Service date",
   },
   serviceNotBeforeStart: {
-    serviceDate: "Choose a date before their start date",
+    serviceDate: "Choose a date before their Start date",
   },
 } as const satisfies Record<DatesOutOfOrder, FieldErrors<WorkerField>>;
 
@@ -140,8 +140,8 @@ export function checkWorker(
 export const mostNoteCharacters = 2_000;
 
 export const noteMessages = {
-  text: "Enter a note",
-  shorterText: `Keep the note to ${mostNoteCharacters.toLocaleString("en-GB")} characters or fewer`,
+  text: "Enter a Note",
+  shorterText: `Keep the Note to ${mostNoteCharacters.toLocaleString("en-GB")} characters or fewer`,
 } as const;
 
 /** The fields the Note form submits. */

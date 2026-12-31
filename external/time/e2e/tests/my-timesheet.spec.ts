@@ -45,12 +45,12 @@ test.describe("recording a week", () => {
     await opened.getByRole("button", { name: "+ Stretch" }).click();
     await enterTime(opened.getByLabel("Start").nth(1), "13:45");
     await enterTime(opened.getByLabel("End").nth(1), "17:30");
-    await expect(opened.getByText("45m break")).toBeVisible();
+    await expect(opened.getByText("45m Break")).toBeVisible();
     await opened.getByRole("button", { name: "Save" }).click();
 
     const monday = row(page, "Mon 1 Jun");
     await expect(monday).toContainText("09:00–13:00");
-    await expect(monday).toContainText("45m break");
+    await expect(monday).toContainText("45m Break");
     await expect(monday).toContainText("13:45–17:30");
     await expect(monday).toContainText("7h 45m");
 

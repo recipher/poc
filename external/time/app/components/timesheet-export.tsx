@@ -32,7 +32,7 @@ export function TimesheetExport({
       <FormDialog
         open={open}
         onOpenChange={setOpen}
-        title="Export timesheet"
+        title="Export Timesheet"
         description={description}
       >
         {open && (

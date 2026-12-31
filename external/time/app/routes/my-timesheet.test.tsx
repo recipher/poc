@@ -266,11 +266,11 @@ describe("the Week sheet", () => {
       ).findByText("Royal Day"),
     ).toBeInTheDocument();
     expect(
-      within(row("Tue 28 Apr")).getByText("Annual leave (requested)"),
+      within(row("Tue 28 Apr")).getByText("Annual leave (Requested)"),
     ).toBeInTheDocument();
     expect(
       within(row("Wed 29 Apr")).getByText(
-        "Annual leave, morning off (requested)",
+        "Annual leave, morning off (Requested)",
       ),
     ).toBeInTheDocument();
     expect(row("Sat 2 May")).toHaveAttribute("data-working", "false");
@@ -361,7 +361,7 @@ describe("recording a day", () => {
     fillStretch(0, "09:00", "12:30");
     fireEvent.click(screen.getByRole("button", { name: "+ Stretch" }));
     fillStretch(1, "13:15", "17:30");
-    expect(screen.getByText("45m break")).toBeInTheDocument();
+    expect(screen.getByText("45m Break")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     const tuesday = await waitFor(() => {
@@ -370,7 +370,7 @@ describe("recording a day", () => {
       return found;
     });
     expect(within(tuesday).getByText("09:00–12:30")).toBeInTheDocument();
-    expect(within(tuesday).getByText("45m break")).toBeInTheDocument();
+    expect(within(tuesday).getByText("45m Break")).toBeInTheDocument();
     expect(within(tuesday).getByText("7h 45m")).toBeInTheDocument();
     expect(screen.getByRole("row", { name: /^Total/ })).toHaveTextContent(
       "16h 15m",
@@ -434,7 +434,7 @@ describe("recording a day", () => {
 
     expect(
       await screen.findByText(
-        "Two stretches overlap. Change one so they don’t.",
+        "Two Stretches overlap. Change one so they don’t.",
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
@@ -447,7 +447,7 @@ describe("recording a day", () => {
     fireEvent.click(screen.getByRole("button", { name: "+ Stretch" }));
     expect(screen.getAllByLabelText("Start")).toHaveLength(2);
     fireEvent.click(
-      screen.getAllByRole("button", { name: "Remove stretch" })[1]!,
+      screen.getAllByRole("button", { name: "Remove Stretch" })[1]!,
     );
     expect(screen.getAllByLabelText("Start")).toHaveLength(1);
   });

@@ -380,7 +380,7 @@ describe("an edit announcing nothing", () => {
 });
 
 describe("an Arrival's History", () => {
-  it("is read while the Arrival is shown, and not once all its leave is cancelled", async () => {
+  it("is read while the Arrival is shown, and not once all its Leave is cancelled", async () => {
     const { worker, data, id, leave } = await withArrival();
     await data.editArrival(
       { id, workerId: worker.id, ...due, children: 2 },

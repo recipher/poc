@@ -50,7 +50,7 @@ const exampleDate = "2027-03-10";
 
 export function windowExampleText(window: WindowSetting) {
   const { first, last } = windowOf(exampleDate, window);
-  return `For a child due ${shortDayText(exampleDate)}, leave may be taken from ${shortDayText(first)} to ${shortDayText(last)}.`;
+  return `For a child due ${shortDayText(exampleDate)}, Leave may be taken from ${shortDayText(first)} to ${shortDayText(last)}.`;
 }
 
 /** An Allowance as the note says it, no limit included. */

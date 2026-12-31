@@ -167,7 +167,7 @@ describe("Accounts", () => {
 
     expect(screen.getByRole("searchbox")).toHaveAttribute(
       "placeholder",
-      "Name or owner email",
+      "Name or Owner email",
     );
     fireEvent.change(screen.getByRole("searchbox"), {
       target: { value: "estates" },

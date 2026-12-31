@@ -358,7 +358,7 @@ describe("an Account member", () => {
     expect(
       await screen.findByRole("list", { name: "Notes" }),
     ).toBeInTheDocument();
-    expect(screen.queryByLabelText("Add a note")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Add a Note")).not.toBeInTheDocument();
   });
 
   it("is turned back from its edit form, and refused an edit, which is saved nowhere", async () => {
@@ -490,7 +490,7 @@ describe("an Account team member", () => {
     renderAt(`/accounts/${acme.id}`, covering);
 
     expect(
-      await screen.findByRole("list", { name: "Legal entities" }),
+      await screen.findByRole("list", { name: "Legal Entities" }),
     ).toBeInTheDocument();
     expect(tabNames()).toEqual([
       "Legal Entities",

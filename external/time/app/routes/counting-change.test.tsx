@@ -294,7 +294,7 @@ describe("what the Worker and their Approver read", () => {
     ] as const) {
       opened(`${page}?timeoff=${id}`, as);
       expect(
-        await screen.findByRole("region", { name: "Opened time off" }),
+        await screen.findByRole("region", { name: "Opened Time off" }),
       ).toHaveTextContent("Doesn’t count against anything");
       saysNeither();
     }

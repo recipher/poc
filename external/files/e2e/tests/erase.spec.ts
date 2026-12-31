@@ -31,7 +31,7 @@ test("an Administrator erases a Transfer, and neither side is left with what it 
   await expect(olivia.getByRole("alert")).toContainText(reason);
   const theirPage = await paula.reload();
   await expect(
-    paula.getByText("This transfer was erased").first(),
+    paula.getByText("This Transfer was Erased").first(),
   ).toBeVisible();
   const served = await theirPage!.text();
   for (const gone of [title, reason, users.alice.name]) {

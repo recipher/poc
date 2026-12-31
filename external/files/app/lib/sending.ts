@@ -91,26 +91,26 @@ export type SendRequest = z.infer<
 
 export const sendRefusals = {
   invalid: "Files couldn’t read that. Check the form and try again.",
-  notPermitted: "Only members of the operations team can send these files.",
-  teamArchived: "This operations team is archived. Choose another.",
-  notPayrollTeam: "Only a payroll team can send files. Choose one.",
+  notPermitted: "Only members of the Operations team can send these files.",
+  teamArchived: "This Operations team is Archived. Choose another.",
+  notPayrollTeam: "Only a Payroll team can send files. Choose one.",
   legalEntityArchived:
-    "This legal entity is archived, so nothing new can be sent about it.",
-  counterpartyArchived: "They’re archived, so nothing new can be sent to them.",
+    "This Legal Entity is Archived, so nothing new can be sent about it.",
+  counterpartyArchived: "They’re Archived, so nothing new can be sent to them.",
   notConnected:
-    "They’re no longer connected to this legal entity. Choose who to send to again.",
+    "They’re no longer Connected to this Legal Entity. Choose who to send to again.",
   hasLegalEntity:
-    "They have a legal entity. Choose it first, then who to send to.",
+    "They have a Legal Entity. Choose it first, then who to send to.",
   noOverseasBasis:
-    "This payroll provider is outside the UK and has no overseas basis in force, so nothing can be sent to it. An Administrator can record one.",
+    "This Payroll provider is outside the UK and has no Overseas basis in force, so nothing can be sent to it. An Administrator can record one.",
   nobodyToOpen:
     "Nobody there can open files yet. Ask an Administrator to add its people.",
   notOnSide: "You no longer have access to send these files.",
   senderArchived:
-    "Your record here is archived, so nothing new can be sent. You keep what you already have.",
+    "Your record here is Archived, so nothing new can be sent. You keep what you already have.",
   senderNotConnected:
-    "You’re not connected to a legal entity these files could be about, so nothing new can be sent.",
-  legalEntityNeeded: "Choose which legal entity these files are about.",
+    "You’re not Connected to a Legal Entity these files could be about, so nothing new can be sent.",
+  legalEntityNeeded: "Choose which Legal Entity these files are about.",
   requestClosed:
     "Our team has closed this request, so it can’t be answered now. You can still send these files without it.",
   payrollToWorker:
@@ -118,7 +118,7 @@ export const sendRefusals = {
   fileNotAllowed: "One of these files can’t be sent. Remove it and try again.",
   notArrived: "Some of the files didn’t arrive. Send them again.",
   alreadySent:
-    "These files have already been sent. Look at your transfers before sending them again.",
+    "These files have already been sent. Look at your Transfers before sending them again.",
 } as const;
 
 export type SendRefusal = keyof typeof sendRefusals;

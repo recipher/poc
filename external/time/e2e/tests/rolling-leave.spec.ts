@@ -68,7 +68,7 @@ test("sets a Rolling period on Finland's Policy and reads it back, and a Worker 
       "1 day over the 2 days given in any 12 months: 24 Jun 2026.",
     );
     // Warned, never refused.
-    await asking.getByRole("button", { name: "Request leave" }).click();
+    await asking.getByRole("button", { name: "Request Leave" }).click();
 
     await expect(card).toContainText("1 day over");
     await expect(card).toContainText("3 days awaiting a decision");

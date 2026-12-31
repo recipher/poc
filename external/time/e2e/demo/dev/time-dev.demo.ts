@@ -333,7 +333,7 @@ try {
     await click(page, time.getByRole("option", { name: "Annual leave" }), 1200);
     await click(
       page,
-      asking.getByRole("button", { name: "Request leave" }),
+      asking.getByRole("button", { name: "Request Leave" }),
       800,
     );
     await expect(day("Monday 7 September 2026")).toHaveAccessibleName(
@@ -402,7 +402,7 @@ try {
     step = await begin(page, "teamCalendar");
     // Tom has only Team, so there's no section strip: back by the arrow.
     await click(page, tom.getByRole("link", { name: "Back to Team" }), 1500);
-    const upcoming = tom.getByRole("region", { name: "Upcoming time off" });
+    const upcoming = tom.getByRole("region", { name: "Upcoming Time off" });
     await upcoming.waitFor();
     await page.waitForTimeout(2500);
     const luka = upcoming.getByRole("link", { name: /^Luka Kova/ }).first();
@@ -458,7 +458,7 @@ try {
     await become(page, "Tom Hughes");
     await page.goto(`${shell}/time/team`);
     await app(page)
-      .getByRole("region", { name: "Upcoming time off" })
+      .getByRole("region", { name: "Upcoming Time off" })
       .waitFor();
     await page.waitForTimeout(1000);
   });

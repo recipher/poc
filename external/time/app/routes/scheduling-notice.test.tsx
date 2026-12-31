@@ -189,7 +189,7 @@ describe("notice on the card", () => {
     cleanup();
     renderAt(`/my-time-off/2026`, data, ownerOf);
     expect(
-      await screen.findByText(`${short}, agreed when it was approved`),
+      await screen.findByText(`${short}, agreed when it was Approved`),
     ).toHaveClass("text-muted-foreground");
   });
 
@@ -209,7 +209,7 @@ describe("notice in the warnings", () => {
     expect(amber(form)).toEqual([
       "6–17 Jul is asked for 3 weeks ahead, less than 1 month’s notice",
     ]);
-    fireEvent.click(form.getByRole("button", { name: "Request leave" }));
+    fireEvent.click(form.getByRole("button", { name: "Request Leave" }));
     expect(
       await screen.findByLabelText(
         "Monday 6 July 2026: Working day, Annual leave (Requested)",

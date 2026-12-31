@@ -145,7 +145,7 @@ describe("an Account's tabs", () => {
     ).toBeInTheDocument();
     expect(within(pane()).getByRole("link", { name: "Edit" })).toBeVisible();
     expect(within(pane()).getByText("Customer since")).toBeInTheDocument();
-    expect(within(pane()).queryByText("No notes yet.")).toBeNull();
+    expect(within(pane()).queryByText("No Notes yet.")).toBeNull();
   });
 
   it("marks Workers current at the Account's address with a trailing slash", async () => {

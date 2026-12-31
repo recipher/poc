@@ -44,10 +44,10 @@ export function RecallTransfer({
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Recall this transfer?</DialogTitle>
+          <DialogTitle>Recall this Transfer?</DialogTitle>
           <DialogDescription>
             We delete its files and message at once, and you can’t undo it. If{" "}
-            {to} could already see it, they’ll see that it was recalled, but not
+            {to} could already see it, they’ll see that it was Recalled, but not
             its title, file names or your reason. A copy already downloaded
             can’t be taken back.
           </DialogDescription>
@@ -67,7 +67,7 @@ function RecallForm({ id, side }: { id: string; side: TransferSide }) {
   const failure = recalling ? undefined : fetcher.data?.failure;
   return (
     <form
-      aria-label="Recall this transfer"
+      aria-label="Recall this Transfer"
       className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
@@ -114,7 +114,7 @@ function RecallForm({ id, side }: { id: string; side: TransferSide }) {
           variant="destructive"
           disabled={!reason || recalling}
         >
-          Recall transfer
+          Recall Transfer
         </Button>
       </DialogFooter>
     </form>

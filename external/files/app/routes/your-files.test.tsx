@@ -151,13 +151,13 @@ describe("a Counterparty's page", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Recall" }));
     const dialog = within(await screen.findByRole("dialog"));
     fireEvent.click(dialog.getByRole("radio", { name: "Wrong file" }));
-    fireEvent.click(dialog.getByRole("button", { name: "Recall transfer" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Recall Transfer" }));
 
     const article = within(
       await screen.findByRole("article", { name: "Wrong passport" }),
     );
     expect(await article.findByRole("alert")).toHaveTextContent(
-      "This transfer was recalledWrong file",
+      "This Transfer was RecalledWrong file",
     );
     expect(article.queryByRole("button")).toBeNull();
   });
@@ -331,7 +331,7 @@ describe("our staff's pages, to a Counterparty", () => {
     renderAt("/transfers/new", own);
 
     expect(
-      await screen.findByText("Only members of a payroll team can send files."),
+      await screen.findByText("Only members of a Payroll team can send files."),
     ).toBeVisible();
   });
 });
@@ -341,7 +341,7 @@ it("says so to someone who exchanges files with nobody", async () => {
 
   expect(
     await screen.findByText(
-      "You don’t exchange files with our operations teams.",
+      "You don’t exchange files with our Operations teams.",
     ),
   ).toBeVisible();
   expect(screen.queryByRole("link", { name: "Send files" })).toBeNull();
@@ -444,7 +444,7 @@ describe("a possible mistake", () => {
     fireEvent.click(
       await screen.findByRole("radio", { name: "No, it has the wrong file" }),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Recall transfer" }));
+    fireEvent.click(screen.getByRole("button", { name: "Recall Transfer" }));
 
     expect(
       await screen.findByText(

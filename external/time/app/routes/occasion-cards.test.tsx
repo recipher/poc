@@ -237,7 +237,7 @@ describe("the form", () => {
     expect(counts(form)).toHaveTextContent(
       "1 day more than the 3 days given for this.",
     );
-    expect(form.getByRole("button", { name: "Request leave" })).toBeEnabled();
+    expect(form.getByRole("button", { name: "Request Leave" })).toBeEnabled();
     saysNeither();
   });
 

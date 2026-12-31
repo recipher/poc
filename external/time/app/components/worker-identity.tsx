@@ -45,7 +45,7 @@ export function workerIdentity(
         ? [{ label: "Leaving", value: formatDate(worker.leavingDate) }]
         : []),
       {
-        label: "Legal entity",
+        label: "Legal Entity",
         value: <WorkerLegalEntity worker={worker} linked={links.legalEntity} />,
       },
     ],

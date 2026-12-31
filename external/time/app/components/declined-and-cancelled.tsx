@@ -29,7 +29,7 @@ export function DeclinedAndCancelled({
       className="flex flex-col gap-2"
     >
       <h2 id="declined-and-cancelled" className="text-sm font-medium">
-        Declined and cancelled
+        Declined and Cancelled
       </h2>
       {timeOff.length === 0 ? (
         <p className="text-sm text-muted-foreground">

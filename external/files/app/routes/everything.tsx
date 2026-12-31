@@ -11,6 +11,7 @@ import { FilterHead } from "../components/filter-head";
 import { WordsSearch } from "../components/words-search";
 import {
   columnNames,
+  columnWords,
   everythingHref,
   filtersOf,
   type FilteredColumn,
@@ -116,7 +117,7 @@ export default function Everything({
       <WordsSearch
         words={words}
         onSearch={(typed) => setSearch({ words: typed.trim(), page: 1, at })}
-        placeholder="Search by title, person or legal entity"
+        placeholder="Search by title, person or Legal Entity"
         maxLength={maxWordsLength}
       />
       <p role="status" className="text-sm text-muted-foreground empty:hidden">
@@ -146,6 +147,7 @@ export default function Everything({
             head={(column) => (
               <FilterHead
                 label={columnNames[column]}
+                inWords={columnWords[column]}
                 options={listed.options[column]}
                 chosen={ticked[column]}
                 onChange={(chosen) => filterBy({ [column]: chosen })}

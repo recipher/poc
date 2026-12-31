@@ -342,7 +342,7 @@ describe("the account pages' other links", () => {
     expect(workersPager().getByText("Page 2 of 3")).toBeInTheDocument();
 
     fireEvent.click(tabs().getByRole("link", { name: "Notes" }));
-    await pane().findByText("No notes yet.");
+    await pane().findByText("No Notes yet.");
     fireEvent.click(tabs().getByRole("link", { name: "Workers" }));
 
     await waitFor(() =>

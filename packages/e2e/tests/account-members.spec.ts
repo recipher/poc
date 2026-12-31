@@ -45,7 +45,7 @@ async function expectReadOnly(
 
   await page.goto(`${accountUrl}/notes`);
   await expect(app.locator("#notes")).toBeVisible();
-  await expect(app.getByRole("textbox", { name: "Add a note" })).toHaveCount(0);
+  await expect(app.getByRole("textbox", { name: "Add a Note" })).toHaveCount(0);
 
   await page.goto(`${accountUrl}/members`);
   await expect(membersIn(app).filter({ hasText: member })).toContainText(role);
@@ -84,7 +84,7 @@ test.describe("an Account member", () => {
     await expect(owners.getByText("No Account members yet.")).toBeVisible();
     await addMember(owners, "rhys@elsewhere.test", "Payroll manager");
     await expect(
-      owners.getByText("Enter an email on the owner’s domain, quillco.test"),
+      owners.getByText("Enter an email on the Owner’s domain, quillco.test"),
     ).toBeVisible();
     await expect(owners.getByText("No Account members yet.")).toBeVisible();
 

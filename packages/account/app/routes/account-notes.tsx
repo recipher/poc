@@ -80,11 +80,11 @@ export async function clientAction({
   const name = (await request.clone().formData()).get("name");
   const added = await toastUnexpectedFailure(
     serverAction,
-    `Couldn’t add the note to ${name}`,
+    `Couldn’t add the Note to ${name}`,
   );
   if (added && "archived" in added) {
     toastError(
-      `Couldn’t add the note to ${added.archived}: it was archived by someone else`,
+      `Couldn’t add the Note to ${added.archived}: it was Archived by someone else`,
     );
   }
   return added;
@@ -116,7 +116,7 @@ export default function AccountNotes({
         // screen reader for.
         <Alert role="note" className="border-0 bg-transparent px-0">
           <InformationCircleIcon aria-hidden className="size-4" />
-          <AlertTitle>No notes yet.</AlertTitle>
+          <AlertTitle>No Notes yet.</AlertTitle>
         </Alert>
       ) : (
         <>

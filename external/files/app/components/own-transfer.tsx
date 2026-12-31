@@ -90,7 +90,7 @@ export function OwnTransfer({
       )}
       {status === "erased" && (
         <Alert>
-          <AlertTitle>This transfer was erased</AlertTitle>
+          <AlertTitle>This Transfer was Erased</AlertTitle>
           <AlertDescription>
             We removed its files, message, title and file names for good.
           </AlertDescription>
@@ -98,7 +98,7 @@ export function OwnTransfer({
       )}
       {transfer.recall && (
         <Alert>
-          <AlertTitle>This transfer was recalled</AlertTitle>
+          <AlertTitle>This Transfer was Recalled</AlertTitle>
           <AlertDescription>
             <p>{recallReasons[transfer.recall.reason]}</p>
             {transfer.recall.note && (

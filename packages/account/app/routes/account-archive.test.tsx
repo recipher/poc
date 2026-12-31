@@ -380,7 +380,7 @@ describe("an edit to an Account Archived since its form opened", () => {
     // Long enough for a wrong "Saved" toast to have replaced it.
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Couldn't save Granite & Co: it was archived by someone else",
+      "Couldn't save Granite & Co: it was Archived by someone else",
     );
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(await data.findAccount(granite.id)).toMatchObject({

@@ -80,7 +80,7 @@ test("requests Annual leave, Requested with her Balance reduced, then reports Si
   await expect(
     asking.getByRole("list", { name: "Who approves it" }),
   ).toContainText(approvers.slice(2));
-  await asking.getByRole("button", { name: "Request leave" }).click();
+  await asking.getByRole("button", { name: "Request Leave" }).click();
   await expect(
     page
       .getByRole("region", { name: "Requested" })
@@ -110,14 +110,14 @@ test("requests Annual leave, Requested with her Balance reduced, then reports Si
   await expect(
     reporting.getByRole("region", { name: "What it counts" }),
   ).toContainText("growing each Working day until you end it");
-  await reporting.getByRole("button", { name: "Report absence" }).click();
+  await reporting.getByRole("button", { name: "Report Absence" }).click();
 
   // Drawn to today, and open, with no last day.
   const sick = page.getByRole("button", {
     name: "Monday 15 June 2026: Working day, Sickness (Recorded), today",
   });
   await sick.click();
-  const shown = page.getByRole("region", { name: "Opened time off" });
+  const shown = page.getByRole("region", { name: "Opened Time off" });
   await expect(shown.getByRole("heading", { name: "Sickness" })).toBeVisible();
   await expect(shown.getByText("Recorded", { exact: true })).toBeVisible();
   await expect(

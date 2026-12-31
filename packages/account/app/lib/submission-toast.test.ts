@@ -56,7 +56,7 @@ describe("toastSubmission", () => {
     );
   });
 
-  it("says a link was sent when the save changed the owner's email for the same person", async () => {
+  it("says a link was sent when the save changed the Owner's email for the same person", async () => {
     await toastSubmission(
       async () => redirect("/accounts/x"),
       submitted({

@@ -48,7 +48,7 @@ export function timelineText(
 ): string {
   const { counterparty, operationsTeam, direction } = misdelivery;
   const theirs = `${counterparty.name}, ${counterpartyTypes[counterparty.type]}`;
-  const ours = operationsTeam?.name ?? "No operations team";
+  const ours = operationsTeam?.name ?? "No Operations team";
   const [from, to] = direction === "out" ? [ours, theirs] : [theirs, ours];
   const section = (heading: string, lines: string[]) =>
     [heading, "-".repeat(heading.length), ...lines].join("\n");
@@ -59,12 +59,12 @@ export function timelineText(
       `Downloaded from Files ${ukTimeText(at)} by ${personText(asked)}.`,
       "Every time is UK time. Names and emails are as they were at the time.",
     ]),
-    section("The transfer", [
+    section("The Transfer", [
       `Id: ${misdelivery.id}`,
       `Title: ${onOneLine(misdelivery.title ?? "Erased")}`,
       `From: ${from}`,
       `To: ${to}`,
-      `Legal entity: ${misdelivery.legalEntity?.name ?? "None"}`,
+      `Legal Entity: ${misdelivery.legalEntity?.name ?? "None"}`,
       `What was wrong: ${mistakeReasons[misdelivery.reason]}`,
       "Files:",
       ...misdelivery.files.map(

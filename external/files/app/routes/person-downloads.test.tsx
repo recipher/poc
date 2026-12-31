@@ -251,7 +251,7 @@ describe("their Downloads", () => {
     expect(row).toHaveTextContent("No browser");
     expect(row).not.toHaveTextContent("Secret");
     expect(
-      within(row!).getByRole("link", { name: "Erased transfer" }),
+      within(row!).getByRole("link", { name: "Erased Transfer" }),
     ).toHaveAttribute("href", `/transfers/${id}`);
   });
 
@@ -259,6 +259,6 @@ describe("their Downloads", () => {
     const hal = person("hal");
     await recordUse(db, hal);
     renderAt(at(hal.id), administrator);
-    expect(await screen.findByText("No downloads.")).toBeVisible();
+    expect(await screen.findByText("No Downloads.")).toBeVisible();
   });
 });

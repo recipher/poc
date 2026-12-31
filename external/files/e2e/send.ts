@@ -20,7 +20,7 @@ export async function sendTextFile(
   },
 ) {
   await open(page, `${filesUrl}/transfers/new`);
-  await page.getByRole("combobox", { name: "Legal entity" }).click();
+  await page.getByRole("combobox", { name: "Legal Entity" }).click();
   await page.getByRole("option", { name: to.legalEntity }).click();
   // A Worker's choice names their Account too, but after their own name.
   await page.getByRole("radio", { name: new RegExp(`^${to.name}`) }).check();

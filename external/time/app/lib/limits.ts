@@ -71,7 +71,7 @@ export interface BrokenLimit {
 }
 
 /** What an agreed Limit adds to its line. */
-export const agreedText = "agreed when it was approved";
+export const agreedText = "agreed when it was Approved";
 
 /**
  * What a notice tied to a Requirement needs to find the Block that meets

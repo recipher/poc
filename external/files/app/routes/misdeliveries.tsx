@@ -60,13 +60,13 @@ export default function Misdeliveries({
             to={everythingHref({ ...noFilters, statuses: ["reported"] })}
             className="font-medium underline underline-offset-4"
           >
-            {reported === 1 ? "1 transfer" : `${reported} transfers`}
+            {reported === 1 ? "1 Transfer" : `${reported} Transfers`}
           </Link>{" "}
           reported as not for them, and waiting for an answer.
         </p>
       )}
       {misdeliveries.length === 0 ? (
-        <EmptyState icon={ArrowUturnLeftIcon}>No misdeliveries.</EmptyState>
+        <EmptyState icon={ArrowUturnLeftIcon}>No Misdeliveries.</EmptyState>
       ) : (
         <>
           <Table aria-label="Misdeliveries">
@@ -116,7 +116,7 @@ type Row = MisdeliveryPage["misdeliveries"][number];
 
 function Row({ row, open, page }: { row: Row; open: boolean; page: number }) {
   const { id, at, direction, counterparty, operationsTeam } = row;
-  const team = operationsTeam?.name ?? "No operations team";
+  const team = operationsTeam?.name ?? "No Operations team";
   const [from, to] =
     direction === "out" ? [team, counterparty.name] : [counterparty.name, team];
   return (
@@ -230,7 +230,7 @@ function Details({
         <div className="mt-2 flex flex-wrap items-center gap-4">
           <DownloadTimeline id={id} />
           <RecordLink to={entryPath({ kind: "transfer", id })}>
-            Open transfer
+            Open Transfer
           </RecordLink>
         </div>
       </section>

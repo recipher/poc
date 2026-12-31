@@ -174,12 +174,12 @@ describe("an Account's Notes tab", () => {
     expect(note.querySelector("b")).toBeNull();
   });
 
-  it("says “No notes yet.” when there are none", async () => {
+  it("says “No Notes yet.” when there are none", async () => {
     const id = await addAccount();
     renderAt(`/accounts/${id}/notes`);
 
     // A `note`, not an `alert`: nothing to interrupt a screen reader for.
-    expect(await screen.findByRole("note")).toHaveTextContent("No notes yet.");
+    expect(await screen.findByRole("note")).toHaveTextContent("No Notes yet.");
     expect(pane().queryByRole("alert")).toBeNull();
     expect(screen.queryByRole("list", { name: "Notes" })).toBeNull();
   });
@@ -226,12 +226,12 @@ describe("the Notes tab's pages", () => {
 });
 
 // The whole screen: an Owner of one Account sees it without the list's pane.
-const noteForm = () => screen.queryByRole("textbox", { name: "Add a note" });
-const noteField = () => screen.getByRole("textbox", { name: "Add a note" });
+const noteForm = () => screen.queryByRole("textbox", { name: "Add a Note" });
+const noteField = () => screen.getByRole("textbox", { name: "Add a Note" });
 const write = (text: string) =>
   fireEvent.change(noteField(), { target: { value: text } });
 const addIt = () =>
-  fireEvent.click(screen.getByRole("button", { name: "Add note" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add Note" }));
 
 describe("adding a Note", () => {
   it("shows it at the top, by the User, and clears the form, without a toast", async () => {
@@ -281,7 +281,7 @@ describe("adding a Note", () => {
   it("shows a Note added elsewhere on a Nudge, keeping what the User is typing", async () => {
     const id = await addAccount();
     renderAt(`/accounts/${id}/notes`);
-    await screen.findByText("No notes yet.");
+    await screen.findByText("No Notes yet.");
     write("Half written");
 
     await addNote(id, "From another tab.", asBob);
@@ -294,7 +294,7 @@ describe("adding a Note", () => {
   it("announces one Account note added, naming the Note, its Author and the Account by id, without its text", async () => {
     const id = await addAccount();
     renderAt(`/accounts/${id}/notes`);
-    await screen.findByText("No notes yet.");
+    await screen.findByText("No Notes yet.");
     publisher.published.length = 0;
 
     write("Renewal call booked.");
@@ -328,28 +328,28 @@ describe("adding a Note", () => {
   it("adds the first Note to an empty tab", async () => {
     const id = await addAccount();
     renderAt(`/accounts/${id}/notes`);
-    await screen.findByText("No notes yet.");
+    await screen.findByText("No Notes yet.");
 
     write("The first.");
     addIt();
 
     expect((await notes()).map(shown)).toEqual([["Alice", "The first."]]);
-    expect(screen.queryByText("No notes yet.")).toBeNull();
+    expect(screen.queryByText("No Notes yet.")).toBeNull();
   });
 
   it.each([
-    ["blank", "   ", "Enter a note"],
+    ["blank", "   ", "Enter a Note"],
     [
       "over 2,000 characters",
       "x".repeat(2_001),
-      "Keep the note to 2,000 characters or fewer",
+      "Keep the Note to 2,000 characters or fewer",
     ],
   ])(
     "refuses a %s Note by the field, keeping what was typed",
     async (_, text, error) => {
       const id = await addAccount();
       renderAt(`/accounts/${id}/notes`);
-      await screen.findByText("No notes yet.");
+      await screen.findByText("No Notes yet.");
 
       write(text);
       addIt();
@@ -367,13 +367,13 @@ describe("adding a Note", () => {
   ])("keeps what was typed when %s, with an error toast", async (_, server) => {
     const id = await addAccount({ name: "Larch Lane" });
     renderAt(`/accounts/${id}/notes`, { server });
-    await screen.findByText("No notes yet.");
+    await screen.findByText("No Notes yet.");
 
     write("Call back.");
     addIt();
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn’t add the note to Larch Lane: something went wrong. Try again.",
+      "Couldn’t add the Note to Larch Lane: something went wrong. Try again.",
     );
     expect(noteField()).toHaveValue("Call back.");
   });
@@ -392,11 +392,11 @@ const post = (id: string, text: string, grants?: Grants) =>
 
 describe("the Notes tab's action", () => {
   it.each([
-    ["a blank Note", " \n ", "Enter a note"],
+    ["a blank Note", " \n ", "Enter a Note"],
     [
       "one over 2,000 characters",
       "x".repeat(2_001),
-      "Keep the note to 2,000 characters or fewer",
+      "Keep the Note to 2,000 characters or fewer",
     ],
   ])(
     "refuses %s with a 400, its error and what was typed",
@@ -437,7 +437,7 @@ describe("who may read and add Notes", () => {
   ])("lets %s, with can_edit, add one", async (_, grantsOn) => {
     const id = await addAccount();
     renderAt(`/accounts/${id}/notes`, { grants: grantsOn(id) });
-    await screen.findByText("No notes yet.");
+    await screen.findByText("No Notes yet.");
 
     write("From the form.");
     addIt();
@@ -496,7 +496,7 @@ describe("an Archived Account's Notes", () => {
   it("refuse a Note from a form opened before it was Archived, saying so, and drop the form", async () => {
     const id = await addAccount({ name: "Moss Lane" });
     renderAt(`/accounts/${id}/notes`);
-    await screen.findByText("No notes yet.");
+    await screen.findByText("No Notes yet.");
 
     // Someone else Archives it while the User types.
     await asAlice.archiveAccount(id);
@@ -504,10 +504,10 @@ describe("an Archived Account's Notes", () => {
     addIt();
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn’t add the note to Moss Lane: it was archived by someone else",
+      "Couldn’t add the Note to Moss Lane: it was Archived by someone else",
     );
     await waitFor(() => expect(noteForm()).toBeNull());
-    expect(screen.getByText("No notes yet.")).toBeInTheDocument();
+    expect(screen.getByText("No Notes yet.")).toBeInTheDocument();
     expect((await asAlice.listNotes(id)).notes).toEqual([]);
   });
 });

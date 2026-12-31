@@ -245,7 +245,7 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
       <TimeHeader
         action={
           <Button size="sm" onClick={() => compose(noDays, false)}>
-            Request time off
+            Request Time off
           </Button>
         }
       />
@@ -331,7 +331,7 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
                 <p className="text-sm text-muted-foreground">
                   {awaitingLast
                     ? "Now click the last day."
-                    : "Click a first and a last day on the calendar to ask for time off, or click your time off to open it."}
+                    : "Click a first and a last day on the calendar to ask for Time off, or click your Time off to open it."}
                 </p>
               </section>
             )}
@@ -375,7 +375,7 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
         >
           <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
             <DialogHeader>
-              <DialogTitle>Request time off</DialogTitle>
+              <DialogTitle>Request Time off</DialogTitle>
               <DialogDescription>
                 Pick a Type and the days: the form says what they count and what
                 happens next.

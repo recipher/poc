@@ -280,7 +280,7 @@ describe("booking against a Requirement", () => {
     const form = within(await screen.findByRole("form", { name: "Time off" }));
     const meets = form.getByText("Meets 1 week in one go.");
     expect(meets).toHaveClass("text-muted-foreground");
-    fireEvent.click(form.getByRole("button", { name: "Request leave" }));
+    fireEvent.click(form.getByRole("button", { name: "Request Leave" }));
     expect(
       await screen.findByLabelText(
         "Monday 3 August 2026: Working day, Annual leave (Requested)",
@@ -294,7 +294,7 @@ describe("booking against a Requirement", () => {
 
     const dialog = await opened();
     expect(dialog.getByText(unbooked)).toHaveClass("text-amber-700");
-    fireEvent.click(dialog.getByRole("button", { name: "Cancel time off" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Cancel Time off" }));
     expect(
       await screen.findByLabelText("Monday 3 August 2026: Working day"),
     ).toBeInTheDocument();
@@ -440,7 +440,7 @@ describe("booking against a total", () => {
     expect(form.getByText("Meets 2 weeks in the Leave year.")).toHaveClass(
       "text-muted-foreground",
     );
-    fireEvent.click(form.getByRole("button", { name: "Request leave" }));
+    fireEvent.click(form.getByRole("button", { name: "Request Leave" }));
     expect(
       await screen.findByLabelText(
         "Monday 3 August 2026: Working day, Annual leave (Requested)",
@@ -458,7 +458,7 @@ describe("booking against a total", () => {
     expect(form.queryByText(/^Meets/)).toBeNull();
     await pickDate(form.getByLabelText("Last day"), "2026-08-07");
     expect(form.getByText("Meets 2 weeks in the Leave year.")).toBeVisible();
-    expect(form.getByRole("button", { name: "Record leave" })).toBeEnabled();
+    expect(form.getByRole("button", { name: "Record Leave" })).toBeEnabled();
   });
 
   it("warns, in amber, cancelling or cutting short what it needs, in My time off and Team", async () => {

@@ -151,7 +151,7 @@ describe("booking", () => {
     expect([...warnings(form)].map(({ textContent }) => textContent)).toEqual([
       line,
     ]);
-    fireEvent.click(form.getByRole("button", { name: "Request leave" }));
+    fireEvent.click(form.getByRole("button", { name: "Request Leave" }));
     expect(
       await screen.findByLabelText(
         "Monday 24 August 2026: Working day, Annual leave (Requested)",
@@ -182,7 +182,7 @@ describe("recording", () => {
     expect([...warnings(form)].map(({ textContent }) => textContent)).toEqual([
       line,
     ]);
-    fireEvent.click(form.getByRole("button", { name: "Record leave" }));
+    fireEvent.click(form.getByRole("button", { name: "Record Leave" }));
     expect(
       await screen.findByLabelText(
         "Monday 24 August 2026: Working day, Annual leave (Approved)",

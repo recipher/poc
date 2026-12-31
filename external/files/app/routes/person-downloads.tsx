@@ -172,7 +172,7 @@ function Theirs({
       </header>
       {downloads.length === 0 ? (
         <EmptyState icon={ArrowDownTrayIcon}>
-          {from || to ? "No downloads between these dates." : "No downloads."}
+          {from || to ? "No Downloads between these dates." : "No Downloads."}
         </EmptyState>
       ) : (
         <>
@@ -219,7 +219,7 @@ function Row({
           to={transferPath(transfer.id)}
           className="font-medium underline-offset-4 hover:underline"
         >
-          {transfer.title ?? "Erased transfer"}
+          {transfer.title ?? "Erased Transfer"}
         </Link>
       </TableCell>
       <TableCell>

@@ -37,10 +37,10 @@ describe("an Account's input", () => {
   it("requires a name and an Owner email", () => {
     expect(errorsFor({ ...valid, name: "  ", ownerEmail: undefined })).toEqual({
       name: "Enter a name",
-      ownerEmail: "Enter the owner's email",
+      ownerEmail: "Enter the Owner's email",
     });
     expect(errorsFor({ ...valid, ownerEmail: "  " })).toEqual({
-      ownerEmail: "Enter the owner's email",
+      ownerEmail: "Enter the Owner's email",
     });
   });
 
@@ -63,7 +63,7 @@ describe("an Account's input", () => {
     ).toEqual({
       plan: "Choose a plan",
       status: "Choose a status",
-      country: "Choose a country",
+      country: "Choose a Country",
     });
   });
 
@@ -78,7 +78,7 @@ describe("an Account's input", () => {
   it("refuses a Region that isn't the country's", () => {
     for (const region of ["GB-SCT", "ie-l", "Leinster"]) {
       expect(errorsFor({ ...valid, region })).toEqual({
-        region: "Choose one of the country’s regions",
+        region: "Choose one of the Country’s Regions",
       });
     }
   });
@@ -87,14 +87,14 @@ describe("an Account's input", () => {
     expect(
       errorsFor({ ...valid, country: "XX", region: "GB-SCT", seats: "-1" }),
     ).toEqual({
-      country: "Choose a country",
+      country: "Choose a Country",
       seats: "Enter a whole number of 0 or more",
     });
   });
 
   it("says the Region's wrong with the other fields' errors", () => {
     expect(errorsFor({ ...valid, region: "GB-SCT", seats: "-1" })).toEqual({
-      region: "Choose one of the country’s regions",
+      region: "Choose one of the Country’s Regions",
       seats: "Enter a whole number of 0 or more",
     });
   });

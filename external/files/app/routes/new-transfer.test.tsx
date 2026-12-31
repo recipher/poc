@@ -98,7 +98,7 @@ async function opened(storage = bucket, shellOrigin?: string) {
     ...(shellOrigin && { shellOrigin }),
   });
   await screen.findByRole("form", { name: "Send files" });
-  await pick("Legal entity", "Acme Construction Ltd");
+  await pick("Legal Entity", "Acme Construction Ltd");
   fireEvent.click(await person(/^Oliver Bennett/));
 }
 
@@ -127,7 +127,7 @@ describe("whom the send form offers", () => {
     await screen.findByRole("form", { name: "Send files" });
 
     expect(screen.queryByRole("radio")).toBeNull();
-    await pick("Legal entity", "Recipher Ltd");
+    await pick("Legal Entity", "Recipher Ltd");
     await person(/^Callum Reid/);
 
     const offered = screen.getAllByRole("radio");
@@ -157,7 +157,7 @@ describe("whom the send form offers", () => {
   it("forgets the choice with its Legal Entity", async () => {
     await opened();
     await waitFor(() => expect(button("Next")).toBeEnabled());
-    await pick("Legal entity", "Recipher Ltd");
+    await pick("Legal Entity", "Recipher Ltd");
 
     await person(/^Callum Reid/);
     for (const each of screen.getAllByRole("radio")) {
@@ -177,7 +177,7 @@ describe("whom the send form offers", () => {
     expect(screen.queryByRole("radio", { name: /^Oliver/ })).toBeNull();
     // Whose team is never assumed.
     expect(button("Next")).toBeDisabled();
-    await pick("Your operations team", "UK Payroll Team");
+    await pick("Your Operations team", "UK Payroll Team");
     await press("Next");
     titled("Your contract");
     add(file("contract.pdf"));
@@ -185,7 +185,7 @@ describe("whom the send form offers", () => {
     await press("Next");
 
     expect(
-      await screen.findByText("About no legal entity, from UK Payroll Team"),
+      await screen.findByText("About no Legal Entity, from UK Payroll Team"),
     ).toBeVisible();
     await press("Send to Hannah Price");
     expect(await screen.findByText("We’re checking these files")).toBeVisible();
@@ -200,7 +200,7 @@ describe("whom the send form offers", () => {
     });
 
     expect(
-      await screen.findByText("Only members of a payroll team can send files."),
+      await screen.findByText("Only members of a Payroll team can send files."),
     ).toBeVisible();
   });
 });
@@ -230,15 +230,15 @@ describe("checking whom it's to", () => {
         ...options,
       });
       await screen.findByRole("form", { name: "Send files" });
-      await pick("Legal entity", "Recipher B.V.");
+      await pick("Legal Entity", "Recipher B.V.");
       fireEvent.click(await person(/^Recipher Payroll NL/));
       expect(await screen.findByText("You can’t send to them")).toBeVisible();
       expect(
-        screen.getByText(/no overseas basis.*An Administrator can record one/),
+        screen.getByText(/no Overseas basis.*An Administrator can record one/),
       ).toBeVisible();
       expect(button("Next")).toBeDisabled();
     }
-    const record = { name: "Record an overseas basis" };
+    const record = { name: "Record an Overseas basis" };
 
     it("is refused, saying an Administrator can record one", async () => {
       await choosing(memberGrants("Netherlands Payroll Team"));
@@ -356,7 +356,7 @@ describe("the files step", () => {
     add(...Array.from({ length: 21 }, (_, i) => file(`${i}.pdf`)));
 
     expect(
-      screen.getByText("A transfer holds up to 20 files. Remove 1."),
+      screen.getByText("A Transfer holds up to 20 files. Remove 1."),
     ).toBeVisible();
   });
 

@@ -114,7 +114,7 @@ describe("a Limit on a Block of a Type in calendar days", () => {
   it("counts the days charged, and a week as seven of them, or six without the rest day", () => {
     const twoWeeks = [rule("shortestBlock", 2, "weeks")];
     expect(lines(twoWeeks, straightThrough, every)).toEqual([
-      "6–17 Jul is 1 week and 5 days in one Block, less than 2 weeks, agreed when it was approved",
+      "6–17 Jul is 1 week and 5 days in one Block, less than 2 weeks, agreed when it was Approved",
     ]);
     expect(lines(twoWeeks, [piece("2026-07-06", "2026-07-19")], every)).toEqual(
       [],

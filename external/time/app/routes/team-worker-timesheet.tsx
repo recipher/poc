@@ -71,7 +71,7 @@ export default function TeamWorkerTimesheet({
       <div className="flex items-start justify-between gap-4">
         {own ? (
           <p className="rounded-md border bg-muted/40 p-3 text-sm">
-            This is you. Your timesheet isn’t yours to keep here: another
+            This is you. Your Timesheet isn’t yours to keep here: another
             Approver does that. Record your own days on{" "}
             <Link
               to={`${sectionPaths.myTimesheet}?${periodQuery(period)}`}
@@ -85,7 +85,7 @@ export default function TeamWorkerTimesheet({
           <p className="text-sm text-muted-foreground">
             {writable
               ? `${timesheet}. Click a day to record or correct when ${worker.name} worked.`
-              : `${worker.name}’s timesheet is read-only.`}
+              : `${worker.name}’s Timesheet is read-only.`}
           </p>
         )}
         <TimesheetExport of={{ worker: worker.id }} today={today} />

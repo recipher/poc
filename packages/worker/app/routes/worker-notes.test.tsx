@@ -179,13 +179,13 @@ describe("a Worker's Notes tab", () => {
     expect(note.querySelector("b")).toBeNull();
   });
 
-  it('says "No notes yet." when the Worker has none', async () => {
+  it('says "No Notes yet." when the Worker has none', async () => {
     const id = await addWorker("Mia Novak");
     renderAt(`/workers/${id}`);
 
     await screen.findByRole("heading", { name: "Mia Novak" });
     const empty = await pane().findByRole("note");
-    expect(empty).toHaveTextContent("No notes yet.");
+    expect(empty).toHaveTextContent("No Notes yet.");
     expect(empty.closest("section")).toHaveAttribute("id", "notes");
     // An empty tab is nothing to interrupt a screen reader for.
     expect(pane().queryByRole("alert")).toBeNull();
@@ -231,12 +231,12 @@ describe("a Worker's Notes tab", () => {
   });
 });
 
-const noteBox = () => pane().getByRole("textbox", { name: "Add a note" });
+const noteBox = () => pane().getByRole("textbox", { name: "Add a Note" });
 
 /** Types `text` into the add form and submits it. */
 function submitNote(text: string) {
   fireEvent.change(noteBox(), { target: { value: text } });
-  fireEvent.click(pane().getByRole("button", { name: "Add note" }));
+  fireEvent.click(pane().getByRole("button", { name: "Add Note" }));
 }
 
 describe("adding a Note", () => {
@@ -264,11 +264,11 @@ describe("adding a Note", () => {
   });
 
   it.each([
-    ["a blank Note", " \n\t ", "Enter a note"],
+    ["a blank Note", " \n\t ", "Enter a Note"],
     [
       "a Note over 2,000 characters",
       "x".repeat(2001),
-      "Keep the note to 2,000 characters or fewer",
+      "Keep the Note to 2,000 characters or fewer",
     ],
   ])(
     "refuses %s with an inline error, keeping what was typed",
@@ -282,7 +282,7 @@ describe("adding a Note", () => {
       await waitFor(() => expect(noteBox()).toHaveAccessibleDescription(error));
       expect(noteBox()).toHaveAttribute("aria-invalid", "true");
       expect(noteBox()).toHaveValue(text);
-      expect(pane().getByRole("note")).toHaveTextContent("No notes yet.");
+      expect(pane().getByRole("note")).toHaveTextContent("No Notes yet.");
       await expectNoToast();
     },
   );
@@ -311,7 +311,7 @@ describe("adding a Note", () => {
       submitNote("Call back on Monday.");
 
       expect(await screen.findByRole("alert")).toHaveTextContent(
-        "Couldn’t add the note to Tomás Silva: something went wrong. Try again.",
+        "Couldn’t add the Note to Tomás Silva: something went wrong. Try again.",
       );
       expect(noteBox()).toHaveValue("Call back on Monday.");
       dismissToasts();
@@ -352,11 +352,11 @@ function notesAs(id: string, grants: Grants) {
 
 describe("the Notes tab's action", () => {
   it.each([
-    ["a blank Note", " \t ", "Enter a note"],
+    ["a blank Note", " \t ", "Enter a Note"],
     [
       "one over 2,000 characters",
       "x".repeat(2_001),
-      "Keep the note to 2,000 characters or fewer",
+      "Keep the Note to 2,000 characters or fewer",
     ],
   ])(
     "refuses %s with a 400, its error and what was typed",
@@ -448,7 +448,7 @@ describe("a Note, once added", () => {
     const id = await addWorker("Mei Chen");
     renderAt(`/workers/${id}`);
     await screen.findByRole("heading", { name: "Mei Chen" });
-    expect(pane().getByRole("note")).toHaveTextContent("No notes yet.");
+    expect(pane().getByRole("note")).toHaveTextContent("No Notes yet.");
     await addNote(asBob, id, "Added in another tab.");
 
     fireEvent.click(screen.getByRole("button", { name: "Nudge" }));
@@ -470,7 +470,7 @@ describe("an Archived Worker's Notes", () => {
     expect(note).toHaveTextContent("Left for another firm.");
     expect(pane().getByText("Archived")).toBeInTheDocument();
     expect(
-      pane().queryByRole("textbox", { name: "Add a note" }),
+      pane().queryByRole("textbox", { name: "Add a Note" }),
     ).not.toBeInTheDocument();
   });
 
@@ -483,15 +483,15 @@ describe("an Archived Worker's Notes", () => {
     submitNote("Too late.");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn’t add the note to Zofia Wójcik: it was archived by someone else",
+      "Couldn’t add the Note to Zofia Wójcik: it was Archived by someone else",
     );
     await waitFor(() =>
       expect(
-        pane().queryByRole("textbox", { name: "Add a note" }),
+        pane().queryByRole("textbox", { name: "Add a Note" }),
       ).not.toBeInTheDocument(),
     );
     expect(pane().getByText("Archived")).toBeInTheDocument();
-    expect(pane().getByRole("note")).toHaveTextContent("No notes yet.");
+    expect(pane().getByRole("note")).toHaveTextContent("No Notes yet.");
     expect((await asAlice.listNotes(id)).notes).toEqual([]);
     dismissToasts();
   });
@@ -506,10 +506,10 @@ describe("who may read and add Notes", () => {
     const [note] = await notes();
     expect(note).toHaveTextContent("Fluent in Japanese.");
     expect(
-      pane().queryByRole("textbox", { name: "Add a note" }),
+      pane().queryByRole("textbox", { name: "Add a Note" }),
     ).not.toBeInTheDocument();
     expect(
-      pane().queryByRole("button", { name: "Add note" }),
+      pane().queryByRole("button", { name: "Add Note" }),
     ).not.toBeInTheDocument();
   });
 

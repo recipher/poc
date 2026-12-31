@@ -153,7 +153,7 @@ const pane = () =>
   within(screen.getByRole("region", { name: "Selected Account" }));
 
 /** The tab's list, once it has loaded. */
-const list = () => screen.findByRole("list", { name: "Legal entities" });
+const list = () => screen.findByRole("list", { name: "Legal Entities" });
 
 /** Each row's text, in order. */
 async function rows() {
@@ -259,11 +259,11 @@ describe("an Account's Legal Entities tab", () => {
     expect(await rowLinks()).toEqual(mixedLinks);
   });
 
-  it("offers an Administrator Add legal entity below the list, opening Entities' Add for the Account", async () => {
+  it("offers an Administrator Add Legal Entity below the list, opening Entities' Add for the Account", async () => {
     renderAt(`/accounts/${acme.id}/legal-entities`);
     const shown = await list();
 
-    const add = pane().getByRole("link", { name: "Add legal entity" });
+    const add = pane().getByRole("link", { name: "Add Legal Entity" });
     expect(add).toHaveAttribute(
       "href",
       `${shell}/entities/entities/new?belongs-to=${acme.id}`,
@@ -287,7 +287,7 @@ describe("an Account's Legal Entities tab", () => {
 
       expect(await rowLinks()).toEqual(mixedLinks);
       expect(
-        pane().queryByRole("link", { name: "Add legal entity" }),
+        pane().queryByRole("link", { name: "Add Legal Entity" }),
       ).not.toBeInTheDocument();
     },
   );
@@ -301,7 +301,7 @@ describe("an Account's Legal Entities tab", () => {
     expect(await rows()).toHaveLength(3);
     expect(within(await list()).queryAllByRole("link")).toEqual([]);
     expect(
-      pane().queryByRole("link", { name: "Add legal entity" }),
+      pane().queryByRole("link", { name: "Add Legal Entity" }),
     ).not.toBeInTheDocument();
   });
 
@@ -312,10 +312,10 @@ describe("an Account's Legal Entities tab", () => {
       "No Legal Entities for this Account.",
     );
     expect(
-      pane().queryByRole("list", { name: "Legal entities" }),
+      pane().queryByRole("list", { name: "Legal Entities" }),
     ).not.toBeInTheDocument();
     expect(
-      pane().getByRole("link", { name: "Add legal entity" }),
+      pane().getByRole("link", { name: "Add Legal Entity" }),
     ).toHaveAttribute(
       "href",
       `${shell}/entities/entities/new?belongs-to=${cobalt.id}`,
@@ -329,7 +329,7 @@ describe("an Account's Legal Entities tab", () => {
       "No Legal Entities for this Account.",
     );
     expect(
-      pane().queryByRole("link", { name: "Add legal entity" }),
+      pane().queryByRole("link", { name: "Add Legal Entity" }),
     ).not.toBeInTheDocument();
   });
 
@@ -355,7 +355,7 @@ describe("an Account's Legal Entities tab", () => {
       within(rowOf("Archived Builds Ltd")).getByRole("link"),
     ).toBeVisible();
     expect(
-      pane().queryByRole("link", { name: "Add legal entity" }),
+      pane().queryByRole("link", { name: "Add Legal Entity" }),
     ).not.toBeInTheDocument();
   });
 
@@ -377,7 +377,7 @@ describe("an Account's Legal Entities tab", () => {
 
 describe("the Legal Entities tab's pages", () => {
   const pager = () =>
-    within(pane().getByRole("navigation", { name: "Legal entities pages" }));
+    within(pane().getByRole("navigation", { name: "Legal Entities pages" }));
   const base = `/accounts/${paged.id}/legal-entities`;
 
   it("shows the first 10, then Page 1 of 3 with Next to legal-entities-page=2", async () => {

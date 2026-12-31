@@ -38,7 +38,7 @@ export function NoteForm({
       <input type="hidden" name="name" value={name} />
       <FormField
         {...checks.field("text")}
-        label="Add a note"
+        label="Add a Note"
         hint={`Plain text, up to ${mostNoteCharacters.toLocaleString("en-GB")} characters`}
       >
         {(control) => (
@@ -51,7 +51,7 @@ export function NoteForm({
         )}
       </FormField>
       <Button type="submit" size="sm" className="self-start" disabled={adding}>
-        Add note
+        Add Note
       </Button>
     </Form>
   );

@@ -33,7 +33,7 @@ export function stepProblems({
   return {
     ...((approvers.length === 0 ||
       !approvers.every(({ kind }) => isApproverKind(kind))) && {
-      approvers: "Choose at least one kind of approver.",
+      approvers: "Choose at least one kind of Approver.",
     }),
     ...(atLeastDays !== undefined &&
       !(

@@ -7,12 +7,12 @@ import { accountRoles, accountStatuses, plans } from "../../db/values.ts";
 
 export const accountMessages = {
   name: "Enter a name",
-  ownerEmail: "Enter the owner's email",
+  ownerEmail: "Enter the Owner's email",
   validEmail: "Enter a valid email",
   plan: "Choose a plan",
   status: "Choose a status",
-  country: "Choose a country",
-  region: "Choose one of the country’s regions",
+  country: "Choose a Country",
+  region: "Choose one of the Country’s Regions",
   customerSince: "Choose a date",
   seats: "Enter a whole number of 0 or more",
   fewerSeats: "Enter a smaller number",
@@ -77,7 +77,7 @@ export const memberMessages = {
 
 export const memberRefusals = {
   otherDomain: (domain: string) =>
-    `Enter an email on the owner’s domain, ${domain}`,
+    `Enter an email on the Owner’s domain, ${domain}`,
   owner: "They’re the Account’s Owner",
   alreadyMember: "They’re already an Account member",
   coversAccount:
@@ -110,8 +110,8 @@ export function checkMember(
 export const mostNoteCharacters = 2_000;
 
 export const noteMessages = {
-  text: "Enter a note",
-  shorterText: `Keep the note to ${mostNoteCharacters.toLocaleString("en-GB")} characters or fewer`,
+  text: "Enter a Note",
+  shorterText: `Keep the Note to ${mostNoteCharacters.toLocaleString("en-GB")} characters or fewer`,
 } as const;
 
 export const noteFields = ["text"] as const;

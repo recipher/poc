@@ -139,7 +139,7 @@ export const mostReasonCharacters = 500;
 
 /** Who reads an Administrator's reason for an Approval override. */
 export const overrideReasonHint = (workerName: string) =>
-  `${workerName} will read it, as will everyone who sees the time off.`;
+  `${workerName} will read it, as will everyone who sees the Time off.`;
 
 /** A Type the form offers, with what its Effective Policy says of it. */
 export interface OfferedType {

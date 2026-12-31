@@ -291,7 +291,7 @@ describe("adding an Account", () => {
     for (const [label, error] of [
       ["Plan", "Choose a plan"],
       ["Status", "Choose a status"],
-      ["Country", "Choose a country"],
+      ["Country", "Choose a Country"],
     ]) {
       expect(
         within(pane()).getByRole("combobox", { name: label }),
@@ -303,7 +303,7 @@ describe("adding an Account", () => {
     expect(field("Seats")).toHaveAccessibleDescription(
       "Enter a whole number of 0 or more",
     );
-    expect(within(pane()).queryByText("Enter the owner's email")).toBeNull();
+    expect(within(pane()).queryByText("Enter the Owner's email")).toBeNull();
     expect(field("Owner email")).toHaveValue("ada@x.test");
     expect(field("Seats")).toHaveValue(-1);
     await expectNoToast();
@@ -494,10 +494,10 @@ describe("editing an Account", () => {
     saveUnchecked();
 
     expect(
-      await within(pane()).findByText("Enter the owner's email"),
+      await within(pane()).findByText("Enter the Owner's email"),
     ).toBeInTheDocument();
     expect(field("Owner email")).toHaveAccessibleDescription(
-      "Enter the owner's email",
+      "Enter the Owner's email",
     );
     expect(
       within(pane()).getByText("Enter a whole number of 0 or more"),
@@ -617,7 +617,7 @@ describe("the new and edit actions", () => {
         errors: {
           plan: "Choose a plan",
           status: "Choose a status",
-          country: "Choose a country",
+          country: "Choose a Country",
           customerSince: "Choose a date",
         },
         values: fields,
@@ -631,7 +631,7 @@ describe("the new and edit actions", () => {
     expect(await add(fields)).toMatchObject({
       init: { status: 400 },
       data: {
-        errors: { region: "Choose one of the country’s regions" },
+        errors: { region: "Choose one of the Country’s Regions" },
         values: fields,
       },
     });

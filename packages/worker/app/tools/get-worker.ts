@@ -11,8 +11,13 @@ import { z } from "zod";
 
 import { workerStatuses } from "../../db/values.ts";
 import type { WorkerToolContext } from "./context.server.ts";
-import { unknownCopy } from "../lib/copies.ts";
 import { accountOf, idAndName } from "./worker-fields.ts";
+
+/**
+ * Apart from the pages' `unknownCopy`: changing what the model reads needs
+ * the live checks.
+ */
+const unknownPayGroup = "Unknown pay group";
 
 const linked = idAndName.extend({ link: z.string().optional() });
 
@@ -77,7 +82,7 @@ export const getWorker = defineTool({
       payGroup: worker.payGroupId
         ? {
             id: worker.payGroupId,
-            name: payGroup?.name ?? unknownCopy.payGroup,
+            name: payGroup?.name ?? unknownPayGroup,
             ...(payGroupViewable && {
               link: pageLink(payGroupPage(worker.payGroupId)),
             }),

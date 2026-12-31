@@ -234,7 +234,7 @@ describe("/my-time-off", () => {
     expect(screen.queryByText(/goes by your Start date/)).toBeNull();
   });
 
-  it("opens with Time's App header, Request time off its action", async () => {
+  it("opens with Time's App header, Request Time off its action", async () => {
     renderAt("/my-time-off", data, { ...ownerOf(sanne), today: "2026-06-15" });
     await months();
 
@@ -245,11 +245,11 @@ describe("/my-time-off", () => {
       .getByRole("heading", { name: "Time", level: 1 })
       .closest("header")!;
     expect(
-      within(header).getByRole("button", { name: "Request time off" }),
+      within(header).getByRole("button", { name: "Request Time off" }),
     ).toBeVisible();
     const main = screen.getByRole("main");
     expect(main).not.toContainElement(
-      screen.getByRole("button", { name: "Request time off" }),
+      screen.getByRole("button", { name: "Request Time off" }),
     );
     expect(
       within(main).getByText("Leave year 1 Jan 2026 – 31 Dec 2026"),
@@ -414,7 +414,7 @@ const dayButton = (day: string) =>
 const form = async () =>
   within(
     within(
-      await screen.findByRole("dialog", { name: "Request time off" }),
+      await screen.findByRole("dialog", { name: "Request Time off" }),
     ).getByRole("form", { name: "Time off" }),
   );
 
@@ -443,7 +443,7 @@ describe("asking for time off", () => {
     expect(counts).toHaveTextContent(
       "Goes to an Approver to approve or decline.",
     );
-    fireEvent.click(asking.getByRole("button", { name: "Request leave" }));
+    fireEvent.click(asking.getByRole("button", { name: "Request Leave" }));
 
     const day = await screen.findByLabelText(
       "Monday 7 September 2026: Working day, Annual leave (Requested)",
@@ -490,7 +490,7 @@ describe("asking for time off", () => {
     expect(
       asking.getByRole("region", { name: "What it counts" }),
     ).toHaveTextContent("Counts 0.5 days");
-    fireEvent.click(asking.getByRole("button", { name: "Request leave" }));
+    fireEvent.click(asking.getByRole("button", { name: "Request Leave" }));
 
     const halfDay = await screen.findByLabelText(
       "Monday 21 September 2026: Working day, Annual leave (Requested) in the afternoon",
@@ -518,7 +518,7 @@ describe("asking for time off", () => {
     expect(
       asking.getByRole("region", { name: "What it counts" }),
     ).toHaveTextContent("Recorded straight away: nobody needs to approve it.");
-    fireEvent.click(asking.getByRole("button", { name: "Report absence" }));
+    fireEvent.click(asking.getByRole("button", { name: "Report Absence" }));
 
     expect(
       await screen.findByLabelText(
@@ -532,7 +532,7 @@ describe("asking for time off", () => {
     await months();
 
     fireEvent.click(
-      screen.getByText("Request time off", { selector: "button" }),
+      screen.getByText("Request Time off", { selector: "button" }),
     );
 
     const asking = await form();
@@ -553,7 +553,7 @@ describe("refusing time off", () => {
 
     const asking = await pick("Monday 1 June 2026", "Monday 1 June 2026");
     await chooseOption(asking, "Type", /^Annual leave \(in /);
-    fireEvent.click(asking.getByRole("button", { name: "Request leave" }));
+    fireEvent.click(asking.getByRole("button", { name: "Request Leave" }));
 
     expect(
       await asking.findByText("Annual leave can’t start before 15 Jun 2026"),
@@ -564,13 +564,13 @@ describe("refusing time off", () => {
     renderAt("/my-time-off/2026", data, ownerOf(sanne));
 
     let asking = await pick("Monday 5 October 2026", "Tuesday 6 October 2026");
-    fireEvent.click(asking.getByRole("button", { name: "Request leave" }));
+    fireEvent.click(asking.getByRole("button", { name: "Request Leave" }));
     await screen.findByLabelText(
       "Monday 5 October 2026: Working day, Annual leave (Requested)",
     );
     // From a free day back to a held one: a held day clicked first opens it.
     asking = await pick("Wednesday 7 October 2026", "Tuesday 6 October 2026");
-    fireEvent.click(asking.getByRole("button", { name: "Request leave" }));
+    fireEvent.click(asking.getByRole("button", { name: "Request Leave" }));
 
     expect(await asking.findByRole("alert")).toHaveTextContent(
       "It overlaps your Annual leave, 5 Oct 2026 – 6 Oct 2026 (Requested): change or cancel that first",
@@ -587,7 +587,7 @@ describe("refusing time off", () => {
     expect(
       asking.getByRole("region", { name: "What it counts" }),
     ).toHaveTextContent("Counts 0 days: it has no Working days");
-    fireEvent.click(asking.getByRole("button", { name: "Request leave" }));
+    fireEvent.click(asking.getByRole("button", { name: "Request Leave" }));
 
     expect(await asking.findByRole("alert")).toHaveTextContent(
       "It has no Working days",
@@ -642,7 +642,7 @@ const opened = async () =>
   within(
     within(await screen.findByRole("dialog", { name: "Time off" })).getByRole(
       "region",
-      { name: "Opened time off" },
+      { name: "Opened Time off" },
     ),
   );
 
@@ -671,7 +671,7 @@ describe("?timeoff", () => {
 
     await waitFor(() => expect(location()).toBe("/my-time-off/2026"));
     expect(
-      screen.queryByRole("region", { name: "Opened time off" }),
+      screen.queryByRole("region", { name: "Opened Time off" }),
     ).not.toBeInTheDocument();
   });
 
@@ -713,7 +713,7 @@ describe("?timeoff", () => {
 });
 
 describe("what a Worker does to their Time off", () => {
-  it("withdraws a Requested request, which then sits under Declined and cancelled", async () => {
+  it("withdraws a Requested request, which then sits under Declined and Cancelled", async () => {
     const requested = await held(sanne, "2026-11-23", "2026-11-24");
     renderAt(`/my-time-off/2026?timeoff=${requested.id}`, data, ownerOf(sanne));
 
@@ -726,7 +726,7 @@ describe("what a Worker does to their Time off", () => {
     ).toBeVisible();
     fireEvent.click(shown.getByRole("button", { name: "Close" }));
     const list = await screen.findByRole("region", {
-      name: "Declined and cancelled",
+      name: "Declined and Cancelled",
     });
     expect(
       within(list).getByRole("link", { name: /Annual leave, 23 Nov 2026/ }),
@@ -772,7 +772,7 @@ describe("what a Worker does to their Time off", () => {
     const shown = await opened();
     expect(shown.getByRole("button", { name: "Give back days" })).toBeVisible();
     expect(
-      shown.queryByRole("button", { name: "Cancel time off" }),
+      shown.queryByRole("button", { name: "Cancel Time off" }),
     ).not.toBeInTheDocument();
   });
 
@@ -781,7 +781,7 @@ describe("what a Worker does to their Time off", () => {
     renderAt(`/my-time-off/2026?timeoff=${booked.id}`, data, ownerOf(sanne));
 
     fireEvent.click(
-      (await opened()).getByRole("button", { name: "Cancel time off" }),
+      (await opened()).getByRole("button", { name: "Cancel Time off" }),
     );
 
     expect(await (await opened()).findByText("Cancelled")).toBeVisible();
@@ -819,7 +819,7 @@ describe("what a Worker does to their Time off", () => {
     renderAt("/my-time-off/2026", data, ownerOf(sanne));
 
     const list = await screen.findByRole("region", {
-      name: "Declined and cancelled",
+      name: "Declined and Cancelled",
     });
     fireEvent.click(
       within(list).getByRole("link", { name: /Annual leave, 15 Dec 2026/ }),
@@ -1033,7 +1033,7 @@ describe("Balances", () => {
       "That’s 4.5 days more Annual leave than is left.",
     );
     // Warned, never refused.
-    fireEvent.click(asking.getByRole("button", { name: "Request leave" }));
+    fireEvent.click(asking.getByRole("button", { name: "Request Leave" }));
     expect(await (await strip()).findByText("4.5 days over")).toBeVisible();
   });
 });
@@ -1747,7 +1747,7 @@ describe("Open Absence", () => {
     ).toHaveTextContent(
       "Counts 4 days so far, growing each Working day until you end it",
     );
-    fireEvent.click(asking.getByRole("button", { name: "Report absence" }));
+    fireEvent.click(asking.getByRole("button", { name: "Report Absence" }));
 
     expect(
       await screen.findByLabelText(
@@ -1816,7 +1816,7 @@ describe("Open Absence", () => {
     renderAt(`/my-time-off/2026?timeoff=${absence.id}`, data, ownerOf(sione));
 
     fireEvent.click((await opened()).getByRole("button", { name: "End it" }));
-    const endForm = await screen.findByRole("form", { name: "End absence" });
+    const endForm = await screen.findByRole("form", { name: "End Absence" });
     const ending = within(endForm);
     fireEvent.click(ending.getByLabelText("To midday"));
     expect(endForm).toHaveTextContent("Counts 3.5 days");
@@ -1852,7 +1852,7 @@ describe("Open Absence", () => {
 
     fireEvent.click((await opened()).getByRole("button", { name: "End it" }));
     const ending = within(
-      await screen.findByRole("form", { name: "End absence" }),
+      await screen.findByRole("form", { name: "End Absence" }),
     );
     fireEvent.click(ending.getByRole("button", { name: "Save" }));
 
@@ -2107,7 +2107,7 @@ describe("asking for leave for an Arrival", () => {
     expect(counts).toHaveTextContent(
       "Leaves 11 weeks 1 day of 14 weeks, to take by 4 Oct 2027.",
     );
-    fireEvent.click(asking.getByRole("button", { name: "Request leave" }));
+    fireEvent.click(asking.getByRole("button", { name: "Request Leave" }));
 
     await screen.findByLabelText(
       "Saturday 10 October 2026: Weekend, Maternity leave (Requested)",
@@ -2154,7 +2154,7 @@ describe("asking for leave for an Arrival", () => {
       "Maternity leave for this Arrival can be taken from 7 Sep 2026 to 4 Oct 2027. Start on 7 Sep 2026 or later.",
     );
     expect(
-      asking.getByRole("button", { name: "Request leave" }),
+      asking.getByRole("button", { name: "Request Leave" }),
     ).toBeDisabled();
   });
 
@@ -2633,7 +2633,7 @@ describe("an Arrival's cards", () => {
         "That makes 2 Blocks of Paternity leave, and the Policy expects one.",
       ),
     ).toHaveClass("text-amber-700");
-    expect(asking.getByRole("button", { name: "Request leave" })).toBeEnabled();
+    expect(asking.getByRole("button", { name: "Request Leave" })).toBeEnabled();
   });
 
   it("adds an Adjustment to the card and the form, saying it with its reason", async () => {
@@ -2802,7 +2802,7 @@ describe("putting an Arrival right", () => {
 
     // Its History, by whom, but no more editing.
     fireEvent.click(
-      within(born).getByRole("button", { name: "Arrival history" }),
+      within(born).getByRole("button", { name: "Arrival History" }),
     );
     const opened = await screen.findByRole("dialog", { name: "Arrival" });
     expect(
@@ -2813,7 +2813,7 @@ describe("putting an Arrival right", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("edits it from its leave, saying what falls outside a moved Window, which stays and is said on the page", async () => {
+  it("edits it from its Leave, saying what falls outside a moved Window, which stays and is said on the page", async () => {
     renderAt(`/my-time-off/2026?timeoff=${nimals.id}`, data, ownerOf(nimal));
 
     const leave = await screen.findByRole("dialog", { name: "Time off" });
@@ -2873,7 +2873,7 @@ describe("putting an Arrival right", () => {
     fireEvent.change(asking.getByLabelText("How many children"), {
       target: { value: "2" },
     });
-    fireEvent.click(asking.getByRole("button", { name: "Request leave" }));
+    fireEvent.click(asking.getByRole("button", { name: "Request Leave" }));
 
     await dialogClosed();
     expect(

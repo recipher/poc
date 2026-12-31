@@ -68,7 +68,7 @@ test("sets a Day count on Brazil's Policy, and a Worker there isn't charged for 
     await expect(counts).toContainText(
       "Stops short of days you don’t work: Sat 12 Sep and Sun 13 Sep just after it.",
     );
-    await asking.getByRole("button", { name: "Request leave" }).click();
+    await asking.getByRole("button", { name: "Request Leave" }).click();
 
     await expect(card).toContainText(
       "23 calendar days left of 30 calendar days",

@@ -658,8 +658,8 @@ test.describe("an Account team member whose team is Archived and restored", () =
     await expect(app.getByText("77", { exact: true })).toBeVisible();
 
     await page.goto(`${accountUrl}/notes`);
-    await app.getByRole("textbox", { name: "Add a note" }).fill("Rang them.");
-    await app.getByRole("button", { name: "Add note" }).click();
+    await app.getByRole("textbox", { name: "Add a Note" }).fill("Rang them.");
+    await app.getByRole("button", { name: "Add Note" }).click();
     await expect(app.locator("#notes").getByText("Rang them.")).toBeVisible();
 
     await page.goto(`${accountUrl}/members`);
@@ -879,8 +879,8 @@ test.describe("an HR team member whose team is Archived and restored", () => {
     await app.getByRole("button", { name: /^Save/ }).click();
     await expect(app.getByText(`${tag}@new.test`)).toBeVisible();
 
-    await app.getByRole("textbox", { name: "Add a note" }).fill("Rang them.");
-    await app.getByRole("button", { name: "Add note" }).click();
+    await app.getByRole("textbox", { name: "Add a Note" }).fill("Rang them.");
+    await app.getByRole("button", { name: "Add Note" }).click();
     await expect(
       app.getByRole("list", { name: "Notes" }).getByText("Rang them."),
     ).toBeVisible();

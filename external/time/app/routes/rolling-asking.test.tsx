@@ -152,7 +152,7 @@ describe("the form for such a Type", () => {
         "2 days over the 5 days given in any 12 months: 7–8 Jul 2027.",
       ),
     ).toHaveClass("text-amber-700");
-    expect(form.getByRole("button", { name: "Request leave" })).toBeEnabled();
+    expect(form.getByRole("button", { name: "Request Leave" })).toBeEnabled();
 
     // Two of the three back by 4 Aug.
     form = await asking("Wednesday 4 August 2027", "Wednesday 4 August 2027");
@@ -173,10 +173,10 @@ describe("the form for such a Type", () => {
     const counts = countsIn(form);
     expect(counts).toHaveTextContent("On 6 Sep 2027, 0 days could be taken.");
     expect(counts).toHaveTextContent(
-      "Puts leave already Approved over too: 11–12 Jan 2028.",
+      "Puts Leave already Approved over too: 11–12 Jan 2028.",
     );
     expect(counts).toHaveTextContent(
-      "Puts leave already Requested over too: 7–8 Feb 2028.",
+      "Puts Leave already Requested over too: 7–8 Feb 2028.",
     );
     expect(counts).not.toHaveTextContent("given in any");
   });
@@ -189,7 +189,7 @@ describe("the form for such a Type", () => {
 
     const form = await asking("Monday 5 July 2027", "Monday 5 July 2027");
 
-    expect(form.getByRole("button", { name: "Record leave" })).toBeEnabled();
+    expect(form.getByRole("button", { name: "Record Leave" })).toBeEnabled();
   });
 
   it("warns an Approver recording it the same", async () => {
@@ -204,9 +204,9 @@ describe("the form for such a Type", () => {
       "On 5 Jul 2027, 2 days could be taken.",
     );
     expect(countsIn(form)).toHaveTextContent(
-      "Puts leave already Approved over too: 4 Aug 2027.",
+      "Puts Leave already Approved over too: 4 Aug 2027.",
     );
-    expect(form.getByRole("button", { name: "Record leave" })).toBeEnabled();
+    expect(form.getByRole("button", { name: "Record Leave" })).toBeEnabled();
   });
 });
 
@@ -239,7 +239,7 @@ describe("the form for a Type counted from the first day taken", () => {
     await leave("2028-01-10", "2028-01-13");
     const said = [
       "Starts a new 12 months on 6 Sep 2027, not 10 Jan 2028.",
-      "Puts leave already Approved over too: 13 Jan 2028.",
+      "Puts Leave already Approved over too: 13 Jan 2028.",
     ];
 
     const form = await asking(
@@ -247,7 +247,7 @@ describe("the form for a Type counted from the first day taken", () => {
       "Tuesday 7 September 2027",
     );
     for (const line of said) expect(countsIn(form)).toHaveTextContent(line);
-    expect(form.getByRole("button", { name: "Request leave" })).toBeEnabled();
+    expect(form.getByRole("button", { name: "Request Leave" })).toBeEnabled();
 
     await leave("2027-09-06", "2027-09-07", true);
     cleanup();
@@ -304,7 +304,7 @@ describe("a request of such a Type in Team", () => {
     const [earlier, later] = await agreeing();
     expect(earlier).toHaveAccessibleName("1 thing approving it agrees to");
     expect(earlier).toHaveTextContent(
-      "Puts leave already Requested over too: 6 Sep 2027.",
+      "Puts Leave already Requested over too: 6 Sep 2027.",
     );
     expect(later).toHaveTextContent(
       "1 day over the 5 days given in any 12 months: 6 Sep 2027.",

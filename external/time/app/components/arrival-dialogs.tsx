@@ -275,7 +275,7 @@ export function ArrivalCardActions({
         <ActualDateDialog arrival={arrival} editing={editing} />
       )}
       <Button size="sm" variant="ghost" onClick={() => onOpen(arrival.id)}>
-        {may ? "Edit Arrival" : "Arrival history"}
+        {may ? "Edit Arrival" : "Arrival History"}
       </Button>
     </span>
   );

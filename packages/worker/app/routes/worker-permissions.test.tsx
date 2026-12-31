@@ -923,10 +923,10 @@ describe("an HR team member", () => {
   it("adds a Note to a covered Worker", async () => {
     renderAt(`/workers/${hannah.id}`, asHr);
     fireEvent.change(
-      await screen.findByRole("textbox", { name: "Add a note" }),
+      await screen.findByRole("textbox", { name: "Add a Note" }),
       { target: { value: "Back from leave in May." } },
     );
-    fireEvent.click(screen.getByRole("button", { name: "Add note" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add Note" }));
 
     expect(
       await within(

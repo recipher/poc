@@ -15,7 +15,7 @@ test.describe("an Operations team member", () => {
     ).toBeVisible();
     await page.getByRole("link", { name: "Send files" }).click();
 
-    await page.getByRole("combobox", { name: "Legal entity" }).click();
+    await page.getByRole("combobox", { name: "Legal Entity" }).click();
     await page.getByRole("option", { name: "Acme Construction Ltd" }).click();
     await page.getByRole("radio", { name: recipient.name }).check();
     await expect(
@@ -86,7 +86,7 @@ test.describe("an Operations team member", () => {
     page,
   }) => {
     await open(page, `${filesUrl}/transfers/new`);
-    await page.getByRole("combobox", { name: "Legal entity" }).click();
+    await page.getByRole("combobox", { name: "Legal Entity" }).click();
     await page.getByRole("option", { name: "Acme Construction Ltd" }).click();
     await page.getByRole("radio", { name: recipient.name }).check();
     await page.getByRole("button", { name: "Next" }).click();

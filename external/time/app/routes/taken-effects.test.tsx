@@ -30,8 +30,8 @@ const monthly = {
   },
 } as const satisfies TypeSettings;
 const ended = "Leave years that have ended stay as they are.";
-const stops = "This Leave year’s leave stops being usable in it";
-const starts = "This Leave year’s leave starts being usable in it";
+const stops = "This Leave year’s Leave stops being usable in it";
+const starts = "This Leave year’s Leave starts being usable in it";
 
 const opened = async (country: string, name: string) => {
   fireEvent.click(

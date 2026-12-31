@@ -53,7 +53,7 @@ test("a Transfer arrives, is Collected and is Recalled on the pages open on each
   await olivia.getByRole("button", { name: "Recall" }).click();
   const dialog = olivia.getByRole("dialog");
   await dialog.getByRole("radio", { name: "No longer needed" }).check();
-  await dialog.getByRole("button", { name: "Recall transfer" }).click();
+  await dialog.getByRole("button", { name: "Recall Transfer" }).click();
   await expect(theirs).toHaveCount(0, nudged);
 
   for (const page of [paula, olivia]) expect(await unreloaded(page)).toBe(true);

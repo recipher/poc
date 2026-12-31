@@ -64,7 +64,7 @@ const useDeviceToday = (fallback: string) =>
 
 /** A Break, or two Stretches that overlap, as a row says it. */
 const breakText = (gap: number | "overlaps") =>
-  gap === "overlaps" ? "overlaps" : `${durationText(gap)} break`;
+  gap === "overlaps" ? "overlaps" : `${durationText(gap)} Break`;
 
 /** The Stretches of an open row, as its fields hold them. */
 type Draft = { stretches: Stretch[]; notWorked: boolean };
@@ -536,7 +536,7 @@ function OpenRow({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  aria-label="Remove stretch"
+                  aria-label="Remove Stretch"
                   onClick={() =>
                     setDraft(({ stretches }) => ({
                       notWorked: false,

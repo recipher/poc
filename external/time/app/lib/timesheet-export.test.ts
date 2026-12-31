@@ -188,7 +188,7 @@ describe("exportRowsOf", () => {
         changed: true,
       }),
       expect.objectContaining({
-        timeOff: "Annual leave (requested); Sickness, afternoon off",
+        timeOff: "Annual leave (Requested); Sickness, afternoon off",
         changed: false,
       }),
     ]);

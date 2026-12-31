@@ -52,7 +52,7 @@ const titled = (value: string) =>
 describe("asking for files", () => {
   it("asks who, what and by when, warning against personal details, then opens it", async () => {
     renderAt("/requests/new", staff);
-    await pick("Legal entity", "Acme Construction Ltd");
+    await pick("Legal Entity", "Acme Construction Ltd");
     fireEvent.click(await screen.findByRole("radio", { name: /^Oliver/ }));
     expect(screen.getByLabelText("Title")).toHaveAccessibleDescription(
       /Leave out personal details/,
@@ -77,7 +77,7 @@ describe("asking for files", () => {
         name: "Ask a Worker or Account with no Legal Entity",
       }),
     );
-    await pick("Your operations team", "UK Payroll Team");
+    await pick("Your Operations team", "UK Payroll Team");
     fireEvent.click(await screen.findByRole("radio", { name: /^Hannah/ }));
     titled("Contract");
     fireEvent.click(screen.getByRole("checkbox", { name: "Contract" }));
@@ -96,7 +96,7 @@ describe("asking for files", () => {
           [],
       },
     });
-    await pick("Legal entity", "Acme Construction Ltd");
+    await pick("Legal Entity", "Acme Construction Ltd");
     fireEvent.click(await screen.findByRole("radio", { name: /^Northgate/ }));
     titled("Results");
     fireEvent.click(screen.getByRole("checkbox", { name: "Payroll result" }));
@@ -112,7 +112,7 @@ describe("asking for files", () => {
 
     expect(
       await screen.findByText(
-        "Only members of a payroll team can ask for files.",
+        "Only members of a Payroll team can ask for files.",
       ),
     ).toBeVisible();
   });
@@ -255,7 +255,7 @@ describe("sending from a File request", () => {
       await screen.findByRole("radio", { name: /^Oliver Bennett/ }),
     ).toBeChecked();
     expect(
-      screen.getByRole("combobox", { name: "Legal entity" }),
+      screen.getByRole("combobox", { name: "Legal Entity" }),
     ).toHaveTextContent("Acme Construction Ltd");
   });
 
@@ -276,7 +276,7 @@ describe("sending from a File request", () => {
       await screen.findByRole("radio", { name: /^Hannah Price/ }),
     ).toBeChecked();
     expect(
-      screen.getByRole("combobox", { name: "Your operations team" }),
+      screen.getByRole("combobox", { name: "Your Operations team" }),
     ).toHaveTextContent("UK Payroll Team");
   });
 });

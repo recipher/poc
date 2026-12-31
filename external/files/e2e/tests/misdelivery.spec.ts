@@ -39,7 +39,7 @@ test("one that isn't for them is Reported, agreed to be a mistake, and its copie
     .getByRole("radio", { name: "No, it went to the wrong recipient" })
     .check();
   await answer.getByLabel("Note (optional)").fill("Between us");
-  await answer.getByRole("button", { name: "Recall transfer" }).click();
+  await answer.getByRole("button", { name: "Recall Transfer" }).click();
   await expect(answer).toHaveCount(0);
   const copies = olivia.getByRole("region", { name: "Copies to be deleted" });
   await expect(copies).toContainText(users.paula.name);

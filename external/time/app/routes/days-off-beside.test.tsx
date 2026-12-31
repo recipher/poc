@@ -265,7 +265,7 @@ describe("leave in calendar days that stops just short of days off", () => {
     const opened = async () => {
       cleanup();
       renderAt(`/my-time-off/2026?timeoff=${id}`, team.time, asOwner(worker));
-      return screen.findByRole("region", { name: "Opened time off" });
+      return screen.findByRole("region", { name: "Opened Time off" });
     };
 
     expect(await opened()).toHaveTextContent(

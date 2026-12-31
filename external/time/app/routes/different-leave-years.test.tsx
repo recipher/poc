@@ -309,7 +309,7 @@ describe("The Time off form", () => {
     ).toHaveClass("text-amber-700");
     // The same days, so said once.
     expect(counts).not.toHaveTextContent("than is left");
-    expect(form.getByRole("button", { name: "Request leave" })).toBeEnabled();
+    expect(form.getByRole("button", { name: "Request Leave" })).toBeEnabled();
 
     // On into the Leave year whose days they are.
     await pickDate(form.getByLabelText("First day"), "2026-10-30");
@@ -326,7 +326,7 @@ describe("The Time off form", () => {
         "That’s 1 day more Annual leave than will have been earned by 30 Oct.",
       ),
     ).toHaveClass("text-amber-700");
-    expect(form.getByRole("button", { name: "Request leave" })).toBeEnabled();
+    expect(form.getByRole("button", { name: "Request Leave" })).toBeEnabled();
   });
 
   it("says they're theirs to an Approver recording it", async () => {

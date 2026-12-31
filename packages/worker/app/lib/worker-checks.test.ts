@@ -117,10 +117,10 @@ describe("the browser's checks on a Worker's dates", () => {
     leavingDate,
   });
   const leavingTooSoon = {
-    leavingDate: "Choose a date on or after their start date",
+    leavingDate: "Choose a date on or after their Start date",
   };
   const startTooLate = {
-    startDate: "Choose a date on or before their leaving date",
+    startDate: "Choose a date on or before their Leaving date",
   };
 
   it("allow a Leaving date on or after the Start date, past or future", () => {
@@ -196,10 +196,10 @@ describe("the browser's checks on a Worker's dates", () => {
       serviceDate,
     });
     const serviceTooLate = {
-      serviceDate: "Choose a date before their start date",
+      serviceDate: "Choose a date before their Start date",
     };
     const startTooSoon = {
-      startDate: "Choose a date after their service date",
+      startDate: "Choose a date after their Service date",
     };
 
     it("allow one before the Start date", () => {

@@ -53,20 +53,20 @@ export const changeSchema = z.union([
 
 export const fileRequestRefusals = {
   notPermitted:
-    "Only members of the operations team can make or change its file requests.",
-  teamArchived: "This operations team is archived. Choose another.",
-  notPayrollTeam: "Only a payroll team can ask for files. Choose one.",
+    "Only members of the Operations team can make or change its File requests.",
+  teamArchived: "This Operations team is Archived. Choose another.",
+  notPayrollTeam: "Only a Payroll team can ask for files. Choose one.",
   legalEntityArchived:
-    "This legal entity is archived, so nothing new can be asked for about it.",
+    "This Legal Entity is Archived, so nothing new can be asked for about it.",
   counterpartyArchived:
-    "They’re archived, so nothing new can be asked of them.",
+    "They’re Archived, so nothing new can be asked of them.",
   notConnected:
-    "They’re no longer connected to this legal entity. Choose who to ask again.",
-  hasLegalEntity: "They have a legal entity. Choose it first, then who to ask.",
+    "They’re no longer Connected to this Legal Entity. Choose who to ask again.",
+  hasLegalEntity: "They have a Legal Entity. Choose it first, then who to ask.",
   nobodyToOpen:
     "Nobody there can use Files yet. Ask an Administrator to add its people.",
   duePast: "Choose a due date that hasn’t passed.",
-  closed: "This file request has already been completed or cancelled.",
+  closed: "This File request has already been Completed or Cancelled.",
 } as const;
 
 export type FileRequestRefusal = keyof typeof fileRequestRefusals;

@@ -121,7 +121,7 @@ export function SendToUsForm({
               key={forKey}
               name="legal-entity"
               id={`${id}-legal-entity`}
-              label="Legal entity"
+              label="Legal Entity"
             >
               {(control) => (
                 <Combobox
@@ -133,7 +133,7 @@ export function SendToUsForm({
                     label: name,
                   }))}
                   placeholder="Choose which one the files are about"
-                  searchPlaceholder="Search legal entities"
+                  searchPlaceholder="Search Legal Entities"
                   onValueChange={setLegalEntity}
                 />
               )}

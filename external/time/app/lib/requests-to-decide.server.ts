@@ -62,7 +62,7 @@ import { uncountedText } from "./uncounted";
 import { countsEveryDay, heldInMinutes, type Unit } from "./unit-facts";
 import { countedText, dayInUnit } from "./units";
 import { columnDaysOf, daysSentence, spanDaysOf } from "./day-lengths";
-import { workingUnitOf } from "./policies";
+import { familyNames, workingUnitOf } from "./policies";
 import { todayContext } from "./today.server";
 import { withDaysGiven } from "./worker-year.server";
 import { type WorkingCalendar, workingCalendarOf } from "./working-days";
@@ -419,7 +419,7 @@ export async function requestsToDecideOf(
         warnings: warningsOf({
           limit: brokenLimits.length > 0,
           deficit: asking
-            ? overRollingText(asking, request.family).length > 0
+            ? overRollingText(asking, familyNames[request.family]).length > 0
             : leaves?.some(({ more }) => more > 0),
         }),
         clash,

@@ -45,7 +45,7 @@ export function openingArrival(
   return {
     label: mayEditArrival(arrival, editing.role, editing.archived)
       ? "Edit Arrival"
-      : "Arrival history",
+      : "Arrival History",
     onOpen: () => onOpen(arrival.id),
   };
 }

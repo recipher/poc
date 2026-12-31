@@ -14,12 +14,15 @@ import type { FilterOption } from "../data/files.server";
 
 export function FilterHead({
   label,
+  inWords,
   options,
   chosen,
   onChange,
   search,
 }: {
   label: string;
+  /** `label` as a sentence says it. */
+  inWords: string;
   options: readonly FilterOption[];
   chosen: readonly string[];
   onChange: (chosen: string[]) => void;
@@ -39,7 +42,7 @@ export function FilterHead({
           size="sm"
           variant={on ? "secondary" : "ghost"}
           className="-ml-2.5"
-          aria-label={`Filter by ${label.toLowerCase()}${on ? `, ${chosen.length} chosen` : ""}`}
+          aria-label={`Filter by ${inWords}${on ? `, ${chosen.length} chosen` : ""}`}
         >
           {label}
           <FunnelIcon

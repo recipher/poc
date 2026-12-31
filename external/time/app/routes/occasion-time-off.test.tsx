@@ -126,14 +126,14 @@ describe("the form", () => {
     saysNeither();
 
     // Left blank, nothing is asked for.
-    fireEvent.click(form.getByRole("button", { name: "Request leave" }));
+    fireEvent.click(form.getByRole("button", { name: "Request Leave" }));
     expect(
       await form.findByText("Give the day it happens or began"),
     ).toBeVisible();
     expect(await approver.occasions(worker.id, today)).toEqual([]);
 
     await dated(form);
-    fireEvent.click(form.getByRole("button", { name: "Request leave" }));
+    fireEvent.click(form.getByRole("button", { name: "Request Leave" }));
     await waitFor(async () =>
       expect(await approver.occasions(worker.id, today)).toMatchObject([
         { date: fifteenth, awaiting: 2 },
@@ -181,7 +181,7 @@ describe("the form", () => {
     expect(form.queryByLabelText(dateLabel)).not.toBeInTheDocument();
     saysNeither();
 
-    fireEvent.click(form.getByRole("button", { name: "Request leave" }));
+    fireEvent.click(form.getByRole("button", { name: "Request Leave" }));
     expect(
       await form.findByText(
         "Say which of these it’s for, or that it’s something new",
@@ -189,7 +189,7 @@ describe("the form", () => {
     ).toBeVisible();
 
     fireEvent.click(which.getByLabelText(/^3 Jun 2026/));
-    fireEvent.click(form.getByRole("button", { name: "Request leave" }));
+    fireEvent.click(form.getByRole("button", { name: "Request Leave" }));
     await waitFor(async () =>
       expect(await approver.occasions(worker.id, today)).toMatchObject([
         { booked: 1 },
@@ -214,7 +214,7 @@ describe("the form", () => {
     await dated(form);
 
     expect(await form.findByText(same)).toBeVisible();
-    fireEvent.click(form.getByRole("button", { name: "Request leave" }));
+    fireEvent.click(form.getByRole("button", { name: "Request Leave" }));
     await waitFor(async () =>
       expect(await approver.occasions(worker.id, today)).toHaveLength(2),
     );
@@ -282,7 +282,7 @@ describe("the form", () => {
     const worker = await team.aWorker();
     renderAt(`/team/${worker.id}/2026`, time, asApprover(worker));
 
-    const form = await formOf("Record time off", "Injury");
+    const form = await formOf("Record Time off", "Injury");
 
     expect(
       form.getByText(

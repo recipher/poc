@@ -225,7 +225,7 @@ test("Time, a walkthrough", async ({ page, context }) => {
   await click(page, page.getByRole("option", { name: "Annual leave" }));
   await step.end();
   await say(page, "counts", { top: true });
-  await click(page, asking.getByRole("button", { name: "Request leave" }), 600);
+  await click(page, asking.getByRole("button", { name: "Request Leave" }), 600);
   await expect(day(page, "Monday 7 September 2026")).toHaveAccessibleName(
     /Requested/,
   );

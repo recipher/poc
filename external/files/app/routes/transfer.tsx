@@ -160,11 +160,11 @@ export default function Transfer({ loaderData }: Route.ComponentProps) {
           {transfer.fileRequest && (
             <Fact label="Answers">
               <RecordLink to={fileRequestPath(transfer.fileRequest.id)}>
-                {transfer.fileRequest.title ?? "A file request"}
+                {transfer.fileRequest.title ?? "A File request"}
               </RecordLink>
             </Fact>
           )}
-          <Fact label="Legal entity">
+          <Fact label="Legal Entity">
             <LegalEntityName legalEntity={transfer.legalEntity} />
           </Fact>
           <Fact label="Operations team">
@@ -212,7 +212,7 @@ function Notice({ transfer }: { transfer: TransferRecord }) {
             </AlertTitle>
             <AlertDescription>
               <p>
-                It’s outside the UK and has no overseas basis in force. An
+                It’s outside the UK and has no Overseas basis in force. An
                 Administrator can record one, and it can download them again
                 until they expire.
               </p>
@@ -363,8 +363,8 @@ function Recalled({
       <ArrowUturnLeftIcon aria-hidden className="size-4" />
       <AlertTitle>
         {direction === "out"
-          ? "This transfer was recalled"
-          : `${counterparty.name} recalled this transfer`}
+          ? "This Transfer was Recalled"
+          : `${counterparty.name} recalled this Transfer`}
       </AlertTitle>
       <AlertDescription>
         {recall && (
@@ -382,7 +382,7 @@ function Recalled({
             : direction === "in"
               ? "Only Administrators can still see its title, file names and why."
               : wasAvailable
-                ? `${counterparty.name} can see that it was recalled, but not its title, file names or why.`
+                ? `${counterparty.name} can see that it was Recalled, but not its title, file names or why.`
                 : `${counterparty.name} never saw it.`}
         </p>
       </AlertDescription>
@@ -398,7 +398,7 @@ function Erased({
   return (
     <Alert>
       <TrashIcon aria-hidden className="size-4" />
-      <AlertTitle>This transfer was erased</AlertTitle>
+      <AlertTitle>This Transfer was Erased</AlertTitle>
       <AlertDescription>
         <p className="break-words whitespace-pre-wrap">{eraseReason}</p>
         <p>
@@ -406,7 +406,7 @@ function Erased({
           good. Only our staff can see why.
         </p>
         {recall && (
-          <p>It had been recalled first: {recallReasons[recall.reason]}.</p>
+          <p>It had been Recalled first: {recallReasons[recall.reason]}.</p>
         )}
       </AlertDescription>
     </Alert>
@@ -490,7 +490,7 @@ function FileList({ transfer }: { transfer: TransferRecord }) {
           <p className="text-sm text-muted-foreground">
             {transfer.operationsTeam
               ? `Only members of ${transfer.operationsTeam.name} can read the message or download the files.`
-              : "Nobody on our side can read the message or download the files until it has an operations team."}
+              : "Nobody on our side can read the message or download the files until it has an Operations team."}
           </p>
         )}
     </section>
@@ -503,7 +503,7 @@ function collectedText(
 ) {
   if (collectedAt) return ` · Collected ${ukTimeText(collectedAt)}`;
   return status === "available" || status === "expired"
-    ? " · Not collected"
+    ? " · Not Collected"
     : "";
 }
 
@@ -517,7 +517,7 @@ function Downloads({ transfer }: { transfer: TransferRecord }) {
         Downloads
       </h3>
       {downloads.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No downloads yet.</p>
+        <p className="text-sm text-muted-foreground">No Downloads yet.</p>
       ) : (
         <ul className="divide-y rounded-md border text-sm">
           {downloads.map(({ id, fileId, at, side, by, from }) => (
@@ -582,7 +582,7 @@ function whatChanged({
     return `Said to be right by ${by.name}`;
   }
   if (after.misdelivery && !status) {
-    return `Marked as a misdelivery by ${by.name}`;
+    return `Marked as a Misdelivery by ${by.name}`;
   }
   if (status === "available" || status === "refused" || status === "expired") {
     return transferStatuses[status];

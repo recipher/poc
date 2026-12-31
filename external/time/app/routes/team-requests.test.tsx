@@ -300,7 +300,7 @@ describe("Team's Requests", () => {
     fireEvent.click(await (await team()).findByRole("link", { name: /Sanne/ }));
 
     const opened = within(
-      await screen.findByRole("region", { name: "Opened time off" }),
+      await screen.findByRole("region", { name: "Opened Time off" }),
     );
     const steps = within(
       opened.getByRole("list", { name: "Who approves it" }),
@@ -518,7 +518,7 @@ describe("leave for an Arrival", () => {
       ),
     };
     expect(await cardOf(oliver, both)).toHaveTextContent(
-      "None of this Arrival’s leave is Approved yet: approving some of it accepts the Arrival too",
+      "None of this Arrival’s Leave is Approved yet: approving some of it accepts the Arrival too",
     );
   });
 

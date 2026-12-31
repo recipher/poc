@@ -149,7 +149,7 @@ test.describe(`${users.tom.name}, an Account Owner`, () => {
     await expect(
       recording.getByText("Recording it approves it."),
     ).toBeVisible();
-    await recording.getByRole("button", { name: "Record leave" }).click();
+    await recording.getByRole("button", { name: "Record Leave" }).click();
 
     await expect(
       selected.getByRole("button", {
@@ -192,7 +192,7 @@ test.describe(`${users.hana.name}, an HR manager`, () => {
     await expect(group.getByRole("link")).toHaveCount(
       accountOwnerOf.workers - 1,
     );
-    await page.getByRole("button", { name: "Record time off" }).click();
+    await page.getByRole("button", { name: "Record Time off" }).click();
     await page
       .getByRole("form", { name: "Time off" })
       .getByRole("combobox", { name: "Type" })
@@ -229,7 +229,7 @@ test.describe(`${users.alice.name}, an Administrator`, () => {
 
     const list = page.getByRole("region", { name: "Team" });
     const row = list.getByRole("link", { name: new RegExp(inigo.name) });
-    await expect(row.getByText("3 missing")).toBeVisible();
+    await expect(row.getByText("3 Missing")).toBeVisible();
     const filter = list.getByRole("checkbox", {
       name: /^Only with Missing days \(\d+\)$/,
     });

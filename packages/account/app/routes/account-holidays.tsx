@@ -55,7 +55,7 @@ const refusals = {
   alreadyWorked: "it’s already worked",
   closed: "it’s a Closure",
   notWorked: "it’s no longer worked",
-  archived: "its Account was archived",
+  archived: "its Account was Archived",
   noDate: "choose a date",
 } as const;
 

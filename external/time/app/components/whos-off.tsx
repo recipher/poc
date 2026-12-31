@@ -154,7 +154,7 @@ export function WhosOffRegion(props: { whosOff: WhosOff; search: string }) {
   return (
     <section aria-labelledby={id} className="flex flex-col gap-4">
       <h2 id={id} className="text-lg font-semibold">
-        Upcoming time off
+        Upcoming Time off
       </h2>
       <WhosOffWeeks {...props} />
     </section>
@@ -181,7 +181,7 @@ export function WhosOffFolded({
       className={cn("rounded-md border px-3 py-2", className)}
     >
       <summary id={id} className="cursor-pointer text-sm font-medium">
-        Upcoming time off ·{" "}
+        Upcoming Time off ·{" "}
         {whosOff.workers === 0 ? "nobody off" : `${whosOff.workers} off`}
       </summary>
       <div className="pt-3">
