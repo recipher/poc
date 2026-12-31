@@ -105,7 +105,10 @@ function Row({
           >
             {payRun.payGroup.name}
           </Link>
-          <span data-field className="text-sm break-words text-muted-foreground">
+          <span
+            data-field
+            className="text-sm break-words text-muted-foreground"
+          >
             {place.join(" · ")}
           </span>
         </div>
