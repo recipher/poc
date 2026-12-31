@@ -13,21 +13,19 @@ import {
   createPath,
   data,
   Form,
-  Link,
-  type Location,
   redirect,
   type To,
   useLocation,
-  useNavigate,
   useNavigation,
 } from "react-router";
 
-import type { ManagedTeams } from "../data/legal-entity-access.server";
 import {
   requireLegalEntityManager,
   requireManagedTeams,
   requirePayGroupManager,
 } from "../lib/legal-entity-access.server";
+import { BulkGenerationFields } from "../components/bulk-generation-fields";
+import { GenerateActions } from "../components/generate-actions";
 import {
   BackToSchedules,
   SchedulePayGroupNotFound,
@@ -37,11 +35,13 @@ import {
   type EntitiesData,
 } from "../data/legal-entities.server";
 import type { PayGroupLockRefusal } from "../data/schedule-records.server";
-import type {
-  GeneratableLegalEntity,
-  SchedulePayGroup,
-} from "../data/schedules.server";
+import type { SchedulePayGroup } from "../data/schedules.server";
 import { UnmadeReasons } from "../components/unmade-reasons";
+import {
+  generateFormOf,
+  useGenerateFormNavigate,
+  type GenerateFormState,
+} from "../lib/generate-form-navigation";
 import {
   bulkGenerationPageAt,
   keepScheduleSearch,
@@ -49,10 +49,12 @@ import {
   schedulesPath,
   useScheduleSearch,
 } from "../lib/schedule-search";
-import type {
-  BulkGenerationScope,
-  Months,
-} from "../lib/schedules/bulk-generations";
+import {
+  all,
+  bulkFormOf,
+  bulkScopeIn,
+  monthsIn,
+} from "../lib/schedules/bulk-generation-form";
 import {
   generateRefusalWords,
   nothingCoveredWords,
@@ -94,91 +96,15 @@ export async function loader({ url, context }: Route.LoaderArgs) {
         ? await chosenOf(entities, found, url.searchParams)
         : null,
     bulk: scope
-      ? await bulkOf(entities, legalEntities, scope, url.searchParams, teams)
+      ? await bulkFormOf(
+          entities,
+          legalEntities,
+          scope,
+          url.searchParams,
+          teams,
+        )
       : null,
   };
-}
-
-/** "All", as a field's value and in the address. No id is it, as each is a ULID. */
-const all = "all";
-
-/** What a choice of all legal entities, pay groups or cycles covers, if it is one. */
-function bulkScopeIn(
-  fields: URLSearchParams | FormData,
-): BulkGenerationScope | undefined {
-  const field = (name: string) => String(fields.get(name) ?? "");
-  if (field("legalEntity") === all) return { kind: "all-legal-entities" };
-  if (field("payGroup") === all) {
-    return { kind: "legal-entity", legalEntityId: field("legalEntity") };
-  }
-  return field("cycle") === all
-    ? { kind: "pay-group", payGroupId: field("payGroup") }
-    : undefined;
-}
-
-/** The form for `scope`: `null` when it's of nothing the User may choose. */
-async function bulkOf(
-  entities: EntitiesData,
-  legalEntities: readonly GeneratableLegalEntity[],
-  scope: BulkGenerationScope,
-  params: URLSearchParams,
-  teams: ManagedTeams,
-) {
-  const chosen = bulkChoiceOf(legalEntities, scope);
-  if (!chosen) return null;
-  // A calendar month each, from the current one to the last schedulable.
-  const months = schedulablePayPeriods(
-    { frequency: "monthly", periodStart: null },
-    todayInUtc(),
-  );
-  const monthIn = (name: string) =>
-    months.find(({ first }) => first === params.get(name))?.first;
-  const range = {
-    from: monthIn("from") ?? months[0]!.first,
-    to: monthIn("to") ?? months.at(-1)!.first,
-  };
-  return {
-    ...chosen,
-    months: months.map((month) => ({
-      first: month.first,
-      label: payPeriodLabel(month, "monthly"),
-    })),
-    range,
-    size: await entities.sizeOfBulkGeneration(scope, range, teams),
-  };
-}
-
-/** What the form's fields show for `scope`, and what its toast calls it. */
-function bulkChoiceOf(
-  legalEntities: readonly GeneratableLegalEntity[],
-  scope: BulkGenerationScope,
-) {
-  if (scope.kind === "all-legal-entities") {
-    return { legalEntityId: all, payGroupId: all, name: "all legal entities" };
-  }
-  if (scope.kind === "legal-entity") {
-    const legalEntity = legalEntities.find(
-      ({ id }) => id === scope.legalEntityId,
-    );
-    return (
-      legalEntity && {
-        legalEntityId: legalEntity.id,
-        payGroupId: all,
-        name: legalEntity.legalName,
-      }
-    );
-  }
-  for (const { id, payGroups } of legalEntities) {
-    const payGroup = payGroups.find(({ id }) => id === scope.payGroupId);
-    if (payGroup) {
-      return {
-        legalEntityId: id,
-        payGroupId: payGroup.id,
-        name: payGroup.name,
-      };
-    }
-  }
-  return undefined;
 }
 
 async function chosenOf(
@@ -267,7 +193,7 @@ export async function action({ request, url, context }: Route.ActionArgs) {
     }
     switch (started.failure) {
       case "alreadyRunning":
-        return data({ running: started.running }, { status: 409 });
+        return data({ runningId: started.runningId }, { status: 409 });
       case "nothingCovered":
         return data({ refusal: nothingCoveredWords }, { status: 409 });
       default:
@@ -306,18 +232,6 @@ export async function action({ request, url, context }: Route.ActionArgs) {
   return redirect(
     `${schedulesPath}/${payGroupId}/generations/${generated.value.id}${keepScheduleSearch(url.search)}`,
   );
-}
-
-/** The months a wide choice submits, each by its first day. */
-function monthsIn(form: FormData): Months {
-  const month = (name: string) => {
-    const first = String(form.get(name));
-    if (!/^\d{4}-(0[1-9]|1[0-2])-01$/.test(first)) {
-      throw data(null, { status: 400 });
-    }
-    return first;
-  };
-  return { from: month("from"), to: month("to") };
 }
 
 /** The legal name of the Legal Entity `id`, or a 404 when there's none. */
@@ -363,45 +277,13 @@ export function meta({ loaderData }: Route.MetaArgs) {
   ];
 }
 
-type Bulk = NonNullable<Route.ComponentProps["loaderData"]["bulk"]>;
-
 type Chosen = NonNullable<Route.ComponentProps["loaderData"]["chosen"]>;
 
 /** Chosen one Cycle, so its Pay periods can be. */
 type ChosenCycle = Extract<Chosen, { periods: unknown }>;
 
-/**
- * The form's own navigations (choosing a Pay group or Cycle, submitting)
- * carry its `form`, the key of the location it opened at, so it stays the
- * same form. Any other way to its address, such as the App header's
- * Generate schedules while it's open, carries none, and opens it afresh.
- */
-interface GenerateFormState {
-  form: string;
-}
-
-function formOf(location: Location): string {
-  const state = location.state as GenerateFormState | null;
-  return state?.form ?? location.key;
-}
-
-function useFormNavigate() {
-  const location = useLocation();
-  const navigate = useNavigate();
-  return (params: URLSearchParams) => {
-    const query = params.toString();
-    void navigate(
-      { search: query ? `?${query}` : "" },
-      {
-        replace: true,
-        state: { form: formOf(location) } satisfies GenerateFormState,
-      },
-    );
-  };
-}
-
 export default function SchedulesGenerate(props: Route.ComponentProps) {
-  return <GenerateForm key={formOf(useLocation())} {...props} />;
+  return <GenerateForm key={generateFormOf(useLocation())} {...props} />;
 }
 
 function GenerateForm({ loaderData, actionData }: Route.ComponentProps) {
@@ -410,8 +292,16 @@ function GenerateForm({ loaderData, actionData }: Route.ComponentProps) {
   const loadedLegalEntityId = bulk?.legalEntityId ?? chosen?.legalEntityId;
   const search = useScheduleSearch();
   const location = useLocation();
-  const navigateForm = useFormNavigate();
+  const navigateForm = useGenerateFormNavigate();
   useLeaveUnsaved();
+  const refused = {
+    refusal:
+      actionData && "refusal" in actionData ? actionData.refusal : undefined,
+    runningId:
+      actionData && "runningId" in actionData
+        ? actionData.runningId
+        : undefined,
+  };
   const [openedOn] = useState(chosen?.payGroup.id);
   const [legalEntityId, setLegalEntityId] = useState(loadedLegalEntityId ?? "");
   const loaded = `${loadedLegalEntityId}:${payGroupId}`;
@@ -468,7 +358,7 @@ function GenerateForm({ loaderData, actionData }: Route.ComponentProps) {
   return (
     <Form
       method="post"
-      state={{ form: formOf(location) } satisfies GenerateFormState}
+      state={{ form: generateFormOf(location) } satisfies GenerateFormState}
       className="flex max-w-xl flex-col gap-6"
     >
       <header className="flex items-start gap-1">
@@ -527,10 +417,10 @@ function GenerateForm({ loaderData, actionData }: Route.ComponentProps) {
       )}
       {bulkHere ? (
         // Each choice's months start afresh, as they do once a month ends.
-        <BulkFields
+        <BulkGenerationFields
           key={`${bulkHere.legalEntityId}:${bulkHere.payGroupId}:${bulkHere.months[0]?.first}`}
           bulk={bulkHere}
-          actionData={actionData}
+          {...refused}
           cancel={cancel}
         />
       ) : chosenHere && "periods" in chosenHere ? (
@@ -538,32 +428,19 @@ function GenerateForm({ loaderData, actionData }: Route.ComponentProps) {
         <GenerateFields
           key={`${chosenHere.payGroup.id}:${chosenHere.cycle ?? regular}`}
           chosen={chosenHere}
-          actionData={actionData}
+          refusal={refused.refusal}
           cancel={cancel}
         />
       ) : (
-        <Actions disabled cancel={cancel} />
+        <GenerateActions disabled cancel={cancel} />
       )}
     </Form>
   );
 }
 
-function Actions({ disabled, cancel }: { disabled: boolean; cancel: To }) {
-  return (
-    <div className="flex gap-2">
-      <Button type="submit" disabled={disabled}>
-        Generate
-      </Button>
-      <Button variant="outline" asChild>
-        <Link to={cancel}>Cancel</Link>
-      </Button>
-    </div>
-  );
-}
-
 function CycleSelect({ chosen: { cycles, cycle } }: { chosen: Chosen }) {
   const location = useLocation();
-  const navigateForm = useFormNavigate();
+  const navigateForm = useGenerateFormNavigate();
   return (
     <div className="flex flex-col gap-2">
       <Label htmlFor="generate-cycle">Cycle</Label>
@@ -595,116 +472,13 @@ function CycleSelect({ chosen: { cycles, cycle } }: { chosen: Chosen }) {
   );
 }
 
-const countOf = (count: number, noun: string) =>
-  `${count} ${count === 1 ? noun : `${noun}s`}`;
-
-/** The rest of the form for a choice that starts a Bulk generation. */
-function BulkFields({
-  bulk: { legalEntityId, payGroupId, name, months, range, size },
-  actionData,
-  cancel,
-}: {
-  bulk: Bulk;
-  actionData: Route.ComponentProps["actionData"];
-  cancel: To;
-}) {
-  const search = useScheduleSearch();
-  const location = useLocation();
-  const navigateForm = useFormNavigate();
-  const starting = useNavigation().state === "submitting";
-  const [{ from, to }, setMonths] = useState(range);
-  // The size is of the months last loaded, so not yet of ones just chosen.
-  const counted = from === range.from && to === range.to;
-  const refusal =
-    actionData && "refusal" in actionData ? actionData.refusal : undefined;
-  const running =
-    actionData && "running" in actionData ? actionData.running : undefined;
-
-  function chooseMonths(next: { from: string; to: string }) {
-    setMonths(next);
-    const params = new URLSearchParams(location.search);
-    params.set("from", next.from);
-    params.set("to", next.to);
-    navigateForm(params);
-  }
-
-  return (
-    <>
-      <input type="hidden" name="intent" value="generate-all" />
-      <input type="hidden" name="generatingFor" value={name} />
-      {payGroupId === all && (
-        <>
-          <input type="hidden" name="legalEntity" value={legalEntityId} />
-          <input type="hidden" name="payGroup" value={all} />
-        </>
-      )}
-      <div className="grid grid-cols-2 gap-4">
-        {(
-          [
-            ["from", "From month", from],
-            ["to", "To month", to],
-          ] as const
-        ).map(([field, label, value]) => (
-          <div key={field} className="flex flex-col gap-2">
-            <Label htmlFor={`generate-${field}`}>{label}</Label>
-            <Select
-              name={field}
-              value={value}
-              onValueChange={(next) =>
-                chooseMonths({ from, to, [field]: next })
-              }
-            >
-              <SelectTrigger id={`generate-${field}`} className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {months.map(({ first, label }) => (
-                  <SelectItem key={first} value={first}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        ))}
-      </div>
-      <p aria-live="polite" className="text-sm text-muted-foreground">
-        {counted
-          ? `${countOf(size.cycles, "cycle")} in ${countOf(size.payGroups, "pay group")}, generated in the background.`
-          : "Counting cycles…"}
-      </p>
-      {refusal && (
-        <p role="alert" className="text-sm font-medium text-destructive">
-          {refusal}
-        </p>
-      )}
-      {running && (
-        <p role="alert" className="text-sm font-medium text-destructive">
-          You have a bulk generation running, and can start another once it
-          ends.{" "}
-          <Link
-            to={bulkGenerationPageAt(running, search)}
-            className="underline"
-          >
-            See how it’s doing
-          </Link>
-        </p>
-      )}
-      <Actions
-        disabled={starting || !counted || size.cycles === 0}
-        cancel={cancel}
-      />
-    </>
-  );
-}
-
 function GenerateFields({
   chosen,
-  actionData,
+  refusal,
   cancel,
 }: {
   chosen: ChosenCycle;
-  actionData: Route.ComponentProps["actionData"];
+  refusal?: string;
   cancel: To;
 }) {
   const { periods, range, milestoneSet, unmade } = chosen;
@@ -716,8 +490,6 @@ function GenerateFields({
     ({ first }) =>
       from !== undefined && to !== undefined && first >= from && first <= to,
   ).length;
-  const refusal =
-    actionData && "refusal" in actionData ? actionData.refusal : undefined;
   const skipped = unmade.filter(
     ({ first }) =>
       from !== undefined && to !== undefined && first >= from && first <= to,
@@ -789,7 +561,7 @@ function GenerateFields({
           {refusal}
         </p>
       )}
-      <Actions disabled={generating || count === 0} cancel={cancel} />
+      <GenerateActions disabled={generating || count === 0} cancel={cancel} />
     </>
   );
 }

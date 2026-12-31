@@ -15,8 +15,7 @@ import { type EntitiesNetwork, rdsCertificates } from "./database";
  * Entities' network on deployed stages, with `migration` as
  * `ENTITIES_DATABASE_MIGRATION`, so it updates only after Entities'
  * migrations have run; under `sst dev` (no `network`) it runs on the laptop.
- * It doesn't read the Maintenance switch (ADR 0048): one already running
- * finishes, and the maintenance page stops new ones.
+ * It doesn't read the Maintenance switch, as ADR 0048 decides.
  */
 export function declareBulkGeneration({
   database,

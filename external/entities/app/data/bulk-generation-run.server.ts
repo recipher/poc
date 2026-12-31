@@ -14,11 +14,7 @@ import type { DB } from "../../db/types.ts";
 import { isProblem } from "../lib/schedules/bulk-generation-results.ts";
 import type { BulkRefusal } from "../lib/schedules/bulk-generations.ts";
 import type { PeriodOutcome } from "../lib/schedules/generations.ts";
-import {
-  regularCycleOf,
-  supplementaryCycleKeyOf,
-  type CycleKey,
-} from "../lib/schedules/schedule-keys.ts";
+import { cycleKeyFrom, type CycleKey } from "../lib/schedules/schedule-keys.ts";
 import { generateInBulkIn } from "./schedule-generation.server.ts";
 
 /**
@@ -34,6 +30,13 @@ const cutOffAfter = sql`interval '15 minutes'`;
  */
 const outOfTimeAfter = sql`interval '14 minutes'`;
 
+/**
+ * How long a run's transaction may sit idle, holding its row locks, before
+ * Postgres ends its session: otherwise a Lambda that dies mid-Cycle could
+ * leave them held. A run only calculates between its queries, for far less.
+ */
+const idleLimit = "10s";
+
 /** Whether a Bulk generation's latest launch has run out of time. */
 export const cutOff = sql<boolean>`(bulk_generations.state = 'running' and bulk_generations.launched_at <= now() - ${cutOffAfter})`;
 
@@ -48,9 +51,9 @@ export interface LaunchedBulkGeneration {
 
 /**
  * Runs the Bulk generation `launched` names: generates each Cycle that has
- * no outcome yet, one after the other, then marks it finished, or stopped if
- * it runs out of time first (`outOfTimeAfter`). A Cycle's Generation is saved
- * with its outcome. One that's refused, or fails with an error, which is
+ * no outcome yet, one after the other, marking it finished with the last, or
+ * stopped if it runs out of time first (`outOfTimeAfter`). A Cycle's
+ * Generation is saved with its outcome. One that's refused, or fails with an error, which is
  * logged, is recorded, and the next begins. It leaves off, changing nothing
  * more, once the Bulk generation isn't running under this launch: it ended,
  * was cut off or was launched again.
@@ -76,7 +79,7 @@ export async function runBulkGeneration(
   }
 }
 
-/** Generates its next Cycle, or ends it: whether there may be more. */
+/** Generates its next Cycle, or stops it: whether to go on to another. */
 async function runNextCycle(
   db: Kysely<DB>,
   launched: LaunchedBulkGeneration,
@@ -86,24 +89,24 @@ async function runNextCycle(
     return await db.transaction().execute(async (trx) => {
       const held = await holdLaunch(trx, launched);
       if (!held) return false;
-      const next = await nextCycle(trx, launched.id);
-      if (!next || held.outOfTime) {
-        const outcome = next ? "stopped" : "finished";
-        await endBulkGeneration(trx, launched.id, outcome);
-        await announceEnded(trx, launched.id, held.startedBy, outcome);
+      if (held.outOfTime) {
+        await endItself(trx, launched.id, held.startedBy, "stopped");
         return false;
       }
+      // It has one, since the last to be settled finishes it.
+      const next = (await nextCycle(trx, launched.id))!;
       taken.cycle = next;
       const generated = await generateInBulkIn(
         trx,
         held.startedBy,
         next.cycle,
-        next,
+        { ...next, throughMonth: held.toMonth },
         launched.id,
       );
-      await settle(
+      return settle(
         trx,
         launched.id,
+        held.startedBy,
         next,
         generated.ok
           ? { outcome: "generated", generationId: generated.value.id }
@@ -111,7 +114,6 @@ async function runNextCycle(
             ? { outcome: "skipped" }
             : { outcome: "refused", refusal: generated.failure },
       );
-      return true;
     });
   } catch (error) {
     const { cycle } = taken;
@@ -122,29 +124,35 @@ async function runNextCycle(
     );
     // In a transaction of its own, as the error undid the Cycle's.
     return db.transaction().execute(async (trx) => {
-      if (!(await holdLaunch(trx, launched))) return false;
-      await settle(trx, launched.id, cycle, {
+      const held = await holdLaunch(trx, launched);
+      if (!held) return false;
+      return settle(trx, launched.id, held.startedBy, cycle, {
         outcome: "refused",
         refusal: "unexpected",
       });
-      return true;
     });
   }
 }
 
 /**
- * Takes the Bulk generation's row lock in `trx`, and says who started it and
- * whether `launched` has run out of time, or is `undefined` once it isn't
- * running under `launched`.
+ * Takes the Bulk generation's row lock in `trx`, and says who started it,
+ * its last month and whether `launched` has run out of time, or is
+ * `undefined` once it isn't running under `launched`.
  */
 async function holdLaunch(
   trx: Transaction<DB>,
   { id, launch }: LaunchedBulkGeneration,
-): Promise<{ startedBy: Author; outOfTime: boolean } | undefined> {
+): Promise<
+  { startedBy: Author; toMonth: string; outOfTime: boolean } | undefined
+> {
+  await sql`set local idle_in_transaction_session_timeout = ${sql.lit(idleLimit)}`.execute(
+    trx,
+  );
   return trx
     .selectFrom("bulkGenerations")
     .select([
       "startedBy",
+      "toMonth",
       sql<boolean>`launched_at <= now() - ${outOfTimeAfter}`.as("outOfTime"),
     ])
     .where("id", "=", id)
@@ -183,25 +191,28 @@ async function nextCycle(
   return (
     row && {
       position: row.position,
-      cycle:
-        row.supplementaryCycleId === null
-          ? regularCycleOf(row.payGroupId)
-          : supplementaryCycleKeyOf(row.payGroupId, row.supplementaryCycleId),
+      cycle: cycleKeyFrom(row.payGroupId, row.supplementaryCycleId),
       from: row.fromFirstDay,
       to: row.toFirstDay,
     }
   );
 }
 
+/**
+ * Records a Cycle's outcome in `trx`, and with the last of them that the Bulk
+ * generation `by` started has finished, so that it can't be cut off in
+ * between: whether any is left.
+ */
 async function settle(
   trx: Transaction<DB>,
   id: string,
+  by: Author,
   { position }: RemainingCycle,
   outcome:
     | { outcome: "generated"; generationId: string }
     | { outcome: "refused"; refusal: BulkRefusal }
     | { outcome: "skipped" },
-) {
+): Promise<boolean> {
   await trx
     .updateTable("bulkGenerationCycles")
     .set(outcome)
@@ -209,6 +220,20 @@ async function settle(
     .where("position", "=", position)
     .where("outcome", "is", null)
     .execute();
+  if (await nextCycle(trx, id)) return true;
+  await endItself(trx, id, by, "finished");
+  return false;
+}
+
+/** Ends the Bulk generation in `trx`, and announces it. */
+async function endItself(
+  trx: Transaction<DB>,
+  id: string,
+  by: Author,
+  outcome: "finished" | "stopped",
+) {
+  await endBulkGeneration(trx, id, outcome);
+  await announceEnded(trx, id, by, outcome);
 }
 
 /** Ends the Bulk generation in `trx`, which holds its row lock. */

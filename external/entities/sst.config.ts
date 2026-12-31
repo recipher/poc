@@ -104,8 +104,7 @@ export default $config({
       maintenance,
     });
 
-    // Runs a Bulk generation the site starts. It leaves the Maintenance
-    // switch alone, so one already running finishes.
+    // Runs a Bulk generation the site starts.
     const bulkGeneration = declareBulkGeneration({
       database,
       bus,

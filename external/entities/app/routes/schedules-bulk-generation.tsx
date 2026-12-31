@@ -65,8 +65,8 @@ export async function action({ params, url, context }: Route.ActionArgs) {
     case "notMine":
       return notPermitted();
     case "alreadyRunning":
-      if (relaunched.running !== id) {
-        return data({ running: relaunched.running }, { status: 409 });
+      if (relaunched.runningId !== id) {
+        return data({ runningId: relaunched.runningId }, { status: 409 });
       }
   }
   // Asked for elsewhere since the page loaded: it reloads to show that.
@@ -119,9 +119,9 @@ export default function SchedulesBulkGeneration({
       {state === "stopped" && (
         <BulkGenerationStopped
           bulkGeneration={bulkGeneration}
-          running={
-            actionData && "running" in actionData
-              ? actionData.running
+          runningId={
+            actionData && "runningId" in actionData
+              ? actionData.runningId
               : undefined
           }
         />

@@ -51,7 +51,7 @@ export function unmadeReasonWords(reason: UnmadeReason) {
   }
 }
 
-/** A skipped period's line in a list: `Jan 2028 · GB 2028, No payroll provider`. */
+/** A skipped period's line in a list: `Jan 2028 · GB 2028, No Payroll provider`. */
 export function skippedPeriodWords(
   label: string,
   reasons: readonly UnmadeReason[],

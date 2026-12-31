@@ -138,15 +138,19 @@ async function launchedAgo(id: string, minutes: number) {
 const realNow = () => performance.timeOrigin + performance.now();
 
 /**
- * Has its latest launch run out of time, though not yet be cut off, as soon
- * as the Pay group's Regular cycle is generated.
+ * Has its latest launch run out of time, though by default not yet be cut
+ * off, as soon as the Pay group's Regular cycle is generated.
  */
-async function outOfTimeAfterRegular(payGroupId: string, id: string) {
+async function outOfTimeAfterRegular(
+  payGroupId: string,
+  id: string,
+  ago = "14 minutes 5 seconds",
+) {
   const name = sql.id(`out_of_time_${id.toLowerCase()}`);
   await sql`
     create function ${name}() returns trigger language plpgsql security definer as $$
     begin
-      update bulk_generations set launched_at = now() - interval '14 minutes 5 seconds'
+      update bulk_generations set launched_at = now() - interval ${sql.lit(ago)}
         where id = new.bulk_generation_id;
       return null;
     end $$`.execute(owner);
@@ -157,6 +161,15 @@ async function outOfTimeAfterRegular(payGroupId: string, id: string) {
       and new.bulk_generation_id = ${sql.lit(id)})
     execute function ${name}()`.execute(owner);
 }
+
+/** The `Bulk generation ended` Events of `id` published. */
+const endingsOf = (id: string): BulkGenerationEndedDetail[] =>
+  bus.published.flatMap((event) =>
+    event.detailType === bulkGenerationEndedDetailType &&
+    event.detail.bulkGenerationId === id
+      ? [bulkGenerationEndedDetail.parse(event.detail)]
+      : [],
+  );
 
 const outcomesOf = async (id: string) =>
   (await data.listBulkGenerationCycles(id)).map(({ cycle, outcome }) => ({
@@ -478,7 +491,7 @@ describe("starting a Bulk generation, refused", () => {
     expect(await data.startBulkGeneration(scope)).toEqual({
       ok: false,
       failure: "alreadyRunning",
-      running,
+      runningId: running,
     });
     expect(await asUser().data.startBulkGeneration(scope)).toEqual({
       ok: true,
@@ -778,6 +791,50 @@ describe("running a Bulk generation", () => {
     ]);
   });
 
+  it("refuses a Cycle whose Pay frequency has changed so that a Pay period in its months would be left out", async () => {
+    const { data } = asUser();
+    const { payGroupId } = await addSchedulablePayGroup(owner, data, "EE");
+    const id = await start(data, payGroupId);
+    // The 1st still starts a Pay period, but the 16th starts one too.
+    await owner
+      .updateTable("payGroups")
+      .set({ frequency: "semi-monthly" })
+      .where("id", "=", payGroupId)
+      .execute();
+
+    await runBulkGeneration(db, { id, launch: 1 });
+
+    expect(await data.listBulkGenerationCycles(id)).toEqual([
+      expect.objectContaining({ outcome: "refused", refusal: "outOfRange" }),
+    ]);
+  });
+
+  it("has Postgres end a Cycle's transaction that's left idle, so a Lambda that dies holds no lock", async () => {
+    const { data } = asUser();
+    const { payGroupId } = await addSchedulablePayGroup(owner, data, "EE");
+    const id = await start(data, payGroupId);
+    const name = sql.id(`idle_limit_${id.toLowerCase()}`);
+    // `0` is no limit. Waiting for a real one to pass would take the 10 s.
+    await sql`
+      create function ${name}() returns trigger language plpgsql as $$
+      begin
+        if current_setting('idle_in_transaction_session_timeout') = '0' then
+          raise exception 'No idle limit';
+        end if;
+        return new;
+      end $$`.execute(owner);
+    await sql`
+      create trigger ${name} before insert on generations for each row
+      when (new.bulk_generation_id = ${sql.lit(id)})
+      execute function ${name}()`.execute(owner);
+
+    await runBulkGeneration(db, { id, launch: 1 });
+
+    expect(await outcomesOf(id)).toEqual([
+      { cycle: regularCycleOf(payGroupId), outcome: "generated" },
+    ]);
+  });
+
   it("does nothing for an earlier launch than its latest", async () => {
     const { data } = asUser();
     const { payGroupId } = await addSchedulablePayGroup(owner, data, "EE");
@@ -936,6 +993,60 @@ describe("a Bulk generation that runs out of time", () => {
   });
 });
 
+describe("a Bulk generation cut off straight after its last Cycle", () => {
+  it("has finished, and announces it once", async () => {
+    const { data } = asUser();
+    const { payGroupId } = await addSchedulablePayGroup(owner, data, "LT");
+    const id = await start(data, payGroupId);
+    await outOfTimeAfterRegular(payGroupId, id, "16 minutes");
+
+    await runBulkGeneration(db, { id, launch: 1 }, { publisher: bus });
+    await runBulkGeneration(db, { id, launch: 1 }, { publisher: bus });
+
+    expect(await found(id)).toMatchObject({
+      state: "finished",
+      cycles: { total: 1, done: 1 },
+    });
+    expect(endingsOf(id)).toMatchObject([
+      { outcome: "finished", cycles: { total: 1, done: 1 } },
+    ]);
+  });
+
+  it("has finished too when that Cycle failed with an error", async () => {
+    vi.spyOn(console, "error").mockReturnValue();
+    const { data } = asUser();
+    const { payGroupId } = await addSchedulablePayGroup(owner, data, "LT");
+    const id = await start(data, payGroupId);
+    const name = sql.id(`fail_then_cut_off_${id.toLowerCase()}`);
+    await sql`
+      create function ${name}() returns trigger language plpgsql as $$
+      begin raise exception 'Failed'; end $$`.execute(owner);
+    await sql`
+      create trigger ${name} before insert on generations for each row
+      when (new.bulk_generation_id = ${sql.lit(id)})
+      execute function ${name}()`.execute(owner);
+    const cutOff = sql.id(`cut_off_${id.toLowerCase()}`);
+    await sql`
+      create function ${cutOff}() returns trigger language plpgsql security definer as $$
+      begin
+        update bulk_generations set launched_at = now() - interval '16 minutes'
+          where id = new.bulk_generation_id;
+        return null;
+      end $$`.execute(owner);
+    await sql`
+      create trigger ${cutOff} after update on bulk_generation_cycles for each row
+      when (new.bulk_generation_id = ${sql.lit(id)})
+      execute function ${cutOff}()`.execute(owner);
+
+    await runBulkGeneration(db, { id, launch: 1 }, { publisher: bus });
+
+    expect((await found(id)).state).toBe("finished");
+    expect(endingsOf(id)).toMatchObject([
+      { outcome: "finished", cycles: { total: 1, done: 1, problems: 1 } },
+    ]);
+  });
+});
+
 describe("generating the rest", () => {
   /** One stopped by itself or cut off, with its first Cycle generated. */
   async function stoppedPartway(how: "stopped itself" | "was cut off") {
@@ -1068,17 +1179,16 @@ describe("generating the rest", () => {
   it("leaves out Pay periods that have passed since it started, and skips a Cycle with none left", async () => {
     const { data } = asUser();
     const added = await addSchedulablePayGroup(owner, data, "SK");
-    const { cycle, cycleId } = await addSupplementaryCycle(owner, data, added);
+    const { cycle } = await addSupplementaryCycle(owner, data, added);
     const { payGroupId } = added;
     await holdCountryYears(owner, "SK", { 2026: {}, 2027: {}, 2028: {} });
-    const id = await start(data, payGroupId);
-    // The Supplementary cycle's last Pay period is one that has passed.
-    await owner
-      .updateTable("bulkGenerationCycles")
-      .set((eb) => ({ toFirstDay: eb.ref("fromFirstDay") }))
-      .where("bulkGenerationId", "=", id)
-      .where("supplementaryCycleId", "=", cycleId)
-      .execute();
+    // The Regular cycle's last Pay period is October's, the Supplementary
+    // cycle's the quarter from October.
+    const id = await startFor(
+      data,
+      { kind: "pay-group", payGroupId },
+      { from: "2026-12-01", to: "2027-10-01" },
+    );
     await launchedAgo(id, 16);
     vi.setSystemTime(new Date("2027-11-01T00:00:01Z"));
 
@@ -1086,12 +1196,12 @@ describe("generating the rest", () => {
     await runBulkGeneration(db, { id, launch: 2 });
 
     expect(await outcomesOf(id)).toEqual([
-      { cycle: regularCycleOf(payGroupId), outcome: "generated" },
-      { cycle, outcome: "skipped" },
+      { cycle: regularCycleOf(payGroupId), outcome: "skipped" },
+      { cycle, outcome: "generated" },
     ]);
-    expect(await firstsOfDrafts(payGroupId)).toEqual([
-      "2027-11-01",
-      "2027-12-01",
+    const [, generated] = await data.listBulkGenerationCycles(id);
+    expect(generated!.generation!.outcomes).toEqual([
+      { first: "2027-10-01", kind: "drafted" },
     ]);
   });
 
@@ -1121,7 +1231,7 @@ describe("generating the rest", () => {
     expect(await data.generateRest(id)).toEqual({
       ok: false,
       failure: "alreadyRunning",
-      running,
+      runningId: running,
     });
     expect((await found(id)).state).toBe("stopped");
 
@@ -1142,7 +1252,7 @@ describe("generating the rest", () => {
     expect(asked).toContainEqual({
       ok: false,
       failure: "alreadyRunning",
-      running: id,
+      runningId: id,
     });
     expect(launches).toEqual([{ id, launch: 2 }]);
   });
@@ -1185,15 +1295,6 @@ describe("generating the rest", () => {
 });
 
 describe("announcing that a Bulk generation ended", () => {
-  /** The `Bulk generation ended` Events of `id` published. */
-  const endingsOf = (id: string): BulkGenerationEndedDetail[] =>
-    bus.published.flatMap((event) =>
-      event.detailType === bulkGenerationEndedDetailType &&
-      event.detail.bulkGenerationId === id
-        ? [bulkGenerationEndedDetail.parse(event.detail)]
-        : [],
-    );
-
   /** Its Events still in the outbox. */
   const waiting = async (id: string) =>
     (await db.selectFrom("outbox").select("detail").execute()).filter(
