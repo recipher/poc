@@ -179,10 +179,15 @@ export const rowPartiesOf = (payRun: PayRunProgress) =>
  */
 export function troubleOf(payRun: PayRunProgress, today: string) {
   const { milestones, nextMilestone } = payRun;
+  const othersOverdue = (named: ProgressMilestone) =>
+    milestones.filter(({ id, overdue }) => overdue && id !== named.id).length;
   const blocked = blockedOf(payRun);
-  if (blocked) return `${blocked.name} is blocked`;
+  if (blocked) {
+    const others = othersOverdue(blocked);
+    return `${blocked.name} is blocked${others > 0 ? `, and ${others} ${others === 1 ? "other" : "others"} overdue` : ""}`;
+  }
   if (!nextMilestone?.overdue) return null;
   const days = daysBetween(nextMilestone.plannedDate, today);
-  const more = milestones.filter(({ overdue }) => overdue).length - 1;
+  const more = othersOverdue(nextMilestone);
   return `${nextMilestone.name} is ${days} ${days === 1 ? "day" : "days"} overdue${more > 0 ? `, and ${more} more` : ""}`;
 }

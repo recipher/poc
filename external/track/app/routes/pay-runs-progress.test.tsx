@@ -406,12 +406,39 @@ describe("a row of Progress", () => {
 
   it.each<[string, [string, string, MilestoneState?][], trouble: string]>([
     [
-      "its Blocked Milestone, before any Overdue",
+      "its Blocked Milestone",
+      [
+        ["Inputs due", "2027-01-18"],
+        ["Payroll approved", "2027-01-20", "blocked"],
+      ],
+      "Payroll approved is blocked",
+    ],
+    [
+      "its Blocked Milestone, before one Overdue",
       [
         ["Inputs due", "2027-01-12"],
         ["Payroll approved", "2027-01-20", "blocked"],
       ],
-      "Payroll approved is blocked",
+      "Payroll approved is blocked, and 1 other overdue",
+    ],
+    [
+      "its Blocked Milestone, and how many others are Overdue",
+      [
+        ["Inputs due", "2027-01-10", "completed"],
+        ["Payroll approved", "2027-01-11"],
+        ["Funds sent", "2027-01-12", "blocked"],
+        ["Payslips sent", "2027-01-13", "blocked"],
+        ["Pay date", "2027-01-15"],
+      ],
+      "Funds sent is blocked, and 2 others overdue",
+    ],
+    [
+      "its Blocked Milestone alone when only that is Overdue",
+      [
+        ["Inputs due", "2027-01-12", "blocked"],
+        ["Payroll approved", "2027-01-20"],
+      ],
+      "Inputs due is blocked",
     ],
     [
       "its Milestone a day Overdue",
@@ -533,7 +560,7 @@ describe("the Parties of Progress", () => {
     progressOf(accountId);
 
     const row = await rowOf();
-    expect(row).toContain("Payroll approved is blocked");
+    expect(row).toContain("Payroll approved is blocked, and 1 other overdue");
     expect(row).toContain("Parties: Payroll provider");
     expect(screen.getAllByText(/Parties:/)).toHaveLength(1);
   });
