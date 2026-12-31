@@ -152,6 +152,7 @@ describe("a User who isn't an Administrator", () => {
     ],
     ["Generate", "/schedules/generate"],
     ["Generate on a Pay group", `/schedules/generate?payGroup=${payGroup.id}`],
+    ["a Bulk generation", `/schedules/bulk-generations/${payGroup.id}`],
     ["a Pay group's old Generate", `/schedules/${payGroup.id}/generate`],
     ["a Pay group's Generations", `/schedules/${payGroup.id}/generations`],
     ["a Pay group's Changes", `/schedules/${payGroup.id}/changes`],

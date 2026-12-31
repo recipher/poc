@@ -4,6 +4,7 @@ import type {
 } from "../../data/schedule-approval.server";
 import type { GenerateRefusal } from "../../data/schedule-generation.server";
 import type { PayFrequency } from "../pay-groups";
+import type { BulkRefusal } from "./bulk-generations";
 
 import { payPeriodLabel, type PayPeriod } from "./pay-periods";
 import { supplementaryCycleIdOf } from "./schedule-keys";
@@ -46,6 +47,22 @@ export const generateRefusalWords: Record<
     "This cycle has no milestone set: choose one for it, or make one its default.",
   supplementaryCycleArchived:
     "This cycle has been archived, so its schedules can’t be generated.",
+};
+
+/**
+ * Why a Bulk generation was refused one of its Cycles, in words for its
+ * page, where nothing's left to choose.
+ */
+export const bulkRefusalWords: Record<BulkRefusal, string> = {
+  ...generateRefusalWords,
+  outOfRange:
+    "This cycle’s pay periods have changed since this started, so its schedules weren’t generated.",
+  notFound: "This cycle isn’t there any more.",
+  payGroupArchived:
+    "This pay group has been archived, so its schedules can’t be generated.",
+  legalEntityArchived:
+    "This pay group’s legal entity has been archived, so its schedules can’t be generated.",
+  unexpected: "Something went wrong, so its schedules weren’t generated.",
 };
 
 export interface Refused {

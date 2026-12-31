@@ -62,6 +62,11 @@ const verbs = {
     failed: "generate schedules for",
     done: (name) => `Generated schedules for ${name}`,
   },
+  // Starts a Bulk generation, which makes them in the background.
+  "generate-all": {
+    failed: "start generating schedules for",
+    done: (name) => `Started generating schedules for ${name}`,
+  },
   // Revert submits the `version` it reverts to.
   revert: {
     failed: "revert",

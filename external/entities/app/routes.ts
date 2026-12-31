@@ -67,6 +67,10 @@ export default [
         ),
         route("changes", "routes/schedules-pay-group-changes.tsx"),
       ]),
+      route(
+        "bulk-generations/:bulkGenerationId",
+        "routes/schedules-bulk-generation.tsx",
+      ),
       route(":payGroupId/generate", "routes/schedules-generate-redirect.tsx"),
       route(":payGroupId/off-cycle", "routes/schedules-off-cycle.tsx"),
     ]),

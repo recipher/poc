@@ -66,6 +66,11 @@ import {
   type WrittenPayGroup,
 } from "./pay-groups.server.ts";
 import {
+  createBulkGenerationsData,
+  type BulkGenerationOptions,
+  type BulkGenerationsData,
+} from "./bulk-generations.server.ts";
+import {
   createMilestoneSetsData,
   type MilestoneSetsData,
 } from "./milestone-sets.server.ts";
@@ -221,7 +226,8 @@ export interface EntitiesData
     SupplementaryCyclesData,
     OffCyclesData,
     PartyHolidaysData,
-    WorkersData {
+    WorkersData,
+    BulkGenerationsData {
   searchLegalEntities(
     query: string,
     options?: {
@@ -381,6 +387,7 @@ export function createEntitiesData(
   user: Author,
   publisher: Publisher<EntitiesEvent>,
   members?: MemberOptions,
+  bulkGenerations?: BulkGenerationOptions,
 ): EntitiesData {
   const author = authorOf(user);
   const updatedByAuthor = updatedBy(author);
@@ -467,6 +474,8 @@ export function createEntitiesData(
       { ...milestoneSets, ...payGroupMilestoneSets },
       publisher,
     ),
+
+    ...createBulkGenerationsData(db, author, bulkGenerations),
 
     async searchLegalEntities(
       query,

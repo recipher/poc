@@ -68,6 +68,12 @@ export function generateFormAt(
   return { pathname: `${schedulesPath}/generate`, search: searchOf(params) };
 }
 
+/** The page of the Bulk generation `id`, keeping the list's search, `kept`. */
+export const bulkGenerationPageAt = (id: string, kept = ""): Partial<Path> => ({
+  pathname: `${schedulesPath}/bulk-generations/${id}`,
+  search: kept,
+});
+
 /**
  * The Pay group's page's route id, whose loader data says which Pay group
  * the App header's Generate schedules opens the form on.

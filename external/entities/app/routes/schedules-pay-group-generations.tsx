@@ -23,17 +23,9 @@ import {
 } from "../lib/schedules/pay-periods";
 import { draftReviewOf } from "../lib/schedules/replacement";
 import { cycleKeyFrom, offCycleKeyOf } from "../lib/schedules/schedule-keys";
+import { whenFormat } from "../lib/when-format";
 
 import type { Route } from "./+types/schedules-pay-group-generations";
-
-const whenFormat = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZone: "UTC",
-});
 
 function nowInWords(now: DraftNow) {
   switch (now.state) {

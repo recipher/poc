@@ -161,6 +161,10 @@ import PayrollProviders, {
 } from "../routes/payroll-providers";
 import PayrollProvidersIndex from "../routes/payroll-providers-index";
 import Schedules, { loader as schedulesLoader } from "../routes/schedules";
+import SchedulesBulkGeneration, {
+  ErrorBoundary as SchedulesBulkGenerationError,
+  loader as schedulesBulkGenerationLoader,
+} from "../routes/schedules-bulk-generation";
 import SchedulesGenerate, {
   action as schedulesGenerateAction,
   clientAction as schedulesGenerateClientAction,
@@ -558,6 +562,12 @@ export function renderAt(
                         loader: schedulesPayGroupChangesLoader,
                       },
                     ],
+                  },
+                  {
+                    path: "bulk-generations/:bulkGenerationId",
+                    Component: SchedulesBulkGeneration,
+                    ErrorBoundary: SchedulesBulkGenerationError,
+                    loader: schedulesBulkGenerationLoader,
                   },
                   {
                     path: ":payGroupId/generate",

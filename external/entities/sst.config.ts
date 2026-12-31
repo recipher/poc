@@ -44,6 +44,7 @@ export default $config({
       declareOutboxSweep,
       withRdsCertificates,
     } = await import("./infra/database");
+    const { declareBulkGeneration } = await import("./infra/bulk-generation");
     const { declareDailyJob } = await import("./infra/daily-job");
     const { devUrl, domain, hostUrl } = await import("./infra/domain");
     const { declareSubscriber } = await import("./infra/subscriber");
@@ -64,7 +65,8 @@ export default $config({
 
     // The platform's Bus, with only `events:PutEvents` on it, linked to
     // what drains Entities' outbox and nothing else: the site, after each
-    // write; the migrator, after the reseed; and the sweep (ADR 0044).
+    // write; the migrator, after the reseed; the sweep (ADR 0044); and a
+    // Bulk generation's Lambda.
     const bus = platformBus({ stage: $app.stage });
 
     // Where Entities writes its members' tuples, as its own client that may
@@ -102,6 +104,15 @@ export default $config({
       maintenance,
     });
 
+    // Runs a Bulk generation the site starts. It leaves the Maintenance
+    // switch alone, so one already running finishes.
+    const bulkGeneration = declareBulkGeneration({
+      database,
+      bus,
+      network,
+      migration,
+    });
+
     const entities = new sst.aws.React("Entities", {
       path: ".",
       // On `qa`, `entities.poc.qa.testglobal.net`, with its own certificate
@@ -117,6 +128,8 @@ export default $config({
         entitiesFga(),
         // Where it writes its members' tuples after each write.
         writer,
+        // What it launches a Bulk generation in, and may invoke.
+        bulkGeneration,
         // `Auth0`, `SignOutRecord`, and off `qa` `ImpersonationRecord` and
         // `ImpersonationLookup`: the platform's, rebuilt from SSM, reading
         // only. Entities grants itself nothing else on the platform's tables.
