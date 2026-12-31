@@ -7,7 +7,7 @@ import { createRoot } from "react-dom/client";
 import { type DayKind, Dot, looks, names, type Tone, type Variant } from "./looks.tsx";
 import { categoryReport, contrast } from "./measure.ts";
 
-const variants: Variant[] = ["today", "A", "B", "C"];
+const variants: Variant[] = ["today", "A", "B", "C", "D"];
 const green = "border-transparent bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-200";
 const red = "border-transparent bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200";
 const amber = "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300";
@@ -140,6 +140,10 @@ function Panel({ variant, theme }: { variant: Variant; theme: "light" | "dark" }
               {([["Non-working day", look.day["non-working"]], ["Holiday", look.day.holiday], ["Closure", look.day.closure], ["Today", look.isToday]] as const).map(([label, c]) => (
                 <span key={label} className="flex items-center gap-2"><span className={cn("flex size-6 items-center justify-center rounded-sm", c)}>9</span>{label}</span>))}
             </div>
+            <div className="flex flex-col gap-1.5 text-xs">
+              {([["Holiday, today", cn(look.day.holiday, look.isToday), false], ["Holiday with Time off", look.day.holiday, true], ["Today with Time off", look.isToday, true], ["Closure, today", cn(look.day.closure, look.isToday), false]] as const).map(([label, c, off]) => (
+                <span key={label} className="flex items-center gap-2"><span className={cn("relative flex h-8 w-9 items-center justify-center overflow-hidden rounded-sm", c)}>{off && <span className="absolute inset-x-0 bottom-0 h-2" style={{ background: "var(--category-1)" }} />}<span className={cn("relative", off && "-mt-2")}>9</span></span>{label}</span>))}
+            </div>
             <ul className="flex flex-col gap-1.5 text-xs">
               {categories.map((name, i) => <li key={name} className="flex items-center gap-2"><span data-category={unreadToday || i < 6 ? i + 1 : undefined} className={cn("size-3 rounded-full", unreadToday && todayCategories[i])} style={unreadToday ? undefined : { background: `var(--category-${(i % 6) + 1})` }} />{unreadToday ? name : `${(i % 6) + 1} ${name}`}</li>)}
             </ul>
@@ -158,7 +162,7 @@ function Panel({ variant, theme }: { variant: Variant; theme: "light" | "dark" }
 
 function App() {
   const read = () => new URLSearchParams(location.search);
-  const [variant, setVariant] = useState<Variant>(() => variants.find((x) => x === read().get("variant")) ?? "today");
+  const [variant, setVariant] = useState<Variant>(() => variants.find((x) => x === read().get("variant")) ?? "D");
   const [theme, setTheme] = useState(() => read().get("theme") ?? "both");
   useEffect(() => { history.replaceState(null, "", `?variant=${variant}&theme=${theme}`); }, [variant, theme]);
   const step = (by: number) => setVariant((x) => variants[(variants.indexOf(x) + by + variants.length) % variants.length]!);

@@ -6,9 +6,9 @@ import type { CSSProperties, ReactNode } from "react";
 
 export type Tone = "neutral" | "progress" | "success" | "warning" | "critical";
 export type NoticeTone = "neutral" | "warning" | "critical";
-export type Variant = "today" | "A" | "B" | "C";
+export type Variant = "today" | "A" | "B" | "C" | "D";
 export type DayKind = "working" | "non-working" | "holiday" | "closure";
-export const names: Record<Variant, string> = { today: "Today, as built", A: "Tinted pills", B: "Dot and plain text", C: "Grey until it matters" };
+export const names: Record<Variant, string> = { today: "Today, as built", A: "Tinted pills", B: "Dot and plain text", C: "Grey until it matters", D: "Chosen mix: A, B notices, C days" };
 
 const v = (tone: Tone, part: string) => `var(--${tone}-${part})`;
 const icons = { neutral: InformationCircleIcon, warning: ExclamationTriangleIcon, critical: ExclamationCircleIcon };
@@ -53,7 +53,7 @@ function Box({ tone, title, children, className, style, titleStyle, muted }: { t
   );
 }
 
-export const looks: Record<Variant, Look> = {
+const single: Record<Exclude<Variant, "D">, Look> = {
   today: {
     Status: ({ tone, today, children }) =>
       ["default", "secondary", "outline", "destructive"].includes(today)
@@ -82,3 +82,6 @@ export const looks: Record<Variant, Look> = {
     isToday: "font-bold underline decoration-2 underline-offset-2",
   },
 };
+
+/* Johnny's pick, 31 Dec 2026: A's statuses, B's notices and unread, C's days. */
+export const looks: Record<Variant, Look> = { ...single, D: { Status: single.A.Status, Notice: single.B.Notice, day: single.C.day, isToday: single.C.isToday } };
