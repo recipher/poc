@@ -1791,7 +1791,7 @@ tests:
 
   # Exchanging files is a permission of its own (ADRs 0109, 0110, 0111):
   # each side's own people, and never an Administrator for being one.
-  - name: An Operations team member views their own team and exchanges and recalls its files, and gains nothing in Entities
+  - name: An Operations team member views their own team, exchanges and recalls its files and manages its Legal Entities, and opens Entities and Track only once Entities says so
     check:
       - user: user:opal@example.com
         object: operations_team:uk
@@ -1799,12 +1799,14 @@ tests:
           can_view: true
           can_exchange_files: true
           can_recall_files: true
+          can_manage_legal_entities: true
       - user: user:opal@example.com
         object: operations_team:nordics
         assertions:
           can_view: false
           can_exchange_files: false
           can_recall_files: false
+          can_manage_legal_entities: false
       - user: user:opal@example.com
         object: app:entities
         assertions:
@@ -1830,8 +1832,99 @@ tests:
         assertions:
           can_exchange_files: [operations_team:uk]
           can_view: [operations_team:uk]
+          can_manage_legal_entities: [operations_team:uk]
 
-  - name: An Administrator who isn't a member views a team's files and recalls them, but exchanges nothing
+  # A Payroll team's members alone get these tuples (ADR 0127). Which Legal
+  # Entities they may manage is Entities' and Track's to work out.
+  - name: A Payroll team member with operations_member on Entities and Track opens both Apps, and gains nothing else
+    tuples:
+      - {
+          user: user:opal@example.com,
+          relation: operations_member,
+          object: app:entities,
+        }
+      - {
+          user: user:opal@example.com,
+          relation: operations_member,
+          object: app:track,
+        }
+    check:
+      - user: user:opal@example.com
+        object: app:entities
+        assertions:
+          can_view: true
+          can_use_tools: true
+          can_create: false
+          shared_view: false
+      - user: user:opal@example.com
+        object: app:track
+        assertions:
+          can_view: true
+          can_use_tools: true
+          can_create: false
+          shared_view: false
+      - user: user:opal@example.com
+        object: account:acme
+        assertions:
+          can_view: false
+          can_view_legal_entities: false
+      - user: user:opal@example.com
+        object: worker:will
+        assertions:
+          can_view: false
+      - user: user:opal@example.com
+        object: payroll_provider:paytech
+        assertions:
+          can_view: false
+          can_view_legal_entities: false
+      - user: user:opal@example.com
+        object: operations_team:nordics
+        assertions:
+          can_manage_legal_entities: false
+    list_objects:
+      - user: user:opal@example.com
+        type: app
+        assertions:
+          can_view: [app:entities, app:track]
+          can_create: []
+
+  - name: operations_member on Entities alone doesn't open Track
+    tuples:
+      - {
+          user: user:opal@example.com,
+          relation: operations_member,
+          object: app:entities,
+        }
+    check:
+      - user: user:opal@example.com
+        object: app:track
+        assertions:
+          can_view: false
+          can_use_tools: false
+
+  - name: Someone in no Operations team manages no team's Legal Entities
+    check:
+      - user: user:nora@example.com
+        object: operations_team:uk
+        assertions:
+          can_view: false
+          can_manage_legal_entities: false
+      # An Account Owner and a Payroll provider member.
+      - user: user:owen@example.com
+        object: operations_team:uk
+        assertions:
+          can_manage_legal_entities: false
+      - user: user:perry@example.com
+        object: operations_team:uk
+        assertions:
+          can_manage_legal_entities: false
+    list_objects:
+      - user: user:nora@example.com
+        type: operations_team
+        assertions:
+          can_manage_legal_entities: []
+
+  - name: An Administrator who isn't a member views a team's files, recalls them and manages its Legal Entities, but exchanges nothing
     check:
       - user: user:ada@example.com
         object: operations_team:uk
@@ -1839,12 +1932,14 @@ tests:
           can_view: true
           can_exchange_files: false
           can_recall_files: true
+          can_manage_legal_entities: true
       - user: user:ada@example.com
         object: operations_team:nordics
         assertions:
           can_view: true
           can_exchange_files: false
           can_recall_files: true
+          can_manage_legal_entities: true
       - user: user:ada@example.com
         object: payroll_provider:paytech
         assertions:

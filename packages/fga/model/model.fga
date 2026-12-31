@@ -34,7 +34,8 @@ type app
     define workforce_manager: [user]
     define hr_manager: [user]
     # On app:files, written by Entities while a User is a member of any
-    # Operations team (ADR 0109).
+    # Payroll team (ADR 0109). It will be written on app:entities and
+    # app:track too, for Payroll teams alone (ADR 0127).
     define operations_member: [user]
     # On app:files and app:entities, written by Entities while a User is a
     # member of any Payroll provider (ADR 0110).
@@ -148,6 +149,9 @@ type operations_team
     define can_exchange_files: member
     # Recalling what our staff sent discloses nothing (ADR 0111).
     define can_recall_files: member or administrator from platform
+    # The Legal Entities it operates, in Entities and Track, which work out
+    # which those are (ADR 0127). Only a Payroll team operates any.
+    define can_manage_legal_entities: member or administrator from platform
 
 type payroll_provider
   relations
