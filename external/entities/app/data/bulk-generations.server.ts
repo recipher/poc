@@ -46,10 +46,23 @@ export interface BulkGenerationOptions {
   launchBulkGeneration?: LaunchBulkGeneration;
 }
 
+/** The User has one running, `running`. */
+interface AlreadyRunning {
+  ok: false;
+  failure: "alreadyRunning";
+  running: string;
+}
+
 export type StartBulkGenerationResult =
-  | Result<{ id: string }, PayGroupLockRefusal>
-  /** The User has one running, `running`. */
-  | { ok: false; failure: "alreadyRunning"; running: string };
+  Result<{ id: string }, PayGroupLockRefusal> | AlreadyRunning;
+
+/**
+ * Refused with `notMine` for one another User started, and `nothingLeft` once
+ * each of its Cycles has an outcome.
+ */
+export type GenerateRestResult =
+  | Result<{ id: string }, "notFound" | "notMine" | "nothingLeft">
+  | AlreadyRunning;
 
 interface NamedLegalEntity {
   id: string;
@@ -69,6 +82,8 @@ export type NamedScope =
 export interface BulkGeneration {
   id: string;
   startedBy: Author;
+  /** Whether the User started it, so may generate the rest. */
+  mine: boolean;
   startedAt: Date;
   scope: NamedScope;
   /** Its months, by their first days. */
@@ -107,6 +122,12 @@ export interface BulkGenerationsData {
   startBulkGeneration(
     scope: StartableScope,
   ): Promise<StartBulkGenerationResult>;
+  /**
+   * Launches again the User's own one that stopped or was cut off, for the
+   * Cycles that have no outcome yet. One that can't be launched is marked
+   * stopped again. `alreadyRunning` may name this one.
+   */
+  generateRest(id: string): Promise<GenerateRestResult>;
   findBulkGeneration(id: string): Promise<BulkGeneration | undefined>;
   /** The latest 20 anyone started, latest first. */
   listRecentBulkGenerations(): Promise<BulkGeneration[]>;
@@ -179,44 +200,112 @@ export function createBulkGenerationsData(
     });
   }
 
-  async function start(
-    scope: StartableScope,
-  ): Promise<StartBulkGenerationResult> {
-    if (!ulid.test(scope.payGroupId)) {
-      return { ok: false, failure: "notFound" };
-    }
-    let id: string | undefined;
+  /**
+   * What `launching` answers, which sets one running, or that the User has
+   * one running already.
+   */
+  async function unlessRunning<T>(
+    launching: () => Promise<T>,
+  ): Promise<T | AlreadyRunning> {
     try {
-      id = await save(scope);
+      return await launching();
     } catch (error) {
       if (!isUniqueClash(error, "bulk_generations_one_running_key")) {
         throw error;
       }
       const running = await runningId();
       // It ended since: nothing's in the way now.
-      if (!running) return start(scope);
+      if (!running) return unlessRunning(launching);
       return { ok: false, failure: "alreadyRunning", running };
     }
-    if (!id) return { ok: false, failure: await refusalOf(scope) };
-    const launched = { id, launch: 1 };
+  }
+
+  async function launch(launched: LaunchedBulkGeneration) {
     try {
       await launchBulkGeneration?.(launched);
     } catch (error) {
-      console.error(`Bulk generation ${id} couldn't be launched`, error);
+      console.error(
+        `Bulk generation ${launched.id} couldn't be launched`,
+        error,
+      );
       await stopUnlaunched(db, launched);
     }
-    return { ok: true, value: { id } };
+    return { ok: true, value: { id: launched.id } } as const;
+  }
+
+  async function start(
+    scope: StartableScope,
+  ): Promise<StartBulkGenerationResult> {
+    if (!ulid.test(scope.payGroupId)) {
+      return { ok: false, failure: "notFound" };
+    }
+    const saved = await unlessRunning(() => save(scope));
+    if (!saved) return { ok: false, failure: await refusalOf(scope) };
+    if (typeof saved !== "string") return saved;
+    return launch({ id: saved, launch: 1 });
+  }
+
+  /** Sets it running under a new launch, and says which, or why not. */
+  async function relaunch(id: string) {
+    return db.transaction().execute(async (trx) => {
+      await stopCutOff(trx, author.id);
+      const held = await trx
+        .selectFrom("bulkGenerations")
+        .select((eb) => [
+          "startedBy",
+          "state",
+          "launch",
+          eb
+            .exists(
+              eb
+                .selectFrom("bulkGenerationCycles")
+                .select("position")
+                .where("bulkGenerationId", "=", id)
+                .where("outcome", "is", null),
+            )
+            .as("anyLeft"),
+        ])
+        .where("id", "=", id)
+        .forUpdate()
+        .executeTakeFirst();
+      if (!held) return { ok: false, failure: "notFound" } as const;
+      if (held.startedBy.id !== author.id) {
+        return { ok: false, failure: "notMine" } as const;
+      }
+      if (held.state === "running") {
+        return { ok: false, failure: "alreadyRunning", running: id } as const;
+      }
+      if (!held.anyLeft) return { ok: false, failure: "nothingLeft" } as const;
+      const launched = { id, launch: held.launch + 1 };
+      await trx
+        .updateTable("bulkGenerations")
+        .set({
+          state: "running",
+          endedAt: null,
+          launch: launched.launch,
+          launchedAt: sql<Date>`now()`,
+        })
+        .where("id", "=", id)
+        .execute();
+      return { ok: true, value: launched } as const;
+    });
   }
 
   return {
     startBulkGeneration: start,
+
+    async generateRest(id) {
+      if (!ulid.test(id)) return { ok: false, failure: "notFound" };
+      const relaunched = await unlessRunning(() => relaunch(id));
+      return relaunched.ok ? launch(relaunched.value) : relaunched;
+    },
 
     async findBulkGeneration(id) {
       if (!ulid.test(id)) return undefined;
       const row = await selectBulkGenerations(db)
         .where("bulkGenerations.id", "=", id)
         .executeTakeFirst();
-      return row && bulkGenerationOf(row);
+      return row && bulkGenerationOf(row, author);
     },
 
     async listRecentBulkGenerations() {
@@ -225,7 +314,7 @@ export function createBulkGenerationsData(
         .orderBy("bulkGenerations.id", "desc")
         .limit(20)
         .execute();
-      return rows.map(bulkGenerationOf);
+      return rows.map((row) => bulkGenerationOf(row, author));
     },
 
     async listBulkGenerationCycles(id) {
@@ -348,11 +437,13 @@ function bulkGenerationOf(
   row: Awaited<
     ReturnType<ReturnType<typeof selectBulkGenerations>["execute"]>
   >[number],
+  user: Author,
 ): BulkGeneration {
   const { id, startedBy, startedAt, fromMonth, toMonth, state, endedAt } = row;
   return {
     id,
     startedBy,
+    mine: startedBy.id === user.id,
     startedAt,
     scope: namedScopeOf(row),
     fromMonth,

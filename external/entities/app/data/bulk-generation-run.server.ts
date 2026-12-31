@@ -19,6 +19,13 @@ import { generateInBulkIn } from "./schedule-generation.server.ts";
  */
 const cutOffAfter = sql`interval '15 minutes'`;
 
+/**
+ * How long a launch goes on to another Cycle: short of `cutOffAfter` by more
+ * than any one Cycle takes. Its Lambda begins after `launched_at`, so stops
+ * itself before its own limit too.
+ */
+const outOfTimeAfter = sql`interval '14 minutes'`;
+
 /** Whether a Bulk generation's latest launch has run out of time. */
 export const cutOff = sql<boolean>`(bulk_generations.state = 'running' and bulk_generations.launched_at <= now() - ${cutOffAfter})`;
 
@@ -33,11 +40,12 @@ export interface LaunchedBulkGeneration {
 
 /**
  * Runs the Bulk generation `launched` names: generates each Cycle that has
- * no outcome yet, one after the other, then marks it finished. A Cycle's
- * Generation is saved with its outcome. One that's refused, or fails with an
- * error, which is logged, is recorded, and the next begins. It leaves off,
- * changing nothing more, once the Bulk generation isn't running under this
- * launch: it ended, was cut off or was launched again.
+ * no outcome yet, one after the other, then marks it finished, or stopped if
+ * it runs out of time first (`outOfTimeAfter`). A Cycle's Generation is saved
+ * with its outcome. One that's refused, or fails with an error, which is
+ * logged, is recorded, and the next begins. It leaves off, changing nothing
+ * more, once the Bulk generation isn't running under this launch: it ended,
+ * was cut off or was launched again.
  */
 export async function runBulkGeneration(
   db: Kysely<DB>,
@@ -46,7 +54,7 @@ export async function runBulkGeneration(
   while (await runNextCycle(db, launched));
 }
 
-/** Generates its next Cycle, or finishes it: whether there may be more. */
+/** Generates its next Cycle, or ends it: whether there may be more. */
 async function runNextCycle(
   db: Kysely<DB>,
   launched: LaunchedBulkGeneration,
@@ -54,17 +62,21 @@ async function runNextCycle(
   const taken: { cycle?: RemainingCycle } = {};
   try {
     return await db.transaction().execute(async (trx) => {
-      const startedBy = await holdLaunch(trx, launched);
-      if (!startedBy) return false;
+      const held = await holdLaunch(trx, launched);
+      if (!held) return false;
       const next = await nextCycle(trx, launched.id);
-      if (!next) {
-        await endBulkGeneration(trx, launched.id, "finished");
+      if (!next || held.outOfTime) {
+        await endBulkGeneration(
+          trx,
+          launched.id,
+          next ? "stopped" : "finished",
+        );
         return false;
       }
       taken.cycle = next;
       const generated = await generateInBulkIn(
         trx,
-        startedBy,
+        held.startedBy,
         next.cycle,
         next,
         launched.id,
@@ -101,23 +113,26 @@ async function runNextCycle(
 }
 
 /**
- * Takes the Bulk generation's row lock in `trx`, and says who started it, or
- * `undefined` once it isn't running under `launched`.
+ * Takes the Bulk generation's row lock in `trx`, and says who started it and
+ * whether `launched` has run out of time, or is `undefined` once it isn't
+ * running under `launched`.
  */
 async function holdLaunch(
   trx: Transaction<DB>,
   { id, launch }: LaunchedBulkGeneration,
-): Promise<Author | undefined> {
-  const held = await trx
+): Promise<{ startedBy: Author; outOfTime: boolean } | undefined> {
+  return trx
     .selectFrom("bulkGenerations")
-    .select("startedBy")
+    .select([
+      "startedBy",
+      sql<boolean>`launched_at <= now() - ${outOfTimeAfter}`.as("outOfTime"),
+    ])
     .where("id", "=", id)
     .where("launch", "=", launch)
     .where("state", "=", "running")
     .where(sql<boolean>`not ${cutOff}`)
     .forUpdate()
     .executeTakeFirst();
-  return held?.startedBy;
 }
 
 interface RemainingCycle {

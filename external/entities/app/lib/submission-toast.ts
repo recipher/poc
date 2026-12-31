@@ -67,6 +67,11 @@ const verbs = {
     failed: "start generating schedules for",
     done: (name) => `Started generating schedules for ${name}`,
   },
+  // Launches a stopped Bulk generation again.
+  "generate-rest": {
+    failed: "start generating",
+    done: (name) => `Started generating ${name}`,
+  },
   // Revert submits the `version` it reverts to.
   revert: {
     failed: "revert",
