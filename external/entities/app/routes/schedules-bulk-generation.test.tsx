@@ -164,6 +164,10 @@ describe("/schedules/bulk-generations/:id", () => {
       within(shown).getByRole("progressbar", { name: "Cycles done" }),
     ).toHaveAttribute("aria-valuenow", "0");
     expect(shown).toHaveTextContent("0 of 2 Cycles");
+    expect(within(shown).getByRole("progressbar")).toHaveAttribute(
+      "data-state",
+      "running",
+    );
     expect(
       within(shown).queryByRole("region", { name: "Totals" }),
     ).not.toBeInTheDocument();
@@ -184,6 +188,10 @@ describe("/schedules/bulk-generations/:id", () => {
     });
     expect(totals).toHaveTextContent("Drafts made18");
     expect(await page()).toHaveTextContent("Finished");
+    expect(within(await page()).getByRole("progressbar")).toHaveAttribute(
+      "data-state",
+      "finished",
+    );
     expect(searched).toHaveBeenCalledOnce();
 
     const reads = read.mock.calls.length;
@@ -293,6 +301,10 @@ describe("/schedules/bulk-generations/:id", () => {
 
     const shown = await page();
     expect(shown).toHaveTextContent("Stopped");
+    expect(within(shown).getByRole("progressbar")).toHaveAttribute(
+      "data-state",
+      "stopped",
+    );
     expect(shown).toHaveTextContent("1 of 2 Cycles");
     expect(
       within(shown).getByRole("region", { name: "Totals" }),
@@ -354,6 +366,10 @@ describe("/schedules/bulk-generations/:id", () => {
     renderAt(path, data);
 
     expect(await page()).toHaveTextContent("Stopped");
+    expect(within(await page()).getByRole("progressbar")).toHaveAttribute(
+      "data-state",
+      "stopped",
+    );
     expect(await page()).toHaveTextContent("0 of 2 Cycles");
     await vi.advanceTimersByTimeAsync(10_000);
     expect(read).toHaveBeenCalledOnce();
