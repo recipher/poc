@@ -5,7 +5,7 @@
 import { type Kysely, sql } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import type { PartyNames } from "../lib/parties.ts";
+import { partiesOf, type Party, type PartyNames } from "../lib/parties.ts";
 import {
   type CycleKind,
   isOpen,
@@ -52,7 +52,12 @@ export interface PayRunListing {
    * (`active` in its `app/data/pay-runs.server.ts`): change one, change the
    * other.
    */
-  nextMilestone: { name: string; plannedDate: string } | null;
+  nextMilestone: {
+    name: string;
+    plannedDate: string;
+    /** Its Parties, in order, or `null` while Track doesn't know them. */
+    parties: Party[] | null;
+  } | null;
   /**
    * Whether any of its parents, its Account, Legal Entity, Pay group,
    * Supplementary cycle or Off-cycle, is Archived, as Track's Copies say.
@@ -107,11 +112,13 @@ export const nextOf = <T extends Pick<MilestoneRow, "state" | "plannedDate">>(
 /**
  * What a Pay run's live Milestones, in order, say of it today, `cancelled`
  * when its Off-cycle is Archived: a Cancelled one is never Overdue.
+ * `partyNames` names its next Milestone's Parties.
  */
 function progressOf(
   milestones: MilestoneRow[],
   today: string,
   cancelled: boolean,
+  partyNames: PartyNames,
 ) {
   const next = nextOf(milestones);
   const status = payRunStatusOf(
@@ -124,7 +131,11 @@ function progressOf(
       status !== "cancelled" &&
       milestones.some((milestone) => isOverdue(milestone, today)),
     nextMilestone: next
-      ? { name: next.name, plannedDate: next.plannedDate }
+      ? {
+          name: next.name,
+          plannedDate: next.plannedDate,
+          parties: partiesOf(next.parties, partyNames),
+        }
       : null,
   };
 }
@@ -221,7 +232,12 @@ export const listingOf = (
   milestones: MilestoneRow[],
   today: string,
 ): PayRunListing => ({
-  ...progressOf(milestones, today, row.offCycleArchived === true),
+  ...progressOf(
+    milestones,
+    today,
+    row.offCycleArchived === true,
+    partyNamesOf(row),
+  ),
   id: row.id,
   cycleKind: row.cycleKind,
   payDate: row.payDate,

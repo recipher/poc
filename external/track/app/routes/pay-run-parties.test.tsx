@@ -1,5 +1,6 @@
 import { testDb } from "@poc/db/testing";
-import { screen, within } from "@testing-library/react";
+import { cleanup, screen, within } from "@testing-library/react";
+import { sql } from "kysely";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
@@ -82,9 +83,12 @@ async function aPayRun(
   return { id: listed!.id, account, team, provider, schedule };
 }
 
-/** Each Milestone's name and its Parties, as the table shows them. */
-async function partiesShown() {
-  const table = await screen.findByRole("table", { name: "Milestones" });
+/**
+ * Each Milestone's name and its Parties, as the table shows them,
+ * `undefined` when it has no Parties column.
+ */
+async function partiesShown(name = "Milestones") {
+  const table = await screen.findByRole("table", { name });
   const column = within(table)
     .getAllByRole("columnheader")
     .findIndex(({ textContent }) => textContent === "Parties");
@@ -207,6 +211,182 @@ describe("a Pay run's Milestones table", () => {
       ["Inputs due", "UK Payroll"],
       ["Payslips checked", "PayCo"],
       ["Pay date", "Acme, Acme Ltd"],
+    ]);
+  });
+});
+
+describe("the List", () => {
+  /** The Pay run's fields on the List, from its next Milestone on. */
+  async function nextShown(id: string) {
+    const list = await screen.findByRole("list", { name: "Pay runs" });
+    const link = within(list)
+      .getAllByRole("link")
+      .find((each) => each.getAttribute("href")!.includes(id))!;
+    const fields = [...link.querySelectorAll("[data-field]")].map(
+      (field) => field.textContent!,
+    );
+    const next = fields.findIndex((field) => field.startsWith("Next: "));
+    return next === -1 ? [] : fields.slice(next);
+  }
+
+  const listOf = ({ schedule }: Awaited<ReturnType<typeof aPayRun>>) =>
+    `/pay-runs?view=all&pay-group=${schedule.payGroupId}`;
+
+  it("names the next Milestone's Parties in order, and follows it as it moves on", async () => {
+    const payRun = await aPayRun();
+    renderAt(listOf(payRun), { db });
+
+    expect(await nextShown(payRun.id)).toEqual([
+      "Next: Inputs due, 18 Jan 2027",
+      "Parties: Acme, Acme Ltd, PayCo, UK Payroll",
+    ]);
+    cleanup();
+
+    const [first] = (await track.readPayRun(payRun.id))!.milestones;
+    await track.moveMilestone(payRun.id, first!.id, { state: "completed" });
+    renderAt(listOf(payRun), { db });
+
+    expect(await nextShown(payRun.id)).toEqual([
+      "Next: Payroll approved, 25 Jan 2027",
+      "Parties: Acme, PayCo",
+    ]);
+  });
+
+  it("shows the kind of a Party no Copy names", async () => {
+    const payRun = await aPayRun(undefined, { missing: true });
+    renderAt(listOf(payRun), { db });
+
+    expect((await nextShown(payRun.id))[1]).toBe(
+      "Parties: Account, Legal entity, Payroll provider, Operations team",
+    );
+  });
+
+  it("leaves the line out while Track doesn't know the next Milestone's Parties", async () => {
+    const payRun = await aPayRun();
+    // As a Milestone Track held before it kept Parties.
+    await db
+      .updateTable("payRunMilestones")
+      .set({ parties: null })
+      .where("payRunId", "=", payRun.id)
+      .execute();
+    renderAt(listOf(payRun), { db });
+
+    expect(await nextShown(payRun.id)).toEqual([
+      "Next: Inputs due, 18 Jan 2027",
+    ]);
+  });
+
+  it("leaves the line out when it knows none of the next Milestone's Parties' kinds", async () => {
+    const payRun = await aPayRun(withParties(["auditor"], [], []));
+    renderAt(listOf(payRun), { db });
+
+    expect(await nextShown(payRun.id)).toEqual([
+      "Next: Inputs due, 18 Jan 2027",
+    ]);
+  });
+
+  it("leaves the line out when no Milestone is next", async () => {
+    const payRun = await aPayRun();
+    for (const { id } of (await track.readPayRun(payRun.id))!.milestones) {
+      await track.moveMilestone(payRun.id, id, { state: "completed" });
+    }
+    renderAt(listOf(payRun), { db });
+
+    const list = await screen.findByRole("list", { name: "Pay runs" });
+    expect(await nextShown(payRun.id)).toEqual([]);
+    expect(within(list).queryByText(/Parties/)).toBeNull();
+  });
+});
+
+describe("an earlier Schedule version's page", () => {
+  /** The next version of `schedule`, its Milestones involving other Parties. */
+  const nextVersion = ({
+    payGroupId,
+    id,
+    number,
+  }: ReturnType<typeof scheduleRecord>) =>
+    scheduleRecord({
+      payGroupId,
+      number: number + 1,
+      supersededScheduleId: id,
+      milestones: withParties(["operationsTeam"], ["operationsTeam"], []),
+    });
+
+  it.each([
+    ["an Administrator", () => ({})],
+    [
+      "an Account-level User",
+      ({ account }: Awaited<ReturnType<typeof aPayRun>>) => ({
+        grants: viewerOf(account.id),
+      }),
+    ],
+  ])(
+    "names the Parties its Milestones were planned with, to %s",
+    async (_, viewing) => {
+      const payRun = await aPayRun();
+      await receive(db, scheduleEvent(nextVersion(payRun.schedule)));
+      renderAt(`/pay-runs/${payRun.id}/versions/1`, {
+        db,
+        ...viewing(payRun),
+      });
+
+      expect(await partiesShown("Milestones of version 1")).toEqual([
+        ["Inputs due", "Acme, Acme Ltd, PayCo, UK Payroll"],
+        ["Payroll approved", "Acme, PayCo"],
+        ["Pay date", "Acme Ltd"],
+      ]);
+    },
+  );
+
+  it("names a late arrival's Parties", async () => {
+    const { id, schedule } = await aPayRun();
+    const second = nextVersion(schedule);
+    const third = nextVersion(second);
+    await receive(db, scheduleEvent(third));
+    await receive(db, scheduleEvent(second));
+    renderAt(`/pay-runs/${id}/versions/2`, { db });
+
+    expect(await partiesShown("Milestones of version 2")).toEqual([
+      ["Inputs due", "UK Payroll"],
+      ["Payroll approved", "UK Payroll"],
+      ["Pay date", ""],
+    ]);
+  });
+
+  it("has no Parties column when Track didn't know them as it was superseded", async () => {
+    const { id, schedule } = await aPayRun();
+    await db
+      .updateTable("payRunMilestones")
+      .set({ parties: null })
+      .where("payRunId", "=", id)
+      .execute();
+    await receive(db, scheduleEvent(nextVersion(schedule)));
+    renderAt(`/pay-runs/${id}/versions/1`, { db });
+
+    expect(await partiesShown("Milestones of version 1")).toEqual([
+      ["Inputs due", undefined],
+      ["Payroll approved", undefined],
+      ["Pay date", undefined],
+    ]);
+  });
+
+  it("has no Parties column when its snapshot was taken before Track kept them", async () => {
+    const { id, schedule } = await aPayRun();
+    await receive(db, scheduleEvent(nextVersion(schedule)));
+    // As a snapshot was written then: without the field at all.
+    await sql`
+      update pay_run_versions set milestones = (
+        select jsonb_agg(each - 'parties' order by position)
+        from jsonb_array_elements(milestones::jsonb)
+          with ordinality as held(each, position)
+      ) where pay_run_id = ${id}
+    `.execute(db);
+    renderAt(`/pay-runs/${id}/versions/1`, { db });
+
+    expect(await partiesShown("Milestones of version 1")).toEqual([
+      ["Inputs due", undefined],
+      ["Payroll approved", undefined],
+      ["Pay date", undefined],
     ]);
   });
 });

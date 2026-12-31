@@ -27,7 +27,8 @@ import { receiveSchedule } from "./receive-schedule.server.ts";
  * `receiveAccount`, a Worker's to `receiveWorker`, a Live Schedule's to `receiveSchedule`, any other of
  * Entities' to `receiveEntities`. Every other App's Event is ignored, as
  * is anything Track keeps no Copy of. Each handles a duplicate, or an Event
- * out of order, by changing nothing.
+ * out of order, by changing nothing, but for what `receiveSchedule` says it
+ * keeps of one.
  */
 export async function receive(
   db: Kysely<DB>,

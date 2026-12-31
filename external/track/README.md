@@ -30,7 +30,7 @@ Visibility lives in `app/data/pay-run-visibility.server.ts` ([ADR 0035](../../do
 
 - **Copies** (`account_copies`, `worker_copies`, `legal_entity_copies`, `pay_group_copies`, `supplementary_cycle_copies`, `off_cycle_copies`, `operations_team_copies`, `payroll_provider_copies`) apply by highest `version` and never delete. Account and Operations team Events (except `announced`) clear cached lists for affected Owners and members before and after.
 - **Creating a Pay run**: `Schedule approved` and `Schedule announced` create a Pay run for a Live Schedule’s key (Pay group + Pay period, Supplementary cycle + Pay period, or Off-cycle) if Track doesn’t hold one yet. No foreign keys bind it to Copies, so a Schedule arriving ahead of its Pay group or Legal Entity still lands.
-- **Supersession** (`receive-schedule.server.ts`): a higher Schedule version for an existing key supersedes the Pay run in place in one transaction, saving the prior state in `pay_run_versions` and keeping the Pay run’s id and Notes. New Milestones carry forward progress from at most one prior Milestone matched by: (1) Pay date side, (2) non-null role, (3) case-insensitive trimmed name. Unmatched new Milestones start Pending (reopening a Completed Pay run); unmatched old ones are marked `removed`, never deleted. A lower version arriving late leaves the Pay run unchanged and is recorded once as a planned-dates-only snapshot with no Change.
+- **Supersession** (`receive-schedule.server.ts`): a higher Schedule version for an existing key supersedes the Pay run in place in one transaction, saving the prior state in `pay_run_versions` and keeping the Pay run’s id and Notes. New Milestones carry forward progress from at most one prior Milestone matched by: (1) Pay date side, (2) non-null role, (3) case-insensitive trimmed name. Unmatched new Milestones start Pending (reopening a Completed Pay run); unmatched old ones are marked `removed`, never deleted. A lower version arriving late leaves the Pay run unchanged and is recorded once as a plan-only snapshot (planned dates and Parties) with no Change. The same version arriving again only fills in the Parties of live Milestones that have none stored (`null`), by position, with no Change, `version` bump or Event.
 
 ## Tools
 
@@ -55,6 +55,10 @@ Beyond the shared resources, Track deploys `TrackSubscriber` (`TrackEvents`, `Tr
 ## Per stage
 
 On `qa` and production, create `poc-track-deploy` and the `track` FGA client and set their five secrets, then deploy the platform (from a commit with Track’s Admission and `poc.track` in `NudgeForwarder`’s rule) before deploying Track. **Removing a stage** goes the other way: remove Track before the platform, since its cluster sits in the platform’s subnets.
+
+### One-off: fill in Parties
+
+Pay runs Track took in before it stored Milestones’ Parties show none. Once per stage, after deploying Track with the `pay_run_milestones.parties` column, an operator runs Entities’ `npm run announce` from `external/entities/` ([Running a script against a stage](../../docs/external-apps.md#running-a-script-against-a-stage)). It fills in only what’s missing, so running it again is safe. Superseded snapshots taken before then stay without Parties.
 
 ## The database
 
