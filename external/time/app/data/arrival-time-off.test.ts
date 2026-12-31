@@ -18,6 +18,7 @@ import { createPoliciesData } from "./policies.server.ts";
 import { recount } from "./recount.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { setUpDay } from "../test/set-up-day.ts";
+import { asWorkforceManager, decideAsShown } from "../../db/decide-as-shown.ts";
 
 const db = await testDb<DB>();
 
@@ -386,7 +387,8 @@ describe("the setting an Arrival fixes", () => {
         newArrival: { ...birth, kind: "placement" },
       }),
     );
-    await createTimeOffData(db, priya, publisher).decideTimeOff(
+    await decideAsShown(
+      createTimeOffData(db, priya, publisher),
       {
         id: first.id,
         workerId: robin.id,
@@ -602,7 +604,8 @@ describe("what's left for an Arrival", () => {
       }),
     );
     const arrivalId = approved.arrivalId!;
-    await approver.decideTimeOff(
+    await decideAsShown(
+      approver,
       { id: approved.id, workerId: robin.id, decision: "approved" },
       today,
     );
@@ -614,7 +617,8 @@ describe("what's left for an Arrival", () => {
       data,
       ask(robin.id, maternity.id, "2027-03-22", "2027-03-28", { arrivalId }),
     );
-    await approver.decideTimeOff(
+    await decideAsShown(
+      approver,
       { id: declined.id, workerId: robin.id, decision: "declined" },
       today,
     );
@@ -665,6 +669,8 @@ describe("deciding everything asked for an Arrival at once", () => {
       data,
       ask(robin.id, parental.id, "2027-04-19", "2027-04-20", { arrivalId }),
     );
+    const cards = await data.requestsToDecide(robin.id);
+    const shownOf = (id: string) => cards.find((card) => card.id === id)!.shown;
     await data.cancelOwnTimeOff(
       { id: withdrawn.id, workerId: robin.id },
       today,
@@ -676,6 +682,8 @@ describe("deciding everything asked for an Arrival at once", () => {
       [maternityLeave, withdrawn, parentalLeave].map(({ id }) => ({
         id,
         workerId: robin.id,
+        shown: shownOf(id),
+        roles: asWorkforceManager,
         decision: "declined" as const,
         reason: "Send the certificate first",
       })),

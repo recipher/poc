@@ -87,6 +87,7 @@ export const memberRefusals = {
 export const accountRoleLabels = {
   payroll_manager: "Payroll manager",
   workforce_manager: "Workforce manager",
+  hr_manager: "HR manager",
 } as const satisfies Record<(typeof accountRoles)[number], string>;
 
 export const memberFields = ["email", "roles"] as const;

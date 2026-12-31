@@ -1,4 +1,5 @@
-import type { WorkerSummary } from "@poc/tools/time-home";
+import { approversText } from "@poc/fga/approvers";
+import type { ApproverKind, WorkerSummary } from "@poc/tools/time-home";
 import { Badge } from "@poc/ui/components/badge";
 import { formatDate } from "@poc/ui/lib/date";
 
@@ -89,7 +90,7 @@ function ComingUp({
     <>
       <ul className="divide-y divide-border/80">
         {items.map((item) => {
-          const { key, title, dates, badge } = shown(item);
+          const { key, title, dates, badge, waiting } = shown(item);
           return (
             <li
               key={key}
@@ -98,6 +99,11 @@ function ComingUp({
               <span className="flex min-w-0 flex-wrap items-center gap-2">
                 <span className="font-medium">{title}</span>
                 {badge}
+                {waiting && (
+                  <span className="text-xs text-muted-foreground">
+                    {waiting}
+                  </span>
+                )}
               </span>
               <span className="text-xs text-muted-foreground tabular-nums">
                 {dates}
@@ -122,6 +128,10 @@ function shown(item: Item) {
       title: item.typeName,
       dates: spanText(item),
       badge: stateBadges[item.state],
+      waiting:
+        item.state === "requested" && item.waitsFor?.length
+          ? waitingText(item.waitsFor)
+          : undefined,
     };
   }
   const { kind, date, name } = item;
@@ -136,6 +146,9 @@ function shown(item: Item) {
     ),
   };
 }
+
+const waitingText = (kinds: readonly ApproverKind[]) =>
+  `Waiting for ${approversText(kinds)}`;
 
 const stateBadges = {
   requested: (

@@ -19,6 +19,7 @@ export interface Hats {
   administrator: boolean;
   accountOwner: boolean;
   workforceManager: boolean;
+  hrManager: boolean;
   payrollManager: boolean;
   accountMember: boolean;
   filesUser: boolean;
@@ -30,6 +31,7 @@ const hatQuestions = [
   ["administrator", platform, "administrator"],
   ["accountOwner", "app:account", "member"],
   ["workforceManager", "app:worker", "workforce_manager"],
+  ["hrManager", "app:worker", "hr_manager"],
   ["payrollManager", "app:entities", "payroll_manager"],
   ["accountMember", "app:account", "account_member"],
   ["filesUser", "app:files", "can_view"],
@@ -164,7 +166,8 @@ async function managedAccounts(
   hats: Hats,
   accountId: string | null,
 ): Promise<ManagedAccounts | null> {
-  const workforce = hats.accountOwner || hats.workforceManager;
+  const workforce =
+    hats.accountOwner || hats.workforceManager || hats.hrManager;
   const payroll =
     hats.accountOwner || hats.payrollManager || hats.accountTeamMember;
   if (!workforce && !payroll && !hats.accountMember) return null;

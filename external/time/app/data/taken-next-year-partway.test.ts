@@ -3,6 +3,7 @@ import { memoryPublisher } from "@poc/events/server";
 import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
 
+import { asWorkforceManager } from "../../db/decide-as-shown.ts";
 import { leaveYearHolding } from "../lib/leave-year.ts";
 import {
   doesNotCount,
@@ -76,7 +77,7 @@ async function off(
       endsMorning: false,
     },
     on,
-    { recording: true },
+    { recording: { roles: asWorkforceManager } },
   );
   if (!added.ok) throw new Error(JSON.stringify(added));
   return added.value;

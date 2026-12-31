@@ -39,7 +39,7 @@ const audited = {
 /**
  * An Account member (ADR 0062): their email, trimmed and lowercased, and
  * the Account roles they hold, as plain strings (`payroll_manager`,
- * `workforce_manager`), so a role Account adds later doesn't make a
+ * `workforce_manager`, `hr_manager`), so a role Account adds later doesn't make a
  * receiver one deploy behind refuse the Event.
  */
 export const accountMember = z.object({
@@ -518,6 +518,35 @@ export const timeTypeDetail = z.object({
   before: before.optional(),
 });
 
+/** Why an Event brought a request to its Approval step, as `requestApproval` says. */
+export const reachedReasons = [
+  "asked",
+  "step_passed",
+  "started_again",
+  "length_changed",
+] as const;
+export type ReachedReason = (typeof reachedReasons)[number];
+
+/** Which reminder of a waiting request it is, as `timeOffAwaitingApprovalDetail` says. */
+export type ApprovalReminder = "usual" | "before_start";
+
+/**
+ * Where a request's approval is (ADR 0126): `waitsFor`, the kinds of approver
+ * its current Approval step names (`@poc/fga`'s `approverKinds`), any of whom
+ * may pass it; `passedBy`, who passed the earlier ones; and `reason`, there
+ * only if this Event brought the request to the step, saying why: `asked`,
+ * newly asked; `step_passed`, an earlier step was passed; `started_again`,
+ * its approvals start again; or `length_changed`, so another step applies.
+ * Kinds and reasons are plain strings, so that Time may add one first: a
+ * receiver skips a kind it doesn't know, and reads such a reason as a request
+ * that needs a decision.
+ */
+export const requestApproval = z.object({
+  waitsFor: z.array(z.string()),
+  passedBy: z.array(author),
+  reason: z.string().optional(),
+});
+
 /**
  * A Time off Event's `detail`: its own id, its Author, the Time off, and,
  * for a change to it, the changed fields' `before` (a decision or a
@@ -532,8 +561,11 @@ export const timeTypeDetail = z.object({
  * 0086), where its `minutes` are the count. Missing means Working days, as
  * every Event before it; one a receiver doesn't know yet
  * reads as `other`, so that it can word the Event without the figure,
- * never as Working days. It names no Arrival and no Occasion, not even by
- * id, nor does any Event.
+ * never as Working days. `workerName` is the Worker's name at the write, for
+ * wording what someone else did to their request. `approval`, only while the
+ * Time off is Requested, is where its approval is (ADR 0126). Both missing
+ * from a publisher before them. It names no Arrival and no Occasion, not even
+ * by id, nor does any Event.
  */
 export const timeOffDetail = z.object({
   id: ulid,
@@ -541,11 +573,36 @@ export const timeOffDetail = z.object({
   timeOff: timeOffRecord,
   before: before.optional(),
   reason: z.string().optional(),
+  approval: requestApproval.optional(),
+  workerName: z.string().optional(),
   typeName: z.string().optional(),
   unit: z
     .enum(["weeks", "days", "hours", "calendarDays", "other"])
     .catch("other")
     .optional(),
+});
+
+/**
+ * A `Time off awaiting approval` Event's `detail` (ADR 0126): its own id, its
+ * Author (always System), the request as it stands, `approval`, the kinds its
+ * current Approval step names and who passed the earlier ones, with no
+ * `reason`, as a reminder brings it to no step, and `reminder`, which one it
+ * is: `usual`, once it has waited a while and each time it has again, or
+ * `before_start`, as the Leave is about to start. A plain string, so that
+ * Time may add one first: a receiver reads one it doesn't know as the usual.
+ * `workerName`, `typeName` and `unit` are for wording it, as a Time off
+ * Event's are. Each reminder has an id of its own, or Novu would ignore it.
+ * Not a record Event: nothing keeps a Copy of a reminder.
+ */
+export const timeOffAwaitingApprovalDetail = z.object({
+  id: ulid,
+  by: author,
+  timeOff: timeOffRecord,
+  approval: requestApproval,
+  reminder: z.string(),
+  workerName: z.string(),
+  typeName: z.string(),
+  unit: timeOffDetail.shape.unit,
 });
 
 /** A span of days, its first and last, as ISO dates. */
@@ -600,6 +657,23 @@ export const carryOverExpiringDetail = z
 
 /** A path within an App, from its root: `/my-time-off`. */
 const appPath = z.string().startsWith("/");
+
+/**
+ * An `Approval workflow changed` Event's `detail` (ADR 0126): its own id, its
+ * Author, the Account's id and its name at the time, which the Inbox words
+ * its Notification with, `workflow`, whether the Account now has its `own` or
+ * follows the `default`, and `path`, where the Notification opens in Time
+ * (the Account's page in Approvals). Never the steps, which stay in Time. Not
+ * a record Event: nothing keeps a Copy of a workflow.
+ */
+export const approvalWorkflowChangedDetail = z.object({
+  id: ulid,
+  by: author,
+  accountId: ulid,
+  accountName: z.string(),
+  workflow: z.enum(["own", "default"]),
+  path: appPath,
+});
 
 /**
  * A `Requirement not yet booked` Event's `detail`: its own id, its Author
@@ -1209,7 +1283,14 @@ export type WorkingWeekDetail = z.infer<typeof workingWeekDetail>;
 export type TimeTypeRecord = z.infer<typeof timeTypeRecord>;
 export type TimeTypeDetail = z.infer<typeof timeTypeDetail>;
 export type TimeOffRecord = z.infer<typeof timeOffRecord>;
+export type RequestApproval = z.infer<typeof requestApproval>;
 export type TimeOffDetail = z.infer<typeof timeOffDetail>;
+export type TimeOffAwaitingApprovalDetail = z.infer<
+  typeof timeOffAwaitingApprovalDetail
+>;
+export type ApprovalWorkflowChangedDetail = z.infer<
+  typeof approvalWorkflowChangedDetail
+>;
 export type CarryOverExpiringDetail = z.infer<typeof carryOverExpiringDetail>;
 export type RequirementNotYetBookedDetail = z.infer<
   typeof requirementNotYetBookedDetail
@@ -1481,6 +1562,19 @@ export const timeOffDetailTypes = {
  * Entity announced` is (ADR 0045).
  */
 export const timeOffAnnouncedDetailType = "Time off announced";
+
+/**
+ * Time's daily job's reminder that a request still waits at an Approval step
+ * (ADR 0126), one Event for each reminder of each request, for the Inbox to
+ * tell whoever may pass the step.
+ */
+export const timeOffAwaitingApprovalDetailType = "Time off awaiting approval";
+
+/**
+ * Each change to an Account's Approval workflow, going back to the default
+ * included (ADR 0126), for the Inbox to tell the Account Owner.
+ */
+export const approvalWorkflowChangedDetailType = "Approval workflow changed";
 
 /**
  * Time's daily job's reminder that days of a Carry-over are about to
@@ -1840,6 +1934,19 @@ export type CarryOverExpiringEvent = {
   detail: CarryOverExpiringDetail;
 };
 
+/** The Event Time's daily job announces to remind a step's Approvers (ADR 0126). */
+export type TimeOffAwaitingApprovalEvent = {
+  source: typeof timeSource;
+  detailType: typeof timeOffAwaitingApprovalDetailType;
+  detail: TimeOffAwaitingApprovalDetail;
+};
+
+export type ApprovalWorkflowChangedEvent = {
+  source: typeof timeSource;
+  detailType: typeof approvalWorkflowChangedDetailType;
+  detail: ApprovalWorkflowChangedDetail;
+};
+
 export type RequirementNotYetBookedEvent = {
   source: typeof timeSource;
   detailType: typeof requirementNotYetBookedDetailType;
@@ -1868,7 +1975,8 @@ export type TimesheetMissingEvent = {
 /**
  * Every Event Time announces: about a Type, Time off, a Working pattern
  * or a Timesheet day, or one announced again, or a Carry-over about to
- * expire, or a Requirement not yet booked, or Missing days. None is a record Event
+ * expire, or a Requirement not yet booked, or Missing days, or a request
+ * awaiting approval, or an Account's Approval workflow changed. None is a record Event
  * (`isRecordEvent`): no App keeps a Copy of them.
  */
 export type TimeEvent =
@@ -1876,6 +1984,8 @@ export type TimeEvent =
   | TimeTypeAnnouncedEvent
   | TimeOffEvent
   | TimeOffAnnouncedEvent
+  | TimeOffAwaitingApprovalEvent
+  | ApprovalWorkflowChangedEvent
   | CarryOverExpiringEvent
   | RequirementNotYetBookedEvent
   | WorkingPatternEvent
@@ -2471,6 +2581,14 @@ export const detailSchemas = {
     source: timeSource,
     schema: timeOffDetail,
   },
+  [timeOffAwaitingApprovalDetailType]: {
+    source: timeSource,
+    schema: timeOffAwaitingApprovalDetail,
+  },
+  [approvalWorkflowChangedDetailType]: {
+    source: timeSource,
+    schema: approvalWorkflowChangedDetail,
+  },
   [carryOverExpiringDetailType]: {
     source: timeSource,
     schema: carryOverExpiringDetail,
@@ -2635,6 +2753,16 @@ export const detailSchemas = {
   [T in TimeOffDetailType | typeof timeOffAnnouncedDetailType]: {
     source: typeof timeSource;
     schema: typeof timeOffDetail;
+  };
+} & {
+  [T in typeof timeOffAwaitingApprovalDetailType]: {
+    source: typeof timeSource;
+    schema: typeof timeOffAwaitingApprovalDetail;
+  };
+} & {
+  [T in typeof approvalWorkflowChangedDetailType]: {
+    source: typeof timeSource;
+    schema: typeof approvalWorkflowChangedDetail;
   };
 } & {
   [T in typeof carryOverExpiringDetailType]: {

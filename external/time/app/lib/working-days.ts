@@ -79,6 +79,11 @@ export interface WorkingCalendar {
    * Policy's Standard day, 8h where not given.
    */
   standardDay?: number;
+  /**
+   * The calendar years, first and last, it holds Holidays of: for a page
+   * that may be asked of a day past them (`useCalendarFor`).
+   */
+  years?: readonly [first: number, last: number];
 }
 
 /** What a day is for a Worker. */

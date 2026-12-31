@@ -18,6 +18,7 @@ import { receive } from "./receive.server.ts";
 import { lockWorker } from "./time-off-core.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { setUpDay } from "../test/set-up-day.ts";
+import { asWorkforceManager, decideAsShown } from "../../db/decide-as-shown.ts";
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -494,7 +495,8 @@ describe("What follows a write to Time off", () => {
     const { workerId, leave, open } = await ranInto("declines");
     expect(
       await after({ workerId, id: () => leave }, () =>
-        data.decideTimeOff(
+        decideAsShown(
+          data,
           { id: leave, workerId, decision: "declined", reason: "Year end" },
           today,
         ),
@@ -550,7 +552,8 @@ describe("What follows a write to Time off", () => {
     const held = await daysOf(open);
     expect(
       await after({ workerId, id: () => leave }, () =>
-        data.decideTimeOff(
+        decideAsShown(
+          data,
           { id: leave, workerId, decision: "approved" },
           today,
         ),
@@ -899,18 +902,23 @@ describe("A write that waits behind another for the Worker's lock", () => {
     return { result, days, minutes };
   }
 
-  it("declines it with the days it counts by then", async () => {
+  it("doesn't decide it, as it counts other days by then than the Approver was shown", async () => {
     const { id: workerId } = workerOf("raced");
     const id = await asked(workerId, "2026-12-29", "2026-12-30");
-    expect(
-      await waitedBehind({ workerId, id }, () =>
-        data.decideTimeOff({ id, workerId, decision: "declined" }, today),
+    const [card] = await data.requestsToDecide(workerId);
+    const { result } = await waitedBehind({ workerId, id }, () =>
+      data.decideTimeOff(
+        {
+          id,
+          workerId,
+          decision: "declined",
+          shown: card!.shown,
+          roles: asWorkforceManager,
+        },
+        today,
       ),
-    ).toMatchObject({
-      result: { ok: true, value: { days: 1 } },
-      days: 1,
-      minutes: 480,
-    });
+    );
+    expect(result).toEqual({ ok: false, failure: "changed" });
   });
 
   it("cancels it with the days it counts by then", async () => {

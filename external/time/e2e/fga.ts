@@ -16,6 +16,7 @@ import { writeFileSync } from "node:fs";
 import { recordCoverage, teamCoverage } from "@poc/fga";
 import { resetLocalStore, up } from "@poc/fga/local";
 
+import { seededAccounts } from "../db/seeded-accounts.ts";
 import { seededWorkers } from "../db/seeded-workers.ts";
 import {
   accountOwnerOf,
@@ -31,6 +32,7 @@ import {
   fgaStore,
   hiddenRegionWorker,
   ownLeaveYearWorker,
+  ownStepsAccount,
   ownWorker,
   parentalLeaveAccount,
   patternedWorker,
@@ -40,6 +42,7 @@ import {
   rollingWorker,
   schedulingWorker,
   steppedWorker,
+  steppingWorker,
   templateWorker,
   unheldWorker,
   users,
@@ -71,6 +74,10 @@ const kadri = `user:${users.kadri.email}`;
 const bruna = `user:${users.bruna.email}`;
 const helen = `user:${users.helen.email}`;
 const femke = `user:${users.femke.email}`;
+const hana = `user:${users.hana.email}`;
+const mei = `user:${users.mei.email}`;
+const naoko = `user:${users.naoko.email}`;
+const grace = `user:${users.grace.email}`;
 const hrTeam = "operations_team:01KH00000000000000001482T1";
 const tuples = [
   // alice, the Administrator, owns her own Worker too, on no Account.
@@ -79,6 +86,13 @@ const tuples = [
     relation: "owner",
     object: `worker:${administratorsWorker.id}`,
   },
+  // Account's drain puts each Account on the platform, so alice, the
+  // Administrator, may see how its requests are approved.
+  ...seededAccounts.map(({ id }) => ({
+    user: "platform:poc",
+    relation: "platform",
+    object: `account:${id}`,
+  })),
   // paula's role on Acme, and Entities for her (ADR 0062). Neither lets her
   // view Worker, so neither lets her view Time.
   {
@@ -210,24 +224,60 @@ const tuples = [
   { user: femke, relation: "member", object: "app:worker" },
   { user: helen, relation: "owner", object: `worker:${coveringWorker.id}` },
   { user: helen, relation: "member", object: "app:worker" },
+  // And helen on the platform, so alice, the Administrator, may override a
+  // step of hers.
+  {
+    user: "platform:poc",
+    relation: "platform",
+    object: `worker:${coveringWorker.id}`,
+  },
+  // hana is an HR manager of tom's Account, as the Account App writes it.
+  {
+    user: hana,
+    relation: "hr_manager",
+    object: `account:${accountOwnerOf.id}`,
+  },
+  { user: hana, relation: "hr_manager", object: "app:worker" },
+  // mei owns Evergreen Maintenance, as tom does Brightside Homes, naoko is
+  // an HR manager of it, and grace owns her own Worker on it.
+  { user: mei, relation: "owner", object: `account:${ownStepsAccount.id}` },
+  { user: mei, relation: "member", object: "app:account" },
+  {
+    user: naoko,
+    relation: "hr_manager",
+    object: `account:${ownStepsAccount.id}`,
+  },
+  { user: naoko, relation: "hr_manager", object: "app:worker" },
+  ...seededWorkers
+    .filter((worker) => worker.accountId === ownStepsAccount.id)
+    .map((worker) => ({
+      user: `account:${ownStepsAccount.id}`,
+      relation: "account",
+      object: `worker:${worker.id}`,
+    })),
+  { user: grace, relation: "owner", object: `worker:${steppingWorker.id}` },
+  { user: grace, relation: "member", object: "app:worker" },
 ];
 
-// Through the local OpenFGA's API, which takes no credentials.
-const written = await fetch(`${link.apiUrl}/stores/${link.storeId}/write`, {
-  method: "POST",
-  headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({
-    authorization_model_id: link.modelId,
-    writes: { tuple_keys: tuples },
-  }),
-});
-if (!written.ok) {
-  throw new Error(
-    `FGA ${fgaStore}: writing the Users' tuples: ${written.status} ${await written.text()}`,
-  );
+// Through the local OpenFGA's API, which takes no credentials, and at most
+// 100 tuples at once.
+for (let from = 0; from < tuples.length; from += 100) {
+  const written = await fetch(`${link.apiUrl}/stores/${link.storeId}/write`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      authorization_model_id: link.modelId,
+      writes: { tuple_keys: tuples.slice(from, from + 100) },
+    }),
+  });
+  if (!written.ok) {
+    throw new Error(
+      `FGA ${fgaStore}: writing the Users' tuples: ${written.status} ${await written.text()}`,
+    );
+  }
 }
 
 writeFileSync(fgaFile, `${JSON.stringify(link, null, 2)}\n`);
 console.log(
-  `FGA ${fgaStore}: reset, alice its only Administrator, with alice's, paula's, tom's, sanne's, wendy's, kenji's, elena's, tyler's, lucia's, diego's, sara's, rhys's, freja's, lea's, aino's, nora's, giulia's, kadri's, bruna's, helen's and femke's tuples and Aoife Byrne's and Sione Taufa's platform`,
+  `FGA ${fgaStore}: reset, alice its only Administrator, with alice's, paula's, tom's, sanne's, wendy's, kenji's, elena's, tyler's, lucia's, diego's, sara's, rhys's, freja's, lea's, aino's, nora's, giulia's, kadri's, bruna's, helen's, femke's, mei's, naoko's and grace's tuples and Aoife Byrne's and Sione Taufa's platform, and every Account's`,
 );

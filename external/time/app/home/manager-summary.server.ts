@@ -5,10 +5,13 @@ import type { RouterContextProvider } from "react-router";
 import { homeDataContext } from "../data/home.server";
 import { timeDataContext } from "../data/workers.server";
 import { fgaContext } from "../lib/fga.server";
+import { waitingReadsOf } from "../lib/open-requests.server";
+import { waitingAmong, waitsForUser } from "../lib/waiting-requests";
 import { teamSummaryOf } from "./team-summary.server";
 
 /**
- * The User's own Worker is among who's off alone. Throws `FgaUnavailable`
+ * The User's own Worker is among who's off alone, and only the requests they
+ * could decide now are counted, as Team's "Waiting for you". Throws `FgaUnavailable`
  * when FGA doesn't answer.
  */
 export async function managerSummaryOf(
@@ -22,19 +25,21 @@ export async function managerSummaryOf(
   if (accounts.length === 0) return undefined;
   const chosen = accounts.find(({ id }) => id === account);
   // Whom they manage as FGA says it, the Copy's Accounts lagging.
-  const { managed, owned } = await timeData.sections(
-    asker,
-    getUser(context).email,
-  );
-  const workers = await homeData.workersOn(
-    chosen ? [chosen] : accounts,
-    managed,
-  );
+  const user = getUser(context);
+  const sections = await timeData.sections(asker, user.email);
+  const { managed, owned } = sections;
+  const [workers, { requests }] = await Promise.all([
+    homeData.workersOn(chosen ? [chosen] : accounts, managed),
+    waitingAmong(waitingReadsOf(context, asker), sections),
+  ]);
   const others = workers
     .map(({ id }) => id)
     .filter((id) => !owned.includes(id));
   return {
     account: chosen?.id ?? null,
-    ...(await teamSummaryOf(context, workers, others)),
+    ...(await teamSummaryOf(context, workers, {
+      attended: others,
+      waiting: requests.filter(waitsForUser),
+    })),
   };
 }

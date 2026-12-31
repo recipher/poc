@@ -164,6 +164,19 @@ describe("forwardedNudge", () => {
     ).toBeUndefined();
   });
 
+  it.each(["Time off awaiting approval", "Approval workflow changed"])(
+    "nudges nobody about %s, which changes no Time off (ADR 0126)",
+    (detailType) => {
+      expect(
+        forwardedNudge({
+          source: "poc.time",
+          "detail-type": detailType,
+          detail: { id: "01JEVENT00000000000000000A", timeOff: { workerId } },
+        }),
+      ).toBeUndefined();
+    },
+  );
+
   it("nudges nobody about Timesheet missing, which changes nothing on a page (ADR 0079)", () => {
     expect(
       forwardedNudge({

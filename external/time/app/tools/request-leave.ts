@@ -11,7 +11,8 @@ import {
 import { z } from "zod";
 
 import type { Adding, NewTimeOff } from "../data/own-time-off.server.ts";
-import { refusalText } from "../data/time-off-actions.server.ts";
+import { refusalText } from "../data/time-off-refusals.server.ts";
+import { needsApprovalText, stepsToSend } from "../lib/approval-steps.ts";
 import { leavesOf } from "../lib/leaves.ts";
 import { leavesText } from "../lib/leaves-text.ts";
 import {
@@ -242,7 +243,7 @@ interface Said {
 /**
  * What adding `timeOff` does, in Time's words, as its form says before
  * it's sent: the Type, the days and what they count, what they pass over,
- * who decides, what it leaves of the Balance, or of a Rolling period what
+ * who approves it, step by step, what it leaves of the Balance, or of a Rolling period what
  * could be taken that day or how much falls in each, and a warning where
  * that's more than is left. All from what the write is `adding`, in its own
  * transaction, so the card can't say one thing and the write do another.
@@ -253,7 +254,7 @@ async function saidOf(
   adding: Adding,
   timeOff: NewTimeOff,
 ): Promise<Said | undefined> {
-  const { leaveYears, offered, state, unit, counted } = adding;
+  const { leaveYears, offered, state, steps, unit, counted } = adding;
   const { year: leaveYear } = leaveYearHolding(leaveYears, timeOff.firstDay);
   const read = await readWorkerYear(adding, adding, leaveYear, today);
   if (!read) return undefined;
@@ -272,10 +273,12 @@ async function saidOf(
     from: timeOff.firstDay,
     today,
   });
+  const { id: typeId } = offered.type;
+  const needed = steps && stepsToSend({ steps, typeId, days: counted.total });
   const summary = [
     `${typeName}, ${datesText(timeOff, today)}, ${countedText(countedTotal(unit, counted), unit)}.`,
     ...(passedOver ? [`${notCountedText(passedOver)}.`] : []),
-    enteredText(offered.settings.approval),
+    needed ? needsApprovalText(needed) : enteredText(false),
     ...inRolling.leaves,
     ...leaves,
     ...meets,
@@ -288,6 +291,7 @@ async function saidOf(
     state,
     unit,
     counted: counted.days,
+    needed,
     summary,
   };
   return {
@@ -349,7 +353,8 @@ async function add(
  * fingerprint are worked out inside that transaction, from what it is
  * about to write. `do` works them out again inside its own, under the
  * Worker's lock, and rolls back where the fingerprint isn't the one the
- * User confirmed: a Holiday, a Closure, a Policy or other Time off that
+ * User confirmed: a Holiday, a Closure, a Policy, an Approval step it
+ * needs or other Time off that
  * changed since, even in the moment after `@poc/tools`' own fresh look,
  * puts the Proposal out of date with nothing added. It stores the call's
  * key in the same transaction, and `done` finds what a key added.
@@ -365,6 +370,7 @@ export const requestLeave = defineTool({
     "Before calling it, look up the User's own Time off, for the Type's id and what is left, and their Working days over the dates, for which days are free. If more than one set of days or more than one Type fits what they asked, ask them which they mean first. If only one does, call it without asking whether to: what it shows them is where they say yes.",
     "`typeId` is a Leave Type they are offered. Absence, such as sickness, and parental leave, which is for an Arrival (its Balance has a `window`), and a Type with `gives`, can't be asked for here: say so, and give the link to My time off. Never ask what a Type with `gives` is wanted for: the form there asks, and says who will see it.",
     "It warns them there when the Leave is more than they have left or breaks a Limit, and still asks for it. It refuses Leave that overlaps their other Time off, that has no Working day in it (or, in calendar days, no day that counts), or that falls outside their employment: explain the refusal in its own words, and propose nothing.",
+    "What it shows them says who has to approve the Leave, and in what order: nobody has yet.",
     "It never approves, declines, changes or cancels anything.",
     "It refuses a User who has no Worker of their own.",
   ].join(" "),

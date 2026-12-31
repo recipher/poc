@@ -3,6 +3,7 @@
  * Please do not edit it manually.
  */
 
+import type { ApprovalStep, StepPass } from "../app/lib/approval-steps.ts";
 import type { ArrivalKind } from "../app/lib/arrivals.ts";
 import type { StoredDayCount } from "../app/lib/day-counts.ts";
 import type { DeadlineKind } from "../app/lib/deadlines.ts";
@@ -39,7 +40,7 @@ import type { TimeOffState } from "../app/lib/time-off.ts";
 import type { Stretch } from "../app/lib/timesheet.ts";
 import type { Unit } from "../app/lib/unit-facts.ts";
 import type { Author } from "@poc/db";
-import type { Closure, SnapshotHoliday } from "@poc/events";
+import type { ApprovalReminder, Closure, SnapshotHoliday } from "@poc/events";
 import type { Country } from "@poc/ui/lib/countries";
 import type { IsoWeekday } from "@poc/ui/lib/working-weeks";
 import type { ColumnType } from "kysely";
@@ -91,6 +92,24 @@ export interface Adjustments {
   typeId: string;
   unit: Generated<LeaveYearUnit>;
   workerId: string;
+}
+
+export interface ApprovalReminders {
+  atStepSince: Timestamp;
+  remindedAt: Generated<Timestamp>;
+  remindedOn: string;
+  reminder: ApprovalReminder;
+  timeOffId: string;
+}
+
+export interface ApprovalWorkflows {
+  accountId: string;
+  createdAt: Generated<Timestamp>;
+  createdBy: Author;
+  steps: ColumnType<ApprovalStep[] | null, string | null, string | null>;
+  updatedAt: Generated<Timestamp>;
+  updatedBy: Author;
+  version: Generated<number>;
 }
 
 export interface ArrivalAdjustments {
@@ -509,7 +528,13 @@ export interface RollingAdjustments {
 }
 
 export interface TimeOff {
+  approvalSteps: ColumnType<
+    ApprovalStep[] | null,
+    string | null | undefined,
+    string | null
+  >;
   arrivalId: string | null;
+  atStepSince: Timestamp | null;
   countedTo: string | null;
   createdAt: Generated<Timestamp>;
   createdBy: Author;
@@ -521,6 +546,7 @@ export interface TimeOff {
   slots: Generated<string | null>;
   startsAfternoon: Generated<boolean>;
   state: TimeOffState;
+  stepPasses: ColumnType<StepPass[], string | undefined, string>;
   typeId: string;
   updatedAt: Generated<Timestamp>;
   updatedBy: Author;
@@ -667,6 +693,8 @@ export interface YearlyAdditionsBefore {
 export interface DB {
   accountCopies: AccountCopies;
   adjustments: Adjustments;
+  approvalReminders: ApprovalReminders;
+  approvalWorkflows: ApprovalWorkflows;
   arrivalAdjustments: ArrivalAdjustments;
   arrivals: Arrivals;
   arrivalTypes: ArrivalTypes;

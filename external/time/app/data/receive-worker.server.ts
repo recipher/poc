@@ -11,6 +11,7 @@ import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { accountEmailKeys, emailKeys } from "./account-email-keys.server.ts";
+import { readStepsToFollow } from "./approval-workflows.server.ts";
 import {
   carryOverCauses,
   fixCarryOversAgain,
@@ -21,12 +22,14 @@ import {
   cancelRequested,
   type RecountCause,
   recount,
+  recountMoved,
   systemCauses,
 } from "./recount.server.ts";
 import {
   fixRedrawnCarryOvers,
   redrawCarryOvers,
 } from "./redrawn-carry-overs.server.ts";
+import type { MovedAccount } from "./time-off-change.server.ts";
 import { lockWorker } from "./time-off-core.server.ts";
 
 interface Placed {
@@ -43,6 +46,25 @@ function causeOf(was: Placed, is: Placed): RecountCause | undefined {
   // Their Legal Entity's Closures and Worked Holidays (ADR 0082).
   if (was.payGroupId !== is.payGroupId) return systemCauses.payGroupChanged;
   return undefined;
+}
+
+/** The Worker's move to the Account they're now on, once their Copy says so. */
+async function moveOf(
+  trx: Transaction<DB>,
+  worker: { id: string; name: string; accountId: string | null },
+): Promise<MovedAccount> {
+  const account =
+    worker.accountId === null
+      ? { name: null }
+      : await trx
+          .selectFrom("accountCopies")
+          .select("name")
+          .where("id", "=", worker.accountId)
+          .executeTakeFirst();
+  return {
+    moved: { worker: worker.name, ...(account && { account: account.name }) },
+    toFollow: await readStepsToFollow(trx, worker.id),
+  };
 }
 
 /**
@@ -65,7 +87,9 @@ function causeOf(was: Placed, is: Placed): RecountCause | undefined {
  * `today` by where they were, then applies the Event and Recounts their
  * Time off to come (`recount`) with the cause. When it Archives them, it cancels their
  * Requested Time off (`cancelRequested`), before any Recount; restoring
- * brings nothing back. All in the one transaction.
+ * brings nothing back. When it moves them to another Account, or none, their
+ * requests start again on the Approval steps that gives (`recountMoved`).
+ * All in the one transaction.
  *
  * Before it applies a newer Event that changes the Leaving date, it writes
  * the Worker's Open Absence up to `today`, stopping at the old Leaving date
@@ -147,7 +171,15 @@ export async function receiveWorker(
     if (applied && newer && worker.archived && !held.archived) {
       await cancelRequested(trx, worker.id, today);
     }
-    if (applied && cause) await recount(trx, [worker.id], today, cause);
+    if (applied && cause) {
+      // By the Account itself, as the cause may name a Country before it.
+      if (held?.accountId === worker.accountId) {
+        await recount(trx, [worker.id], today, cause);
+      } else {
+        const move = await moveOf(trx, worker);
+        await recountMoved(trx, worker.id, today, cause, move);
+      }
+    }
     if (
       applied &&
       newer &&

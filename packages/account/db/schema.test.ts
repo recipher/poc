@@ -4,7 +4,7 @@ import { countries } from "@poc/ui/lib/countries";
 import type { Insertable } from "kysely";
 import { describe, expect, it } from "vitest";
 
-import type { Accounts, DB } from "./types.ts";
+import type { AccountMembers, Accounts, DB } from "./types.ts";
 
 const owner = await testDb<DB>({ owner: true });
 
@@ -291,4 +291,28 @@ describe("legal_entity_copies", () => {
       ).rejects.toThrow(/not-null constraint/);
     },
   );
+});
+
+describe("account_members", () => {
+  const member = (email: string, roles: string[]) =>
+    owner
+      .insertInto("accountMembers")
+      .values({
+        accountId: account.id,
+        email,
+        roles,
+      } as Insertable<AccountMembers>)
+      .execute();
+
+  it("holds any of the three Account roles, and no other", async () => {
+    await member("pam@roles.test", [
+      "payroll_manager",
+      "workforce_manager",
+      "hr_manager",
+    ]);
+
+    await expect(member("amy@roles.test", ["account_manager"])).rejects.toThrow(
+      /check constraint/,
+    );
+  });
 });

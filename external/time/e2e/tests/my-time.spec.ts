@@ -74,7 +74,18 @@ test("requests Annual leave, Requested with her Balance reduced, then reports Si
   await expect(counts).toContainText(
     "Goes to an Approver to approve or decline.",
   );
+  // Her Account has no steps of its own, so it's the default's one.
+  const approvers =
+    "a Workforce manager, an HR manager, the Account Owner or the HR team";
+  await expect(
+    asking.getByRole("list", { name: "Who approves it" }),
+  ).toContainText(approvers.slice(2));
   await asking.getByRole("button", { name: "Request leave" }).click();
+  await expect(
+    page
+      .getByRole("region", { name: "Requested" })
+      .getByRole("link", { name: /7 Sep 2026/ }),
+  ).toContainText(`Waiting for ${approvers}`);
 
   await expect(
     page.getByRole("button", {

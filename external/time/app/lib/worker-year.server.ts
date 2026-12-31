@@ -58,7 +58,8 @@ import { colourIndexes } from "./type-colours";
 import { uncountedOf, uncountedSince } from "./uncounted";
 import { countsEveryDay, type Unit } from "./unit-facts";
 import { dayInUnit } from "./units";
-import { workingCalendarOf } from "./working-days";
+import { countingAskedOf } from "./use-calendar-for";
+import { type WorkingCalendar, workingCalendarOf } from "./working-days";
 
 /** What a Worker's Leave year is read from: Time's data, as a User reads it. */
 interface WorkerYearReads {
@@ -149,6 +150,7 @@ export async function workerYearOf(
     found,
     year,
     today,
+    countingAskedOf(url.searchParams),
   );
   if (!read) throw data(null, { status: 404 });
   const { view, colours, countedRuns } = read;
@@ -163,6 +165,8 @@ export async function workerYearOf(
     leaveYears,
     worker: read.worker,
     colours,
+    // What says which Approval step what's opened is at, for the server.
+    openedApproval: opened?.approval,
     view: {
       ...view,
       openedArrival: openedArrival && {
@@ -185,6 +189,7 @@ export async function workerYearOf(
             countedRuns: countedRuns.get(opened.timeOff.typeId)!,
           }),
         counted: opened.counted,
+        shown: opened.shown,
         ...(countsAgainstNothing(policy, opened.timeOff) && {
           countsAgainstNothing: true,
         }),
@@ -288,6 +293,8 @@ export async function readWorkerYear(
   },
   year: number,
   today: string,
+  /** Dates its calendar is to hold too, however far from the Leave year. */
+  counting: readonly string[] = [],
 ) {
   const workerId = worker.id;
   const shown = leaveYearsNamed(leaveYears, year);
@@ -315,7 +322,8 @@ export async function readWorkerYear(
     .flatMap(({ firstDay, lastDay }) => [
       partsOf(firstDay).year,
       partsOf(lastDay).year,
-    ]);
+    ])
+    .concat(counting.map((date) => partsOf(date).year));
   const years = [];
   for (
     let calendarYear = Math.min(
@@ -416,7 +424,10 @@ export async function readWorkerYear(
       typeName: typeNames.get(typeId) ?? "Time off",
     }));
   const employed = { startDate, leavingDate };
-  const calendar = workingCalendarOf(input);
+  const calendar: WorkingCalendar = {
+    ...workingCalendarOf(input),
+    years: [years[0]!, years.at(-1)!],
+  };
   const rolling = rollingOfferedOf(
     policy,
     everyDay,

@@ -6,6 +6,7 @@ import { readHistory } from "@poc/history";
 import { sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { asWorkforceManager } from "../../db/decide-as-shown.ts";
 import type { DB } from "../../db/types.ts";
 import { doesNotCount } from "../lib/policies.ts";
 import { makeCarryOvers } from "./carry-overs.server.ts";
@@ -171,7 +172,7 @@ async function recorded(
       endsMorning: false,
     },
     today,
-    { recording: true },
+    { recording: { roles: asWorkforceManager } },
   );
   if (!result.ok) throw new Error(`Refused: ${JSON.stringify(result)}`);
   return result.value;

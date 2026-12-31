@@ -10,6 +10,7 @@ import {
 } from "../lib/policies.ts";
 import {
   leaveOnly,
+  requestsLeaveOnly,
   resultOf,
   toolFixtures,
   type Worker,
@@ -111,7 +112,7 @@ describe("the note on leave in calendar days", () => {
       get_my_time_off: rule,
       get_worker_leave: `${leaveOnly} ${rule}`,
       find_team_leave: `${leaveOnly} ${rule}`,
-      find_leave_requests: `${leaveOnly} ${rule}`,
+      find_leave_requests: `${requestsLeaveOnly} ${rule}`,
     });
   });
 
@@ -123,7 +124,7 @@ describe("the note on leave in calendar days", () => {
       get_my_time_off: undefined,
       get_worker_leave: leaveOnly,
       find_team_leave: leaveOnly,
-      find_leave_requests: leaveOnly,
+      find_leave_requests: requestsLeaveOnly,
     });
   });
 
@@ -139,7 +140,7 @@ describe("the note on leave in calendar days", () => {
       get_my_time_off: rule,
       get_worker_leave: `${leaveOnly} ${rule}`,
       find_team_leave: leaveOnly,
-      find_leave_requests: leaveOnly,
+      find_leave_requests: requestsLeaveOnly,
     });
   });
 
@@ -187,7 +188,7 @@ describe("the note on leave in calendar days", () => {
       get_my_time_off: rule,
       get_worker_leave: leaveOnly,
       find_team_leave: leaveOnly,
-      find_leave_requests: leaveOnly,
+      find_leave_requests: requestsLeaveOnly,
     });
   });
 

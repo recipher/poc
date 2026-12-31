@@ -33,6 +33,7 @@ import {
   valueOf,
 } from "./seed-writing.ts";
 import type { DB } from "./types.ts";
+import { decideAsShown } from "./decide-as-shown.ts";
 
 // eslint-disable-next-line poc/cite-the-adr -- #812 holds the parental leave seed's design, recorded nowhere else.
 /**
@@ -463,7 +464,8 @@ function parentalWriting(db: Kysely<DB>, types: ParentalTypes, today: string) {
       return undefined;
     }
     if (decision) {
-      const decided = await as(sara).decideTimeOff(
+      const decided = await decideAsShown(
+        as(sara),
         { id: asked.value.id, workerId: worker.id, ...decision },
         addDays(askedOn, 1),
       );

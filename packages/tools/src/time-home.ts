@@ -3,6 +3,7 @@
 // change it by expand and contract (ADR 0024): add a field as `.optional()`;
 // have Home take a new enum value or `kind` a deploy before Time gives one;
 // and take a field away only once no Home that needs it is running.
+import { type ApproverKind, isApproverKind } from "@poc/fga/approvers";
 import { z } from "zod";
 
 const count = z.int().nonnegative();
@@ -66,6 +67,16 @@ const workerSummary = z.object({
         timeOff.extend({
           kind: z.literal("timeOff"),
           state: z.enum(["requested", "approved", "recorded"]),
+          /**
+           * Whom a Requested one waits for: the kinds its current Approval
+           * step names, any of whom may pass it. A kind not known here is
+           * left out, so it may be empty. Missing from a Time a deploy
+           * behind.
+           */
+          waitsFor: z
+            .array(z.string())
+            .transform((kinds) => kinds.filter(isApproverKind))
+            .optional(),
         }),
         z.object({ kind: z.literal("holiday"), date: day, name: z.string() }),
         z.object({
@@ -144,9 +155,14 @@ const managerSummary = z.object({
 });
 
 const coveredSummary = z.object({
-  /** Of the Unallocated alone: an Account's Workers are for its Owner and Workforce managers to see to. */
+  /**
+   * Of the Unallocated alone, as an Account's Workers are for its Owner,
+   * Workforce managers and HR managers to see to. Its `requestedLeave` may
+   * also count requests at an Approval step that names the HR team alone
+   * (ADR 0126).
+   */
   attention: teamAttention,
-  /** Requests awaiting a decision, of the Unallocated alone. */
+  /** The requests `requestedLeave` counts. */
   leaveToDecide: z.object({
     items: z.array(coveredTimeOff.extend(request)),
     hasMore: z.boolean(),
@@ -177,6 +193,8 @@ export const timeSummary = z.object({
 });
 
 export type TimeSummary = z.infer<typeof timeSummary>;
+export type { ApproverKind };
+
 export type WorkerSummary = z.infer<typeof workerSummary>;
 export type ManagerSummary = z.infer<typeof managerSummary>;
 export type CoveredSummary = z.infer<typeof coveredSummary>;

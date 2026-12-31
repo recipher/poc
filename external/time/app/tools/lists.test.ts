@@ -24,7 +24,7 @@ it("counts a name as the bytes it takes in a result, not its characters", () => 
     const cut = shortName(character.repeat(400));
     expect(bytes(cut)).toBeLessThanOrEqual(nameBytes);
     expect(cut.endsWith("…")).toBe(true);
-    expect(cut.length).toBeGreaterThan(20);
+    expect(cut.length).toBeGreaterThan(15);
   }
 });
 

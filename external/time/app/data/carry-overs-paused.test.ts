@@ -6,6 +6,7 @@ import { readHistory } from "@poc/history";
 import { sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { asWorkforceManager } from "../../db/decide-as-shown.ts";
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import type { CarryOverRule, TypeSettings } from "../lib/policies.ts";
@@ -92,7 +93,7 @@ async function records(
       endsMorning: false,
     },
     today,
-    { recording: true },
+    { recording: { roles: asWorkforceManager } },
   );
   if (!added.ok) throw new Error(`Refused: ${JSON.stringify(added)}`);
   return added.value;

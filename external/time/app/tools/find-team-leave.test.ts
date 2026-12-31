@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { noCarryOver } from "../lib/policies.ts";
 import {
+  anyApprover,
   leaveOnly,
   nobodyToApproveFor,
   resultOf,
@@ -100,6 +101,8 @@ describe("find_team_leave", () => {
           lastDay: "2026-07-10",
           startsAfternoon: true,
           days: 2.5,
+          waitsForText: anyApprover,
+          canDecide: true,
           link: `/time/team/${first.id}/time-off?timeoff=${requested.id}`,
         },
       ],
@@ -251,6 +254,42 @@ describe("find_team_leave", () => {
     expect(found.leave.map(({ worker }) => worker)).toEqual([
       { id: other.id, name: other.name, link: `/time/team/${other.id}` },
     ]);
+  });
+
+  it("says who each request waits for, who approved it so far, an override as one, and whether the User could decide it", async () => {
+    const worker = await team.aWorker();
+    await team.onAccountWith(worker, [
+      { approvers: [{ kind: "hr_team" }] },
+      { approvers: [{ kind: "workforce_manager" }] },
+      { approvers: [{ kind: "hr_manager" }, { kind: "account_owner" }] },
+    ]);
+    const { id } = await team.added(
+      worker,
+      { typeId: annual.id, firstDay: "2026-10-05", lastDay: "2026-10-05" },
+      today,
+    );
+    await team.overridden(worker, id, "Nobody covers them yet.", today);
+    const october = { from: "2026-10-05", to: "2026-10-05" };
+    const whereItIs = async (tools: ReturnType<typeof team.toolsFor>) => {
+      const ran = await tools.run("find_team_leave", october);
+      expect(JSON.stringify(ran)).not.toContain("Nobody covers");
+      const { leave } = await resultOf<Found>(Promise.resolve(ran));
+      const { waitsForText, approvedBy, canDecide } =
+        leave[0] as unknown as Record<string, unknown>;
+      return { waitsForText, approvedBy, canDecide };
+    };
+    const approvedBy = { total: 1, items: [{ name: "Alice", override: true }] };
+
+    expect(await whereItIs(team.toolsFor([worker], today))).toEqual({
+      waitsForText: "a Workforce manager",
+      approvedBy,
+      canDecide: true,
+    });
+    expect(await whereItIs(team.toolsForAdministrator(today))).toEqual({
+      waitsForText: "a Workforce manager",
+      approvedBy,
+      canDecide: false,
+    });
   });
 
   it("refuses a User with nobody to approve for, their own Worker's manager or not", async () => {

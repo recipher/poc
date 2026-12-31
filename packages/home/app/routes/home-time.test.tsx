@@ -20,6 +20,7 @@ import { deferred } from "../test/deferred";
 import {
   allOf,
   hrTeamMemberOf,
+  hrManagerOf,
   ownerOf,
   payrollManagerOf,
   workerIs,
@@ -122,6 +123,7 @@ describe("whether Time is asked", () => {
   it.each<[string, Grants, RenderOptions, string | undefined]>([
     ["a Worker", sanne, {}, undefined],
     ["a Workforce manager of one Account", workforceManagerOf(acme), {}, acme],
+    ["an HR manager of one Account", hrManagerOf(acme), {}, acme],
     ["an Account Owner of several", ownerOf(acme, brightside), {}, undefined],
     [
       "one Account chosen",
@@ -195,9 +197,7 @@ describe("the Workers an HR team member covers, from Time", () => {
     expect(rows(queue)).toEqual([
       "Hannah PriceAnnual leaveUnallocated5 Jul – 6 Jul 20272 days",
     ]);
-    expect(links(queue)[0]).toBe(
-      shell("/time/team?decide=1&account=unallocated"),
-    );
+    expect(links(queue)[0]).toBe(shell("/time/team?list=requests&hr=1"));
     const off = region("Who’s off");
     expect(rows(off)).toEqual([
       "Hannah PriceSicknessUnallocatedSince 1 Jun 2027",
@@ -224,13 +224,13 @@ describe("the Workers an HR team member covers, from Time", () => {
     await renderHome(hr);
 
     expect(rows(strip())).toEqual([
-      "2 Leave requests to decide for Unallocated Workers",
+      "2 Leave requests for the HR team to decide",
       "5 Missing days on Unallocated Workers’ Timesheets",
       "1 Open Absence among Unallocated Workers",
       "1 Requirement not yet booked among Unallocated Workers",
     ]);
     expect(links(strip())).toEqual([
-      shell("/time/team?decide=1&account=unallocated"),
+      shell("/time/team?list=requests&hr=1"),
       shell("/time/team?missing=1&account=unallocated"),
       shell("/time/team/hannah/time-off?account=unallocated"),
       shell("/time/team?account=unallocated"),
@@ -248,7 +248,7 @@ describe("the Workers an HR team member covers, from Time", () => {
     expect(screen.getAllByText(/^Needs attention/)).toHaveLength(1);
     expect(rows(strip())).toEqual([
       "6 Leave requests to decide",
-      "2 Leave requests to decide for Unallocated Workers",
+      "2 Leave requests for the HR team to decide",
       "4 Missing days on your Workers’ Timesheets",
       "5 Missing days on Unallocated Workers’ Timesheets",
       "1 Open Absence among your Workers",
@@ -261,13 +261,13 @@ describe("the Workers an HR team member covers, from Time", () => {
       "1 Requirement you haven’t booked yet",
     ]);
     expect(links(strip()).slice(0, 2)).toEqual([
-      shell(`/time/team?decide=1&account=${acme}`),
-      shell("/time/team?decide=1&account=unallocated"),
+      shell(`/time/team?list=requests&account=${acme}`),
+      shell("/time/team?list=requests&hr=1"),
     ]);
     const onAccount = within(region("Acme Construction"));
     expect(
       links(onAccount.getByRole("region", { name: "Leave to decide" }))[0],
-    ).toBe(shell(`/time/team?decide=1&account=${acme}`));
+    ).toBe(shell(`/time/team?list=requests&account=${acme}`));
   });
 
   it("are left out without a word by a Time a deploy behind", async () => {
@@ -343,7 +343,7 @@ describe("what needs attention, with Time's", () => {
     expect(links(strip())).toEqual([
       shell("/track/pay-runs?overdue=yes"),
       shell("/track/pay-runs?status=blocked"),
-      shell("/time/team?decide=1"),
+      shell("/time/team?list=requests"),
       shell("/time/team?missing=1"),
       shell("/time/team/lotte/time-off"),
       shell("/time/team"),
@@ -364,7 +364,7 @@ describe("what needs attention, with Time's", () => {
 
     await screen.findByText("2 Open Absences among your Workers");
     expect(links(strip())).toEqual([
-      shell(`/time/team?decide=1&account=${acme}`),
+      shell(`/time/team?list=requests&account=${acme}`),
       shell(`/time/team?missing=1&account=${acme}`),
       shell(`/time/team?account=${acme}`),
       shell(`/time/team?account=${acme}`),
@@ -376,13 +376,13 @@ describe("where what Time says of their Accounts opens Team", () => {
   const nine = activeAccounts(9);
   const linksWith = (account: string, worker = "") => ({
     strip: [
-      shell(`/time/team?decide=1${account && `&${account}`}`),
+      shell(`/time/team?list=requests${account && `&${account}`}`),
       shell(`/time/team?missing=1${account && `&${account}`}`),
       shell(`/time/team/lotte/time-off${worker}`),
       shell(`/time/team${account && `?${account}`}`),
     ],
     leaveToDecide: [
-      shell(`/time/team?decide=1${account && `&${account}`}`),
+      shell(`/time/team?list=requests${account && `&${account}`}`),
       shell(`/time/team/kenji/time-off${worker}`),
       shell(`/time/team/maja/time-off${worker}`),
     ],
@@ -480,7 +480,7 @@ describe("a manager's panels from Time", () => {
       "Maja NyströmParental leaveAcme Construction19 Jul – 30 Jul 20271 week 5 days",
     ]);
     expect(links(queue)).toEqual([
-      shell("/time/team?decide=1"),
+      shell("/time/team?list=requests"),
       shell("/time/team/kenji/time-off"),
       shell("/time/team/maja/time-off"),
     ]);
@@ -524,7 +524,7 @@ describe("a manager's panels from Time", () => {
       expect(region(name)).not.toHaveTextContent("Acme Construction");
     }
     expect(links(region("Leave to decide"))[0]).toBe(
-      shell(`/time/team?decide=1&account=${acme}`),
+      shell(`/time/team?list=requests&account=${acme}`),
     );
     expect(links(region("Who’s off"))[0]).toBe(
       shell(`/time/team?account=${acme}`),
@@ -619,6 +619,41 @@ describe("a Worker's panels from Time", () => {
     expect(timesheet).toHaveTextContent("Today: Not recorded yet");
     expect(links(timesheet)).toEqual([shell("/time/my-timesheet")]);
   });
+
+  it.each<[string, string[], string]>([
+    ["one role", ["hr_manager"], "Waiting for an HR manager"],
+    ["our HR team", ["hr_team"], "Waiting for the HR team"],
+    [
+      "any of several",
+      ["workforce_manager", "hr_manager", "account_owner", "hr_team"],
+      "Waiting for a Workforce manager, an HR manager, the Account Owner or the HR team",
+    ],
+    [
+      "a role Home knows and one it doesn't",
+      ["regional_director", "hr_manager"],
+      "Waiting for an HR manager",
+    ],
+    ["only a role Home doesn't know", ["regional_director"], ""],
+    ["nobody", [], ""],
+  ])(
+    "say who a Requested item waits for when it's %s",
+    async (_, waitsFor, waiting) => {
+      const items = workerBody.comingUp.items.map((item) =>
+        item.kind === "timeOff" && item.state === "requested"
+          ? { ...item, waitsFor }
+          : item,
+      );
+      says({ worker: { ...workerBody, comingUp: { items, hasMore: false } } });
+      await renderHome(sanne);
+
+      expect(rows(region("Coming up"))).toEqual([
+        "SicknessRecordedSince 8 Jun 2027",
+        "River DayHoliday24 Jun 2027",
+        `Annual leaveRequested${waiting}5 Jul (afternoon) – 9 Jul 2027`,
+        "ClosedClosure16 Jul 2027",
+      ]);
+    },
+  );
 
   it("names calendar days in a Balance, beside one in Working days and never added to it", async () => {
     says({

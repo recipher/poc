@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { noCarryOver, type PerLeaveYear, unlimited } from "../lib/policies.ts";
 import {
+  anyApprover,
   leaveOnly,
   nobodyToApproveFor,
   resultOf,
@@ -13,6 +14,7 @@ import {
 import { setUpDay } from "../test/set-up-day.ts";
 import { getWorkerLeave } from "./get-worker-leave.ts";
 import { expectedNote, forNextYearNote } from "./leave-year-fields.ts";
+import { decideAsShown } from "../../db/decide-as-shown.ts";
 
 const accruingNote =
   "Leave on a Type with `accrual` is earned through the Leave year, so Leave asked for may go beyond what will have been earned by its last day. When asked about taking some, say so: that's allowed, with a warning on the request, and never refused.";
@@ -100,6 +102,8 @@ describe("get_worker_leave", () => {
             firstDay: "2026-07-06",
             lastDay: "2026-07-07",
             days: 2,
+            waitsForText: anyApprover,
+            canDecide: true,
             link: `/time/team/${worker.id}/time-off/2026?timeoff=${requested.id}`,
           },
           {
@@ -505,7 +509,8 @@ describe("get_worker_leave", () => {
       { typeId: annual.id, firstDay: "2027-02-01", lastDay: "2027-02-05" },
       today,
     );
-    const decided = await team.approver.decideTimeOff(
+    const decided = await decideAsShown(
+      team.approver,
       {
         id: declined.id,
         workerId: worker.id,
@@ -686,6 +691,38 @@ describe("get_worker_leave", () => {
     ).toEqual(nobodyToApproveFor);
   });
 
+  it("says of a request waiting for another who it waits for, who approved it so far, and that the User couldn't decide it", async () => {
+    const worker = await team.aWorker();
+    await team.onAccountWith(worker, [
+      { approvers: [{ kind: "workforce_manager" }] },
+      { approvers: [{ kind: "hr_manager" }] },
+    ]);
+    const { id } = await team.added(
+      worker,
+      { typeId: annual.id, firstDay: "2026-07-06", lastDay: "2026-07-06" },
+      today,
+    );
+    await team.approved(worker, id, today);
+    const leaveFor = async (tools: ReturnType<typeof team.toolsFor>) =>
+      (
+        await resultOf<Result>(
+          tools.run("get_worker_leave", { worker: worker.id }),
+        )
+      ).leave.items;
+    const itsApprovals = {
+      state: "requested",
+      waitsForText: "an HR manager",
+      approvedBy: { total: 1, items: [{ name: "Alice" }] },
+    };
+
+    expect(await leaveFor(team.toolsFor([worker], today))).toEqual([
+      expect.objectContaining({ ...itsApprovals, canDecide: false }),
+    ]);
+    expect(
+      await leaveFor(team.toolsAsApprover(worker, "hr_manager", today)),
+    ).toEqual([expect.objectContaining({ ...itsApprovals, canDecide: true })]);
+  });
+
   it("stays under 16 KB with every list full, of Types with the longest names", async () => {
     // 24 more Leave Types, to make 25, each with a name as long as one may be.
     let last = annual;
@@ -715,8 +752,9 @@ describe("get_worker_leave", () => {
 
     expect(result.types).toMatchObject({ total: 25 });
     expect(result.types.items).toHaveLength(25);
+    // All but a few, as each request says who it waits for.
     expect(result.balances).toMatchObject({ total: 25 });
-    expect(result.balances.items).toHaveLength(25);
+    expect(result.balances.items.length).toBeGreaterThan(18);
     expect(result.leave).toMatchObject({ total: 26 });
     expect(result.leave.items).toHaveLength(25);
     if (!("bytes" in ran)) throw new Error("No result");

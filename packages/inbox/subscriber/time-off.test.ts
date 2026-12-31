@@ -1,6 +1,7 @@
 // @vitest-environment node
 import {
   type Author,
+  type RequestApproval,
   type TimeOffDetail,
   type TimeOffEvent,
   type TimeOffRecord,
@@ -76,6 +77,8 @@ function event(
     reason,
     typeName = "Annual leave",
     unit,
+    approval,
+    workerName,
   }: {
     by?: Author;
     timeOff?: Partial<TimeOffRecord>;
@@ -83,6 +86,8 @@ function event(
     reason?: string;
     typeName?: string | null;
     unit?: TimeOffDetail["unit"];
+    approval?: RequestApproval;
+    workerName?: string;
   } = {},
 ): TimeOffEvent {
   return {
@@ -96,6 +101,8 @@ function event(
       ...(reason ? { reason } : {}),
       ...(typeName === null ? {} : { typeName }),
       ...(unit ? { unit } : {}),
+      ...(approval ? { approval } : {}),
+      ...(workerName ? { workerName } : {}),
     },
   };
 }
@@ -121,12 +128,14 @@ describe("a request, Time off arriving as Requested", () => {
         subject: "A request needs you",
         body: "Sam Ortiz asks for Annual leave, 3–7 March (5 days).",
         data: forApprover,
+        workflow: "time-requests",
       },
       {
         to: "tom@example.com",
         subject: "A request needs you",
         body: "Sam Ortiz asks for Annual leave, 3–7 March (5 days).",
         data: forApprover,
+        workflow: "time-requests",
       },
     ]);
   });
@@ -159,6 +168,7 @@ describe("a request, Time off arriving as Requested", () => {
         subject: "A request needs you",
         body: "Sam Ortiz asks for Annual leave, 3–7 March (5 days).",
         data: forApprover,
+        workflow: "time-requests",
       },
     ]);
     expect(asked).toContain("administrator platform:poc");
@@ -190,6 +200,7 @@ describe("a request, Time off arriving as Requested", () => {
         subject: "A request needs you",
         body: "Sam Ortiz asks for Annual leave, 3–7 March (5 days).",
         data: forApprover,
+        workflow: "time-requests",
       })),
     );
     expect(asked).not.toContain("administrator platform:poc");
@@ -350,6 +361,7 @@ describe("what another User does to a Worker's Time off", () => {
           subject: "Your Annual leave",
           body,
           data: forWorker,
+          workflow: "time-off",
         },
       ]);
       expect(asked).toEqual([`owner worker:${workerId}`]);
@@ -375,6 +387,7 @@ describe("what another User does to a Worker's Time off", () => {
           subject: "Your Annual leave",
           body: "Priya Shah recorded Annual leave for you, 3–7 March (5 days).",
           data: forWorker,
+          workflow: "time-off",
         },
       ]);
     },
@@ -751,5 +764,398 @@ describe("FGA's silence", () => {
     await expect(timeOffNotifications(event("added"), users)).rejects.toThrow(
       FgaUnavailable,
     );
+  });
+});
+
+/** Who may pass a step for Sam: a manager, an HR manager, the Owner and HR. */
+const approvers = {
+  [`owner worker:${workerId}`]: ["sam@example.com"],
+  [`can_approve_as_workforce_manager worker:${workerId}`]: [
+    "priya@example.com",
+    "olga@example.com",
+  ],
+  [`can_approve_as_hr_manager worker:${workerId}`]: [
+    "hope@example.com",
+    "olga@example.com",
+  ],
+  [`can_approve_as_account_owner worker:${workerId}`]: ["olga@example.com"],
+  [`can_approve_as_hr_team worker:${workerId}`]: ["hana@example.com"],
+  "administrator platform:poc": ["alice@example.com", "sam@example.com"],
+};
+
+describe("a request with where its approval is (ADR 0126)", () => {
+  /** Sam's request, at a step that names `waitsFor`, by `reason`. */
+  const at = (
+    waitsFor: string[],
+    reason?: string,
+    passedBy: Author[] = [],
+  ) => ({
+    workerName: "Sam Ortiz",
+    approval: { waitsFor, passedBy, ...(reason ? { reason } : {}) },
+  });
+  const emails = (told: { to: string }[]) => told.map(({ to }) => to);
+
+  it("needs everyone in the Account the step names, each once, asking for no other kind", async () => {
+    const { users, asked } = fga(approvers);
+
+    const told = await timeOffNotifications(
+      event(
+        "added",
+        at(["workforce_manager", "account_owner", "hr_team"], "asked"),
+      ),
+      users,
+    );
+
+    expect(told).toEqual(
+      ["priya@example.com", "olga@example.com"].map((to) => ({
+        to,
+        subject: "A request needs you",
+        body: "Sam Ortiz asks for Annual leave, 3–7 March (5 days).",
+        data: forApprover,
+        workflow: "time-requests",
+      })),
+    );
+    expect(asked).toEqual([
+      `owner worker:${workerId}`,
+      `can_approve_as_workforce_manager worker:${workerId}`,
+      `can_approve_as_account_owner worker:${workerId}`,
+    ]);
+  });
+
+  it("needs the HR team members the step names when nobody in the Account may pass it", async () => {
+    const { users, asked } = fga({
+      ...approvers,
+      [`can_approve_as_hr_manager worker:${workerId}`]: [],
+    });
+
+    const told = await timeOffNotifications(
+      event("added", at(["hr_manager", "hr_team"], "asked")),
+      users,
+    );
+
+    expect(emails(told)).toEqual(["hana@example.com"]);
+    expect(asked).not.toContain("administrator platform:poc");
+  });
+
+  it("needs every Administrator but the Worker when nobody may pass it, saying so, and no HR team it doesn't name", async () => {
+    const { users } = fga({
+      ...approvers,
+      [`can_approve_as_hr_manager worker:${workerId}`]: [],
+    });
+
+    const told = await timeOffNotifications(
+      event("added", at(["hr_manager"], "asked")),
+      users,
+    );
+
+    expect(told).toEqual([
+      {
+        to: "alice@example.com",
+        subject: "A request needs you",
+        body: "Sam Ortiz asks for Annual leave, 3–7 March (5 days). Nobody else can decide it.",
+        data: forApprover,
+        workflow: "time-requests",
+      },
+    ]);
+  });
+
+  it("skips a kind it doesn't know, and never says nobody else can decide what names one", async () => {
+    const { users, asked } = fga(approvers);
+
+    expect(
+      emails(
+        await timeOffNotifications(
+          event("added", at(["constructor", "hr_manager"], "asked")),
+          users,
+        ),
+      ),
+    ).toEqual(["hope@example.com", "olga@example.com"]);
+
+    const told = await timeOffNotifications(
+      event("added", at(["constructor"], "asked")),
+      users,
+    );
+    expect(told.map(({ to, body }) => [to, body])).toEqual([
+      [
+        "alice@example.com",
+        "Sam Ortiz asks for Annual leave, 3–7 March (5 days).",
+      ],
+    ]);
+    expect(asked.join()).not.toContain("constructor");
+  });
+
+  it("leaves out those who passed an earlier step, and the Author, by whatever case their emails have", async () => {
+    const { users } = fga(approvers);
+    const olga = { id: "auth0|olga", name: "Olga", email: "Olga@Example.com" };
+
+    const told = await timeOffNotifications(
+      event("changed", {
+        ...at(["workforce_manager", "hr_manager"], "step_passed", [olga]),
+        by: { ...priya, email: "Priya@Example.com" },
+      }),
+      users,
+    );
+
+    expect(emails(told)).toEqual(["hope@example.com"]);
+  });
+
+  it("needs the next to be told when those left in the Account all passed an earlier step", async () => {
+    const { users } = fga({
+      ...approvers,
+      [`can_approve_as_hr_manager worker:${workerId}`]: ["priya@example.com"],
+    });
+
+    const told = await timeOffNotifications(
+      event("changed", {
+        ...at(["hr_manager"], "step_passed", [priya]),
+        by: priya,
+      }),
+      users,
+    );
+
+    expect(emails(told)).toEqual(["alice@example.com"]);
+  });
+
+  it("needs an Administrator who overrode an earlier step, as they may override this one too, unless they are its Author", async () => {
+    const alice = { id: "auth0|alice", name: "Alice", email: "Alice@x.com" };
+    const { users } = fga({
+      ...approvers,
+      [`can_approve_as_hr_manager worker:${workerId}`]: [],
+      "administrator platform:poc": [
+        "alice@x.com",
+        "sam@example.com",
+        "zoe@example.com",
+      ],
+    });
+    const passed = at(["hr_manager"], "step_passed", [alice]);
+
+    const byPriya = await timeOffNotifications(
+      event("changed", { ...passed, by: priya }),
+      users,
+    );
+    const byAlice = await timeOffNotifications(
+      event("changed", { ...passed, by: alice }),
+      users,
+    );
+
+    expect(emails(byPriya)).toEqual(["alice@x.com", "zoe@example.com"]);
+    expect(emails(byAlice)).toEqual(["zoe@example.com"]);
+  });
+
+  it("tells no Administrator when the Author is the only one who may pass the step", async () => {
+    const { users, asked } = fga({
+      ...approvers,
+      [`can_approve_as_workforce_manager worker:${workerId}`]: [
+        "priya@example.com",
+      ],
+    });
+
+    const told = await timeOffNotifications(
+      event("changed", {
+        ...at(["workforce_manager"], "started_again"),
+        by: priya,
+        timeOff: { lastDay: "2027-03-09", days: 7 },
+        before: { lastDay: "2027-03-07", days: 5 },
+      }),
+      users,
+    );
+
+    expect(emails(told)).toEqual(["sam@example.com"]);
+    expect(asked).not.toContain("administrator platform:poc");
+  });
+
+  it.each([
+    [
+      "step_passed",
+      "Sam Ortiz asks for Annual leave, 3–9 March (7 days). An earlier step has been passed.",
+    ],
+    [
+      "started_again",
+      "Sam Ortiz’s request for Annual leave changed, and its approvals start again. It’s now 3–9 March (7 days).",
+    ],
+    [
+      "length_changed",
+      "Sam Ortiz’s request for Annual leave changed length. It’s now 3–9 March (7 days).",
+    ],
+    [
+      "a_reason_to_come",
+      "Sam Ortiz’s request for Annual leave, 3–9 March (7 days), needs a decision.",
+    ],
+  ])("words a request by why it's at the step: %s", async (reason, body) => {
+    const { users } = fga(approvers);
+
+    const told = await timeOffNotifications(
+      event("changed", {
+        ...at(["hr_manager"], reason),
+        timeOff: { lastDay: "2027-03-09", days: 7 },
+        before: { lastDay: "2027-03-07", days: 5 },
+      }),
+      users,
+    );
+
+    expect(told.map((each) => each.body)).toEqual([body, body]);
+  });
+
+  it("tells a step's Approvers of what System brought to it, and not the Worker", async () => {
+    const { users } = fga(approvers);
+
+    const told = await timeOffNotifications(
+      event("changed", {
+        ...at(["hr_manager"], "length_changed"),
+        by: system,
+        timeOff: { days: 4 },
+        before: { days: 5 },
+        reason: "Holidays changed",
+      }),
+      users,
+    );
+
+    expect(told.map(({ to, body }) => [to, body])).toEqual(
+      ["hope@example.com", "olga@example.com"].map((to) => [
+        to,
+        "Sam Ortiz’s request for Annual leave changed length. It’s now 3–7 March (4 days).",
+      ]),
+    );
+  });
+
+  it("words Leave recorded for a Worker that still waits as requested for them, though it passed a step", async () => {
+    const { users } = fga(approvers);
+
+    const told = await timeOffNotifications(
+      event("added", {
+        ...at(["hr_manager"], "step_passed", [priya]),
+        by: priya,
+      }),
+      users,
+    );
+
+    const forThem =
+      "Priya Shah requested Annual leave for Sam Ortiz, 3–7 March (5 days).";
+    expect(told.map(({ to, body }) => [to, body])).toEqual([
+      ["hope@example.com", forThem],
+      ["olga@example.com", forThem],
+      [
+        "sam@example.com",
+        "Priya Shah requested Annual leave for you, 3–7 March (5 days).",
+      ],
+    ]);
+  });
+
+  it("names nobody it can't when the Event doesn't name the Worker", async () => {
+    const { users } = fga(approvers);
+
+    const told = await timeOffNotifications(
+      event("changed", {
+        approval: at(["hr_manager"], "step_passed", [priya]).approval,
+        by: priya,
+      }),
+      users,
+    );
+
+    expect(told[0]!.body).toBe(
+      "A Worker asks for Annual leave, 3–7 March (5 days). An earlier step has been passed.",
+    );
+  });
+
+  it("tells nobody of a change that leaves it at its step, but the Worker of new dates or days", async () => {
+    const { users } = fga(approvers);
+    const changed = (before: Record<string, unknown>, by: Author = priya) =>
+      timeOffNotifications(
+        event("changed", {
+          ...at(["hr_manager"]),
+          by,
+          before,
+          reason: "As we agreed",
+        }),
+        users,
+      );
+
+    for (const before of [
+      { firstDay: "2027-03-01" },
+      { lastDay: "2027-03-09" },
+      { startsAfternoon: true },
+      { endsMorning: true },
+      { days: 6 },
+      { minutes: 2400 },
+    ]) {
+      expect(await changed(before)).toEqual([
+        {
+          to: "sam@example.com",
+          subject: "Your Annual leave",
+          body: "Priya Shah corrected your Annual leave, now 3–7 March (5 days). Reason: As we agreed",
+          data: forWorker,
+          workflow: "time-off",
+        },
+      ]);
+    }
+    expect(await changed({ typeId: "01KH00000000000000000000T2" })).toEqual([]);
+    expect(await changed({ days: 6 }, sam)).toEqual([]);
+    expect(await changed({ days: 6 }, system)).toEqual([]);
+  });
+
+  it("never tells the Worker of a passed step, nor why it was overridden", async () => {
+    const { users } = fga(approvers);
+
+    const told = await timeOffNotifications(
+      event("changed", {
+        ...at(["hr_manager"], "step_passed", [priya]),
+        by: priya,
+        before: {},
+        reason: "Nobody else is in",
+      }),
+      users,
+    );
+
+    expect(emails(told)).toEqual(["hope@example.com", "olga@example.com"]);
+    expect(JSON.stringify(told)).not.toContain("Nobody else is in");
+  });
+
+  it("fails when FGA doesn't say who may pass the step", async () => {
+    for (const silent of [
+      "can_approve_as_hr_manager",
+      "can_approve_as_hr_team",
+      "administrator",
+    ]) {
+      const users: UserLister = {
+        usersOf: (_, relation) =>
+          relation === silent
+            ? Promise.reject(new FgaUnavailable("FGA is down"))
+            : Promise.resolve([]),
+      };
+
+      await expect(
+        timeOffNotifications(
+          event("added", at(["hr_manager", "hr_team"], "asked")),
+          users,
+        ),
+      ).rejects.toThrow(FgaUnavailable);
+    }
+  });
+});
+
+describe("a request System's change left with no step to pass (ADR 0126)", () => {
+  it("tells the Worker alone that it's approved, with its new days and why", async () => {
+    const { users, asked } = fga({ ...team, ...approvers });
+
+    const told = await timeOffNotifications(
+      event("changed", {
+        by: system,
+        timeOff: { state: "approved", days: 3 },
+        before: { state: "requested", days: 5 },
+        reason: "Holidays changed",
+      }),
+      users,
+    );
+
+    expect(told).toEqual([
+      {
+        to: "sam@example.com",
+        subject: "Your Annual leave",
+        body: "Your Annual leave, 3–7 March (3 days), is approved: it needs no more approvals. Reason: Holidays changed",
+        data: forWorker,
+        workflow: "time-off",
+      },
+    ]);
+    expect(asked).toEqual([`owner worker:${workerId}`]);
   });
 });

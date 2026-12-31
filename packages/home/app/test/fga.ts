@@ -77,6 +77,12 @@ export const workforceManagerOf = (...ids: string[]): Grants => ({
   ...accountGrants(ids, ["can_view", "can_view_workers"]),
 });
 
+export const hrManagerOf = (...ids: string[]): Grants => ({
+  "app:account": ["account_member"],
+  "app:worker": ["hr_manager"],
+  ...accountGrants(ids, ["can_view", "can_view_workers"]),
+});
+
 export const payrollManagerOf = (...ids: string[]): Grants => ({
   "app:account": ["account_member"],
   "app:entities": ["payroll_manager"],

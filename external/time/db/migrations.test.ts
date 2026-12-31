@@ -3457,3 +3457,46 @@ describe("an amount for each full month of the first Leave year, stored", () => 
     expect(rows).toEqual([{ columnDefault: null, isNullable: "YES" }]);
   });
 });
+
+describe("Approval steps, stored", () => {
+  const migration = migrations["2026123750_add_approval_steps"]!;
+
+  it("give no request a copy, nor one the server a deploy behind adds, and go down again", async () => {
+    await migration.down!(owner);
+    await migration.up(owner);
+
+    const { rows } = await sql<{
+      columnName: string;
+      columnDefault: string | null;
+      isNullable: string;
+    }>`
+      select column_name, column_default, is_nullable
+      from information_schema.columns
+      where table_name = 'time_off'
+        and column_name in ('approval_steps', 'step_passes', 'at_step_since')
+      order by column_name
+    `.execute(owner);
+    expect(rows).toEqual([
+      { columnName: "approval_steps", columnDefault: null, isNullable: "YES" },
+      { columnName: "at_step_since", columnDefault: null, isNullable: "YES" },
+      {
+        columnName: "step_passes",
+        columnDefault: "'[]'::jsonb",
+        isNullable: "NO",
+      },
+    ]);
+  });
+
+  it.each([
+    ["none", "[]"],
+    ["six", JSON.stringify(Array(6).fill({ approvers: [] }))],
+    ["no list", "{}"],
+  ])("are one to five for an Account's own: not %s", async (_, steps) => {
+    await expect(
+      sql`
+        insert into approval_workflows (account_id, steps, created_by, updated_by)
+        values ('01KZ0000000000000000000AW1', ${steps}::jsonb, '{}', '{}')
+      `.execute(owner),
+    ).rejects.toThrow(/approval_workflows_steps_check/);
+  });
+});

@@ -7,6 +7,7 @@ import {
   type ArrivalKind,
   mostChildren,
 } from "./arrivals.ts";
+import type { EditPreview } from "./approval-steps.ts";
 import type { CountedInRun, DayCount } from "./day-counts.ts";
 import { isIsoDate } from "./days.ts";
 import type { WorkerLeaveYears } from "./leave-year.ts";
@@ -42,6 +43,7 @@ export const timeOffFields = [
   "occasion",
   "occasionCase",
   "occasionDate",
+  "reason",
 ] as const;
 
 /** A field of the form, or `form` for an error of the whole. */
@@ -69,6 +71,11 @@ export const timeOffMessages = {
   occasion: "Say which of these it’s for, or that it’s something new",
   occasionCase: "Say what it’s for",
   occasionDate: "Give the day it happens or began",
+  /** To an Approver, deciding a request that changed since they opened it. */
+  requestChanged:
+    "Its dates or days have changed since you opened it. Check it and decide again.",
+  /** To an Administrator overriding a step that doesn't name them. */
+  reasonNeeded: "Give a reason.",
   /** To an Approver, approving what changed since they opened it. */
   occasionChanged: "What this is for has changed. Check it and decide again.",
 } as const;
@@ -129,6 +136,10 @@ export const newOccasionChoice = "new";
 
 /** The most an Approver's reason for a decision may say. */
 export const mostReasonCharacters = 500;
+
+/** Who reads an Administrator's reason for an Approval override. */
+export const overrideReasonHint = (workerName: string) =>
+  `${workerName} will read it, as will everyone who sees the time off.`;
 
 /** A Type the form offers, with what its Effective Policy says of it. */
 export interface OfferedType {
@@ -193,10 +204,18 @@ export const offeredTypeText = ({
  * What the action answers the form: saved, or refused, with each wrong
  * field's error (`form` for one that belongs to no field) and what was
  * sent. Deciding several at once saves, saying which of them weren't
- * decided (`undecided`), each in words.
+ * decided (`undecided`), each in words. Previewing a change of a request's
+ * dates saves nothing, saying what it would do to its steps (`editing`), and
+ * giving what it worked that out from, for saving to send back (`shown`).
  */
 export type TimeOffFormResult =
-  | { intent: string; ok: true; undecided?: string[] }
+  | {
+      intent: string;
+      ok: true;
+      undecided?: string[];
+      editing?: EditPreview;
+      shown?: string;
+    }
   | {
       intent: string;
       errors: Partial<Record<TimeOffField, string>>;

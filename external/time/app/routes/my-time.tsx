@@ -22,19 +22,24 @@ import {
   OccasionDialog,
   OccasionRowActions,
 } from "../components/occasion-dialog";
+import { OpenRequests } from "../components/open-requests";
 import { OutsideNotes } from "../components/outside-notes";
 import { TimeHeader } from "../components/time-header";
 import { TimeOffDetail } from "../components/time-off-detail";
 import { TimeOffForm, type TimeOffDraft } from "../components/time-off-form";
 import { CalendarKey, YearCalendar } from "../components/year-calendar";
 import { ownTimeOffAction } from "../data/time-off-actions.server";
+import { stepsShownOf } from "../lib/approval-steps";
+import { timeOffDataContext } from "../data/time-off.server";
 import {
   type ArrivalEditing,
   openingArrival,
   useOpening,
 } from "../lib/arrival-opening";
 import { mayChange, type OccasionEditing } from "../lib/occasion-opening";
+import { ownOpenRequestsOf } from "../lib/open-requests.server";
 import { workerMay } from "../lib/own-time-off";
+import { rereadUnlessPreviewed } from "../lib/previews";
 import { sectionPaths } from "../lib/sections";
 import { notPermitted, sectionsOf } from "../lib/sections.server";
 import { useMatches, wide } from "../lib/use-matches";
@@ -45,15 +50,22 @@ import type { Route } from "./+types/my-time";
 export async function loader({ request, params, context }: Route.LoaderArgs) {
   const { myTime } = await sectionsOf(context);
   if (!myTime) throw redirect("/");
-  const { policy, view } = await workerYearOf(context, request, {
-    workerId: myTime,
-    year: params.year,
-    path: sectionPaths.myTime,
-  });
+  const { policy, view, colours, openedApproval } = await workerYearOf(
+    context,
+    request,
+    { workerId: myTime, year: params.year, path: sectionPaths.myTime },
+  );
   const { opened } = view;
   return {
     ...view,
     workerId: myTime,
+    // What a request sent now is to pass, for the form to say first.
+    toFollow: await context.get(timeOffDataContext).stepsToFollow(myTime),
+    openRequests: await ownOpenRequestsOf(context, myTime, colours),
+    openedSteps:
+      openedApproval && opened
+        ? stepsShownOf(openedApproval, opened.state)
+        : [],
     opened: opened && {
       ...opened,
       may: workerMay(
@@ -71,6 +83,8 @@ export async function action({ request, context }: Route.ActionArgs) {
   if (!myTime) notPermitted();
   return ownTimeOffAction(request, context, myTime);
 }
+
+export const shouldRevalidate = rereadUnlessPreviewed;
 
 export function meta() {
   return [{ title: "My time off" }];
@@ -109,6 +123,9 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
     typeNames,
     openedArrival,
     openedOccasion,
+    openedSteps,
+    openRequests,
+    toFollow,
   } = loaderData;
   useNudges({ kinds: ["worker"], id: workerId });
   const isWide = useMatches(wide);
@@ -197,6 +214,7 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
       occasions={occasions}
       standing={timeOff}
       employed={employed}
+      toFollow={toFollow}
       draft={draft}
       onDraftChange={changeDraft}
       onDone={close}
@@ -217,6 +235,7 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
           ? () => openOccasion(itsFor.id)
           : undefined
       }
+      steps={openedSteps}
       onClose={() => open(undefined)}
     />
   );
@@ -267,6 +286,7 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
             />
           )}
         />
+        <OpenRequests requests={openRequests} />
         <OutsideNotes notes={outside} />
         <OutsideNotes
           notes={arrivalOutside}

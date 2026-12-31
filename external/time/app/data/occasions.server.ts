@@ -31,7 +31,12 @@ import type {
 } from "../lib/policies.ts";
 import type { EffectivePolicy } from "../lib/effective-policy.ts";
 import { fullTimeWeekOf } from "../lib/pro-rating.ts";
-import { type CountedDay, standingStates } from "../lib/time-off.ts";
+import {
+  type CountedDay,
+  standingStates,
+  type TimeOffState,
+} from "../lib/time-off.ts";
+import type { StepPass } from "../lib/approval-steps.ts";
 import { countsEveryDay, heldInMinutes } from "../lib/unit-facts.ts";
 
 export const occasionRecord = "occasion";
@@ -341,6 +346,7 @@ export async function readOccasions(
         "lastDay",
         "startsAfternoon",
         "endsMorning",
+        "stepPasses",
       ])
       .where("occasionId", "in", ids)
       .where("state", "in", standingStates)
@@ -404,7 +410,7 @@ export async function readOccasions(
         .filter(({ occasionId }) => occasionId === row.id)
         .map(occasionAdjustmentOf),
       ...totals,
-      approved: its.some(({ state }) => state === "approved"),
+      passedAStep: its.some(hasPassedAStep),
       standing: its.map(
         ({ firstDay, lastDay, startsAfternoon, endsMorning }) => ({
           firstDay,
@@ -436,3 +442,12 @@ export async function occasionHistory(
     after: change.after,
   }));
 }
+
+/** Whether Time off has passed an Approval step, or is Approved without one. */
+export const hasPassedAStep = ({
+  state,
+  stepPasses,
+}: {
+  state: TimeOffState;
+  stepPasses: readonly StepPass[];
+}) => state === "approved" || (state === "requested" && stepPasses.length > 0);

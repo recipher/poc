@@ -14,6 +14,8 @@ import {
   payrollProviderMembershipsEndingDetailType,
   requirementNotYetBookedDetailType,
   settingsSource,
+  approvalWorkflowChangedDetailType,
+  timeOffAwaitingApprovalDetailType,
   timeOffDetailTypes,
   timesheetDayChangedDetailType,
   timesheetMissingDetailType,
@@ -51,6 +53,8 @@ if (novu.length > 0) {
       [holidaysSource]: [holidaysDetailTypes.syncFinished],
       [timeSource]: [
         ...Object.values(timeOffDetailTypes),
+        timeOffAwaitingApprovalDetailType,
+        approvalWorkflowChangedDetailType,
         carryOverExpiringDetailType,
         requirementNotYetBookedDetailType,
         ...Object.values(workingPatternDetailTypes),

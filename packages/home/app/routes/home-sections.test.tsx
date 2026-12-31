@@ -16,6 +16,7 @@ import {
   accountTeamMemberOf,
   allOf,
   hrTeamMemberOf,
+  hrManagerOf,
   ownerOf,
   payrollManagerOf,
   plainMemberOf,
@@ -253,6 +254,7 @@ describe("the links to the User's Accounts", () => {
 
   it.each([
     ["a Workforce manager", workforceManagerOf(acme)],
+    ["an HR manager", hrManagerOf(acme)],
     ["a Payroll manager", payrollManagerOf(acme)],
     ["an Account member with neither role", plainMemberOf(acme)],
   ])("are there for %s", async (_, grants) => {
@@ -531,6 +533,7 @@ describe("the Accounts' panels", () => {
       ["Active Pay runs", "Workforce snapshot", "Entities & Pay groups"],
     ],
     ["a Workforce manager", workforceManagerOf(acme, brightside), workforce],
+    ["an HR manager", hrManagerOf(acme, brightside), workforce],
     ["a Payroll manager", payrollManagerOf(acme, brightside), payroll],
     ["an Account team member", accountTeamMemberOf(acme, brightside), payroll],
     ["an Account member with neither role", plainMemberOf(acme), []],
@@ -646,6 +649,7 @@ describe("what needs attention on the User's Accounts", () => {
   it.each<[string, Grants]>([
     ["a Payroll manager with nothing wrong", payrollManagerOf(cobalt)],
     ["a Workforce manager", workforceManagerOf(acme)],
+    ["an HR manager", hrManagerOf(acme)],
     ["a Worker", workerIs(sanne)],
   ])("shows no strip to %s", async (_, grants) => {
     await renderHome(grants);
@@ -959,6 +963,7 @@ describe("the Nudges the sections refresh on", () => {
   it.each<[string, Grants, string[]]>([
     ["an Account Owner", ownerOf(acme), all],
     ["a Workforce manager", workforceManagerOf(acme), ["account", "worker"]],
+    ["an HR manager", hrManagerOf(acme), ["account", "worker"]],
     // Workers too: which Employers of record their Accounts have goes by them.
     ["a Payroll manager", payrollManagerOf(acme), all],
     ["an Account team member", accountTeamMemberOf(acme), all],

@@ -3,8 +3,10 @@
  * Change worded from the state it changed, as Time off's Changes are only
  * `added` and `edited`. Pure and client-safe.
  */
+import { approversText } from "@poc/fga/approvers";
 import type { ChangeKind } from "@poc/history";
 
+import { type AccountMove, type StepsChange } from "./approval-steps.ts";
 import { shortDayText } from "./days.ts";
 import { daysText } from "./policies.ts";
 import { spanText } from "./time-off.ts";
@@ -26,15 +28,87 @@ const byWhom = ({ id, name }: TimeOffChange["by"]) =>
 /**
  * What `change` did, by whom and on which day: "Approved by Tom Hughes,
  * 15 Jun 2026". `whole` is the Time off's fields as the Change left them,
- * to name the dates a change of dates moved it to.
+ * to name the dates a change of dates moved it to. A decision that left the
+ * request at another Approval step, or that an Administrator made in place
+ * of the one its step names, says so by role: "Priya Shah approved it,
+ * 15 Jun 2026. It then waited for an HR manager." So does one that started
+ * its approvals again, or changed which steps it needs.
  */
 export function historyWords(
   change: TimeOffChange,
   whole: Record<string, unknown> = change.after,
 ) {
-  const by = `by ${byWhom(change.by)}, ${shortDayText(change.at.slice(0, 10))}`;
+  const on = shortDayText(change.at.slice(0, 10));
+  const steps = change.after.steps as StepsChange | undefined;
+  if (steps?.why === "recorded") return recordedWords(change.by, steps, on);
+  if (steps?.why === "extended") {
+    return `${whatOf(change, whole)} by ${byWhom(change.by)}${inPlaceOf(steps)}, ${on}`;
+  }
+  if (steps?.why) return undecidedWords(change, whole, steps, on);
+  if (steps) {
+    const did = change.after.state === "declined" ? "declined" : "approved";
+    return `${byWhom(change.by)} ${did} it${inPlaceOf(steps)}, ${on}${thenOf(steps)}`;
+  }
+  const by = `by ${byWhom(change.by)}, ${on}`;
   return `${whatOf(change, whole)} ${by}`;
 }
+
+/** Whose step an Administrator overrode, if one did. */
+const inPlaceOf = ({ overrode }: StepsChange) =>
+  overrode ? ` in place of ${approversText(overrode)}` : "";
+
+/** Whom it waited for after that, if it did. */
+const thenOf = ({ waitsFor }: StepsChange) =>
+  waitsFor ? `. It then waited for ${approversText(waitsFor)}.` : "";
+
+/**
+ * Time off recorded by an Approver, that waited for a step or whose first
+ * they overrode: "Priya Shah recorded and approved it, 15 Jun 2026. It then
+ * waited for an HR manager."
+ */
+const recordedWords = (
+  by: TimeOffChange["by"],
+  steps: StepsChange,
+  on: string,
+) =>
+  steps.passed
+    ? `${byWhom(by)} recorded and approved it${inPlaceOf(steps)}, ${on}${thenOf(steps)}`
+    : `Recorded by ${byWhom(by)}, ${on}${thenOf(steps)}`;
+
+/**
+ * What `change`, which decided nothing, did to a request and so to its
+ * `steps`: "Changed to 3 May 2026 by Ana Silva, 15 Jun 2026. It no longer
+ * needed an HR manager."
+ */
+function undecidedWords(
+  change: TimeOffChange,
+  whole: Record<string, unknown>,
+  { why, noLongerNeeded, waitsFor, moved }: StepsChange,
+  on: string,
+) {
+  const by = `by ${byWhom(change.by)}, ${on}`;
+  const again = `Its approvals started again${moved ? `, as ${moveText(moved)}` : ""}`;
+  // A move that changed none of its days says that alone.
+  if (moved && !("days" in change.after)) return `${again}, ${by}`;
+  // Approved by no one: its length is what changed.
+  const { state, ...after } = change.after;
+  return [
+    `${whatOf({ ...change, after }, whole)} ${by}`,
+    ...(why === "started_again" ? [again] : []),
+    ...(noLongerNeeded
+      ? [`It no longer needed ${approversText(noLongerNeeded)}`]
+      : []),
+    ...(waitsFor ? [`It then waited for ${approversText(waitsFor)}`] : []),
+    ...(state === "approved" ? ["It was then Approved"] : []),
+  ]
+    .map((sentence) => `${sentence}.`)
+    .join(" ");
+}
+
+const moveText = ({ worker, account }: AccountMove) =>
+  account === null
+    ? `${worker} became Unallocated`
+    : `${worker} moved to ${account ?? "another Account"}`;
 
 function whatOf(change: TimeOffChange, whole: Record<string, unknown>) {
   const { before, after } = change;

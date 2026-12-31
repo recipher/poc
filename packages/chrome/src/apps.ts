@@ -160,7 +160,8 @@ export const notifyingApps: readonly NotifyingApp[] = apps.filter(
 
 /**
  * The Novu workflow each App's Notifications are triggered on (ADR 0032):
- * Novu keeps a Notification preference per workflow, so one per App. A
+ * Novu keeps a Notification preference per workflow, so one per App, but for
+ * Time, whose second is `timeRequestsWorkflow`. A
  * workflow nobody can turn off, such as `files-critical` or `access-given`, isn't here.
  * `@poc/inbox`'s `setUpNovu` makes them, and `InboxSubscriber` triggers them,
  * by its own constants: its `novu/setup.test.ts` checks they agree.
@@ -173,6 +174,13 @@ export const notificationWorkflows = {
   files: "files-changed",
   entities: "entities-changed",
 } as const satisfies Record<NotifyingAppSlug, string>;
+
+/**
+ * Time's second workflow (ADR 0126): the requests a User may decide, and
+ * reminders of them, which they may turn off and still hear of their own
+ * Time off. Their Notifications still open in Time and are in its folder.
+ */
+export const timeRequestsWorkflow = "time-requests";
 
 export const toolApps: readonly AppSlug[] = apps
   .filter((app) => "tools" in app && app.tools)

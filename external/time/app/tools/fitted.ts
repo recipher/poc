@@ -12,11 +12,18 @@ interface FittingBalance {
   within?: Within;
 }
 
+/** A piece of Leave or Time off, with who has approved it so far. */
+interface Approvals {
+  approvedBy?: { total: number; items: { name: string }[] };
+}
+
 /** A result as `fitted` cuts it. */
 interface Fitting {
   note?: string;
   types: { items: { id: string; gives?: Gives }[] };
   balances: { total: number; items: FittingBalance[] };
+  leave?: { total: number; items: Approvals[] };
+  timeOff?: { total: number; items: Approvals[] };
 }
 
 /** A list being filled: all its items, and the first of them it has back. */
@@ -40,11 +47,11 @@ function emptied<Item>(
  * have any number of dated Balances, a Rolling period's may change on any
  * number of dates, and a Policy may give for any number of things. First the
  * last Balances go, the oldest dated, until the rest fits without the lists
- * inside them and the Types, its `note` saying how many are listed, the rest
+ * inside them, the Types and the Time off, its `note` saying how many are listed, the rest
  * being `where`. Then those lists get as many of their first items as
  * there's room for, shared out one of each at a time, so a long one leaves
- * room for the others: a Balance's every date where they fit, and at most
- * `listSize` of what a Type gives. Each list's `total` stays whole.
+ * room for the others: a Balance's every date where they fit, at most
+ * `listSize` of what a Type gives, and who has approved each request. Each list's `total` stays whole.
  */
 export function fitted<Result extends Fitting>(
   result: Result,
@@ -76,6 +83,15 @@ export function fitted<Result extends Fitting>(
     };
     return { balance: { ...balance, within: cut }, lists };
   });
+  const approvals: Filling[] = [];
+  const pieces = (list: { total: number; items: Approvals[] }) => ({
+    ...list,
+    items: list.items.map((piece) => approvalsEmptied(piece, approvals)),
+  });
+  const withApprovals = {
+    ...(result.leave && { leave: pieces(result.leave) }),
+    ...(result.timeOff && { timeOff: pieces(result.timeOff) }),
+  };
   const { total } = result.balances;
   const withBalances = (count: number): Result => ({
     ...result,
@@ -85,6 +101,7 @@ export function fitted<Result extends Fitting>(
         .join(" "),
     }),
     types: { ...result.types, items: types },
+    ...withApprovals,
     balances: {
       total,
       items: balances.slice(0, count).map(({ balance }) => balance),
@@ -97,13 +114,41 @@ export function fitted<Result extends Fitting>(
     cut = withBalances(count);
   }
 
-  let used = resultBytes(cut);
-  // Each list still being filled: one whose next item doesn't fit is done,
-  // so none has anything after an item left out.
-  let filling = [
+  fill(resultBytes(cut), [
     ...balances.slice(0, count).flatMap(({ lists }) => lists),
     ...given,
-  ];
+    ...approvals,
+  ]);
+  return cut;
+}
+
+/**
+ * The result `resultOf` makes of `rows`, whose lists of who has approved
+ * each get as many of their names as there's room for, as `fitted`'s do.
+ */
+export function fittedApprovals<Row extends Approvals, Result>(
+  rows: readonly Row[],
+  resultOf: (rows: Row[]) => Result,
+): Result {
+  const lists: Filling[] = [];
+  const result = resultOf(rows.map((row) => approvalsEmptied(row, lists)));
+  fill(resultBytes(result), lists);
+  return result;
+}
+
+const approvalsEmptied = <Row extends Approvals>(
+  row: Row,
+  lists: Filling[],
+): Row =>
+  row.approvedBy ? { ...row, approvedBy: emptied(row.approvedBy, lists) } : row;
+
+/**
+ * Gives each of `lists` one of its items at a time while they fit in a
+ * result of `used` bytes already. One whose next item doesn't fit is done,
+ * so none has anything after an item left out.
+ */
+function fill(used: number, lists: readonly Filling[]) {
+  let filling = lists;
   while (filling.length > 0) {
     filling = filling.filter(({ all, kept }) => {
       if (kept.length === all.length) return false;
@@ -115,5 +160,4 @@ export function fitted<Result extends Fitting>(
       return true;
     });
   }
-  return cut;
 }

@@ -815,14 +815,16 @@ test.describe("an HR team member", () => {
     );
     await expect(
       decide.getByRole("link", { name: "View all in Time" }),
-    ).toHaveAttribute("href", /\/team\?decide=1&account=unallocated$/);
+    ).toHaveAttribute("href", /\/team\?list=requests&hr=1$/);
 
     // Beside any Misassigned Workers.
     const attention = home
       .getByRole("region", { name: /^Needs attention/ })
       .getByRole("listitem");
-    await expect(attention.filter({ hasText: "Unallocated" })).toHaveText([
-      "2 Leave requests to decide for Unallocated Workers",
+    await expect(
+      attention.filter({ hasText: /Unallocated|HR team/ }),
+    ).toHaveText([
+      "2 Leave requests for the HR team to decide",
       "5 Missing days on Unallocated Workers’ Timesheets",
       "1 Open Absence among Unallocated Workers",
       "1 Requirement not yet booked among Unallocated Workers",

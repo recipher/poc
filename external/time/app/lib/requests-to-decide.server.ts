@@ -7,6 +7,11 @@ import {
 } from "../data/time-off-core.server";
 import { timeOffDataContext } from "../data/time-off.server";
 import { timeDataContext } from "../data/workers.server";
+import {
+  type ApproverRoles,
+  type Deciding,
+  decidingOf,
+} from "./approval-steps";
 import { leavesOf } from "./leaves";
 import { carriedUsedText } from "./leaves-text";
 import {
@@ -471,24 +476,43 @@ export function arrivalOutsideBeside(
 }
 
 /** A request as its card shows it. */
-export type RequestToDecideView = Awaited<
-  ReturnType<typeof requestsToDecideOf>
->[number];
+export type RequestToDecideView = Omit<
+  Awaited<ReturnType<typeof requestsToDecideOf>>[number],
+  "approval"
+>;
+
+/** A request's card with what the User may do with its current step. */
+export type RequestToDecideCard = RequestToDecideView & { deciding: Deciding };
+
+/**
+ * `requests` each with what the User with `userId`, who is `roles` to their
+ * Worker, may do with its current step, and no more of its steps.
+ */
+export const withDeciding = (
+  requests: Awaited<ReturnType<typeof requestsToDecideOf>>,
+  roles: ApproverRoles,
+  userId: string,
+): RequestToDecideCard[] =>
+  requests.map(({ approval, ...request }) => ({
+    ...request,
+    deciding: decidingOf(approval, roles, userId),
+  }));
 
 /**
  * A card in "To decide": a request of its own, or everything Requested
  * for one Arrival, of any Type, earliest first, decided together or one
- * by one. `accepts` while none of the Arrival's leave is Approved, as
- * approving any of it accepts the Arrival too.
+ * by one. `accepts` while none of the Arrival's leave is Approved, when
+ * approving which of it accepts the Arrival too: `all` or `some`, as the
+ * User may, each at its last Approval step.
  */
 export type DecisionCard =
-  | { kind: "request"; request: RequestToDecideView }
+  | { kind: "request"; request: RequestToDecideCard }
   | {
       kind: "arrival";
       arrivalId: string;
       arrival: string;
-      accepts: boolean;
-      requests: RequestToDecideView[];
+      accepts?: "all" | "some";
+      requests: RequestToDecideCard[];
     };
 
 /**
@@ -497,7 +521,7 @@ export type DecisionCard =
  * other request. `arrivals` are the Worker's.
  */
 export function decisionCardsOf(
-  requests: readonly RequestToDecideView[],
+  requests: readonly RequestToDecideCard[],
   arrivals: readonly ArrivalShown[],
 ): DecisionCard[] {
   const cards: DecisionCard[] = [];
@@ -520,12 +544,22 @@ export function decisionCardsOf(
       kind: "arrival" as const,
       arrivalId: arrival.id,
       arrival: arrivalText(arrival),
-      // Approved (or Recorded) leave is all that's taken or booked.
-      accepts: !arrival.types.some(({ taken, booked }) => taken + booked > 0),
       requests: [request],
     };
     byArrival.set(arrival.id, added);
     cards.push(added);
   }
-  return cards;
+  return cards.map((card) => {
+    if (card.kind === "request") return card;
+    // Approved (or Recorded) leave is all that's taken or booked.
+    const accepted = arrivals
+      .find(({ id }) => id === card.arrivalId)!
+      .types.some(({ taken, booked }) => taken + booked > 0);
+    const approves = card.requests.filter(
+      ({ deciding: { last, passing } }) => last && passing.may !== "nothing",
+    ).length;
+    if (accepted || approves === 0) return card;
+    const accepts = approves === card.requests.length ? "all" : "some";
+    return { ...card, accepts };
+  });
 }

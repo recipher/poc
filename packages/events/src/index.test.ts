@@ -53,7 +53,11 @@ import {
   timesheetDayChangedDetail,
   timesheetDayChangedDetailType,
   timesheetDayRecord,
+  approvalWorkflowChangedDetail,
+  approvalWorkflowChangedDetailType,
   requirementNotYetBookedDetail,
+  timeOffAwaitingApprovalDetail,
+  timeOffAwaitingApprovalDetailType,
   scheduleDetail,
   fileRequestDetailTypes,
   filesReminderDetailTypes,
@@ -808,6 +812,30 @@ describe("a Time off Event's detail", () => {
     expect(timeOffDetail.parse(named)).toEqual(named);
   });
 
+  it("accepts the Worker's name and where a request's approval is", () => {
+    const waiting = {
+      ...detail,
+      workerName: "Sam Ortiz",
+      approval: {
+        waitsFor: ["hr_manager", "hr_team"],
+        passedBy: [by],
+        reason: "step_passed",
+      },
+    };
+    expect(timeOffDetail.parse(waiting)).toEqual(waiting);
+  });
+
+  it("accepts an approval whose kinds and reason it doesn't know, or with no reason", () => {
+    for (const approval of [
+      { waitsFor: ["a_role_to_come"], passedBy: [], reason: "to_come" },
+      { waitsFor: ["workforce_manager"], passedBy: [] },
+    ]) {
+      expect(timeOffDetail.parse({ ...detail, approval }).approval).toEqual(
+        approval,
+      );
+    }
+  });
+
   it.each(["weeks", "days", "hours", "calendarDays"])(
     "accepts the unit its days are counted in: %s",
     (unit) => {
@@ -1309,6 +1337,141 @@ describe("a Timesheet missing Event's detail (ADR 0079)", () => {
     const event = {
       source: timeSource,
       detailType: timesheetMissingDetailType,
+      detail,
+    } as BusEvent;
+    expect(isRecordEvent(event)).toBe(false);
+    expect(isOwningAppRecordEvent(event)).toBe(false);
+  });
+});
+
+describe("a Time off awaiting approval Event's detail (ADR 0126)", () => {
+  const by = { id: "system", name: "System", email: "" };
+  const priya = {
+    id: "auth0|priya",
+    name: "Priya Shah",
+    email: "priya@example.com",
+  };
+  const detail = {
+    id: "01KH00000000000000000000A1",
+    by,
+    timeOff: {
+      id: "01KH00000000000000000000F1",
+      workerId: "01KH00000000000000000000W1",
+      typeId: "01KH00000000000000000000T1",
+      state: "requested",
+      firstDay: "2027-03-03",
+      lastDay: "2027-03-07",
+      startsAfternoon: false,
+      endsMorning: false,
+      days: 5,
+      version: 2,
+      updatedAt: "2027-02-01T10:00:00.000Z",
+      updatedBy: priya,
+    },
+    approval: { waitsFor: ["hr_manager"], passedBy: [priya] },
+    reminder: "usual",
+    workerName: "Mia Jensen",
+    typeName: "Annual leave",
+    unit: "days",
+  };
+
+  it("accepts the request, who it waits for and who passed a step, which reminder it is, and the names to word it with", () => {
+    expect(timeOffAwaitingApprovalDetail.parse(detail)).toEqual(detail);
+  });
+
+  it("accepts a reminder it doesn't know, and reads a unit it doesn't as other", () => {
+    expect(
+      timeOffAwaitingApprovalDetail.parse({
+        ...detail,
+        reminder: "last_chance",
+        unit: "fortnights",
+      }),
+    ).toEqual({ ...detail, reminder: "last_chance", unit: "other" });
+  });
+
+  it("refuses one without the request, who it waits for, which reminder it is, or a name", () => {
+    for (const field of [
+      "timeOff",
+      "approval",
+      "reminder",
+      "workerName",
+      "typeName",
+    ]) {
+      expect(
+        timeOffAwaitingApprovalDetail.safeParse({
+          ...detail,
+          [field]: undefined,
+        }).success,
+      ).toBe(false);
+    }
+  });
+
+  it("is named Time off awaiting approval, from Time, with its own schema", () => {
+    expect(timeOffAwaitingApprovalDetailType).toBe(
+      "Time off awaiting approval",
+    );
+    expect(detailSchemas["Time off awaiting approval"]).toEqual({
+      source: "poc.time",
+      schema: timeOffAwaitingApprovalDetail,
+    });
+  });
+
+  it("isn't a record Event a Copy is kept of", () => {
+    const event = {
+      source: timeSource,
+      detailType: timeOffAwaitingApprovalDetailType,
+      detail,
+    } as BusEvent;
+    expect(isRecordEvent(event)).toBe(false);
+    expect(isOwningAppRecordEvent(event)).toBe(false);
+  });
+});
+
+describe("an Approval workflow changed Event's detail (ADR 0126)", () => {
+  const accountId = "01KH00000000000000000000C1";
+  const detail = {
+    id: "01KH00000000000000000000A2",
+    by: { id: "auth0|ana", name: "Ana Silva", email: "ana@example.com" },
+    accountId,
+    accountName: "Acme",
+    workflow: "own",
+    path: `/approvals/${accountId}`,
+  };
+
+  it.each(["own", "default"])(
+    "accepts the Account, who changed it, that it's now its %s and the path to open",
+    (workflow) => {
+      const changed = { ...detail, workflow };
+      expect(approvalWorkflowChangedDetail.parse(changed)).toEqual(changed);
+    },
+  );
+
+  it("refuses a workflow that is neither, or a path that isn't one", () => {
+    for (const wrong of [
+      { workflow: "shared" },
+      { path: "approvals" },
+      { accountId: "acme" },
+      { accountName: undefined },
+    ]) {
+      expect(
+        approvalWorkflowChangedDetail.safeParse({ ...detail, ...wrong })
+          .success,
+      ).toBe(false);
+    }
+  });
+
+  it("is named Approval workflow changed, from Time, with its own schema", () => {
+    expect(approvalWorkflowChangedDetailType).toBe("Approval workflow changed");
+    expect(detailSchemas["Approval workflow changed"]).toEqual({
+      source: "poc.time",
+      schema: approvalWorkflowChangedDetail,
+    });
+  });
+
+  it("isn't a record Event a Copy is kept of", () => {
+    const event = {
+      source: timeSource,
+      detailType: approvalWorkflowChangedDetailType,
       detail,
     } as BusEvent;
     expect(isRecordEvent(event)).toBe(false);
@@ -2001,7 +2164,7 @@ describe("the detail-types", () => {
       source: "poc.worker",
       schema: workerDetail,
     });
-    expect(Object.keys(detailSchemas)).toHaveLength(98);
+    expect(Object.keys(detailSchemas)).toHaveLength(100);
   });
 });
 

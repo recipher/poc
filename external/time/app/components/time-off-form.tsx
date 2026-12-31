@@ -10,7 +10,7 @@ import {
   SelectValue,
 } from "@poc/ui/components/select";
 import { cn } from "@poc/ui/lib/utils";
-import { type ReactNode, useEffect, useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useFetcher } from "react-router";
 
 import { Input } from "@poc/ui/components/input";
@@ -72,6 +72,7 @@ import {
 import { occasionYetToMake, occasionLeavesOf } from "../lib/occasion-figures";
 import type { OccasionShown } from "../lib/occasions";
 import { uncountedText } from "../lib/uncounted";
+import { useCalendarFor } from "../lib/use-calendar-for";
 import type { WorkingCalendar } from "../lib/working-days";
 import { columnDaysOf, spanDaysOf } from "../lib/day-lengths";
 import { NewArrivalFields, WhichArrival, WhoSees } from "./arrival-fields";
@@ -81,8 +82,12 @@ import {
   overRollingText,
   startsNewText,
 } from "../lib/rolling-asking";
+import { type ApprovalStep, stepsToSend } from "../lib/approval-steps";
+import { ApprovalSteps } from "./approval-steps";
 import { DayColumns } from "./day-columns";
+import { Choice, Field } from "./field";
 import { LeavesTable } from "./leaves-table";
+import { RecordingApproval, type RecordingSteps } from "./recording-approval";
 import { WhatItsFor } from "./occasion-choice";
 
 export interface TimeOffDraft {
@@ -90,11 +95,20 @@ export interface TimeOffDraft {
   lastDay: string;
 }
 
+/** What the form starts with, where it isn't for the User to choose. */
+export interface TimeOffStart {
+  typeId: string;
+  startsAfternoon: boolean;
+  endsMorning: boolean;
+  arrivalId: string | null;
+  occasionId: string | null;
+}
+
 const nothingChosen = { typeId: "", which: "", caseName: "", date: "" };
 
 export function TimeOffForm({
   types,
-  calendar,
+  calendar: loadedCalendar,
   today,
   balances = [],
   arrivals = [],
@@ -106,6 +120,9 @@ export function TimeOffForm({
   onDone,
   onCancel,
   recordingFor,
+  toFollow,
+  recordingSteps,
+  start,
 }: {
   types: readonly OfferedType[];
   calendar: WorkingCalendar;
@@ -120,6 +137,10 @@ export function TimeOffForm({
   onDone: () => void;
   onCancel: () => void;
   recordingFor?: string;
+  /** The Approval steps a request sent now is to pass, whatever it's for. */
+  toFollow?: readonly ApprovalStep[];
+  recordingSteps?: RecordingSteps | undefined;
+  start?: TimeOffStart | undefined;
 }) {
   const id = useId();
   const fetcher = useFetcher<TimeOffFormResult>();
@@ -131,16 +152,25 @@ export function TimeOffForm({
   const errors: Partial<Record<TimeOffField, string>> =
     result && "errors" in result ? result.errors : {};
 
-  const [chosenType, setChosenType] = useState<string>();
+  const [chosenType, setChosenType] = useState(start?.typeId);
   const type =
     types.find(({ id }) => id === chosenType) ??
     defaultTypeOf(types, draft.firstDay, today);
-  const [half, setHalf] = useState("all");
-  const [from, setFrom] = useState("morning");
-  const [to, setTo] = useState("end");
+  const [half, setHalf] = useState(
+    start?.startsAfternoon
+      ? "afternoon"
+      : start?.endsMorning
+        ? "morning"
+        : "all",
+  );
+  const [from, setFrom] = useState(
+    start?.startsAfternoon ? "afternoon" : "morning",
+  );
+  const [to, setTo] = useState(start?.endsMorning ? "midday" : "end");
   const [openChosen, setOpenChosen] = useState(false);
   const [which, setWhich] = useState(
     () =>
+      start?.arrivalId ??
       [...arrivals].reverse().find(({ shown }) => shown)?.id ??
       newArrivalChoice,
   );
@@ -148,9 +178,14 @@ export function TimeOffForm({
   const [edits, setEdits] = useState<Record<string, ArrivalDraft>>({});
   const [weeks, setWeeks] = useState("");
   // What it's for, for the Type it was said of: never carried to another.
-  const [itsFor, setItsFor] = useState(nothingChosen);
+  const [itsFor, setItsFor] = useState(() =>
+    start?.occasionId
+      ? { ...nothingChosen, typeId: start.typeId, which: start.occasionId }
+      : nothingChosen,
+  );
 
   const { firstDay, lastDay } = draft;
+  const { calendar, loading } = useCalendarFor(loadedCalendar, draft);
   const perArrival = type?.arrival;
   const arrival =
     perArrival && which !== newArrivalChoice
@@ -234,17 +269,28 @@ export function TimeOffForm({
             endsMorning: oneDay ? half === "morning" : to === "midday",
           };
   const problem = span && spanProblem(span);
-  const counted =
-    span && !problem ? countTimeOffIn(counts, calendar, span) : undefined;
+  const countable = span && !problem && !loading;
+  const counted = countable
+    ? countTimeOffIn(counts, calendar, span)
+    : undefined;
   const passedOver = counted && passedOverText(counted.passedOver);
+  // By date, as it may run from a closed Leave year into an open one.
+  const countsByDate = runsCountedIn(
+    counts === type ? type.countedRuns : undefined,
+    counts,
+  );
+  // As the write counts it, and by the rule it then follows.
+  const days = countable
+    ? countTimeOffIn(countsByDate, calendar, span).total
+    : 0;
+  const steps =
+    type?.approval && toFollow && days > 0
+      ? stepsToSend({ steps: toFollow, typeId: type.id, days })
+      : [];
   const daysOffBeside =
     counted &&
     daysOffBesideText({
-      // By date, as it may run from a closed Leave year into an open one.
-      counts: runsCountedIn(
-        counts === type ? type.countedRuns : undefined,
-        counts,
-      ),
+      counts: countsByDate,
       calendar,
       span: { firstDay, lastDay: open ? null : lastDay },
       employed,
@@ -333,7 +379,7 @@ export function TimeOffForm({
       ? earliestFirstDay(type.backdating, today)
       : undefined;
   const brokenLimits =
-    span && !problem && type?.scheduling
+    countable && type?.scheduling
       ? proposedLimitsOf({
           ...type.scheduling,
           proposed: span,
@@ -342,7 +388,7 @@ export function TimeOffForm({
         })
       : [];
   const meets =
-    span && !problem && type?.scheduling
+    countable && type?.scheduling
       ? requirementChangesOf({
           ...type.scheduling,
           calendar,
@@ -670,16 +716,29 @@ export function TimeOffForm({
             Click a first and a last day on the calendar, or pick them here.
           </p>
         )}
-        {type && (
+        {type && !(recordingFor !== undefined && type.approval) && (
           <p className="text-muted-foreground">
             {recordingFor !== undefined
-              ? type.approval
-                ? "Approved as recorded."
-                : "Recorded straight away."
+              ? "Recorded straight away."
               : enteredText(type.approval)}
           </p>
         )}
       </section>
+      {steps.length > 0 && (
+        <section className="flex flex-col gap-2 rounded-md border bg-muted/40 p-3 text-sm">
+          <h3 className="font-medium">Who approves it</h3>
+          <ApprovalSteps steps={steps} />
+        </section>
+      )}
+      {recordingSteps && type?.approval && days > 0 && (
+        <RecordingApproval
+          steps={recordingSteps}
+          typeId={type.id}
+          days={days}
+          workerName={recordingFor ?? "The Worker"}
+          error={errors.reason}
+        />
+      )}
       {errors.form && (
         <p role="alert" className="text-sm font-medium text-destructive">
           {errors.form}
@@ -691,7 +750,9 @@ export function TimeOffForm({
         </Button>
         <Button
           type="submit"
-          disabled={fetcher.state !== "idle" || refusal !== undefined}
+          disabled={
+            fetcher.state !== "idle" || loading || refusal !== undefined
+          }
         >
           {recordingFor !== undefined
             ? type?.family === "absence"
@@ -705,77 +766,5 @@ export function TimeOffForm({
         </Button>
       </div>
     </fetcher.Form>
-  );
-}
-
-/** A labelled field with its error beneath. */
-export function Field({
-  id,
-  label,
-  error,
-  children,
-}: {
-  id: string;
-  label: string;
-  error?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium">
-        {label}
-      </label>
-      {children}
-      {error && (
-        <p className="text-sm text-destructive" role="alert">
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
-
-/** A choice of one, as radio buttons drawn as a segmented control. */
-export function Choice({
-  name,
-  legend,
-  value,
-  onChange,
-  options,
-}: {
-  name: string;
-  legend: string;
-  value: string;
-  onChange: (value: string) => void;
-  options: [value: string, label: ReactNode][];
-}) {
-  return (
-    <fieldset className="flex flex-col gap-1.5">
-      <legend className="mb-1.5 text-sm font-medium">{legend}</legend>
-      <div className="inline-flex flex-wrap rounded-md border p-0.5">
-        {options.map(([option, label]) => (
-          <label
-            key={option}
-            className={cn(
-              // Centred both ways, so a one-line label sits level with
-              // one that wraps.
-              "flex flex-1 cursor-pointer items-center justify-center rounded px-2 py-1 text-center text-xs has-focus-visible:ring-2 has-focus-visible:ring-ring",
-              value === option && "bg-primary text-primary-foreground",
-            )}
-          >
-            <input
-              type="radio"
-              name={name}
-              value={option}
-              checked={value === option}
-              onChange={() => onChange(option)}
-              className="sr-only"
-            />
-            {/* One flex item, so a label in parts still flows as text. */}
-            <span>{label}</span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
   );
 }

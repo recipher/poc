@@ -5,6 +5,7 @@ import { readHistory } from "@poc/history";
 import { sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { asWorkforceManager } from "../../db/decide-as-shown.ts";
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { balancesOf } from "../test/entitlements.ts";
@@ -72,7 +73,7 @@ async function records(
       ...more,
     },
     on,
-    { recording: true },
+    { recording: { roles: asWorkforceManager } },
   );
   if (!added.ok) throw new Error(`Refused: ${JSON.stringify(added)}`);
   return added.value;
@@ -304,6 +305,7 @@ describe("Fixing a Carry-over with Protected days again", () => {
 
     const corrected = await approver.correctTimeOff(
       {
+        roles: asWorkforceManager,
         id: sickness2026.id,
         workerId: aminata.id,
         firstDay: "2026-03-02",
@@ -412,6 +414,7 @@ describe("Protected days passing through year ends", () => {
       .execute();
     const corrected = await approver.correctTimeOff(
       {
+        roles: asWorkforceManager,
         id: sickness2026!.id,
         workerId: sione.id,
         firstDay: "2026-03-02",

@@ -127,12 +127,18 @@ const bob = {
 
 type User = typeof ada;
 
-const asking = { unavailable: false };
+const asking: { unavailable: boolean; grants: Record<string, string[]> } = {
+  unavailable: false,
+  grants: {},
+};
 
 function askerFor(user: User) {
-  return fakeAsker(user.id === ada.id ? { "app:holidays": ["can_view"] } : {}, {
-    unavailable: asking.unavailable,
-  });
+  return fakeAsker(
+    user.id === ada.id
+      ? { "app:holidays": ["can_view"], ...asking.grants }
+      : {},
+    { unavailable: asking.unavailable },
+  );
 }
 
 const impersonation = { offered: true };
@@ -233,6 +239,7 @@ beforeEach(() => {
 beforeEach(() => {
   resource.Novu = novuLink;
   asking.unavailable = false;
+  asking.grants = {};
 });
 
 afterEach(() => {
@@ -442,6 +449,48 @@ describe("the root loader", () => {
     asking.unavailable = true;
 
     expect((await load(ada)).visibleApps).toBe("unavailable");
+  });
+
+  it.each([
+    ["an Administrator", "platform:poc", "administrator"],
+    ["an Account Owner", "app:account", "member"],
+    ["a Workforce manager", "app:worker", "workforce_manager"],
+    ["an HR manager", "app:worker", "hr_manager"],
+    ["an HR team member", "app:worker", "hr_team_member"],
+  ])(
+    "gives that %s may decide some requests, for their Notification row",
+    async (_who, object, relation) => {
+      asking.grants = { [object]: [relation] };
+
+      expect((await load(ada)).decidesRequests).toBe(true);
+    },
+  );
+
+  it("gives that a plain Worker, a Payroll manager or an Account team member may decide none", async () => {
+    asking.grants = {
+      "app:worker": ["member", "can_view"],
+      "app:time": ["can_view"],
+      "app:entities": ["payroll_manager"],
+      "app:account": ["account_member", "account_team_member"],
+    };
+
+    expect((await load(ada)).decidesRequests).toBe(false);
+  });
+
+  it("asks who may decide requests about the Impersonated User during an Impersonation", async () => {
+    asking.grants = { "platform:poc": ["administrator"] };
+
+    expect(
+      (await load(bob, undefined, { offered: false, impersonator: ada }))
+        .decidesRequests,
+    ).toBe(false);
+  });
+
+  it("gives that they may decide none when FGA doesn't answer, and still loads", async () => {
+    asking.grants = { "platform:poc": ["administrator"] };
+    asking.unavailable = true;
+
+    expect((await load(ada)).decidesRequests).toBe(false);
   });
 
   it("gives the navigation and Shell header's data in Isolation, with the Apps the User sees and the page's Impersonation", async () => {

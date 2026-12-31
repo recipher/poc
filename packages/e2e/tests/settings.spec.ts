@@ -438,7 +438,12 @@ test.describe("Notification preferences", () => {
     await expect(
       app.getByRole("switch", { name: "Legal Entities: In-app" }),
     ).toBeChecked();
-    await expect(app.getByRole("switch")).toHaveCount(8);
+    // As the Account's Owner she may decide its Workers' requests, so has a
+    // second row for Time (ADR 0126).
+    await expect(
+      app.getByRole("switch", { name: "Time off requests: In-app" }),
+    ).toBeChecked();
+    await expect(app.getByRole("switch")).toHaveCount(10);
 
     await worker.click();
     await expect(saved).toHaveText("Saved");

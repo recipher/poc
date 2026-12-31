@@ -4,6 +4,15 @@ import { type Publisher, writeThenDrain } from "@poc/events/server";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import {
+  addsDays,
+  type EditPreview,
+  previewOf,
+  type ApproverRoles,
+  type Extending,
+  extendingOf,
+  stepsAfterEdit,
+} from "../lib/approval-steps.ts";
 import type { CountedIn } from "../lib/day-counts.ts";
 import {
   arrivalWindowOf,
@@ -14,18 +23,22 @@ import {
 import { correctedDays, slotsOf, type TimeOffSpan } from "../lib/time-off.ts";
 import { countsEveryDay } from "../lib/unit-facts.ts";
 import type { WorkingCalendar } from "../lib/working-days.ts";
+import { readStepsToFollow } from "./approval-workflows.server.ts";
 import { lockedArrival } from "./arrivals.server.ts";
 import { violates } from "./constraints.server.ts";
 import {
   readEnteredCountedIn,
   readWorkersCountedIn,
 } from "./counted-in.server.ts";
+import { type DryRunnable, RolledBack } from "./dry-run.server.ts";
+import { requestShown } from "./request-shown.server.ts";
 import { openSince } from "./standing-time-off.server.ts";
 import {
   countsNothing,
   noOverlap,
   overlapping,
   type OverlappingTimeOff,
+  requestStepsOf,
   spanOf,
   type TimeOff,
   type WrittenTimeOff,
@@ -33,23 +46,42 @@ import {
 import {
   changeTimeOff,
   lockedTimeOff,
+  stepPassedBy,
+  stepsWriteOf,
   type TimeOffChange,
 } from "./time-off-change.server.ts";
 
 export interface OwnTimeOffChange extends TimeOffSpan {
   id: string;
   workerId: string;
+  /**
+   * What the page last said saving would do was worked out from, as its
+   * preview gave it (`RewrittenTimeOff`), or `null` where it said nothing.
+   * Left out by what shows nobody a request, so isn't compared.
+   */
+  shown?: string | null;
+}
+
+/** Time off with its dates changed, or what a dry run says it would be. */
+export interface RewrittenTimeOff extends TimeOff {
+  /** What became of its Approval steps, where it was a request. */
+  steps?: EditPreview;
+  /** What the request was before, for saving to send back (`requestShown`). */
+  shown?: string;
 }
 
 export type DatesResult =
   | Result<
-      TimeOff,
+      RewrittenTimeOff,
       | "notFound"
       | "notAllowed"
       | "unchanged"
       | "noWorkingDays"
       | "noDaysCounted"
       | "noHalfDays"
+      | "reasonNeeded"
+      | "needsSteps"
+      | "changed"
     >
   | { ok: false; failure: "overlaps"; other: OverlappingTimeOff }
   | {
@@ -69,13 +101,18 @@ export function createTimeOffRewrites(
 ) {
   /**
    * Gives the Worker's Time off `was` the dates of `input`, on `today`,
-   * when `refusal`, asked of its row once locked, has none: its state
-   * stays, its counted days are rewritten (`correctedDays`) in its unit;
+   * when `refusal`, asked of its row once locked, has none: its counted
+   * days are rewritten (`correctedDays`) in its unit, and its state stays,
+   * but for a request, which starts its Approval steps again if it adds
+   * days, and is Approved if a cut leaves it none (`stepsAfterEdit`).
+   * Approved Time off that adds days asks the approval of its `corrector`
+   * (`extendingOf`), and is refused without one. A request that isn't what
+   * the User was `shown` is refused as `changed`;
    * for leave for an Arrival, refused when it newly covers a day outside
    * the Window of the setting its Arrival fixed, or has a Half day in
    * weeks. With its
    * Edited Change and `Time off changed` in the outbox. Takes the Worker's
-   * advisory lock.
+   * advisory lock. A `dryRun` rolls it all back.
    */
   const rewriteDates = async (
     input: OwnTimeOffChange,
@@ -83,6 +120,12 @@ export function createTimeOffRewrites(
     was: TimeOff,
     calendar: WorkingCalendar,
     refusal: (before: WrittenTimeOff) => "notAllowed" | "unchanged" | undefined,
+    {
+      dryRun = false,
+      corrector,
+    }: DryRunnable & {
+      corrector?: { roles: ApproverRoles; reason: string | undefined };
+    } = {},
   ): Promise<DatesResult> => {
     const refusedOverlap = async (trx: Kysely<DB>) => {
       const other = await overlapping(
@@ -165,11 +208,59 @@ export function createTimeOffRewrites(
           if (corrected.total === 0) {
             return countsNothing(counts);
           }
+          const adds = addsDays({ ...before, lastDay: before.lastDay }, input);
+          const request = requestStepsOf(before, before.counted);
+          let steps: Pick<TimeOffChange, "state" | "steps"> = {};
+          let reason: string | undefined;
+          let preview: Pick<RewrittenTimeOff, "steps" | "shown"> = {};
+          const now = requestShown(before, before.counted, request);
+          // One since decided has nothing left to preview, so is refused too.
+          const unseen =
+            input.shown === null
+              ? before.state === "requested"
+              : input.shown !== undefined && input.shown !== now;
+          if (unseen && !dryRun) return { ok: false, failure: "changed" };
+          if (before.state === "requested") {
+            const after = stepsAfterEdit(request, {
+              addsDays: adds,
+              days: corrected.total,
+              toFollow: await readStepsToFollow(trx, before.workerId),
+            });
+            steps = stepsWriteOf(after);
+            preview = { steps: previewOf(request, after), shown: now };
+          } else if (before.state === "approved" && adds) {
+            const extending: Extending = corrector
+              ? extendingOf(
+                  { ...request, days: corrected.total },
+                  corrector.roles,
+                )
+              : { may: "nothing" };
+            if (extending.may === "nothing") {
+              return { ok: false, failure: "needsSteps" };
+            }
+            const { step } = extending;
+            if (extending.may === "override") {
+              reason = corrector?.reason;
+              if (reason === undefined) {
+                return { ok: false, failure: "reasonNeeded" };
+              }
+            }
+            steps = {
+              steps: {
+                passes: step ? [stepPassedBy(author, step, reason)] : [],
+                ...(reason !== undefined &&
+                  step && {
+                    change: { why: "extended", overrode: step.approvers },
+                  }),
+              },
+            };
+          }
           const { row, days } = await changeTimeOff(
             trx,
             author,
             before,
             {
+              ...steps,
               dates: {
                 span: {
                   firstDay: input.firstDay,
@@ -180,15 +271,25 @@ export function createTimeOffRewrites(
                 counted: corrected.days,
               },
             },
-            { today },
+            { today, ...(reason !== undefined && { reason }) },
           );
-          return {
+          const changed: DatesResult = {
             ok: true,
-            value: { ...was, ...spanOf(row), days, unit },
+            value: {
+              ...was,
+              ...spanOf(row),
+              state: row.state,
+              days,
+              unit,
+              ...preview,
+            },
           };
+          if (dryRun) throw new RolledBack(changed);
+          return changed;
         },
       );
     } catch (error) {
+      if (error instanceof RolledBack) return error.result as DatesResult;
       // The constraint backs up the check above: name what it clashed with.
       if (!violates(error, noOverlap)) throw error;
       const overlap = await refusedOverlap(db);

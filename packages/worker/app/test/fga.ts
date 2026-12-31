@@ -2,7 +2,10 @@ import { type Grants, recordRelations } from "@poc/fga/testing";
 
 import { workers } from "../../db/seed.ts";
 
-const workerRelations = recordRelations.worker;
+/** All an Administrator holds on a Worker but their override (ADR 0126). */
+const workerRelations = recordRelations.worker.filter(
+  (each) => each !== "can_override_approval",
+);
 
 export function ownerOf(ids: string[], workerIds: string[] = []): Grants {
   const theirs = [

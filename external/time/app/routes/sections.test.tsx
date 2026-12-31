@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import { seededAccount } from "../../db/seeded-accounts.ts";
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
+import { createApprovalsData } from "../data/approvals.server";
 import { createEntitlementsData } from "../data/entitlements.server";
 import { createPoliciesData } from "../data/policies.server";
 import { createTimeOffData } from "../data/time-off.server";
@@ -15,6 +16,11 @@ import { createTimeData } from "../data/workers.server";
 import { location, renderAt as renderWith } from "../test/render";
 
 const db = await testDb<DB>();
+const approvalsData = createApprovalsData(
+  db,
+  { id: "auth0|alice", name: "Alice", email: "alice@example.com" },
+  memoryPublisher(),
+);
 const data = createTimeData(db);
 const policies = createPoliciesData(
   db,
@@ -35,7 +41,13 @@ const entitlements = createEntitlementsData(
 );
 
 const renderAt = (...[url, data, options]: Parameters<typeof renderWith>) =>
-  renderWith(url, data, { policies, timeOff, entitlements, ...options });
+  renderWith(url, data, {
+    policies,
+    approvals: approvalsData,
+    timeOff,
+    entitlements,
+    ...options,
+  });
 
 const acme = seededAccount("Acme Construction");
 const brightside = seededAccount("Brightside Homes");
@@ -57,6 +69,11 @@ const approver = [
   "can_decide_time",
 ];
 
+/** How an Account's requests are approved, which its Payroll manager doesn't see. */
+const seesWorkflow = (accountId: string): Grants => ({
+  [`account:${accountId}`]: ["can_view", "can_view_approval_workflow"],
+});
+
 /** sanne, a Worker: the Owner of her own Worker alone. */
 const worker = {
   email: sanne.email,
@@ -65,12 +82,13 @@ const worker = {
 /** tom, the Owner of Brightside Homes, who is no Worker. */
 const tom = {
   email: "tom@example.com",
-  grants: on(idsOf(brightside), approver),
+  grants: { ...on(idsOf(brightside), approver), ...seesWorkflow(brightside) },
 };
 /** sanne as a Workforce manager of her own Account, Acme Construction. */
 const approvingWorker = {
   email: sanne.email,
   grants: {
+    ...seesWorkflow(acme),
     ...on(idsOf(acme), approver),
     ...on(
       [sanne.id],
@@ -102,14 +120,19 @@ async function sectionsShown() {
 describe("which sections each User has, and where / lands", () => {
   it.each([
     ["a Worker", worker, "/my-time-off", []],
-    ["an Approver", tom, "/team", []],
+    ["an Approver", tom, "/team", ["Team", "Approvals"]],
     [
       "an Approver who is also a Worker",
       approvingWorker,
       "/my-time-off",
-      ["My time off", "Team"],
+      ["My time off", "Team", "Approvals"],
     ],
-    ["an Administrator", alice, "/team", ["Team", "Policies", "Entitlements"]],
+    [
+      "an Administrator",
+      alice,
+      "/team",
+      ["Team", "Approvals", "Policies", "Entitlements"],
+    ],
   ])("%s lands on %s", async (_, user, landing, sections) => {
     renderAt("/", data, user);
 
@@ -154,6 +177,7 @@ describe("which sections each User has, and where / lands", () => {
     expect(await sectionsShown()).toEqual([
       "My time off",
       "Team",
+      "Approvals",
       "Policies",
       "Entitlements",
     ]);
@@ -172,7 +196,7 @@ describe("which sections each User has, and where / lands", () => {
     renderAt("/", data, { email: sanne.email, grants: tom.grants });
 
     await waitFor(() => expect(location()).toBe("/team"));
-    expect(await sectionsShown()).toEqual([]);
+    expect(await sectionsShown()).toEqual(["Team", "Approvals"]);
   });
 
   it("gives no Team to an Approver whose only Worker is their own", async () => {
@@ -216,7 +240,9 @@ describe("Team's membership", () => {
     renderAt("/team", data, { email: tom.email, asker });
 
     await screen.findByRole("region", { name: "Team" });
-    expect(new Set(asked)).toEqual(new Set(["worker#can_manage_time"]));
+    expect(asked.filter((each) => each?.startsWith("worker#"))).toEqual([
+      "worker#can_manage_time",
+    ]);
   });
 
   it("isn't asked for an Administrator", async () => {
@@ -224,7 +250,7 @@ describe("Team's membership", () => {
     renderAt("/team", data, { email: alice.email, asker });
 
     await screen.findByRole("region", { name: "Team" });
-    expect(asked).toEqual([]);
+    expect(asked.filter((each) => each?.startsWith("worker#"))).toEqual([]);
   });
 });
 
@@ -234,6 +260,8 @@ describe("a section that isn't the User's", () => {
     ["/policies/default", "an Approver", tom],
     ["/entitlements", "a Worker", worker],
     ["/team", "a Worker", worker],
+    ["/approvals", "a Worker", worker],
+    ["/approvals", "a Payroll manager", paula],
     ["/team", "a Payroll manager", paula],
   ])("%s is Not permitted for %s", async (url, _, user) => {
     renderAt(url, data, user);
@@ -338,7 +366,7 @@ describe("the App header", () => {
   );
 
   it("draws no Sections for a User with one, still headed Time", async () => {
-    renderAt("/team", data, tom);
+    renderAt("/my-time-off", data, worker);
 
     await screen.findByRole("heading", { name: "Time", level: 1 });
     expect(strip()).not.toBeInTheDocument();

@@ -6,6 +6,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { createEntitlementsData } from "../data/entitlements.server.ts";
 import {
+  anyApprover,
   resultOf as shared,
   toolFixtures,
   type Worker,
@@ -15,6 +16,7 @@ import { timeToolsAs } from "../test/tools.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 import { getMyTimeOff } from "./get-my-time-off.ts";
 import { expectedNote, forNextYearNote } from "./leave-year-fields.ts";
+import { decideAsShown } from "../../db/decide-as-shown.ts";
 
 const accruingNote =
   "Leave on a Type with `accrual` is earned through the Leave year, so Leave asked for may go beyond what will have been earned by its last day. When asked about taking some, say so: that's allowed, with a warning on the request, and never refused.";
@@ -138,6 +140,7 @@ describe("get_my_time_off", () => {
             firstDay: "2026-07-06",
             lastDay: "2026-07-07",
             days: 2,
+            waitsForText: anyApprover,
             link: `/time/my-time-off/2026?timeoff=${leave.id}`,
           },
           {
@@ -195,7 +198,8 @@ describe("get_my_time_off", () => {
       firstDay: "2026-08-03",
       lastDay: "2026-08-04",
     });
-    const decided = await approver.decideTimeOff(
+    const decided = await decideAsShown(
+      approver,
       {
         id: declined.id,
         workerId: worker.id,
@@ -267,6 +271,7 @@ describe("get_my_time_off", () => {
         days: 12,
         inCalendarDays: true,
         forArrival: true,
+        waitsForText: anyApprover,
         link: `/time/my-time-off/2027?timeoff=${leave.id}`,
       },
     ]);
@@ -632,7 +637,8 @@ describe("get_my_time_off", () => {
       { typeId: annual.id, firstDay: "2026-12-31", lastDay: "2026-12-31" },
       "2026-12-01",
     );
-    const decided = await approver.decideTimeOff(
+    const decided = await decideAsShown(
+      approver,
       { id: leave.id, workerId: worker.id, decision: "approved" },
       "2026-12-01",
     );
@@ -660,7 +666,8 @@ describe("get_my_time_off", () => {
       { typeId: annual.id, firstDay: "2026-12-31", lastDay: "2026-12-31" },
       "2026-12-01",
     );
-    const decided = await approver.decideTimeOff(
+    const decided = await decideAsShown(
+      approver,
       { id: leave.id, workerId: worker.id, decision: "approved" },
       "2026-12-01",
     );
@@ -835,12 +842,13 @@ describe("get_my_time_off's size", () => {
     expect(result.types).toMatchObject({ total: 25 });
     expect(result.types.items).toHaveLength(25);
     expect(result.balances).toMatchObject({ total: 25 });
-    expect(result.balances.items).toHaveLength(25);
+    // All but a few, as each request says who it waits for.
+    expect(result.balances.items.length).toBeGreaterThan(18);
     expect(result.timeOff).toMatchObject({ total: 26 });
     expect(result.timeOff.items).toHaveLength(25);
     // The Arrivals' leave is in calendar days, and its note leaves room for all.
     expect(result.note).toMatch(
-      /^Say "calendar days".* Only the latest 25 of the 26 are listed: the rest are in My time off\.$/,
+      /^Say "calendar days".* Only the latest 25 of the 26 are listed: the rest are in My time off\./,
     );
     expect(ran.bytes).toBeLessThan(resultLimitBytes);
   });

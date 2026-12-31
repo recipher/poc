@@ -6,7 +6,13 @@ import type {
   WorkerSummary,
 } from "@poc/tools/time-home";
 
-import { ofAccount, unallocated, workerInTeam } from "./account-filter.ts";
+import {
+  hrTeamRequests,
+  ofAccount,
+  requestsInTeam,
+  unallocated,
+  workerInTeam,
+} from "./account-filter.ts";
 import { counted, formatCount } from "./counted.ts";
 
 /**
@@ -26,7 +32,7 @@ export const attentionKinds = [
   "fileRequests",
   "filesToDo",
   "requestedLeave",
-  "unallocatedLeave",
+  "hrTeamLeave",
   "teamMissingDays",
   "unallocatedMissingDays",
   "teamOpenAbsences",
@@ -146,7 +152,7 @@ export function teamAttention(
         "Leave request to decide",
         "Leave requests to decide",
       ),
-      link: { app: "time", to: ofAccount("/team?decide=1", account) },
+      link: { app: "time", to: requestsInTeam(account) },
     },
     {
       kind: "teamMissingDays",
@@ -179,8 +185,11 @@ export function teamAttention(
   return some(items);
 }
 
-/** Of the Unallocated Workers alone that the User's HR teams cover. */
-export function unallocatedAttention({
+/**
+ * Of the Workers the User's HR teams cover, the Unallocated alone, but for
+ * Leave requests, which may be others' that only the HR team can decide.
+ */
+export function coveredAttention({
   requestedLeave,
   missingTimesheetDays,
   openAbsences,
@@ -192,11 +201,11 @@ export function unallocatedAttention({
   });
   return some([
     {
-      kind: "unallocatedLeave",
+      kind: "hrTeamLeave",
       count: requestedLeave,
       severity: "warning",
-      label: `${counted(requestedLeave, "Leave request to decide", "Leave requests to decide")} for Unallocated Workers`,
-      link: inTeam("/team?decide=1"),
+      label: `${counted(requestedLeave, "Leave request", "Leave requests")} for the HR team to decide`,
+      link: { app: "time", to: hrTeamRequests },
     },
     {
       kind: "unallocatedMissingDays",

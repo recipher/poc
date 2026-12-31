@@ -6,6 +6,7 @@ import {
   ownWorker,
   payrollManagerOf,
   timeUrl,
+  users,
 } from "../config.ts";
 import { enterTime, expect, open, pageAs, test } from "../test.ts";
 
@@ -84,7 +85,7 @@ test("lists the Workers they cover, by Account and Unallocated, and opens no oth
   expect(response?.status()).toBe(404);
 });
 
-test("decides, records and corrects for a Worker they cover, but never decides their own Leave", async ({
+test("decides, records and corrects for a Worker they cover, but never decides their own Leave, which an Administrator overrides", async ({
   page,
   browser,
 }) => {
@@ -95,10 +96,20 @@ test("decides, records and corrects for a Worker they cover, but never decides t
   await requestLeave(page, "Tuesday 7 July 2026");
 
   // What Home's "Leave to decide" opens: femke's request alone, not her own.
-  await open(page, `${timeUrl}/team?decide=1&account=unallocated`);
-  const row = teamOf(page).getByRole("link", { name: /to decide/ });
-  await expect(row).toHaveText([new RegExp(`${coveredWorker.name}.*1 to`)]);
-  await row.click();
+  await open(page, `${timeUrl}/team?list=requests&hr=1`);
+  await expect(
+    teamOf(page).getByRole("checkbox", {
+      name: /only the HR team can decide \(1\)/,
+    }),
+  ).toBeChecked();
+  await teamOf(page)
+    .getByRole("list", { name: "Waiting for you (1)" })
+    .getByRole("link", { name: new RegExp(coveredWorker.name) })
+    .click();
+  const waits = page.getByRole("list", { name: "Who approves it" });
+  await expect(waits).toContainText("Waiting");
+  await page.keyboard.press("Escape");
+  await expect(waits).toHaveCount(0);
   const selected = page.getByRole("region", { name: "Selected worker" });
   const toDecide = selected.getByRole("region", { name: "To decide" });
   await toDecide.getByRole("button", { name: "Approve" }).click();
@@ -156,4 +167,36 @@ test("decides, records and corrects for a Worker they cover, but never decides t
   await expect(selected.getByRole("button", { name: "Approve" })).toHaveCount(
     0,
   );
+
+  // Nobody but an Administrator may decide it, in place of the step's own.
+  const alice = await pageAs(browser, "alice");
+  await open(alice.page, `${timeUrl}/team/${coveringWorker.id}`);
+  const request = alice.page
+    .getByRole("region", { name: "To decide" })
+    .getByRole("article");
+  await expect(
+    request.getByRole("button", { name: "Approve", exact: true }),
+  ).toHaveCount(0);
+  await request.getByRole("button", { name: "Override the step…" }).click();
+  const reason = "Nobody else covers her";
+  await request.getByRole("textbox", { name: "Reason" }).fill(reason);
+  await request.getByRole("button", { name: "Approve it" }).click();
+  await expect(
+    alice.page.getByRole("button", {
+      name: "Tuesday 7 July 2026: Working day, Annual leave (Approved)",
+    }),
+  ).toBeVisible();
+  await alice.context.close();
+
+  await open(page, `${timeUrl}/my-time-off`);
+  await page
+    .getByRole("button", {
+      name: "Tuesday 7 July 2026: Working day, Annual leave (Approved)",
+    })
+    .click();
+  const history = page.getByRole("region", { name: "History" });
+  await expect(history).toContainText(
+    `${users.alice.name} approved it in place of`,
+  );
+  await expect(history).toContainText(reason);
 });
