@@ -1,5 +1,6 @@
 import { useNudges } from "@poc/nudge/react-router";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { ViewSwitch } from "@poc/ui/components/view-switch";
 import { formatDate } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
 import {
@@ -20,7 +21,6 @@ import { PartiesLine } from "../components/parties";
 import { OverdueBadge, PayRunStatusBadge } from "../components/pay-run-badges";
 import { PayRunsProgressView } from "../components/pay-runs-progress";
 import { PayRunsViewSwitch } from "../components/pay-runs-view-switch";
-import { ViewSwitch } from "../components/view-switch";
 import type { PayRunView } from "../data/track.server";
 import { askedPageOf, pageOfList } from "../lib/list-page";
 import { readTrack } from "../lib/track-data.server";
@@ -183,14 +183,16 @@ function List({
         <PayRunsViewSwitch shown="list" />
         <ViewSwitch
           label="Pay runs view"
+          current={view}
           views={(payGroupId
             ? (["active", "historical", "all"] as const)
             : (["active", "historical"] as const)
           ).map((each) => ({
+            value: each,
             label: viewLabels[each],
-            to: { pathname, search: searchForList(search, each) },
-            current: each === view,
+            href: pathname + searchForList(search, each),
           }))}
+          renderLink={({ href, ...link }) => <Link to={href} {...link} />}
         />
         <PayRunFilterBar filters={filters} options={filterOptions} />
         {total === 0 &&
