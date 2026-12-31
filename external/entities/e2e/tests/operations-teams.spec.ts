@@ -96,7 +96,7 @@ test("an Administrator adds an Operations team, gives it a Legal Entity and a Mi
   // 4. Next year's Schedules, generated.
   await open(page, `${entitiesUrl}/schedules?q=Operations%20Journey%20Ltd`);
   await page.getByRole("link", { name: "Monthly", exact: true }).click();
-  // The App header's Generate schedules carries the Pay group once its
+  // The App header's Generate Schedules carries the Pay group once its
   // page shows.
   await expect(
     page.getByRole("heading", {
@@ -104,7 +104,7 @@ test("an Administrator adds an Operations team, gives it a Legal Entity and a Mi
       name: "Operations Journey Ltd Monthly",
     }),
   ).toBeVisible();
-  await page.getByRole("link", { name: "Generate schedules" }).click();
+  await page.getByRole("link", { name: "Generate Schedules" }).click();
   await page
     .getByRole("group", { name: "Whole year" })
     .getByRole("button", { name: String(nextYear) })

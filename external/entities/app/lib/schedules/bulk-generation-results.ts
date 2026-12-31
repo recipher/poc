@@ -92,16 +92,16 @@ function outcomeWords({ outcome, refusal, generation }: BulkGenerationCycle) {
     case "refused":
       return bulkRefusalWords[refusal!];
     case "skipped":
-      return "Skipped: its pay periods have passed, or its operations team changed.";
+      return "Skipped: its Pay periods have passed, or its Operations team changed.";
     case null:
       return "";
   }
 }
 
-/** `11 drafts made, 1 kept, 1 skipped`, leaving out what there's none of. */
+/** `11 Drafts made, 1 kept, 1 skipped`, leaving out what there's none of. */
 function totalsInWords({ drafted, kept, unchanged, skipped }: OutcomeTotals) {
   return [
-    drafted > 0 && `${drafted} ${drafted === 1 ? "draft" : "drafts"} made`,
+    drafted > 0 && `${drafted} ${drafted === 1 ? "Draft" : "Drafts"} made`,
     kept > 0 && `${kept} kept`,
     unchanged > 0 && `${unchanged} unchanged`,
     skipped > 0 && `${skipped} skipped`,

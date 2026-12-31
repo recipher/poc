@@ -111,7 +111,7 @@ describe("an Operations team's Members tab", () => {
 
     expect(
       await screen.findByText(
-        /^Members manage the legal entities this team operates/,
+        /^Members manage the Legal Entities this team operates/,
       ),
     ).toBeVisible();
     fireEvent.click(
@@ -119,7 +119,7 @@ describe("an Operations team's Members tab", () => {
     );
     expect(
       await screen.findByText(
-        `They can no longer open ${name}’s files, or manage the legal entities it operates. You can add them again.`,
+        `They can no longer open ${name}’s files, or manage the Legal Entities it operates. You can add them again.`,
       ),
     ).toBeVisible();
   });

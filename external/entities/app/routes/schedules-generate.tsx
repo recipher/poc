@@ -271,8 +271,8 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return [
     {
       title: payGroup
-        ? `Generate schedules for ${payGroup.name}`
-        : "Generate schedules",
+        ? `Generate Schedules for ${payGroup.name}`
+        : "Generate Schedules",
     },
   ];
 }
@@ -363,21 +363,21 @@ function GenerateForm({ loaderData, actionData }: Route.ComponentProps) {
     >
       <header className="flex items-start gap-1">
         <BackToSchedules />
-        <h2 className="text-xl leading-9 font-semibold">Generate schedules</h2>
+        <h2 className="text-xl leading-9 font-semibold">Generate Schedules</h2>
       </header>
       <div className="grid grid-cols-2 gap-4">
         <div className="flex flex-col gap-2">
-          <Label htmlFor="generate-legal-entity">Legal entity</Label>
+          <Label htmlFor="generate-legal-entity">Legal Entity</Label>
           <Combobox
             // Remade on each choice, so it shows the one made here.
             key={legalEntityId}
             id="generate-legal-entity"
             // Not posted: a Pay group names its Legal Entity, and a wide
             // choice posts its own.
-            placeholder="Choose a legal entity"
-            searchPlaceholder="Search legal entities"
+            placeholder="Choose a Legal Entity"
+            searchPlaceholder="Search Legal Entities"
             options={[
-              { value: all, label: "All legal entities" },
+              { value: all, label: "All Legal Entities" },
               ...legalEntities.map(({ id, legalName }) => ({
                 value: id,
                 label: legalName,
@@ -396,7 +396,7 @@ function GenerateForm({ loaderData, actionData }: Route.ComponentProps) {
             disabled={payGroups.length === 0}
           >
             <SelectTrigger id="generate-pay-group" className="w-full">
-              <SelectValue placeholder="Choose a pay group" />
+              <SelectValue placeholder="Choose a Pay group" />
             </SelectTrigger>
             <SelectContent>
               {payGroups.map(({ id, name }) => (
@@ -404,7 +404,7 @@ function GenerateForm({ loaderData, actionData }: Route.ComponentProps) {
                   {name}
                 </SelectItem>
               ))}
-              <SelectItem value={all}>All pay groups</SelectItem>
+              <SelectItem value={all}>All Pay groups</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -465,7 +465,7 @@ function CycleSelect({ chosen: { cycles, cycle } }: { chosen: Chosen }) {
               {name}
             </SelectItem>
           ))}
-          <SelectItem value={all}>All cycles</SelectItem>
+          <SelectItem value={all}>All Cycles</SelectItem>
         </SelectContent>
       </Select>
     </div>
@@ -550,10 +550,10 @@ function GenerateFields({
         ))}
       </div>
       <p className="text-sm text-muted-foreground">
-        {count} {count === 1 ? "pay period" : "pay periods"}
+        {count} {count === 1 ? "Pay period" : "Pay periods"}
         {milestoneSet
           ? `, built against ${milestoneSet.name}, version ${milestoneSet.version}.`
-          : ", with no milestone set to build them against."}
+          : ", with no Milestone set to build them against."}
       </p>
       {skipped.length > 0 && <Skipped skipped={skipped} />}
       {refusal && (
@@ -578,7 +578,7 @@ function Skipped({
       className="flex flex-col gap-1 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-800 dark:bg-amber-950"
     >
       <p className="font-medium">
-        {skipped.length} of these pay periods will be skipped:
+        {skipped.length} of these Pay periods will be skipped:
       </p>
       <UnmadeReasons reasons={skipped.flatMap(({ reasons }) => reasons)} />
     </div>

@@ -9,15 +9,15 @@ export const bulkGenerationStateWords: Record<BulkGenerationState, string> = {
   stopped: "Stopped",
 };
 
-/** What a Bulk generation covers: `Every pay group of Acme Ltd`. */
+/** What a Bulk generation covers: `Every Pay group of Acme Ltd`. */
 export function scopeWords(scope: NamedScope) {
   switch (scope.kind) {
     case "all-legal-entities":
-      return "Every legal entity";
+      return "Every Legal Entity";
     case "legal-entity":
-      return `Every pay group of ${scope.legalEntity.legalName}`;
+      return `Every Pay group of ${scope.legalEntity.legalName}`;
     case "pay-group":
-      return `Every cycle of ${scope.payGroup.name} · ${scope.legalEntity.legalName}`;
+      return `Every Cycle of ${scope.payGroup.name} · ${scope.legalEntity.legalName}`;
   }
 }
 

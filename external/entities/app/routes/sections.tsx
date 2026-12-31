@@ -83,7 +83,7 @@ const sectionsFor = (
     path: schedulesPath,
     keep: keepScheduleSearch,
     action: {
-      label: "Generate schedules",
+      label: "Generate Schedules",
       Icon: DocumentPlusIcon,
       to: (kept) => generateFormAt(kept, { payGroupId: generateOn }),
     },

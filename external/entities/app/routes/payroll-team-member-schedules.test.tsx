@@ -150,10 +150,10 @@ describe("the generate form, for a Payroll team member", () => {
     renderAt("/schedules", asMia, { grants: member });
 
     expect(
-      await screen.findByRole("link", { name: "Generate schedules" }),
+      await screen.findByRole("link", { name: "Generate Schedules" }),
     ).toBeVisible();
     expect(
-      screen.getByRole("link", { name: "Recent bulk generations" }),
+      screen.getByRole("link", { name: "Recent Bulk generations" }),
     ).toBeVisible();
   });
 
@@ -178,10 +178,10 @@ describe("the generate form, for a Payroll team member", () => {
         await screen.findByRole("link", { name: "Schedules" }),
       ).toBeVisible();
       expect(
-        screen.queryByRole("link", { name: "Generate schedules" }),
+        screen.queryByRole("link", { name: "Generate Schedules" }),
       ).toBeNull();
       expect(
-        screen.queryByRole("link", { name: "Recent bulk generations" }),
+        screen.queryByRole("link", { name: "Recent Bulk generations" }),
       ).toBeNull();
     },
   );

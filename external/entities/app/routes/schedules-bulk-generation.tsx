@@ -80,7 +80,7 @@ export async function clientAction({
   return toastSubmission(
     serverAction,
     request,
-    () => "the rest of the schedules",
+    () => "the rest of the Schedules",
   );
 }
 
@@ -167,7 +167,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
       error={error}
       back={<BackToSchedules />}
       heading="Bulk generation not found"
-      hint="Pick a pay group from the list."
+      hint="Pick a Pay group from the list."
     />
   );
 }

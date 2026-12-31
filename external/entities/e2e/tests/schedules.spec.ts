@@ -78,9 +78,9 @@ async function openSchedules(page: Page, legalName: string) {
  * periods, or all.
  */
 async function generate(page: Page, { wholeYear }: { wholeYear?: number }) {
-  await page.getByRole("link", { name: "Generate schedules" }).click();
+  await page.getByRole("link", { name: "Generate Schedules" }).click();
   await expect(
-    page.getByRole("heading", { name: "Generate schedules" }),
+    page.getByRole("heading", { name: "Generate Schedules" }),
   ).toBeVisible();
   if (wholeYear) {
     await page
@@ -107,7 +107,7 @@ test("an Administrator generates a year, sees the Generation's result, and appro
   await generate(page, { wholeYear: nextYear });
   await expect(
     page.getByText(
-      "12 pay periods, built against Monthly (internal), version 2.",
+      "12 Pay periods, built against Monthly (internal), version 2.",
     ),
   ).toBeVisible();
   await page.getByRole("button", { name: "Generate" }).click();
@@ -260,7 +260,7 @@ test("an Administrator is warned of a missing Country-year before generating, an
   // too, as its Milestones after the Pay date reach into next year.)
   await generate(page, { wholeYear: nextYear });
   const note = page.getByRole("note", { name: "Before generating" });
-  await expect(note).toContainText("12 of these pay periods will be skipped:");
+  await expect(note).toContainText("12 of these Pay periods will be skipped:");
   await expect(note).toContainText(
     `Entities doesn’t hold the Holidays for PT ${nextYear}`,
   );
@@ -334,7 +334,7 @@ test("an Administrator Archives a Pay group with Drafts, told they're discarded,
       .locator("[data-status='draft']"),
   ).toHaveCount(0);
   await expect(
-    page.getByRole("link", { name: "Monthly (archived)" }),
+    page.getByRole("link", { name: "Monthly (Archived)" }),
   ).toBeVisible();
 });
 
@@ -370,7 +370,7 @@ test("an Administrator Archives a Supplementary cycle with Drafts, finds it read
 
   // Generates its next year: twelve Drafts.
   await openSchedules(page, "Schedules Journey Five Ltd");
-  await page.getByRole("link", { name: "Generate schedules" }).click();
+  await page.getByRole("link", { name: "Generate Schedules" }).click();
   await page.getByRole("combobox", { name: "Cycle" }).click();
   await page.getByRole("option", { name: "Monthly commission" }).click();
   await expect(page).toHaveURL(/[?&]cycle=[0-9A-Z]{26}/);
@@ -481,7 +481,7 @@ test("an Administrator adds a Quarterly Supplementary cycle, generates it, sees 
   await page.getByRole("button", { name: "Generate" }).click();
   await expect(page.getByRole("region", { name: "Result" })).toBeVisible();
   await open(page, schedulesUrl);
-  await page.getByRole("link", { name: "Generate schedules" }).click();
+  await page.getByRole("link", { name: "Generate Schedules" }).click();
   await page.getByRole("combobox", { name: "Cycle" }).click();
   await page.getByRole("option", { name: "Quarterly bonus" }).click();
   // Its own form, on its own periods, once it opens.

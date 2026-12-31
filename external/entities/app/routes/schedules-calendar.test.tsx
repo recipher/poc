@@ -35,7 +35,7 @@ afterEach(() => {
 });
 
 const pane = async () =>
-  within(await screen.findByRole("region", { name: "Selected pay group" }));
+  within(await screen.findByRole("region", { name: "Selected Pay group" }));
 
 async function view(name: "List" | "Month" | "Year") {
   const views = (await pane()).getByRole("group", { name: "View" });

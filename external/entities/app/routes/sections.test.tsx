@@ -57,7 +57,7 @@ async function appHeader() {
 
 async function generateSchedules() {
   return within(await appHeader()).getByRole("link", {
-    name: "Generate schedules",
+    name: "Generate Schedules",
   });
 }
 
@@ -164,7 +164,7 @@ describe("the App header", () => {
       await screen.findByRole("navigation", { name: "Sections" });
       expect(screen.queryByRole("link", { name: /^Add/ })).toBeNull();
       expect(
-        screen.queryByRole("link", { name: "Generate schedules" }),
+        screen.queryByRole("link", { name: "Generate Schedules" }),
       ).toBeNull();
     },
   );
@@ -182,7 +182,7 @@ describe("the App header", () => {
   });
 });
 
-describe("the Schedules Section's Generate schedules", () => {
+describe("the Schedules Section's Generate Schedules", () => {
   it("is offered on the Schedules list, choosing no Pay group, keeping the search", async () => {
     renderAt("/schedules?q=acme", data);
 
@@ -212,7 +212,7 @@ describe("the Schedules Section's Generate schedules", () => {
     fireEvent.click(await generateSchedules());
 
     expect(
-      await screen.findByRole("heading", { name: "Generate schedules" }),
+      await screen.findByRole("heading", { name: "Generate Schedules" }),
     ).toBeVisible();
     expect(location()).toBe(
       `/schedules/generate?payGroup=${acmeMonthly}&q=acme`,
@@ -222,7 +222,7 @@ describe("the Schedules Section's Generate schedules", () => {
   it("stays while the form is open, choosing no Pay group, keeping the search", async () => {
     renderAt(`/schedules/generate?payGroup=${acmeMonthly}&q=acme`, data);
 
-    await screen.findByRole("heading", { name: "Generate schedules" });
+    await screen.findByRole("heading", { name: "Generate Schedules" });
     expect(await generateSchedules()).toHaveAttribute(
       "href",
       "/schedules/generate?q=acme",
@@ -271,7 +271,7 @@ describe("the Schedules Section's Generate schedules", () => {
     await screen.findByRole("navigation", { name: "Pay group" });
     expect(
       within(await appHeader()).queryByRole("link", {
-        name: "Generate schedules",
+        name: "Generate Schedules",
       }),
     ).toBeNull();
   });

@@ -31,7 +31,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const pane = () => screen.findByRole("region", { name: "Selected pay group" });
+const pane = () => screen.findByRole("region", { name: "Selected Pay group" });
 
 async function generate(payGroupId: string, from: string, to: string) {
   const generated = await data.generateSchedules(regularCycleOf(payGroupId), {

@@ -45,7 +45,7 @@ export function ListSection<
         {filters}
         {empty ? (
           <p className="text-sm text-muted-foreground">
-            {emptyMessage(archived ? `archived ${things}` : things, query)}
+            {emptyMessage(archived ? `Archived ${things}` : things, query)}
           </p>
         ) : (
           children

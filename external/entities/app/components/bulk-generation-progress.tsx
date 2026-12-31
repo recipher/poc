@@ -27,7 +27,7 @@ export function BulkGenerationProgress({
       </div>
       <p>
         {cycles.done} of {cycles.total}{" "}
-        {cycles.total === 1 ? "cycle" : "cycles"}
+        {cycles.total === 1 ? "Cycle" : "Cycles"}
       </p>
     </div>
   );

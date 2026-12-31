@@ -84,7 +84,7 @@ async function addBusyMonthly(payrollProviderId: string | null = null) {
   return monthly!.id;
 }
 
-const pane = () => screen.findByRole("region", { name: "Selected pay group" });
+const pane = () => screen.findByRole("region", { name: "Selected Pay group" });
 
 async function details(title: string) {
   const heading = await within(await pane()).findByRole("heading", {
@@ -233,7 +233,7 @@ describe("/schedules/:payGroupId", () => {
     ).closest("header")!;
     expect(within(header).queryByRole("link", { name: /Generate/ })).toBeNull();
     expect(
-      screen.getByRole("link", { name: "Generate schedules" }),
+      screen.getByRole("link", { name: "Generate Schedules" }),
     ).toBeVisible();
   });
 

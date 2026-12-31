@@ -6,7 +6,7 @@ export function BackToSchedules() {
   return (
     <BackToList
       to={{ pathname: schedulesPath, search }}
-      label="All pay groups"
+      label="All Pay groups"
     />
   );
 }
@@ -17,7 +17,7 @@ export function SchedulePayGroupNotFound({ error }: { error: unknown }) {
       error={error}
       back={<BackToSchedules />}
       heading="Pay group not found"
-      hint="Pick a pay group from the list."
+      hint="Pick a Pay group from the list."
     />
   );
 }

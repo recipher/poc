@@ -80,6 +80,6 @@ export const bulkGenerationPageAt = (id: string, kept = ""): Partial<Path> => ({
 
 /**
  * The Pay group's page's route id, whose loader data says which Pay group
- * the App header's Generate schedules opens the form on.
+ * the App header's Generate Schedules opens the form on.
  */
 export const payGroupPageRoute = "routes/schedules-pay-group";

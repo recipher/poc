@@ -59,13 +59,13 @@ const verbs = {
     },
   },
   generate: {
-    failed: "generate schedules for",
-    done: (name) => `Generated schedules for ${name}`,
+    failed: "generate Schedules for",
+    done: (name) => `Generated Schedules for ${name}`,
   },
   // Starts a Bulk generation, which makes them in the background.
   "generate-all": {
-    failed: "start generating schedules for",
-    done: (name) => `Started generating schedules for ${name}`,
+    failed: "start generating Schedules for",
+    done: (name) => `Started generating Schedules for ${name}`,
   },
   // Launches a stopped Bulk generation again.
   "generate-rest": {
@@ -178,7 +178,7 @@ function isArchivedMeanwhile(value: unknown): value is ArchivedMeanwhile {
  * the server action says it was Archived since the form opened
  * (`ArchivedMeanwhile`), shows its page, with an error toast
  * (`leaveUnsaved`) naming what the form did ("Couldn’t save …",
- * "Couldn’t generate schedules for …"); what was typed is lost.
+ * "Couldn’t generate Schedules for …"); what was typed is lost.
  */
 export async function toastSaveUnlessArchived<T>(
   serverAction: () => Promise<T>,
