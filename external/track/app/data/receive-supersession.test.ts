@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { testDb } from "@poc/db/testing";
-import type { ScheduleMilestone } from "@poc/events";
+import type { ScheduleMilestone, TrackEvent } from "@poc/events";
+import { drainOutbox, memoryPublisher } from "@poc/events/server";
 import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
@@ -421,6 +422,60 @@ describe("a higher Schedule version", () => {
 });
 
 describe("a supersession's Changes", () => {
+  it("say nothing of Parties, nor do Track's Events, and none is a Milestone's when only its Parties differ", async () => {
+    const { schedule, payRunId } = await firstVersion({
+      payGroupId: testId("P"),
+    });
+    const publisher = memoryPublisher<TrackEvent>();
+    const later = (number: number, days: number) =>
+      receive(
+        db,
+        scheduleEvent(
+          laterVersion(schedule, number, {
+            milestones: moved(milestones, days).map((milestone) => ({
+              ...milestone,
+              parties: ["operationsTeam", "auditor"],
+            })),
+          }),
+        ),
+      );
+    const milestoneChanges = async (reason: string) =>
+      (await track.readPayRunHistory(payRunId))!.changes.filter(
+        (change) =>
+          change.record === "pay-run-milestone" && change.reason === reason,
+      );
+
+    await later(2, 0);
+    // Every kind the Event names is kept, even one Track doesn't know.
+    expect(
+      await db
+        .selectFrom("payRunMilestones")
+        .select(["version", "parties"])
+        .where("payRunId", "=", payRunId)
+        .execute(),
+    ).toEqual(
+      milestones.map(() => ({
+        version: 1,
+        parties: ["operationsTeam", "auditor"],
+      })),
+    );
+    expect(await milestoneChanges("Schedule version 2")).toEqual([]);
+
+    await later(3, 1);
+    expect(
+      (await milestoneChanges("Schedule version 3")).map(({ after }) =>
+        Object.keys(after!),
+      ),
+    ).toEqual(milestones.map(() => ["plannedDate"]));
+
+    await drainOutbox(db, publisher);
+    const ours = publisher.published.filter(
+      ({ detail }) => detail.payRunId === payRunId,
+    );
+    expect(ours).toHaveLength(3);
+    expect(JSON.stringify(ours)).not.toMatch(/parties|auditor/);
+  });
+
   it("each say which version they superseded, past a version that came late", async () => {
     const { schedule, payRunId } = await firstVersion({
       payGroupId: testId("P"),

@@ -17,6 +17,7 @@ import { createContext } from "react-router";
 
 import type { DB } from "../../db/types.ts";
 import type { PayRunFilters } from "../lib/pay-run-filters.ts";
+import { partiesOf, type Party } from "../lib/parties.ts";
 import {
   isActive,
   isOverdue,
@@ -50,6 +51,7 @@ import {
   type MilestoneRow,
   type Named,
   namedOf,
+  partyNamesOf,
   type PayRunListing,
   type PayRunRow,
   payRunRows,
@@ -150,6 +152,8 @@ export interface PayRunMilestone {
   side: string;
   role: string | null;
   plannedDate: string;
+  /** Its Parties, in order, or `null` while Track doesn't know them. */
+  parties: Party[] | null;
   state: MilestoneState;
   /** Open and planned before today's UTC date. */
   overdue: boolean;
@@ -628,6 +632,7 @@ export function createTrackData(
       const today = todayUtc();
       const milestones = await liveMilestones(db, [id]);
       const listing = listingOf(row, milestones, today);
+      const partyNames = partyNamesOf(row);
       const cancelled = listing.status === "cancelled";
       return {
         ...listing,
@@ -644,6 +649,7 @@ export function createTrackData(
               side: milestone.side,
               role: milestone.role,
               plannedDate: milestone.plannedDate,
+              parties: partiesOf(milestone.parties, partyNames),
               state: milestone.state,
               overdue: !cancelled && isOverdue(milestone, today),
               completedAt: milestone.completedAt?.toISOString() ?? null,
