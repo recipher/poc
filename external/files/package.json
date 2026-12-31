@@ -100,5 +100,10 @@
   "allowScripts": {
     "esbuild@0.28.2": true,
     "fsevents": false
+  },
+  "overrides": {
+    "@openfga/sdk": {
+      "axios": "^1.23.0"
+    }
   }
 }
