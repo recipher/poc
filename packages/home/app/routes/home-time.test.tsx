@@ -280,7 +280,7 @@ describe("the Workers an HR team member covers, from Time", () => {
   });
 
   it.each<[string, Reply, string]>([
-    ["is shut", { kind: "maintenance" }, "Time is under maintenance"],
+    ["is shut", { kind: "maintenance" }, "Time is under Maintenance"],
     ["fails", { kind: "failed" }, "Couldn’t load Time summary right now."],
   ])("lose only Time's panels when it %s", async (_, reply, notice) => {
     time.reply = () => reply;
@@ -744,7 +744,7 @@ describe("without Time's answer", () => {
     await renderHome(everyHat);
 
     expect(shownTimePanels()).toEqual([]);
-    expect(screen.getAllByText("Time is under maintenance")).toHaveLength(2);
+    expect(screen.getAllByText("Time is under Maintenance")).toHaveLength(2);
     expect(screen.getAllByText("Moving to a bigger database.")).toHaveLength(2);
     expect(
       screen.getAllByText(/^Expected back/)[0].querySelector("time"),
@@ -758,7 +758,7 @@ describe("without Time's answer", () => {
     time.reply = () => ({ kind: "maintenance", until: "soon" });
     await renderHome(sanne);
 
-    expect(screen.getByText("Time is under maintenance")).toBeInTheDocument();
+    expect(screen.getByText("Time is under Maintenance")).toBeInTheDocument();
     expect(screen.queryByText(/Expected back/)).not.toBeInTheDocument();
   });
 

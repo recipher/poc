@@ -22,7 +22,7 @@ const shut = {
   content: [
     {
       type: "text",
-      text: "Everything is down for maintenance, so the call was refused and nothing was looked up. Try again later.",
+      text: "Everything is down for Maintenance, so the call was refused and nothing was looked up. Try again later.",
     },
   ],
 };
@@ -123,7 +123,7 @@ describe("the list of Tools under the suite's Maintenance", () => {
     maintenance.suite = { since: "2026-12-22T09:00:00Z" };
     const { client } = await connect(await auth0.token());
 
-    await expect(client.listTools()).rejects.toThrow("down for maintenance");
+    await expect(client.listTools()).rejects.toThrow("down for Maintenance");
     expect([apps.lists, auth0.swaps]).toEqual([[], []]);
   });
 });
@@ -138,7 +138,7 @@ describe("under one App's Maintenance", () => {
 
     expect(await call(client, "worker_find_workers")).toMatchObject({
       isError: true,
-      content: [{ text: "Worker is down for maintenance." }],
+      content: [{ text: "Worker is down for Maintenance." }],
     });
     expect(await call(client, "account_find_accounts")).toMatchObject(result);
     expect(logged.filter(({ event }) => event === "tool_call")).toMatchObject([

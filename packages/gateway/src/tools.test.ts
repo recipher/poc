@@ -180,7 +180,7 @@ describe("what goes wrong", () => {
     [
       "an App in Maintenance",
       { kind: "maintenance" },
-      "Worker is down for maintenance.",
+      "Worker is down for Maintenance.",
     ],
     [
       "an App that hasn't taken up the gateway's credential",

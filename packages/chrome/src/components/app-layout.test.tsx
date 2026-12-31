@@ -441,12 +441,12 @@ describe("AppLayout", () => {
     const nav = appsNav();
 
     const worker = within(nav).getByRole("link", {
-      name: "Worker (under maintenance)",
+      name: "Worker (under Maintenance)",
     });
     expect(worker).toHaveAttribute("href", "/worker");
-    expect(worker).toHaveAttribute("title", "Under maintenance");
+    expect(worker).toHaveAttribute("title", "Under Maintenance");
     expect(
-      within(nav).getByRole("link", { name: "Service (under maintenance)" }),
+      within(nav).getByRole("link", { name: "Service (under Maintenance)" }),
     ).toBeInTheDocument();
     expect(
       within(nav).getByRole("link", { name: "Account" }),
@@ -458,7 +458,7 @@ describe("AppLayout", () => {
     const nav = appsNav();
 
     const worker = within(nav).getByRole("link", {
-      name: "Worker (maintenance planned)",
+      name: "Worker (Maintenance planned)",
     });
     expect(worker).toHaveAttribute("href", "/worker");
     expect(worker).toHaveAttribute("title", "Maintenance planned");
@@ -472,9 +472,9 @@ describe("AppLayout", () => {
 
     expect(
       within(appsNav()).getByRole("link", {
-        name: "Worker (under maintenance)",
+        name: "Worker (under Maintenance)",
       }),
-    ).toHaveAttribute("title", "Under maintenance");
+    ).toHaveAttribute("title", "Under Maintenance");
   });
 
   it("leaves Unmigrated Applications unmarked", () => {
@@ -493,7 +493,7 @@ describe("AppLayout", () => {
 
     expect(
       within(appsNav()).getByRole("link", { name: "Payroll" }),
-    ).not.toHaveAttribute("title", "Under maintenance");
+    ).not.toHaveAttribute("title", "Under Maintenance");
   });
 
   describe("on small screens", () => {

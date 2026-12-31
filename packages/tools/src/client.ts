@@ -50,7 +50,7 @@ export function unansweredSentence(
 ): string {
   switch (kind) {
     case "maintenance":
-      return `${name} is down for maintenance.`;
+      return `${name} is down for Maintenance.`;
     case "not_permitted":
       return `The User doesn't have access to ${name}.`;
     case "no_such_tool":

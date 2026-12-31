@@ -124,7 +124,7 @@ describe("under a reply whose App didn't answer", () => {
     await send(...ended([{ app: "time", maintenance: true }]));
 
     const alert = within(panel).getByRole("alert");
-    expect(alert).toHaveTextContent("Time is down for maintenance.");
+    expect(alert).toHaveTextContent("Time is down for Maintenance.");
     expect(
       within(alert).queryByRole("button", { name: "Try again" }),
     ).not.toBeInTheDocument();
@@ -139,7 +139,7 @@ describe("under a reply whose App didn't answer", () => {
 
     const alert = within(panel).getByRole("alert");
     expect(alert).toHaveTextContent(
-      "Legal Entities didn’t answer. Time is down for maintenance.",
+      "Legal Entities didn’t answer. Time is down for Maintenance.",
     );
     expect(
       within(alert).getByRole("button", { name: "Try again" }),

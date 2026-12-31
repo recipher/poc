@@ -445,7 +445,7 @@ describe("the maintenance middleware, under Maintenance", () => {
     expect(response.headers.get("Retry-After")).toBe("3600");
     expect(response.headers.get("Location")).toBeNull();
     const page = await response.text();
-    expect(page).toContain("Worker is under maintenance");
+    expect(page).toContain("Worker is under Maintenance");
     expect(page).toContain("Moving Worker to a new database.");
   });
 
@@ -574,7 +574,7 @@ describe("the maintenance middleware, under Maintenance", () => {
 
     expect(response.status).toBe(503);
     const page = await response.text();
-    expect(page).toContain("Pock is under maintenance");
+    expect(page).toContain("Pock is under Maintenance");
     expect(page).toContain("Upgrading Aurora.");
   });
 
@@ -594,7 +594,7 @@ describe("the maintenance middleware, under Maintenance", () => {
     expect(await open.response.text()).toBe("page");
     expect(shut.next).not.toHaveBeenCalled();
     expect(shut.response.status).toBe(503);
-    expect(await shut.response.text()).toContain("Pock is under maintenance");
+    expect(await shut.response.text()).toContain("Pock is under Maintenance");
   });
 
   it("serves normally when POC_MAINTENANCE isn't JSON", async () => {

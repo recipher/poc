@@ -65,10 +65,10 @@ export function PlannedMaintenanceBanner({
       />
       <span>
         {left <= 0 ? (
-          `${name}’s maintenance is due to start now.`
+          `${name}’s Maintenance is due to start now.`
         ) : (
           <>
-            {name} will be under maintenance from{" "}
+            {name} will be under Maintenance from{" "}
             <time dateTime={start.toISOString()}>{format(start, zone)}</time> (
             {inTime(left)})
             {end && (

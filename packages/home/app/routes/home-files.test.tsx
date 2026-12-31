@@ -319,7 +319,7 @@ describe("the Home of someone with only Files", () => {
     await renderHome(filesUser);
 
     expect(
-      await screen.findByText("Files is under maintenance"),
+      await screen.findByText("Files is under Maintenance"),
     ).toBeInTheDocument();
     expect(screen.getByText("Back soon")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();

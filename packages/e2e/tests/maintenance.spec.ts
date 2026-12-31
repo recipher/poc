@@ -14,7 +14,7 @@ import { expect, test } from "./test";
 // Planned Maintenance (ADR 0054): the suite's in the Shell, then an App's,
 // framed, at its Own URL and in Isolation.
 
-const heading = "Worker is under maintenance";
+const heading = "Worker is under Maintenance";
 const message = "The Worker is moving to a new database.";
 const expected = /Expected back 1 January 2099 at 21:00 GMT\+9 · in \d+ h/;
 const rest = "The rest of Pock is still open — pick another App from the menu.";
@@ -38,13 +38,13 @@ test.describe("an App under Maintenance", () => {
     await page.goto(`${maintenanceUrls.shell}/home`);
 
     const worker = apps(page).getByRole("link", {
-      name: "Worker (under maintenance)",
+      name: "Worker (under Maintenance)",
     });
     await expect(worker).toBeVisible();
     // Account has only Planned Maintenance.
     await expect(
       apps(page).getByRole("link", {
-        name: "Account (maintenance planned)",
+        name: "Account (Maintenance planned)",
         exact: true,
       }),
     ).toBeVisible();
@@ -167,13 +167,13 @@ test.describe("the whole suite under Maintenance", () => {
     expect(response?.status()).toBe(503);
     expect(response?.headers()["retry-after"]).toBeUndefined();
     await expect(
-      page.getByRole("heading", { name: "Pock is under maintenance" }),
+      page.getByRole("heading", { name: "Pock is under Maintenance" }),
     ).toBeVisible();
     await expect(page.locator("iframe")).toHaveCount(0);
     await expect(apps(page)).toHaveCount(0);
     await expect(page.getByRole("banner")).toHaveText("Pock / Status");
     await expect(page.getByRole("list", { name: "Apps" })).toContainText(
-      "WorkerUnder maintenance",
+      "WorkerUnder Maintenance",
     );
   });
 });
@@ -188,7 +188,7 @@ test.describe("the whole suite's Planned Maintenance", () => {
     await page.goto(`${maintenanceUrls.shell}/home`);
 
     const banner = page.getByText(
-      /^Pock will be under maintenance from Fri 2 Jan, 03:00 \(in \d+ days\) until 05:00\. Upgrading Aurora\.$/,
+      /^Pock will be under Maintenance from Fri 2 Jan, 03:00 \(in \d+ days\) until 05:00\. Upgrading Aurora\.$/,
     );
     await expect(banner).toBeVisible();
     await expect(apps(page)).toBeVisible();
@@ -203,8 +203,8 @@ test.describe("an App's Planned Maintenance", () => {
   // The Shell framing the Worker has Account's announced, from 09:00 UTC,
   // which is 18:00 in Tokyo, with no until; and the suite's.
   const account =
-    /^Account will be under maintenance from Thu 1 Jan, 18:00 \(in \d+ days\)\. Moving Accounts to a new database\.$/;
-  const suite = /^Pock will be under maintenance from /;
+    /^Account will be under Maintenance from Thu 1 Jan, 18:00 \(in \d+ days\)\. Moving Accounts to a new database\.$/;
+  const suite = /^Pock will be under Maintenance from /;
 
   test("has the Shell show its banner beside the suite's above the frame, and mark it in the navigation, until another App is shown", async ({
     page,
@@ -215,7 +215,7 @@ test.describe("an App's Planned Maintenance", () => {
     await expect(page.getByText(account)).toHaveCount(0);
 
     await apps(page)
-      .getByRole("link", { name: "Account (maintenance planned)" })
+      .getByRole("link", { name: "Account (Maintenance planned)" })
       .click();
 
     await expect(page).toHaveURL(`${maintenanceUrls.shell}/account`);
@@ -250,7 +250,7 @@ test.describe("an App's Planned Maintenance", () => {
     await expect(core.getByText(account)).toBeVisible();
     await expect(core.getByText(suite)).toBeVisible();
     await expect(
-      apps(core).getByRole("link", { name: "Account (maintenance planned)" }),
+      apps(core).getByRole("link", { name: "Account (Maintenance planned)" }),
     ).toBeVisible();
   });
 
@@ -276,8 +276,8 @@ test.describe("Planned Maintenance announced while the Shell is open", () => {
   // tab is shown again. `POC_MAINTENANCE` is fixed for the server, so the
   // poll's real answer, through sign-in, has Home's announcement added on
   // its way to the page, as if an operator had just run `announce`.
-  const home = /^Home will be under maintenance from /;
-  const suite = /^Pock will be under maintenance from /;
+  const home = /^Home will be under Maintenance from /;
+  const suite = /^Pock will be under Maintenance from /;
   const homeAnnouncement = { at: "2099-01-01T12:00:00Z" };
 
   /**
@@ -321,7 +321,7 @@ test.describe("Planned Maintenance announced while the Shell is open", () => {
     await expect(page.getByText(home)).toBeVisible();
     await expect(page.getByText(suite)).toBeVisible();
     await expect(
-      apps(page).getByRole("link", { name: "Home (maintenance planned)" }),
+      apps(page).getByRole("link", { name: "Home (Maintenance planned)" }),
     ).toBeVisible();
 
     poll.failWith = 503;
@@ -330,7 +330,7 @@ test.describe("Planned Maintenance announced while the Shell is open", () => {
     await expect.poll(() => poll.polls).toBe(2);
     await expect(page.getByText(home)).toBeVisible();
     await expect(
-      apps(page).getByRole("link", { name: "Home (maintenance planned)" }),
+      apps(page).getByRole("link", { name: "Home (Maintenance planned)" }),
     ).toBeVisible();
   });
 
@@ -352,7 +352,7 @@ test.describe("Planned Maintenance announced while the Shell is open", () => {
     // hydration, and its answer, without Home's announcement, replaces the
     // poll's.
     const mark = apps(core).getByRole("link", {
-      name: "Home (maintenance planned)",
+      name: "Home (Maintenance planned)",
     });
     await expect(async () => {
       await core

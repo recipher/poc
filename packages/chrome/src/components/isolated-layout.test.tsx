@@ -246,11 +246,11 @@ describe("ChromeInIsolation", () => {
 
     expect(
       screen.getByText(
-        /^Pock will be under maintenance from .* until .*\. Upgrading Aurora\.$/,
+        /^Pock will be under Maintenance from .* until .*\. Upgrading Aurora\.$/,
       ),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/^Worker will be under maintenance from .*\.$/),
+      screen.getByText(/^Worker will be under Maintenance from .*\.$/),
     ).toBeInTheDocument();
     expect(screen.getByText("Page content")).toBeInTheDocument();
   });
@@ -267,7 +267,7 @@ describe("ChromeInIsolation", () => {
     );
 
     expect(
-      screen.queryByText(/will be under maintenance/),
+      screen.queryByText(/will be under Maintenance/),
     ).not.toBeInTheDocument();
   });
 

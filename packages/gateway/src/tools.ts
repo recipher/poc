@@ -67,7 +67,7 @@ const unswapped =
   "The call was refused because this Connection couldn’t be confirmed with the product’s sign-in just now. Nothing was looked up. Try again in a few minutes. If it keeps happening, the User should disconnect and connect again.";
 
 const downForMaintenance =
-  "Everything is down for maintenance, so the call was refused and nothing was looked up. Try again later.";
+  "Everything is down for Maintenance, so the call was refused and nothing was looked up. Try again later.";
 
 /** The Apps' Tools as every External agent gets them (ADR 0101). */
 export function gatewayTools({
