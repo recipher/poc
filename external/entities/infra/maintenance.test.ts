@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import ts from "typescript";
@@ -9,7 +9,9 @@ import { describe, expect, it } from "vitest";
 // instead: Entities' server, sweep, daily job and subscriber each read the platform's
 // Maintenance switch (ADR 0048), so each spreads `platformMaintenance()`'s
 // environment and grants, as the platform's `infra/maintenance.test.ts`
-// holds its own to `maintenanceServer`.
+// holds its own to `maintenanceServer`. `EntitiesBulkGeneration` doesn't: a
+// Bulk generation already running finishes, and the maintenance page stops
+// new ones.
 
 const root = join(import.meta.dirname, "..");
 
@@ -42,6 +44,21 @@ describe("what writes or serves for Entities", () => {
     ]),
   );
   const subscribers = declared("infra/subscriber.ts", ["sst.aws.Function"]);
+
+  // Named here so that whoever adds another says which it is.
+  it("is all but the Bulk generation's Lambda", () => {
+    const functions = readdirSync(join(root, "infra"))
+      .filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts"))
+      .flatMap((file) => [
+        ...declared(join("infra", file), ["sst.aws.Function"]).keys(),
+      ]);
+    expect(functions.sort()).toEqual([
+      "EntitiesBulkGeneration",
+      // Runs on deploy, whatever the switch says.
+      "EntitiesMigrator",
+      "EntitiesSubscriber",
+    ]);
+  });
 
   it("is found", () => {
     expect([...servers.keys()]).toEqual(["Entities"]);

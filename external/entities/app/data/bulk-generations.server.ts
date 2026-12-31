@@ -1,0 +1,346 @@
+// Bulk generations as the pages start and read them. What one does once
+// launched is in `bulk-generation-run.server.ts`.
+import { newId, type Author, type Result } from "@poc/db";
+import { sql, type Kysely } from "kysely";
+
+import type { DB } from "../../db/types.ts";
+import {
+  schedulableMonths,
+  type BulkCycleOutcome,
+  type BulkGenerationState,
+  type BulkRefusal,
+} from "../lib/schedules/bulk-generations.ts";
+import type { PeriodOutcome } from "../lib/schedules/generations.ts";
+import { todayInUtc } from "../lib/schedules/pay-periods.ts";
+import {
+  regularCycleOf,
+  supplementaryCycleIdOf,
+  supplementaryCycleKeyOf,
+  type CycleKey,
+} from "../lib/schedules/schedule-keys.ts";
+import { ulid } from "../lib/ulid.ts";
+import {
+  cutOff,
+  cutOffAt,
+  stopCutOff,
+  stopUnlaunched,
+  type LaunchedBulkGeneration,
+} from "./bulk-generation-run.server.ts";
+import {
+  coveredCycles,
+  type StartableScope,
+} from "./bulk-generation-scope.server.ts";
+import type { PayGroupLockRefusal } from "./schedule-records.server.ts";
+import { isUniqueClash } from "./writes.server.ts";
+
+/** Has a Bulk generation run, without waiting for it. Throws if it can't. */
+export type LaunchBulkGeneration = (
+  launched: LaunchedBulkGeneration,
+) => Promise<void>;
+
+export interface BulkGenerationOptions {
+  /** By default it's only recorded, for a test to run or leave. */
+  launchBulkGeneration?: LaunchBulkGeneration;
+}
+
+export type StartBulkGenerationResult =
+  | Result<{ id: string }, PayGroupLockRefusal>
+  /** The User has one running, `running`. */
+  | { ok: false; failure: "alreadyRunning"; running: string };
+
+interface NamedLegalEntity {
+  id: string;
+  legalName: string;
+}
+
+/** What a Bulk generation was started for, by name. */
+export type NamedScope =
+  | { kind: "all-legal-entities" }
+  | { kind: "legal-entity"; legalEntity: NamedLegalEntity }
+  | {
+      kind: "pay-group";
+      payGroup: { id: string; name: string };
+      legalEntity: NamedLegalEntity;
+    };
+
+export interface BulkGeneration {
+  id: string;
+  startedBy: Author;
+  startedAt: Date;
+  scope: NamedScope;
+  /** Its months, by their first days. */
+  fromMonth: string;
+  toMonth: string;
+  /** `stopped` too for one that was cut off, whatever is saved. */
+  state: BulkGenerationState;
+  endedAt: Date | null;
+  /** How many Cycles it covers, and how many have an outcome. */
+  cycles: { total: number; done: number };
+}
+
+/** A Cycle a Bulk generation covers, and what became of it. */
+export interface BulkGenerationCycle {
+  cycle: CycleKey;
+  /** `null` for the Regular cycle. */
+  cycleName: string | null;
+  payGroupName: string;
+  legalEntity: NamedLegalEntity;
+  from: string;
+  to: string;
+  /** `null` until it's done. */
+  outcome: BulkCycleOutcome | null;
+  refusal: BulkRefusal | null;
+  /** Its Generation, and what that did to each Pay period. */
+  generation: { id: string; outcomes: PeriodOutcome[] } | null;
+}
+
+export interface BulkGenerationsData {
+  /**
+   * Starts one over every schedulable Pay period, and launches it. One that
+   * can't be launched is marked stopped, and still starts.
+   */
+  startBulkGeneration(
+    scope: StartableScope,
+  ): Promise<StartBulkGenerationResult>;
+  findBulkGeneration(id: string): Promise<BulkGeneration | undefined>;
+  /** Its Cycles, by Legal Entity, Pay group, then as it takes them. */
+  listBulkGenerationCycles(id: string): Promise<BulkGenerationCycle[]>;
+}
+
+export function createBulkGenerationsData(
+  db: Kysely<DB>,
+  author: Author,
+  { launchBulkGeneration }: BulkGenerationOptions = {},
+): BulkGenerationsData {
+  async function refusalOf({
+    payGroupId,
+  }: StartableScope): Promise<PayGroupLockRefusal> {
+    const row = await db
+      .selectFrom("payGroups")
+      .select("archived")
+      .where("id", "=", payGroupId)
+      .executeTakeFirst();
+    if (!row) return "notFound";
+    return row.archived ? "payGroupArchived" : "legalEntityArchived";
+  }
+
+  async function runningId(): Promise<string | undefined> {
+    const running = await db
+      .selectFrom("bulkGenerations")
+      .select("id")
+      .where(sql<string>`started_by ->> 'id'`, "=", author.id)
+      .where("state", "=", "running")
+      .executeTakeFirst();
+    return running?.id;
+  }
+
+  /** Saves one and its Cycles: `undefined` when `scope` covers none. */
+  async function save(scope: StartableScope): Promise<string | undefined> {
+    return db.transaction().execute(async (trx) => {
+      const months = schedulableMonths(todayInUtc());
+      const cycles = await coveredCycles(trx, scope, months);
+      if (cycles.length === 0) return undefined;
+      await stopCutOff(trx, author.id);
+      const id = newId();
+      await trx
+        .insertInto("bulkGenerations")
+        .values({
+          id,
+          startedBy: author,
+          scope: scope.kind,
+          payGroupId: scope.payGroupId,
+          fromMonth: months.from,
+          toMonth: months.to,
+        })
+        .execute();
+      // In Pay group id order, as an Archive locks them, since each row's
+      // foreign key waits on its Pay group's lock.
+      await trx
+        .insertInto("bulkGenerationCycles")
+        .values(
+          cycles.map(({ cycle, from, to }, position) => ({
+            bulkGenerationId: id,
+            position,
+            payGroupId: cycle.payGroupId,
+            supplementaryCycleId: supplementaryCycleIdOf(cycle),
+            fromFirstDay: from,
+            toFirstDay: to,
+          })),
+        )
+        .execute();
+      return id;
+    });
+  }
+
+  async function start(
+    scope: StartableScope,
+  ): Promise<StartBulkGenerationResult> {
+    if (!ulid.test(scope.payGroupId)) {
+      return { ok: false, failure: "notFound" };
+    }
+    let id: string | undefined;
+    try {
+      id = await save(scope);
+    } catch (error) {
+      if (!isUniqueClash(error, "bulk_generations_one_running_key")) {
+        throw error;
+      }
+      const running = await runningId();
+      // It ended since: nothing's in the way now.
+      if (!running) return start(scope);
+      return { ok: false, failure: "alreadyRunning", running };
+    }
+    if (!id) return { ok: false, failure: await refusalOf(scope) };
+    const launched = { id, launch: 1 };
+    try {
+      await launchBulkGeneration?.(launched);
+    } catch (error) {
+      console.error(`Bulk generation ${id} couldn't be launched`, error);
+      await stopUnlaunched(db, launched);
+    }
+    return { ok: true, value: { id } };
+  }
+
+  return {
+    startBulkGeneration: start,
+
+    async findBulkGeneration(id) {
+      if (!ulid.test(id)) return undefined;
+      const row = await db
+        .selectFrom("bulkGenerations")
+        .leftJoin("payGroups", "payGroups.id", "bulkGenerations.payGroupId")
+        .leftJoin("legalEntities", (join) =>
+          join.on((eb) =>
+            eb(
+              "legalEntities.id",
+              "=",
+              eb.fn.coalesce(
+                "bulkGenerations.legalEntityId",
+                "payGroups.legalEntityId",
+              ),
+            ),
+          ),
+        )
+        .select([
+          "bulkGenerations.startedBy",
+          "bulkGenerations.startedAt",
+          "bulkGenerations.scope",
+          "bulkGenerations.fromMonth",
+          "bulkGenerations.toMonth",
+          sql<BulkGenerationState>`case when ${cutOff} then 'stopped' else bulk_generations.state end`.as(
+            "state",
+          ),
+          sql<Date | null>`case when ${cutOff} then ${cutOffAt} else bulk_generations.ended_at end`.as(
+            "endedAt",
+          ),
+          "payGroups.id as payGroupId",
+          "payGroups.name as payGroupName",
+          "legalEntities.id as legalEntityId",
+          "legalEntities.legalName",
+        ])
+        .select((eb) => {
+          const cycles = eb
+            .selectFrom("bulkGenerationCycles")
+            .whereRef("bulkGenerationId", "=", "bulkGenerations.id");
+          return [
+            cycles.select(sql<number>`count(*)::int`.as("total")).as("total"),
+            cycles
+              .select(sql<number>`count(outcome)::int`.as("done"))
+              .as("done"),
+          ];
+        })
+        .where("bulkGenerations.id", "=", id)
+        .executeTakeFirst();
+      if (!row) return undefined;
+      const { startedBy, startedAt, fromMonth, toMonth, state, endedAt } = row;
+      return {
+        id,
+        startedBy,
+        startedAt,
+        scope: namedScopeOf(row),
+        fromMonth,
+        toMonth,
+        state,
+        endedAt,
+        cycles: { total: row.total!, done: row.done! },
+      };
+    },
+
+    async listBulkGenerationCycles(id) {
+      const rows = await db
+        .selectFrom("bulkGenerationCycles as covered")
+        .innerJoin("payGroups", "payGroups.id", "covered.payGroupId")
+        .innerJoin(
+          "legalEntities",
+          "legalEntities.id",
+          "payGroups.legalEntityId",
+        )
+        .leftJoin(
+          "supplementaryCycles",
+          "supplementaryCycles.id",
+          "covered.supplementaryCycleId",
+        )
+        .leftJoin("generations", "generations.id", "covered.generationId")
+        .select([
+          "covered.payGroupId",
+          "covered.supplementaryCycleId",
+          "covered.fromFirstDay",
+          "covered.toFirstDay",
+          "covered.outcome",
+          "covered.refusal",
+          "covered.generationId",
+          "generations.outcomes",
+          "supplementaryCycles.name as cycleName",
+          "payGroups.name as payGroupName",
+          "legalEntities.id as legalEntityId",
+          "legalEntities.legalName",
+        ])
+        .where("covered.bulkGenerationId", "=", id)
+        .orderBy("legalEntities.legalName")
+        .orderBy("legalEntities.id")
+        .orderBy(sql`lower(pay_groups.name)`)
+        .orderBy("payGroups.id")
+        .orderBy("covered.position")
+        .execute();
+      return rows.map((row) => ({
+        cycle:
+          row.supplementaryCycleId === null
+            ? regularCycleOf(row.payGroupId)
+            : supplementaryCycleKeyOf(row.payGroupId, row.supplementaryCycleId),
+        cycleName: row.cycleName,
+        payGroupName: row.payGroupName,
+        legalEntity: { id: row.legalEntityId, legalName: row.legalName },
+        from: row.fromFirstDay,
+        to: row.toFirstDay,
+        outcome: row.outcome,
+        refusal: row.refusal,
+        generation:
+          row.generationId === null
+            ? null
+            : {
+                id: row.generationId,
+                outcomes: row.outcomes as PeriodOutcome[],
+              },
+      }));
+    },
+  };
+}
+
+/** The scope of a row, whose checks and foreign keys hold the names it needs. */
+function namedScopeOf(row: {
+  scope: NamedScope["kind"];
+  payGroupId: string | null;
+  payGroupName: string | null;
+  legalEntityId: string | null;
+  legalName: string | null;
+}): NamedScope {
+  if (row.scope === "all-legal-entities") return { kind: row.scope };
+  const legalEntity = { id: row.legalEntityId!, legalName: row.legalName! };
+  return row.scope === "legal-entity"
+    ? { kind: row.scope, legalEntity }
+    : {
+        kind: row.scope,
+        payGroup: { id: row.payGroupId!, name: row.payGroupName! },
+        legalEntity,
+      };
+}

@@ -19,6 +19,12 @@ import type {
 } from "../app/lib/pay-groups.ts";
 import type { PayrollProviderKind } from "../app/lib/payroll-providers.ts";
 import type {
+  BulkCycleOutcome,
+  BulkGenerationScope,
+  BulkGenerationState,
+  BulkRefusal,
+} from "../app/lib/schedules/bulk-generations.ts";
+import type {
   GenerationOutcome,
   ScheduleState,
   StoredParties,
@@ -67,6 +73,33 @@ export interface AccountCopies {
   workedHolidays: ColumnType<string[], string | undefined, string>;
 }
 
+export interface BulkGenerationCycles {
+  bulkGenerationId: string;
+  fromFirstDay: string;
+  generationId: string | null;
+  outcome: BulkCycleOutcome | null;
+  payGroupId: string;
+  position: number;
+  refusal: BulkRefusal | null;
+  supplementaryCycleId: string | null;
+  toFirstDay: string;
+}
+
+export interface BulkGenerations {
+  endedAt: Timestamp | null;
+  fromMonth: string;
+  id: string;
+  launch: Generated<number>;
+  launchedAt: Generated<Timestamp>;
+  legalEntityId: string | null;
+  payGroupId: string | null;
+  scope: BulkGenerationScope["kind"];
+  startedAt: Generated<Timestamp>;
+  startedBy: Author;
+  state: Generated<BulkGenerationState>;
+  toMonth: string;
+}
+
 export interface Closures {
   createdAt: Generated<Timestamp>;
   createdBy: Author;
@@ -78,6 +111,7 @@ export interface Closures {
 }
 
 export interface Generations {
+  bulkGenerationId: string | null;
   fromFirstDay: string | null;
   id: string;
   madeAt: Generated<Timestamp>;
@@ -345,6 +379,8 @@ export interface WorkingWeekCopies {
 
 export interface DB {
   accountCopies: AccountCopies;
+  bulkGenerationCycles: BulkGenerationCycles;
+  bulkGenerations: BulkGenerations;
   closures: Closures;
   generations: Generations;
   history: History;

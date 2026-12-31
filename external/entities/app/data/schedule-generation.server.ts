@@ -10,8 +10,10 @@ import type {
   PeriodOutcome,
 } from "../lib/schedules/generations.ts";
 import {
+  payPeriodContaining,
   schedulablePayPeriods,
   todayInUtc,
+  type PayPeriod,
 } from "../lib/schedules/pay-periods.ts";
 import {
   cycleScheduleKeyOf,
@@ -32,6 +34,7 @@ import {
   cyclePatternOf,
   loadOffCycleScheduleInputs,
   loadScheduleInputs,
+  type CyclePattern,
 } from "./schedule-inputs.server.ts";
 import {
   addScheduleChange,
@@ -124,22 +127,79 @@ export async function generateSchedulesIn(
   cycle: CycleKey,
   { from, to }: { from: string; to: string },
 ): Promise<GenerateSchedulesResult> {
-  const { payGroupId } = cycle;
-  if (!ulid.test(payGroupId)) return { ok: false, failure: "notFound" };
-  const refused = await lockPayGroupSchedules(trx, payGroupId);
+  const locked = await lockCycle(trx, cycle);
+  if (!locked.ok) return locked;
+  const periods = schedulablePayPeriods(
+    locked.value.structure,
+    todayInUtc(),
+  ).filter(({ first }) => first >= from && first <= to);
+  if (periods[0]?.first !== from || periods.at(-1)?.first !== to || from > to) {
+    return { ok: false, failure: "outOfRange" };
+  }
+  return generatePeriods(trx, author, cycle, periods);
+}
+
+/**
+ * `generateSchedulesIn` for a Bulk generation, whose range was settled when
+ * it started: Pay periods that have passed since are left out, `allPassed`
+ * once none is left. A range the Cycle's Pay periods no longer start on, its
+ * Pay frequency or Period start having changed, is `outOfRange`.
+ */
+export async function generateInBulkIn(
+  trx: Transaction<DB>,
+  author: Author,
+  cycle: CycleKey,
+  { from, to }: { from: string; to: string },
+  bulkGenerationId: string,
+): Promise<Result<Generation, GenerateRefusal | "allPassed">> {
+  const locked = await lockCycle(trx, cycle);
+  if (!locked.ok) return locked;
+  const { structure } = locked.value;
+  if (
+    [from, to].some((day) => payPeriodContaining(structure, day).first !== day)
+  ) {
+    return { ok: false, failure: "outOfRange" };
+  }
+  const periods = schedulablePayPeriods(structure, todayInUtc()).filter(
+    ({ first }) => first >= from && first <= to,
+  );
+  if (periods.length === 0) return { ok: false, failure: "allPassed" };
+  return generatePeriods(trx, author, cycle, periods, bulkGenerationId);
+}
+
+/**
+ * Takes `cycle`'s Pay group's row lock in `trx`, and reads its pattern
+ * under it, which every write of the cycle holds: a refusal for an unknown
+ * or Archived one.
+ */
+async function lockCycle(
+  trx: Transaction<DB>,
+  cycle: CycleKey,
+): Promise<Result<CyclePattern, GenerateRefusal>> {
+  if (!ulid.test(cycle.payGroupId)) return { ok: false, failure: "notFound" };
+  const refused = await lockPayGroupSchedules(trx, cycle.payGroupId);
   if (refused) return { ok: false, failure: refused };
-  // Read under the lock, which every write of the cycle holds.
   const pattern = await cyclePatternOf(trx, cycle);
   if (!pattern) return { ok: false, failure: "notFound" };
   if (pattern.archived) {
     return { ok: false, failure: "supplementaryCycleArchived" };
   }
-  const periods = schedulablePayPeriods(pattern.structure, todayInUtc()).filter(
-    ({ first }) => first >= from && first <= to,
-  );
-  if (periods[0]?.first !== from || periods.at(-1)?.first !== to || from > to) {
-    return { ok: false, failure: "outOfRange" };
-  }
+  return { ok: true, value: pattern };
+}
+
+/**
+ * Generates `cycle`'s Schedules for `periods`, one or more in a row, in
+ * `trx`, which holds its Pay group's row lock.
+ */
+async function generatePeriods(
+  trx: Transaction<DB>,
+  author: Author,
+  cycle: CycleKey,
+  periods: readonly PayPeriod[],
+  bulkGenerationId: string | null = null,
+): Promise<Result<Generation, "noMilestoneSet">> {
+  const from = periods[0]!.first;
+  const to = periods.at(-1)!.first;
   const loaded = await loadScheduleInputs(trx, cycle, {
     from,
     to: periods.at(-1)!.last,
@@ -182,8 +242,9 @@ export async function generateSchedulesIn(
     .insertInto("generations")
     .values({
       id: newId(),
-      payGroupId,
+      payGroupId: cycle.payGroupId,
       supplementaryCycleId: supplementaryCycleIdOf(cycle),
+      bulkGenerationId,
       fromFirstDay: from,
       toFirstDay: to,
       madeBy: author,
