@@ -6,7 +6,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { createPoliciesData } from "../app/data/policies.server.ts";
 import { createTimesheetData } from "../app/data/timesheet.server.ts";
-import { seededWorkers } from "./seeded-workers.ts";
+import { worker } from "../app/test/worker.ts";
 import { seedRecords } from "./seed-records.ts";
 import { seedTimesheets } from "./seed-timesheets.ts";
 import type { DB } from "./types.ts";
@@ -19,7 +19,7 @@ const owner = await testDb<DB>({ owner: true });
 const today = "2026-06-15";
 const now = new Date(`${today}T13:00:00Z`);
 const policies = createPoliciesData(owner, SYSTEM, memoryPublisher());
-const hannah = seededWorkers.find(({ name }) => name === "Hannah Price")!.id;
+const hannah = worker("Hannah Price").id;
 
 const recorded = () =>
   owner.selectFrom("timesheetDays").select("workerId").execute();

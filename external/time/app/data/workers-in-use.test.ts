@@ -5,18 +5,17 @@ import { describe, expect, it } from "vitest";
 
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
+import { worker } from "../test/worker.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { workersWithPolicies } from "./workers-in-use.server.ts";
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
-const named = (name: string) =>
-  seededWorkers.find((worker) => worker.name === name)!;
-const sanne = named("Sanne Visser");
-const jose = named("José Alvarado");
-const kenji = named("Kenji Watanabe");
-const catalina = named("Catalina Muñoz");
+const sanne = worker("Sanne Visser");
+const jose = worker("José Alvarado");
+const kenji = worker("Kenji Watanabe");
+const catalina = worker("Catalina Muñoz");
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 

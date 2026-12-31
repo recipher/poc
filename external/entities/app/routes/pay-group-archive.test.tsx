@@ -99,7 +99,7 @@ async function listed() {
 }
 
 async function showArchived() {
-  fireEvent.click(await screen.findByRole("switch", { name: "Show archived" }));
+  fireEvent.click(await screen.findByRole("switch", { name: "Show Archived" }));
 }
 
 function headerPayGroups() {

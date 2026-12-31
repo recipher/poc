@@ -5,8 +5,8 @@ import { sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { seededAccount } from "../../db/seeded-accounts.ts";
-import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
+import { worker } from "../test/worker.ts";
 import { createEntitlementsData } from "./entitlements.server.ts";
 import { entitlementsPageData } from "./entitlements-page.server.ts";
 import { readAdjustments } from "./held-adjustments.server.ts";
@@ -23,8 +23,6 @@ const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const ulid = expect.stringMatching(/^[0-9A-HJKMNP-TV-Z]{26}$/);
 const iso = expect.stringMatching(/^\d{4}-\d\d-\d\dT.*Z$/);
 
-const worker = (name: string) =>
-  seededWorkers.find((worker) => worker.name === name)!;
 const sanne = worker("Sanne Visser");
 const kenji = worker("Kenji Watanabe");
 const luka = worker("Luka Kovačević");

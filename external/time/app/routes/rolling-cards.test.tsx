@@ -5,7 +5,6 @@ import { screen, within } from "@testing-library/react";
 import { sql } from "kysely";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { createPoliciesData } from "../data/policies.server";
 import { createTimeOffData } from "../data/time-off.server";
@@ -15,6 +14,7 @@ import type { RollingSetting } from "../lib/rolling-setting";
 import { renderAt } from "../test/render";
 import { setUpDay } from "../test/set-up-day.ts";
 import { decideAsShown } from "../../db/decide-as-shown.ts";
+import { worker } from "../test/worker.ts";
 
 // A Type counted per Rolling period on My time off and in Team (ADR 0103):
 // Carer's leave, 5 days in any 12 months, in the Default Policy. Worked
@@ -26,7 +26,7 @@ const data = createTimeData(db);
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const policies = createPoliciesData(db, alice, memoryPublisher());
 const approver = createTimeOffData(db, alice, memoryPublisher());
-const oliver = seededWorkers.find(({ name }) => name === "Oliver Bennett")!;
+const oliver = worker("Oliver Bennett");
 const own = createTimeOffData(
   db,
   { id: "auth0|oliver", name: oliver.name, email: oliver.email },

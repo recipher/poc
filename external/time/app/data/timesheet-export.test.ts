@@ -3,8 +3,8 @@ import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
+import { worker } from "../test/worker.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimesheetData } from "./timesheet.server.ts";
 
@@ -13,7 +13,7 @@ const owner = await testDb<DB>({ owner: true });
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const tom = { id: "auth0|tom", name: "Tom Owner", email: "tom@example.com" };
-const kenji = seededWorkers.find(({ name }) => name === "Kenji Watanabe")!;
+const kenji = worker("Kenji Watanabe");
 const kenjiUser = {
   id: `auth0|${kenji.email}`,
   name: kenji.name,

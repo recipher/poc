@@ -17,6 +17,7 @@ import { noCarryOver, type Timesheet } from "../lib/policies";
 import { location, renderAt } from "../test/render";
 import { enterTime } from "../test/time-picker";
 import { setUpDay } from "../test/set-up-day.ts";
+import { worker } from "../test/worker.ts";
 
 // My timesheet (ADR 0077): who has it, the Week sheet, and recording a
 // day on it. Each case takes its own Worker or week.
@@ -29,7 +30,7 @@ const policies = createPoliciesData(db, alice, memoryPublisher());
 
 const inCountry = (country: string) =>
   seededWorkers.find((worker) => worker.country === country)!;
-const sanne = seededWorkers.find((worker) => worker.name === "Sanne Visser")!;
+const sanne = worker("Sanne Visser");
 const inigo = inCountry("ES");
 const archived = inCountry("SN");
 const switchedOff = inCountry("UY");

@@ -136,7 +136,7 @@ function renderAt(
  */
 const pane = () =>
   within(
-    screen.queryByRole("region", { name: "Selected worker" }) ??
+    screen.queryByRole("region", { name: "Selected Worker" }) ??
       screen.getByRole("main"),
   );
 

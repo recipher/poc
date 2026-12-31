@@ -300,7 +300,7 @@ describe("/teams", () => {
     );
   });
 
-  it("leaves Archived teams out, and Show archived lists only them, keeping the query", async () => {
+  it("leaves Archived teams out, and Show Archived lists only them, keeping the query", async () => {
     await addArchived("Former Payroll Team");
     renderAt("/teams?country=IE", data);
 
@@ -308,7 +308,7 @@ describe("/teams", () => {
       await within(await list()).findByText("No operations teams."),
     ).toBeVisible();
     fireEvent.click(
-      within(await list()).getByRole("link", { name: "Show archived" }),
+      within(await list()).getByRole("link", { name: "Show Archived" }),
     );
 
     await waitFor(() => expect(location()).toBe("/teams?country=IE&archived"));
@@ -316,7 +316,7 @@ describe("/teams", () => {
       expect(await shownNames()).toEqual(["Former Payroll Team"]),
     );
     expect(
-      within(await list()).getByRole("link", { name: "Hide archived" }),
+      within(await list()).getByRole("link", { name: "Hide Archived" }),
     ).toHaveAttribute("href", "/teams?country=IE");
   });
 
@@ -637,10 +637,10 @@ describe("/teams/:id", () => {
   );
 
   it.each([
-    ["hr", "GB-SCT", "Covers workers in Scotland"],
-    ["hr", null, "Covers workers in United Kingdom"],
-    ["account", "GB-SCT", "Covers accounts in Scotland"],
-    ["account", null, "Covers accounts in United Kingdom"],
+    ["hr", "GB-SCT", "Covers Workers in Scotland"],
+    ["hr", null, "Covers Workers in United Kingdom"],
+    ["account", "GB-SCT", "Covers Accounts in Scotland"],
+    ["account", null, "Covers Accounts in United Kingdom"],
   ] as const)(
     "says what a team of the Team kind %s in the Region %s covers, with no Used by tab",
     async (kind, region, covers) => {
@@ -673,14 +673,14 @@ describe("/teams/:id", () => {
     fireEvent.click(screen.getByRole("button", { name: "Archive" }));
     const dialog = await screen.findByRole("dialog");
     expect(dialog).toHaveTextContent(
-      "It covers no workers until it’s restored.",
+      "It covers no Workers until it’s restored.",
     );
     fireEvent.click(within(dialog).getByRole("button", { name: "Archive" }));
 
     expect(
-      await screen.findByText("Covers no workers while it’s archived"),
+      await screen.findByText("Covers no Workers while it’s Archived"),
     ).toBeVisible();
-    expect(screen.queryByText(/^Covers workers in/)).toBeNull();
+    expect(screen.queryByText(/^Covers Workers in/)).toBeNull();
   });
 
   it("keeps the list's search on its tabs, and on the way back", async () => {
@@ -701,7 +701,7 @@ describe("/teams/:id", () => {
     ).toHaveAttribute("href", "/teams?q=uk");
   });
 
-  it("opens an Archived team with Show archived off, with no row highlighted", async () => {
+  it("opens an Archived team with Show Archived off, with no row highlighted", async () => {
     const id = await addArchived("Former Payroll Team");
     renderAt(`/teams/${id}`, data);
 

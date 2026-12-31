@@ -33,7 +33,7 @@ test("Worker's heading sits where its Not found page puts its own", async ({
 // and divider (`w-list-column`, `pr-6` and a transparent `border-r`; ADR
 // 0096's App header), so its action's right edge sits exactly above the
 // list's search box's: the pixel promise jsdom can't check.
-test("Worker's Add worker sits above the end of its list's search box", async ({
+test("Worker's Add Worker sits above the end of its list's search box", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -43,7 +43,7 @@ test("Worker's Add worker sits above the end of its list's search box", async ({
   const list = app.getByRole("region", { name: "Workers" });
   await expect(list).toBeVisible();
   const add = (await app
-    .getByRole("link", { name: "Add worker" })
+    .getByRole("link", { name: "Add Worker" })
     .boundingBox())!;
   const search = (await list.getByRole("searchbox").boundingBox())!;
 

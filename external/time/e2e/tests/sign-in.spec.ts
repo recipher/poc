@@ -51,7 +51,7 @@ for (const user of ["bob", "paula"] as const) {
         page.getByRole("heading", { name: "Not permitted" }),
       ).toBeVisible();
       await expect(
-        page.getByText("There are no workers here for you to see."),
+        page.getByText("There are no Workers here for you to see."),
       ).toBeVisible();
       await expect(page.getByRole("heading", { name: "Workers" })).toHaveCount(
         0,

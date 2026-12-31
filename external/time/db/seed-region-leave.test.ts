@@ -12,10 +12,10 @@ import { hiddenBetween } from "../app/lib/hidden-types.ts";
 import { workerYearOf } from "../app/lib/worker-year.server.ts";
 import { contextOf } from "../app/test/render.tsx";
 import { setUpDay } from "../app/test/set-up-day.ts";
+import { worker } from "../app/test/worker.ts";
 import { seedRegionLeave } from "./seed-region-leave.ts";
 import { seededAccount } from "./seeded-accounts.ts";
 import { seededOn } from "./seeded-on.ts";
-import { seededWorkers } from "./seeded-workers.ts";
 import { localSeedOn } from "./seed.ts";
 import type { DB } from "./types.ts";
 
@@ -43,7 +43,7 @@ const timeOff = createTimeOffData(owner, SYSTEM, memoryPublisher());
 
 /** What the Worker named `name`'s Sickness card in 2026 gives, or none. */
 async function sicknessOf(name: string) {
-  const { id } = seededWorkers.find((worker) => worker.name === name)!;
+  const { id } = worker(name);
   const { view } = await workerYearOf(
     contextOf(createTimeData(owner), { policies, timeOff, today }),
     new Request("http://time.test/my-time-off/2026"),

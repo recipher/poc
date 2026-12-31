@@ -13,6 +13,7 @@ import {
   type TypeSettings,
 } from "../lib/policies.ts";
 import type { TimeOffState } from "../lib/time-off.ts";
+import { worker } from "../test/worker.ts";
 import type { NewOpenAbsence } from "./open-absence.server.ts";
 import type { NewTimeOff } from "./own-time-off.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
@@ -32,8 +33,6 @@ const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const ulid = expect.stringMatching(/^[0-9A-HJKMNP-TV-Z]{26}$/);
 const iso = expect.stringMatching(/^\d{4}-\d\d-\d\dT.*Z$/);
 
-const worker = (name: string) =>
-  seededWorkers.find((worker) => worker.name === name)!;
 const sanne = worker("Sanne Visser");
 const kenji = worker("Kenji Watanabe");
 const luka = seededWorkers[1]!;

@@ -14,6 +14,7 @@ import type { TypeSettings } from "../lib/policies.ts";
 import { workerYearOf } from "../lib/worker-year.server.ts";
 import { contextOf } from "../test/render.tsx";
 import { setUpDay } from "../test/set-up-day.ts";
+import { worker } from "../test/worker.ts";
 import { makeCarryOvers } from "./carry-overs.server.ts";
 import { readCarryOvers } from "./held-carry-overs.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
@@ -28,8 +29,6 @@ const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const policies = createPoliciesData(db, alice, memoryPublisher());
 const timeOff = createTimeOffData(db, alice, memoryPublisher());
 
-const worker = (name: string) =>
-  seededWorkers.find((worker) => worker.name === name)!;
 const oliver = worker("Oliver Bennett");
 const hannah = worker("Hannah Price");
 const callum = worker("Callum Reid");

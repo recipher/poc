@@ -15,7 +15,6 @@ import { RouterContextProvider } from "react-router";
 import { useNudges } from "@poc/nudge/react-router";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import {
   createEntitlementsData,
@@ -33,6 +32,7 @@ import { todayContext } from "../lib/today.server";
 import { location, renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
 import { setUpDay } from "../test/set-up-day.ts";
+import { worker } from "../test/worker.ts";
 import { action } from "./entitlements";
 import { expiryDateOf } from "../lib/carry-overs";
 import { doesNotCount, noCarryOver, unlimited } from "../lib/policies";
@@ -47,8 +47,6 @@ const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const policies = createPoliciesData(db, alice, memoryPublisher());
 const entitlements = createEntitlementsData(db, alice, memoryPublisher());
 
-const worker = (name: string) =>
-  seededWorkers.find((worker) => worker.name === name)!;
 const sanne = worker("Sanne Visser");
 
 let annual: { id: string };
@@ -171,7 +169,7 @@ describe("the Entitlements Section", () => {
 
     expect(await workerNames()).toContain("Kenji Watanabe");
     fireEvent.change(
-      await screen.findByRole("searchbox", { name: "Search workers" }),
+      await screen.findByRole("searchbox", { name: "Search Workers" }),
       { target: { value: "acme" } },
     );
     await waitFor(() => expect(location()).toBe("/entitlements?q=acme"));
@@ -1092,7 +1090,7 @@ describe("the Carry-overs view", () => {
     await carryOvers();
     expect(location()).toBe("/entitlements?q=vanuatu&view=carry-overs");
     expect(
-      screen.getByRole("searchbox", { name: "Search workers" }),
+      screen.getByRole("searchbox", { name: "Search Workers" }),
     ).toHaveValue("vanuatu");
     fireEvent.click(
       within(screen.getByRole("navigation", { name: "View" })).getByRole(

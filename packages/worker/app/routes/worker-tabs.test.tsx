@@ -82,7 +82,7 @@ function renderAt(url: string) {
   render(<Stub initialEntries={[url]} />);
 }
 
-const pane = () => screen.getByRole("region", { name: "Selected worker" });
+const pane = () => screen.getByRole("region", { name: "Selected Worker" });
 const tabs = () => within(pane()).getByRole("navigation", { name: "Worker" });
 const tab = (name: string) => within(tabs()).getByRole("link", { name });
 
@@ -102,7 +102,7 @@ describe("a Worker's tabs", () => {
       `/workers/${sanne.id}?q=visser`,
     );
     expect(
-      within(pane()).getByRole("link", { name: "All workers" }),
+      within(pane()).getByRole("link", { name: "All Workers" }),
     ).toHaveAttribute("href", "/?q=visser");
     expect(within(pane()).getByRole("link", { name: "Edit" })).toHaveAttribute(
       "href",
@@ -120,7 +120,7 @@ describe("a Worker's tabs", () => {
     renderAt(`/workers/${sanne.id}/`);
 
     await within(
-      await screen.findByRole("region", { name: "Selected worker" }),
+      await screen.findByRole("region", { name: "Selected Worker" }),
     ).findByText(sanne.email);
     expect(tab("Notes")).toHaveAttribute("aria-current", "page");
   });

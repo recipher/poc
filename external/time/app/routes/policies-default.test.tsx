@@ -8,7 +8,6 @@ import { RouterContextProvider } from "react-router";
 import { useNudges } from "@poc/nudge/react-router";
 import { describe, expect, it, vi } from "vitest";
 
-import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import {
   createPoliciesData,
@@ -19,6 +18,7 @@ import { createTimeData, timeDataContext } from "../data/workers.server";
 import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
 import { setUpDay } from "../test/set-up-day.ts";
+import { worker } from "../test/worker.ts";
 import { action } from "./policies-default";
 import { noCarryOver } from "../lib/policies";
 
@@ -28,7 +28,7 @@ const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const policies = createPoliciesData(db, alice, memoryPublisher());
 const entitlements = createEntitlementsData(db, alice, memoryPublisher());
 
-const sanne = seededWorkers.find(({ name }) => name === "Sanne Visser")!;
+const sanne = worker("Sanne Visser");
 
 function open(url = "/policies/default") {
   renderAt(url, data, { email: alice.email, policies, entitlements });
@@ -567,7 +567,7 @@ describe("renaming, Archiving and restoring a Type", () => {
     expect(await cell("House move")).toBeInTheDocument();
   });
 
-  it("hides an Archived Type until Show archived Types, then restores it", async () => {
+  it("hides an Archived Type until Show Archived Types, then restores it", async () => {
     await policies.addType({ name: "Retired leave", family: "leave" });
     open();
 
@@ -583,7 +583,7 @@ describe("renaming, Archiving and restoring a Type", () => {
     );
 
     fireEvent.click(
-      screen.getByRole("checkbox", { name: "Show archived Types" }),
+      screen.getByRole("checkbox", { name: "Show Archived Types" }),
     );
     fireEvent.click(
       await (

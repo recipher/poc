@@ -92,7 +92,7 @@ function ArchiveMilestoneSet({ milestoneSet }: { milestoneSet: MilestoneSet }) {
           <DialogTitle>Archive {name}?</DialogTitle>
           <DialogDescription>
             Pay groups that name it keep it, but it can’t be newly chosen. You
-            can restore it from Show archived.
+            can restore it from Show Archived.
           </DialogDescription>
         </DialogHeader>
         <Form method="post" onSubmit={() => setOpen(false)}>

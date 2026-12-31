@@ -6,7 +6,6 @@ import { readHistory } from "@poc/history";
 import { sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { balancesOf } from "../test/entitlements.ts";
 import {
@@ -15,6 +14,7 @@ import {
   type CarryOverRule,
   type TypeSettings,
 } from "../lib/policies.ts";
+import { worker } from "../test/worker.ts";
 import { makeCarryOvers } from "./carry-overs.server.ts";
 import { readCarryOvers } from "./held-carry-overs.server.ts";
 import { createEntitlementsData } from "./entitlements.server.ts";
@@ -29,8 +29,6 @@ const owner = await testDb<DB>({ owner: true });
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const ulid = expect.stringMatching(/^[0-9A-HJKMNP-TV-Z]{26}$/);
 
-const worker = (name: string) =>
-  seededWorkers.find((worker) => worker.name === name)!;
 const luka = worker("Luka Kovačević");
 const oliver = worker("Oliver Bennett");
 const hannah = worker("Hannah Price");

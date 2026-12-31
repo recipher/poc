@@ -22,8 +22,8 @@ function renderInForm(
         name="accountId"
         aria-label="Account"
         options={options}
-        none="No account"
-        searchPlaceholder="Search accounts"
+        none="No Account"
+        searchPlaceholder="Search Accounts"
         defaultValue={defaultValue}
         onValueChange={onValueChange}
       />
@@ -51,7 +51,7 @@ describe("Combobox", () => {
     const form = renderInForm();
 
     expect(screen.getByRole("combobox", { name: "Account" })).toHaveTextContent(
-      "No account",
+      "No Account",
     );
     expect(submitted(form, "accountId")).toBe("");
   });
@@ -60,7 +60,7 @@ describe("Combobox", () => {
     const form = renderInForm("01Z");
 
     expect(screen.getByRole("combobox", { name: "Account" })).toHaveTextContent(
-      "No account",
+      "No Account",
     );
     expect(submitted(form, "accountId")).toBe("");
   });
@@ -71,7 +71,7 @@ describe("Combobox", () => {
     const listbox = await open();
     const offered = within(listbox).getAllByRole("option");
     expect(offered.map((option) => option.textContent)).toEqual([
-      "No account",
+      "No Account",
       "Acme Construction",
       "Brightside Homes",
       "Cobalt FacilitiesArchived",
@@ -82,7 +82,7 @@ describe("Combobox", () => {
     renderInForm();
     const listbox = await open();
 
-    fireEvent.change(screen.getByPlaceholderText("Search accounts"), {
+    fireEvent.change(screen.getByPlaceholderText("Search Accounts"), {
       target: { value: "SIDE" },
     });
 
@@ -97,7 +97,7 @@ describe("Combobox", () => {
     renderInForm();
     const listbox = await open();
 
-    fireEvent.change(screen.getByPlaceholderText("Search accounts"), {
+    fireEvent.change(screen.getByPlaceholderText("Search Accounts"), {
       target: { value: "01" },
     });
 
@@ -118,7 +118,7 @@ describe("Combobox", () => {
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
 
     fireEvent.click(
-      within(await open()).getByRole("option", { name: "No account" }),
+      within(await open()).getByRole("option", { name: "No Account" }),
     );
     expect(submitted(form, "accountId")).toBe("");
   });
@@ -131,7 +131,7 @@ describe("Combobox", () => {
       within(await open()).getByRole("option", { name: "Brightside Homes" }),
     );
     fireEvent.click(
-      within(await open()).getByRole("option", { name: "No account" }),
+      within(await open()).getByRole("option", { name: "No Account" }),
     );
 
     expect(onValueChange.mock.calls).toEqual([["01B"], [""]]);

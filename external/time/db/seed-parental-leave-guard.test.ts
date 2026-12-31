@@ -10,9 +10,9 @@ import {
   noCarryOver,
   type TypeSettings,
 } from "../app/lib/policies.ts";
+import { worker } from "../app/test/worker.ts";
 import { seededAccount } from "./seeded-accounts.ts";
 import { seededOn } from "./seeded-on.ts";
-import { seededWorkers } from "./seeded-workers.ts";
 import { seedParentalLeave } from "./seed-parental-leave.ts";
 import type { DB } from "./types.ts";
 import { setUpDay } from "../app/test/set-up-day.ts";
@@ -174,7 +174,7 @@ describe("Time's parental leave seed's guard", () => {
       "Maja Nyström",
       "Marcus Johnson",
     ]);
-    const jonas = seededWorkers.find(({ name }) => name === "Jonas Weber")!;
+    const jonas = worker("Jonas Weber");
     expect(
       await owner
         .selectFrom("timeOff")

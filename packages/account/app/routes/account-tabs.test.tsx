@@ -97,7 +97,7 @@ function renderAt(url: string, { isolated = false } = {}) {
   render(<Stub initialEntries={[url]} />);
 }
 
-const pane = () => screen.getByRole("region", { name: "Selected account" });
+const pane = () => screen.getByRole("region", { name: "Selected Account" });
 const tabs = () => within(pane()).getByRole("navigation", { name: "Account" });
 const tab = (name: string) => within(tabs()).getByRole("link", { name });
 
@@ -293,7 +293,7 @@ describe("an Account's Workers tab", () => {
     renderAt(`/accounts/${added.value.id}`);
 
     expect(await screen.findByRole("note")).toHaveTextContent(
-      "No workers for this account.",
+      "No Workers for this Account.",
     );
     expect(within(pane()).queryByRole("list", { name: "Workers" })).toBeNull();
   });

@@ -3,9 +3,9 @@ import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { noCarryOver } from "../lib/policies.ts";
+import { worker } from "../test/worker.ts";
 import { entitlementsPageData } from "./entitlements-page.server.ts";
 import { createEntitlementsData } from "./entitlements.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
@@ -17,7 +17,7 @@ import { setUpDay } from "../test/set-up-day.ts";
 const db = await testDb<DB>();
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const today = "2027-02-15";
-const lotte = seededWorkers.find(({ name }) => name === "Lotte Peeters")!;
+const lotte = worker("Lotte Peeters");
 
 const policies = createPoliciesData(db, alice, memoryPublisher());
 const entitlements = createEntitlementsData(db, alice, memoryPublisher());

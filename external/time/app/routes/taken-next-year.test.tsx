@@ -11,7 +11,6 @@ import {
 import { describe, expect, it } from "vitest";
 
 import { asWorkforceManager } from "../../db/decide-as-shown.ts";
-import { seededWorkers } from "../../db/seeded-workers.ts";
 import { createTimeOffData } from "../data/time-off.server";
 import { createWorkingPatternsData } from "../data/working-patterns.server";
 import { insertYearlyAddition } from "../data/yearly-additions.server";
@@ -20,6 +19,7 @@ import { dialog, grid, policyPages } from "../test/policy-page";
 import { press } from "../test/press";
 import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
+import { worker } from "../test/worker.ts";
 
 // Leave earned in one Leave year and taken in the next (ADR 0125), chosen in a
 // Policy's grid and explained on a Balance.
@@ -145,7 +145,7 @@ describe("when earned leave can be taken, in a Policy", () => {
 describe("leave taken from the next Leave year, on a Balance", () => {
   it("gives the Worker and their Approver none to take, and what's earned on a line of its own", async () => {
     const type = await offered("Next-year leave", nextYear);
-    const oliver = seededWorkers.find(({ name }) => name === "Oliver Bennett")!;
+    const oliver = worker("Oliver Bennett");
     const year = Number(oliver.startDate.slice(0, 4)) + 2;
     const cardAt = async ([path, grants]: readonly [
       string,
@@ -254,7 +254,7 @@ describe("leave taken from the next Leave year, on a Balance", () => {
 
 describe("what a change does to leave earned for the next Leave year, before it's saved", () => {
   const today = "2026-07-15";
-  const marcus = seededWorkers.find(({ name }) => name === "Marcus Johnson")!;
+  const marcus = worker("Marcus Johnson");
 
   const patternPreviewed = async () => {
     renderAt(`/team/${marcus.id}/working-pattern`, data, {

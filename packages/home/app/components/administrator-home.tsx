@@ -96,14 +96,14 @@ function figuresOf({
   ].filter((trouble) => trouble !== false);
   return [
     {
-      label: "Active workers",
+      label: "Active Workers",
       value: workers.active,
       detail: `of ${formatCount(workers.total)} Workers`,
       app: "worker",
       to: "/",
     },
     {
-      label: "Open accounts",
+      label: "Open Accounts",
       value: accounts.open,
       detail: `of ${formatCount(accounts.total)} Accounts`,
       app: "account",

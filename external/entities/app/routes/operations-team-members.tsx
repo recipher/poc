@@ -119,7 +119,7 @@ function removalOf({ kind, name, archived }: OperationsTeam) {
     : covered && !archived
       ? `They can no longer see the ${covered} ${name} covers, unless another team covers them.`
       : `They’re no longer a member of ${name}.`;
-  return `${loses} ${archived ? "It’s archived, so you can’t add them again." : "You can add them again."}`;
+  return `${loses} ${archived ? "It’s Archived, so you can’t add them again." : "You can add them again."}`;
 }
 
 export default function OperationsTeamMembers({

@@ -14,12 +14,12 @@ import { countedText } from "../app/lib/units.ts";
 import { workerYearOf } from "../app/lib/worker-year.server.ts";
 import { contextOf } from "../app/test/render.tsx";
 import { setUpDay } from "../app/test/set-up-day.ts";
+import { worker } from "../app/test/worker.ts";
 import { seedCalendarDays } from "./seed-calendar-days.ts";
 import { seedCountryTemplates } from "./seed-country-templates.ts";
 import { leaveTypesNamed } from "./seed-policies.ts";
 import { seededAccount } from "./seeded-accounts.ts";
 import { seededOn } from "./seeded-on.ts";
-import { seededWorkers } from "./seeded-workers.ts";
 import { localSeedOn } from "./seed.ts";
 import type { DB } from "./types.ts";
 
@@ -47,7 +47,7 @@ const { owner, warned } = await seededOn(
 
 /** The Annual leave of the Worker named `name`, as My time off shows it. */
 async function annualLeaveOf(name: string, db: Kysely<DB> = owner) {
-  const workerId = seededWorkers.find((worker) => worker.name === name)!.id;
+  const workerId = worker(name).id;
   const timeOff = createTimeOffData(db, SYSTEM, memoryPublisher());
   const { view } = await workerYearOf(
     contextOf(createTimeData(db), {

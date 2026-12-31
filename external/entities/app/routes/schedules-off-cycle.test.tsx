@@ -392,7 +392,7 @@ describe("an Off-cycle's panel", () => {
     ).toBeVisible();
   });
 
-  it("Archives it, leaving its Live Schedule Live, read-only and marked Archived under Show archived, then Restores it", async () => {
+  it("Archives it, leaving its Live Schedule Live, read-only and marked Archived under Show Archived, then Restores it", async () => {
     const { payGroupId, key } = await withOffCycle("GE");
     const { draft } = await data.listOffCycleSchedules(key);
     await data.approveSchedules(payGroupId, [draft!.id]);
@@ -417,7 +417,7 @@ describe("an Off-cycle's panel", () => {
       ).toBeNull(),
     );
     fireEvent.click(
-      within(await pane()).getByRole("switch", { name: "Show archived" }),
+      within(await pane()).getByRole("switch", { name: "Show Archived" }),
     );
     const archived = await row("Retention payment");
     expect(archived).toHaveAttribute("data-status", "live");

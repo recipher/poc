@@ -335,8 +335,8 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
       <h2 className="sr-only">Entitlements</h2>
       <div className="flex flex-wrap items-center gap-4">
         <SearchInput
-          label="Search workers"
-          placeholder="Name, account or country"
+          label="Search Workers"
+          placeholder="Name, Account or Country"
           className="w-full max-w-sm"
           value={query}
           onSearch={(typed) =>
@@ -408,14 +408,14 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
               <p className="text-sm text-muted-foreground">
                 {query.trim() ? (
                   <>
-                    No workers match{" "}
+                    No Workers match{" "}
                     <strong className="font-semibold text-foreground">
                       {query}
                     </strong>
                     .
                   </>
                 ) : (
-                  "No workers."
+                  "No Workers."
                 )}
               </p>
             ) : (

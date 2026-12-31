@@ -2,8 +2,8 @@
 import { describe, expect, it } from "vitest";
 
 import { readCarryOvers } from "../app/data/held-carry-overs.server.ts";
+import { worker } from "../app/test/worker.ts";
 import { seededOn } from "./seeded-on.ts";
-import { seededWorkers } from "./seeded-workers.ts";
 import { seedParentalLeave } from "./seed-parental-leave.ts";
 import { seedRecords } from "./seed-records.ts";
 
@@ -14,8 +14,7 @@ import { seedRecords } from "./seed-records.ts";
 
 const today = "2028-12-31";
 const { owner, warned } = await seededOn(today, seedRecords, seedParentalLeave);
-const workerId = (name: string) =>
-  seededWorkers.find((worker) => worker.name === name)!.id;
+const workerId = (name: string) => worker(name).id;
 
 /** The Protected parts that kept days, of the Worker's Carry-over into 2028. */
 async function protectedInto2028(name: string) {

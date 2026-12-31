@@ -69,7 +69,7 @@ import { todayContext, todayOf } from "./lib/today.server";
 import { tools } from "./tools/endpoints.server";
 
 /** Why a User FGA refuses is turned away: Worker's, whose viewers Time's are (ADR 0065). */
-const notPermittedReason = "There are no workers here for you to see.";
+const notPermittedReason = "There are no Workers here for you to see.";
 
 const frame = {
   slug,

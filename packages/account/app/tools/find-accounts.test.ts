@@ -172,7 +172,7 @@ describe("find_accounts", () => {
       expect((await find()).total).toBe(7);
     });
 
-    it("are the only ones found when asked for, as the list's Show archived does", async () => {
+    it("are the only ones found when asked for, as the list's Show Archived does", async () => {
       const found = await find({ archived: true });
       expect(found.total).toBe(1);
       expect(found.accounts[0]).toMatchObject({

@@ -8,7 +8,6 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { asWorkforceManager } from "../../db/decide-as-shown.ts";
 import { migrations } from "../../db/migrations/index.ts";
-import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { effectivePolicy } from "../lib/effective-policy.ts";
 import { noCarryOver, type TypeSettings } from "../lib/policies.ts";
@@ -17,6 +16,7 @@ import type { SchedulingRule, TotalRequirement } from "../lib/scheduling.ts";
 import { workerYearOf } from "../lib/worker-year.server.ts";
 import { contextOf } from "../test/render.tsx";
 import { setUpDay } from "../test/set-up-day.ts";
+import { worker } from "../test/worker.ts";
 import { makeCarryOvers } from "./carry-overs.server.ts";
 import { createHomeData } from "./home.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
@@ -259,7 +259,7 @@ describe("a Worker's total", () => {
   // Sione, in Tonga, which Time holds no Holidays for: Monday to Friday,
   // his Leave year from 1 January. 5 days carry out of 2026, used by the
   // end of March 2027.
-  const sione = seededWorkers.find(({ name }) => name === "Sione Taufa")!;
+  const sione = worker("Sione Taufa");
   let typeId = "";
   let otherTypeId = "";
 

@@ -275,7 +275,7 @@ describe("/entities", () => {
     ).toHaveAttribute("href", `/entities?q=a&size=2&belongs-to=${acme}`);
   });
 
-  it("leaves Archived ones out, and Show archived lists only them, keeping the query", async () => {
+  it("leaves Archived ones out, and Show Archived lists only them, keeping the query", async () => {
     await owner
       .insertInto("legalEntities")
       .values({
@@ -294,7 +294,7 @@ describe("/entities", () => {
 
     expect(await shownNames()).toEqual(["Recipher B.V.", "Recipher Ltd"]);
     fireEvent.click(
-      within(await list()).getByRole("link", { name: "Show archived" }),
+      within(await list()).getByRole("link", { name: "Show Archived" }),
     );
 
     await waitFor(() =>
@@ -306,7 +306,7 @@ describe("/entities", () => {
       expect(await shownNames()).toEqual(["Recipher GmbH"]),
     );
     expect(
-      within(await list()).getByRole("link", { name: "Hide archived" }),
+      within(await list()).getByRole("link", { name: "Hide Archived" }),
     ).toHaveAttribute("href", "/entities?q=recipher&belongs-to=internal");
   });
 
@@ -454,7 +454,7 @@ describe("/entities/:id", () => {
     expect(link).not.toHaveAttribute("href");
   });
 
-  it("opens an Archived one with Show archived off, with no row highlighted", async () => {
+  it("opens an Archived one with Show Archived off, with no row highlighted", async () => {
     const id = newId();
     await owner
       .insertInto("legalEntities")

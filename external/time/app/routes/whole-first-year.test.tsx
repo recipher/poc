@@ -3,13 +3,13 @@ import type { Grants } from "@poc/fga/testing";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { seededWorkers } from "../../db/seeded-workers.ts";
 import { createTimeOffData } from "../data/time-off.server";
 import { noCarryOver, type TypeSettings } from "../lib/policies";
 import { dialog, grid, policyPages } from "../test/policy-page";
 import { press } from "../test/press";
 import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
+import { worker } from "../test/worker.ts";
 
 // Whether a Type gives joiners the whole first Leave year, set in a Policy's
 // grid and explained on a Balance.
@@ -191,7 +191,7 @@ describe("an amount for each full month in a Policy", () => {
 describe("the whole first Leave year on a Balance", () => {
   it("says why the year isn't cut down", async () => {
     await offered("Joiners’ leave", whole);
-    const oliver = seededWorkers.find(({ name }) => name === "Oliver Bennett")!;
+    const oliver = worker("Oliver Bennett");
     const year = oliver.startDate.slice(0, 4);
     renderAt(`/my-time-off/${year}`, data, {
       email: oliver.email,

@@ -48,7 +48,7 @@ export function ReviewWarnings({
           : []),
         ...answer.value.named.map(
           ({ file, worker }) =>
-            `“${file}” names ${worker}, another worker at ${legalEntity}.`,
+            `“${file}” names ${worker}, another Worker at ${legalEntity}.`,
         ),
       ]
     : [sendRefusals[answer.failure as keyof typeof sendRefusals]];

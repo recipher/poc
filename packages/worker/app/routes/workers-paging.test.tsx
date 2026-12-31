@@ -159,7 +159,7 @@ describe("the Workers list's page size", () => {
 
     expect(await screen.findByText("Page 1 of 1")).toBeInTheDocument();
     expect(rows()).toHaveLength(72);
-    expect(list().getByRole("link", { name: "Show archived" })).toHaveAttribute(
+    expect(list().getByRole("link", { name: "Show Archived" })).toHaveAttribute(
       "href",
       "/?archived&size=100",
     );
@@ -175,18 +175,18 @@ describe("the Workers list's page size", () => {
         /^\/workers\/\w+\?q=a&page=2&size=5$/,
       );
     }
-    expect(screen.getByRole("link", { name: "Add worker" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Add Worker" })).toHaveAttribute(
       "href",
       "/workers/new?q=a&page=2&size=5",
     );
-    expect(list().getByRole("link", { name: "Show archived" })).toHaveAttribute(
+    expect(list().getByRole("link", { name: "Show Archived" })).toHaveAttribute(
       "href",
       "/?q=a&archived&size=5",
     );
 
     fireEvent.click(rows()[0]!);
 
-    await screen.findByRole("region", { name: "Selected worker" });
+    await screen.findByRole("region", { name: "Selected Worker" });
     await waitFor(() =>
       expect(rows()[0]).toHaveAttribute("aria-current", "page"),
     );
@@ -229,11 +229,11 @@ describe("the Workers list's pages", () => {
     );
   });
 
-  it("sits below the list and above Show archived", async () => {
+  it("sits below the list and above Show Archived", async () => {
     renderAt("/");
 
     const nav = await screen.findByRole("navigation", { name: "Pages" });
-    const showArchived = list().getByRole("link", { name: "Show archived" });
+    const showArchived = list().getByRole("link", { name: "Show Archived" });
     expect(
       list().getByRole("list").compareDocumentPosition(nav) &
         Node.DOCUMENT_POSITION_FOLLOWING,
@@ -309,7 +309,7 @@ describe("the Workers list's pages", () => {
 
     expect(
       (await screen.findByText("zzz", { selector: "strong" })).closest("p"),
-    ).toHaveTextContent(/^No workers match zzz\.$/);
+    ).toHaveTextContent(/^No Workers match zzz\.$/);
     expect(pager().getByText("Page 1 of 1")).toBeInTheDocument();
   });
 
@@ -320,14 +320,14 @@ describe("the Workers list's pages", () => {
     for (const row of rows()) {
       expect(row.getAttribute("href")).toMatch(/^\/workers\/\w+\?page=2$/);
     }
-    expect(screen.getByRole("link", { name: "Add worker" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Add Worker" })).toHaveAttribute(
       "href",
       "/workers/new?page=2",
     );
 
     fireEvent.click(rows()[0]!);
 
-    await screen.findByRole("region", { name: "Selected worker" });
+    await screen.findByRole("region", { name: "Selected Worker" });
     await waitFor(() =>
       expect(rows()[0]).toHaveAttribute("aria-current", "page"),
     );
@@ -378,17 +378,17 @@ describe("the Workers list's pages", () => {
 
     renderAt("/?q=thatch&page=2");
     await screen.findByText("Page 1 of 1");
-    expect(list().getByRole("link", { name: "Show archived" })).toHaveAttribute(
+    expect(list().getByRole("link", { name: "Show Archived" })).toHaveAttribute(
       "href",
       "/?q=thatch&archived",
     );
 
-    fireEvent.click(list().getByRole("link", { name: "Show archived" }));
+    fireEvent.click(list().getByRole("link", { name: "Show Archived" }));
 
     await screen.findByText("Page 1 of 2");
     fireEvent.click(pager().getByRole("link", { name: "Next page" }));
     await screen.findByText("Page 2 of 2");
-    expect(list().getByRole("link", { name: "Hide archived" })).toHaveAttribute(
+    expect(list().getByRole("link", { name: "Hide Archived" })).toHaveAttribute(
       "href",
       "/?q=thatch",
     );
@@ -402,7 +402,7 @@ describe("the Workers list's pages", () => {
     await waitFor(() => expect(rows()).toHaveLength(3));
     expect(pager().getByText("Page 1 of 1")).toBeInTheDocument();
     expect(
-      list().getByRole("link", { name: "Hide archived" }),
+      list().getByRole("link", { name: "Hide Archived" }),
     ).toBeInTheDocument();
   });
 });

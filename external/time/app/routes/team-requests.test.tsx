@@ -13,7 +13,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { decideAsShown } from "../../db/decide-as-shown.ts";
 import { seededAccount } from "../../db/seeded-accounts.ts";
-import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { createPoliciesData } from "../data/policies.server";
 import { createTimeOffData } from "../data/time-off.server";
@@ -22,6 +21,7 @@ import { doesNotCount } from "../lib/policies";
 import { setApprovalWorkflow } from "../test/approval-workflow.ts";
 import { contextOf, location, renderAt } from "../test/render";
 import { setUpDay } from "../test/set-up-day.ts";
+import { worker } from "../test/worker.ts";
 import { action as teamAction } from "./team";
 
 // Team's Requests (ADR 0126): each request of a Worker the User manages the
@@ -43,8 +43,6 @@ const asPriya = createTimeOffData(db, priya, memoryPublisher());
 
 const today = "2026-06-15";
 
-const worker = (name: string) =>
-  seededWorkers.find((worker) => worker.name === name)!;
 /** On Acme, whose requests pass a Workforce manager, then an HR manager. */
 const oliver = worker("Oliver Bennett");
 const sanne = worker("Sanne Visser");
@@ -294,7 +292,7 @@ describe("Team's Requests", () => {
 
     cleanup();
     renderAt("/team?decide=1", data, asAdministrator);
-    expect(await (await team()).findByText(/^No workers with/)).toBeVisible();
+    expect(await (await team()).findByText(/^No Workers with/)).toBeVisible();
   });
 
   it("opens a request on its Worker's page, saying who approved it, who it waits for and why it isn't theirs", async () => {

@@ -12,6 +12,7 @@ import { createPoliciesData } from "../app/data/policies.server.ts";
 import { createTimeOffReads } from "../app/data/time-off-reads.server.ts";
 import { carriedUseOf } from "../app/lib/carry-overs.ts";
 import { doesNotCount, noCarryOver } from "../app/lib/policies.ts";
+import { worker } from "../app/test/worker.ts";
 import { seededAccount } from "./seeded-accounts.ts";
 import { seededWorkers } from "./seeded-workers.ts";
 import { seedRecords } from "./seed-records.ts";
@@ -74,8 +75,7 @@ const adjustments = () =>
     .execute();
 
 /** The seeded Worker named `name`'s id. */
-const workerId = (name: string) =>
-  seededWorkers.find((worker) => worker.name === name)!.id;
+const workerId = (name: string) => worker(name).id;
 
 /**
  * The Annual leave Carry-over of the Worker named `name`, and what became

@@ -286,7 +286,7 @@ test("an Administrator adds an HR team, whose member gets the Worker App and Tim
   await page.getByRole("option", { name: "Ireland" }).click();
   await form.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText(`Added ${name}`)).toBeVisible();
-  await expect(page.getByText("Covers workers in Ireland")).toBeVisible();
+  await expect(page.getByText("Covers Workers in Ireland")).toBeVisible();
 
   const hugh = "hugh@example.com";
   await page.getByRole("textbox", { name: "Add a member" }).fill(hugh);
@@ -337,7 +337,7 @@ test("the seeded HR and Account teams cover GB and give their members their Apps
   await open(page, `${entitiesUrl}/teams?q=UK%20HR`);
   await page.getByRole("link", { name: /UK HR Team/ }).click();
   await expect(
-    page.getByText("Covers workers in United Kingdom"),
+    page.getByText("Covers Workers in United Kingdom"),
   ).toBeVisible();
   const helens = async () => ({
     covers: await may(helen, "hr_member", "coverage:GB"),
@@ -352,13 +352,13 @@ test("the seeded HR and Account teams cover GB and give their members their Apps
     .getByRole("button", { name: "Archive", exact: true })
     .click();
   await expect(
-    page.getByText("Covers no workers while it’s archived"),
+    page.getByText("Covers no Workers while it’s Archived"),
   ).toBeVisible();
   expect(await helens()).toEqual({ covers: false, worker: false, time: false });
 
   await page.getByRole("button", { name: "Restore", exact: true }).click();
   await expect(
-    page.getByText("Covers workers in United Kingdom"),
+    page.getByText("Covers Workers in United Kingdom"),
   ).toBeVisible();
   expect(await helens()).toEqual({ covers: true, worker: true, time: true });
 });

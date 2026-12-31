@@ -13,7 +13,10 @@ import {
   type Months,
 } from "../lib/schedules/bulk-generations.ts";
 import type { PeriodOutcome } from "../lib/schedules/generations.ts";
-import { todayInUtc } from "../lib/schedules/pay-periods.ts";
+import {
+  todayInUtc,
+  type PayPeriodStructure,
+} from "../lib/schedules/pay-periods.ts";
 import {
   regularCycleOf,
   supplementaryCycleIdOf,
@@ -85,6 +88,8 @@ export interface BulkGenerationCycle {
   cycle: CycleKey;
   /** `null` for the Regular cycle. */
   cycleName: string | null;
+  /** What sets its Pay periods' days, as it is now. */
+  structure: PayPeriodStructure;
   payGroupName: string;
   legalEntity: NamedLegalEntity;
   from: string;
@@ -118,6 +123,8 @@ export interface BulkGenerationsData {
     months: Months,
   ): Promise<BulkGenerationSize>;
   findBulkGeneration(id: string): Promise<BulkGeneration | undefined>;
+  /** The latest 20 anyone started, latest first. */
+  listRecentBulkGenerations(): Promise<BulkGeneration[]>;
   /** Its Cycles, by Legal Entity, Pay group, then as it takes them. */
   listBulkGenerationCycles(id: string): Promise<BulkGenerationCycle[]>;
 }
@@ -261,64 +268,19 @@ export function createBulkGenerationsData(
 
     async findBulkGeneration(id) {
       if (!ulid.test(id)) return undefined;
-      const row = await db
-        .selectFrom("bulkGenerations")
-        .leftJoin("payGroups", "payGroups.id", "bulkGenerations.payGroupId")
-        .leftJoin("legalEntities", (join) =>
-          join.on((eb) =>
-            eb(
-              "legalEntities.id",
-              "=",
-              eb.fn.coalesce(
-                "bulkGenerations.legalEntityId",
-                "payGroups.legalEntityId",
-              ),
-            ),
-          ),
-        )
-        .select([
-          "bulkGenerations.startedBy",
-          "bulkGenerations.startedAt",
-          "bulkGenerations.scope",
-          "bulkGenerations.fromMonth",
-          "bulkGenerations.toMonth",
-          sql<BulkGenerationState>`case when ${cutOff} then 'stopped' else bulk_generations.state end`.as(
-            "state",
-          ),
-          sql<Date | null>`case when ${cutOff} then ${cutOffAt} else bulk_generations.ended_at end`.as(
-            "endedAt",
-          ),
-          "payGroups.id as payGroupId",
-          "payGroups.name as payGroupName",
-          "legalEntities.id as legalEntityId",
-          "legalEntities.legalName",
-        ])
-        .select((eb) => {
-          const cycles = eb
-            .selectFrom("bulkGenerationCycles")
-            .whereRef("bulkGenerationId", "=", "bulkGenerations.id");
-          return [
-            cycles.select(sql<number>`count(*)::int`.as("total")).as("total"),
-            cycles
-              .select(sql<number>`count(outcome)::int`.as("done"))
-              .as("done"),
-          ];
-        })
+      const row = await selectBulkGenerations(db)
         .where("bulkGenerations.id", "=", id)
         .executeTakeFirst();
-      if (!row) return undefined;
-      const { startedBy, startedAt, fromMonth, toMonth, state, endedAt } = row;
-      return {
-        id,
-        startedBy,
-        startedAt,
-        scope: namedScopeOf(row),
-        fromMonth,
-        toMonth,
-        state,
-        endedAt,
-        cycles: { total: row.total!, done: row.done! },
-      };
+      return row && bulkGenerationOf(row);
+    },
+
+    async listRecentBulkGenerations() {
+      const rows = await selectBulkGenerations(db)
+        .orderBy("bulkGenerations.startedAt", "desc")
+        .orderBy("bulkGenerations.id", "desc")
+        .limit(20)
+        .execute();
+      return rows.map(bulkGenerationOf);
     },
 
     async listBulkGenerationCycles(id) {
@@ -346,6 +308,10 @@ export function createBulkGenerationsData(
           "covered.generationId",
           "generations.outcomes",
           "supplementaryCycles.name as cycleName",
+          "supplementaryCycles.frequency as cycleFrequency",
+          "supplementaryCycles.periodStart as cyclePeriodStart",
+          "payGroups.frequency",
+          "payGroups.periodStart",
           "payGroups.name as payGroupName",
           "legalEntities.id as legalEntityId",
           "legalEntities.legalName",
@@ -363,6 +329,13 @@ export function createBulkGenerationsData(
             ? regularCycleOf(row.payGroupId)
             : supplementaryCycleKeyOf(row.payGroupId, row.supplementaryCycleId),
         cycleName: row.cycleName,
+        structure:
+          row.cycleFrequency === null
+            ? { frequency: row.frequency, periodStart: row.periodStart }
+            : {
+                frequency: row.cycleFrequency,
+                periodStart: row.cyclePeriodStart,
+              },
         payGroupName: row.payGroupName,
         legalEntity: { id: row.legalEntityId, legalName: row.legalName },
         from: row.fromFirstDay,
@@ -378,6 +351,70 @@ export function createBulkGenerationsData(
               },
       }));
     },
+  };
+}
+
+/** Bulk generations, each as it stands, with the names of what it covers. */
+const selectBulkGenerations = (db: Kysely<DB>) =>
+  db
+    .selectFrom("bulkGenerations")
+    .leftJoin("payGroups", "payGroups.id", "bulkGenerations.payGroupId")
+    .leftJoin("legalEntities", (join) =>
+      join.on((eb) =>
+        eb(
+          "legalEntities.id",
+          "=",
+          eb.fn.coalesce(
+            "bulkGenerations.legalEntityId",
+            "payGroups.legalEntityId",
+          ),
+        ),
+      ),
+    )
+    .select([
+      "bulkGenerations.id",
+      "bulkGenerations.startedBy",
+      "bulkGenerations.startedAt",
+      "bulkGenerations.scope",
+      "bulkGenerations.fromMonth",
+      "bulkGenerations.toMonth",
+      sql<BulkGenerationState>`case when ${cutOff} then 'stopped' else bulk_generations.state end`.as(
+        "state",
+      ),
+      sql<Date | null>`case when ${cutOff} then ${cutOffAt} else bulk_generations.ended_at end`.as(
+        "endedAt",
+      ),
+      "payGroups.id as payGroupId",
+      "payGroups.name as payGroupName",
+      "legalEntities.id as legalEntityId",
+      "legalEntities.legalName",
+    ])
+    .select((eb) => {
+      const cycles = eb
+        .selectFrom("bulkGenerationCycles")
+        .whereRef("bulkGenerationId", "=", "bulkGenerations.id");
+      return [
+        cycles.select(sql<number>`count(*)::int`.as("total")).as("total"),
+        cycles.select(sql<number>`count(outcome)::int`.as("done")).as("done"),
+      ];
+    });
+
+function bulkGenerationOf(
+  row: Awaited<
+    ReturnType<ReturnType<typeof selectBulkGenerations>["execute"]>
+  >[number],
+): BulkGeneration {
+  const { id, startedBy, startedAt, fromMonth, toMonth, state, endedAt } = row;
+  return {
+    id,
+    startedBy,
+    startedAt,
+    scope: namedScopeOf(row),
+    fromMonth,
+    toMonth,
+    state,
+    endedAt,
+    cycles: { total: row.total!, done: row.done! },
   };
 }
 

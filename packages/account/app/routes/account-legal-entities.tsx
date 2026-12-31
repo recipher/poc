@@ -74,7 +74,7 @@ export default function AccountLegalEntities({
       <div className="flex flex-col gap-4">
         <Alert role="note" className="border-0 bg-transparent px-0">
           <InformationCircleIcon aria-hidden className="size-4" />
-          <AlertTitle>No legal entities for this account.</AlertTitle>
+          <AlertTitle>No Legal Entities for this Account.</AlertTitle>
         </Alert>
         {add}
       </div>

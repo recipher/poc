@@ -1386,5 +1386,5 @@ export function policyName(
         ? countryName(country)
         : country;
   if (accountId === null) return place;
-  return `${accountName ?? "Unknown account"} in ${inText(place)}`;
+  return `${accountName ?? "Unknown Account"} in ${inText(place)}`;
 }
