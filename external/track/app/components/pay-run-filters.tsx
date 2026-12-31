@@ -15,7 +15,10 @@ import { useLocation, useNavigate } from "react-router";
 import type { Named, PayRunFilterOptions } from "../data/track.server";
 import { type ListFilters, searchWith } from "../lib/pay-run-filters";
 import type { PayRunsProgress } from "../lib/pay-run-progress";
-import type { ProgressFilters } from "../lib/pay-run-views";
+import {
+  type ProgressFilters,
+  searchForAccountParty,
+} from "../lib/pay-run-views";
 import { cycleKindLabels, payRunStatusLabels } from "../lib/pay-runs";
 
 const all = "all";
@@ -82,14 +85,55 @@ function PayRunSearch({
   );
 }
 
-/** The List's search, Account and Payroll team filters, for Progress. */
+/**
+ * Keeps Progress to the Pay runs whose next Milestone involves the Account,
+ * left out when there are none.
+ */
+function AccountPartyFilter({
+  checked,
+  count,
+}: {
+  checked: boolean;
+  count: number;
+}) {
+  const id = useId();
+  const { pathname, search } = useLocation();
+  const navigate = useNavigate();
+  if (count === 0) return null;
+  return (
+    <div className="flex items-center gap-2 text-sm md:col-span-full">
+      <Checkbox
+        id={id}
+        checked={checked}
+        onCheckedChange={(narrowed) =>
+          navigate(
+            {
+              pathname,
+              search: searchForAccountParty(search, narrowed === true),
+            },
+            { preventScrollReset: true },
+          )
+        }
+      />
+      <Label htmlFor={id}>
+        Account is a Party to the next milestone ({count})
+      </Label>
+    </div>
+  );
+}
+
+/** The List's search, Account and Payroll team filters, and its own. */
 export function ProgressFilterBar({
   filters,
   accounts,
   operationsTeams,
+  accountPartyCount,
 }: {
   filters: ProgressFilters;
-} & Pick<PayRunsProgress, "accounts" | "operationsTeams">) {
+} & Pick<
+  PayRunsProgress,
+  "accounts" | "operationsTeams" | "accountPartyCount"
+>) {
   const change = useFilterChange(filters);
   return (
     <div className="grid max-w-5xl gap-2 md:grid-cols-3">
@@ -110,6 +154,10 @@ export function ProgressFilterBar({
           onChange={(operationsTeamId) => change({ operationsTeamId })}
         />
       )}
+      <AccountPartyFilter
+        checked={filters.accountIsParty ?? false}
+        count={accountPartyCount}
+      />
     </div>
   );
 }
