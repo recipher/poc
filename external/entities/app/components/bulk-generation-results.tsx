@@ -6,11 +6,9 @@ import type {
   BulkGenerationResultsShown,
   ShownResult,
 } from "../lib/schedules/bulk-generation-results";
+import { missingHolidaysWords } from "../lib/schedules/generations";
 
-/**
- * What became of each Cycle a Bulk generation covers, problems first, below
- * the Countries and years whose Holidays are missing.
- */
+/** What became of each Cycle a Bulk generation covers, problems first. */
 export function BulkGenerationResults({
   results: { missingHolidays, problems, others, notReached },
 }: {
@@ -22,7 +20,7 @@ export function BulkGenerationResults({
         <ul className="list-disc pl-5 text-sm">
           {missingHolidays.map(({ countryYear, cycles }) => (
             <li key={countryYear}>
-              {`Entities doesn’t hold the Holidays for ${countryYear} · ${cycles} ${cycles === 1 ? "Cycle" : "Cycles"}`}
+              {`${missingHolidaysWords([countryYear])} · ${cycles} ${cycles === 1 ? "Cycle" : "Cycles"}`}
             </li>
           ))}
         </ul>

@@ -83,13 +83,13 @@ describe("the Pay periods a Cycle skipped", () => {
     },
   );
 
-  it("ends a run where the days themselves have a gap", () => {
+  it("gives a run one line even once the Cycle's Pay periods are longer than they were", () => {
     expect(
-      skippedLines([
-        skipped("2027-01-01", gb2027),
-        skipped("2027-03-01", gb2027),
-      ]),
-    ).toEqual(["Jan 2027 · GB 2027", "Mar 2027 · GB 2027"]);
+      skippedLines(allSkipped(monthly, "2027-01-01", "2027-12-01", gb2027), {
+        frequency: "quarterly",
+        periodStart: "2027-01-01",
+      }),
+    ).toEqual(["Jan – Dec 2027 · GB 2027"]);
   });
 
   it("ends a run at one made, even once the Cycle's Pay periods are longer than they were", () => {

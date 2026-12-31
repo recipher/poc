@@ -1,6 +1,6 @@
 import type { BulkGenerationCycle } from "../../data/bulk-generations.server";
-import { addDays } from "./days";
 import {
+  missingCountryYears,
   skippedPeriodWords,
   unmadeReasonWords,
   type PeriodOutcome,
@@ -88,15 +88,10 @@ function missingHolidaysOf(
 ): MissingHolidays[] {
   const counts = new Map<string, number>();
   for (const { generation } of cycles) {
-    const missing = new Set(
-      (generation?.outcomes ?? [])
-        .flatMap((outcome) =>
-          outcome.kind === "skipped" ? outcome.reasons : [],
-        )
-        .filter(({ kind }) => kind === "missing-country-year")
-        .map(unmadeReasonWords),
+    const reasons = (generation?.outcomes ?? []).flatMap((outcome) =>
+      outcome.kind === "skipped" ? outcome.reasons : [],
     );
-    for (const countryYear of missing) {
+    for (const countryYear of missingCountryYears(reasons)) {
       counts.set(countryYear, (counts.get(countryYear) ?? 0) + 1);
     }
   }
@@ -108,6 +103,7 @@ function missingHolidaysOf(
 /**
  * A line for each run of back-to-back Pay periods skipped for the same
  * reasons: `Jan – Dec 2027 · GB 2027`.
+ * `outcomes` are a Generation's, whose Pay periods are always in a row.
  */
 function skippedRuns(
   outcomes: readonly PeriodOutcome[],
@@ -128,7 +124,7 @@ function skippedRuns(
     const { reasons } = outcome;
     const period = payPeriodContaining(structure, outcome.first);
     const key = reasons.map(unmadeReasonWords).sort().join();
-    if (run?.key === key && period.first === addDays(run.to.last, 1)) {
+    if (run?.key === key) {
       run.to = period;
     } else {
       runs.push((run = { from: period, to: period, reasons, key }));

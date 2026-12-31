@@ -51,6 +51,19 @@ export function unmadeReasonWords(reason: UnmadeReason) {
   }
 }
 
+/** The missing Country-years among `reasons`, each once, in order: `GB 2028`. */
+export const missingCountryYears = (reasons: readonly UnmadeReason[]) =>
+  [
+    ...new Set(
+      reasons
+        .filter(({ kind }) => kind === "missing-country-year")
+        .map(unmadeReasonWords),
+    ),
+  ].sort();
+
+export const missingHolidaysWords = (countryYears: readonly string[]) =>
+  `Entities doesn’t hold the Holidays for ${listInWords(countryYears)}`;
+
 /** A skipped period's line in a list: `Jan 2028 · GB 2028, No Payroll provider`. */
 export function skippedPeriodWords(
   label: string,
