@@ -2,7 +2,7 @@ import { Flag } from "@poc/ui/components/flag";
 import { SearchInput } from "@poc/ui/components/search-input";
 import { formatDate } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
-import { NavLink } from "react-router";
+import { NavLink, useLocation } from "react-router";
 
 import { ListSection } from "../components/list-section";
 import { entitiesDataContext } from "../data/legal-entities.server";
@@ -14,7 +14,7 @@ import {
   scheduleSearchFor,
   schedulesPath,
   useScheduleListNavigate,
-  useScheduleSearch,
+  useOtherPayGroupSearch,
 } from "../lib/schedule-search";
 
 import type { Route } from "./+types/schedules";
@@ -36,9 +36,17 @@ export function meta() {
 export default function Schedules({ loaderData }: Route.ComponentProps) {
   const { query, archived, size, legalEntities, page, pages, generates } =
     loaderData;
-  const search = useScheduleSearch();
+  const search = useOtherPayGroupSearch();
+  const location = useLocation();
   const navigateList = useScheduleListNavigate();
-  const listSearch = { query, archived, page, size };
+  // The options from the address: choosing one doesn't rerun the loader.
+  const listSearch = {
+    ...scheduleListSearchOf(location.search),
+    query,
+    archived,
+    page,
+    size,
+  };
 
   return (
     <ListSection

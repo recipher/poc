@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
+import type { Party } from "../lib/milestone-sets";
 import type { Calendar } from "../lib/schedules/schedule";
 
 import {
@@ -111,6 +112,7 @@ function renderYear(props: Partial<Parameters<typeof SchedulesYear>[0]> = {}) {
   const onPeriod = vi.fn();
   function Page() {
     const [year, setYear] = useState(2026);
+    const [hidden, setHidden] = useState<ReadonlySet<Party>>(new Set());
     return (
       <SchedulesYear
         parties={parties}
@@ -121,6 +123,8 @@ function renderYear(props: Partial<Parameters<typeof SchedulesYear>[0]> = {}) {
         year={year}
         onYear={setYear}
         onPeriod={onPeriod}
+        hidden={hidden}
+        onHidden={setHidden}
         {...props}
       />
     );

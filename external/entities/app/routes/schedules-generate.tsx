@@ -324,7 +324,8 @@ function GenerateForm({ loaderData, actionData }: Route.ComponentProps) {
     ) {
       return;
     }
-    for (const param of ["legalEntity", "cycle", "from", "to"]) {
+    // Hidden Cycles too: they're the other Pay group's.
+    for (const param of ["legalEntity", "cycle", "from", "to", "hide"]) {
       params.delete(param);
     }
     if (next.legalEntity) params.set("legalEntity", next.legalEntity);

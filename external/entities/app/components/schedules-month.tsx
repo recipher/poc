@@ -8,7 +8,6 @@ import {
 } from "@poc/ui/components/tooltip";
 import { cn } from "@poc/ui/lib/utils";
 import { isoWeekdays, isoWeekdayShortNames } from "@poc/ui/lib/working-weeks";
-import { useState } from "react";
 
 import {
   calendarDayOf,
@@ -57,6 +56,8 @@ export function SchedulesMonth({
   onMonth,
   clashes = new Set(),
   onPeriod,
+  hidden,
+  onHidden,
 }: {
   parties: readonly CalendarParty[];
   calendar: Calendar;
@@ -67,9 +68,11 @@ export function SchedulesMonth({
   onMonth: (month: string) => void;
   clashes?: ReadonlySet<string>;
   onPeriod: (key: string) => void;
+  /** The Parties whose Holidays are left out. */
+  hidden: ReadonlySet<Party>;
+  onHidden: (hidden: ReadonlySet<Party>) => void;
 }) {
   const todaysMonth = monthOf(today);
-  const [hidden, setHidden] = useState<ReadonlySet<Party>>(new Set());
   const shown = parties.filter(({ party }) => !hidden.has(party));
   const milestones = milestonesByDay(periods);
   const starting = new Map<string, CalendarPeriod[]>();
@@ -80,7 +83,7 @@ export function SchedulesMonth({
   function toggle(party: Party) {
     const next = new Set(hidden);
     if (!next.delete(party)) next.add(party);
-    setHidden(next);
+    onHidden(next);
   }
 
   return (

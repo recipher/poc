@@ -249,7 +249,7 @@ describe("/schedules/generate", () => {
     );
 
     const [december, january, february] = await rows();
-    expect(location()).toBe(`/schedules/${payGroupId}?q=payroll`);
+    expect(location()).toBe(`/schedules/${payGroupId}?q=payroll&unscheduled`);
     for (const row of [december, january]) {
       expect(row).toHaveAttribute("data-status", "draft");
       expect(within(row!).getAllByRole("cell")[0]).toHaveTextContent("Draft");

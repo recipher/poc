@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { Link } from "react-router";
 
-import { schedulesPath, useScheduleSearch } from "../lib/schedule-search";
+import { schedulesPath, useOtherPayGroupSearch } from "../lib/schedule-search";
 import type {
   BulkGenerationResultsShown,
   ShownResult,
@@ -40,7 +40,7 @@ function Results({
   results: readonly ShownResult[];
 }) {
   const headingId = useId();
-  const search = useScheduleSearch();
+  const search = useOtherPayGroupSearch();
   if (results.length === 0) return null;
   return (
     <section>
