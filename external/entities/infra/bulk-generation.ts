@@ -7,8 +7,9 @@ import { type EntitiesNetwork, rdsCertificates } from "./database";
  * `EntitiesBulkGeneration`, invoked asynchronously by the site with a
  * started Bulk generation's id and launch (`db/bulk-generation.handler`), as
  * `entities_app`, with retries off: what it doesn't reach is the User's to
- * ask for again. It runs for at most 15 minutes, Lambda's limit, after which
- * the site counts it as stopped (`cutOffAfter`).
+ * ask for again. It stops itself shortly before 15 minutes, Lambda's limit
+ * (`outOfTimeAfter`), after which the site counts it as stopped
+ * (`cutOffAfter`).
  *
  * It links `database`, and `bus` with only `events:PutEvents` (ADR 0044). In
  * Entities' network on deployed stages, with `migration` as

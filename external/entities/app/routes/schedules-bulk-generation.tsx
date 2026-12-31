@@ -1,5 +1,11 @@
 import { useEffect, useRef } from "react";
-import { data, useFetcher, useLocation } from "react-router";
+import {
+  createPath,
+  data,
+  redirect,
+  useFetcher,
+  useLocation,
+} from "react-router";
 
 import { NotFoundBesideList } from "../components/beside-list";
 import { BulkGenerationProgress } from "../components/bulk-generation-progress";
@@ -9,7 +15,16 @@ import { BulkGenerationStopped } from "../components/bulk-generation-stopped";
 import { BulkGenerationTotals } from "../components/bulk-generation-totals";
 import { BackToSchedules } from "../components/schedule-pay-group-not-found";
 import { entitiesDataContext } from "../data/legal-entities.server";
-import { requireAdministrator } from "../lib/fga.server";
+import {
+  notPermitted,
+  requireAdministrator,
+  requireAdministratorToWrite,
+} from "../lib/fga.server";
+import {
+  bulkGenerationPageAt,
+  keepScheduleSearch,
+} from "../lib/schedule-search";
+import { toastSubmission } from "../lib/submission-toast";
 
 import type { Route } from "./+types/schedules-bulk-generation";
 
@@ -30,12 +45,48 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   };
 }
 
+/** Generates the rest of a stopped one. */
+export async function action({ params, url, context }: Route.ActionArgs) {
+  await requireAdministratorToWrite(context);
+  const id = params.bulkGenerationId;
+  const relaunched = await context.get(entitiesDataContext).generateRest(id);
+  if (relaunched.ok) {
+    return redirect(
+      createPath(bulkGenerationPageAt(id, keepScheduleSearch(url.search))),
+    );
+  }
+  switch (relaunched.failure) {
+    case "notFound":
+      throw data(null, { status: 404 });
+    case "notMine":
+      return notPermitted();
+    case "alreadyRunning":
+      if (relaunched.running !== id) {
+        return data({ running: relaunched.running }, { status: 409 });
+      }
+  }
+  // Asked for elsewhere since the page loaded: it reloads to show that.
+  return null;
+}
+
+export async function clientAction({
+  request,
+  serverAction,
+}: Route.ClientActionArgs) {
+  return toastSubmission(
+    serverAction,
+    request,
+    () => "the rest of the schedules",
+  );
+}
+
 export function meta() {
   return [{ title: "Bulk generation" }];
 }
 
 export default function SchedulesBulkGeneration({
   loaderData,
+  actionData,
   params,
 }: Route.ComponentProps) {
   // Its own loader alone, through a fetcher: revalidating would also reload
@@ -62,7 +113,14 @@ export default function SchedulesBulkGeneration({
       <BulkGenerationScope bulkGeneration={bulkGeneration} />
       <BulkGenerationProgress bulkGeneration={bulkGeneration} />
       {state === "stopped" && (
-        <BulkGenerationStopped bulkGeneration={bulkGeneration} />
+        <BulkGenerationStopped
+          bulkGeneration={bulkGeneration}
+          running={
+            actionData && "running" in actionData
+              ? actionData.running
+              : undefined
+          }
+        />
       )}
       {results && (
         <>

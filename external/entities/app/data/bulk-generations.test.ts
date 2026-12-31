@@ -89,6 +89,33 @@ async function launchedAgo(id: string, minutes: number) {
 /** The time by the clock the tests don't fake, as the database's is. */
 const realNow = () => performance.timeOrigin + performance.now();
 
+/**
+ * Has its latest launch run out of time, though not yet be cut off, as soon
+ * as the Pay group's Regular cycle is generated.
+ */
+async function outOfTimeAfterRegular(payGroupId: string, id: string) {
+  const name = sql.id(`out_of_time_${id.toLowerCase()}`);
+  await sql`
+    create function ${name}() returns trigger language plpgsql security definer as $$
+    begin
+      update bulk_generations set launched_at = now() - interval '14 minutes 5 seconds'
+        where id = new.bulk_generation_id;
+      return null;
+    end $$`.execute(owner);
+  await sql`
+    create trigger ${name} after insert on generations for each row
+    when (new.pay_group_id = ${sql.lit(payGroupId)}
+      and new.supplementary_cycle_id is null
+      and new.bulk_generation_id = ${sql.lit(id)})
+    execute function ${name}()`.execute(owner);
+}
+
+const outcomesOf = async (id: string) =>
+  (await data.listBulkGenerationCycles(id)).map(({ cycle, outcome }) => ({
+    cycle,
+    outcome,
+  }));
+
 async function firstsOfDrafts(payGroupId: string) {
   return (await data.listDrafts(payGroupId)).map(({ first }) => first);
 }
@@ -122,6 +149,7 @@ describe("starting a Bulk generation", () => {
     expect(await data.findBulkGeneration(id)).toEqual({
       id,
       startedBy: user,
+      mine: true,
       startedAt: expect.any(Date),
       scope: {
         kind: "pay-group",
@@ -564,5 +592,249 @@ describe("running a Bulk generation", () => {
       expect.arrayContaining([new Set(["drafted"]), new Set(["kept"])]),
     );
     expect(await firstsOfDrafts(payGroupId)).toEqual(everyMonth);
+  });
+});
+
+describe("a Bulk generation that runs out of time", () => {
+  it("stops itself 14 minutes after its launch, beginning no other Cycle and keeping what it made", async () => {
+    const { data } = asUser();
+    const added = await addSchedulablePayGroup(owner, data, "LT");
+    const { cycle } = await addSupplementaryCycle(owner, data, added);
+    await holdCountryYears(owner, "LT", { 2026: {}, 2027: {}, 2028: {} });
+    const id = await start(data, added.payGroupId);
+    // The time runs out while its first Cycle is generated.
+    await outOfTimeAfterRegular(added.payGroupId, id);
+
+    await runBulkGeneration(db, { id, launch: 1 });
+
+    const stopped = await found(id);
+    expect(stopped).toMatchObject({
+      state: "stopped",
+      endedAt: expect.any(Date),
+      cycles: { total: 2, done: 1 },
+    });
+    // By itself, not by being cut off 15 minutes after its launch.
+    expect(stopped.endedAt!.getTime()).toBeLessThan(realNow() + 30_000);
+    expect(await outcomesOf(id)).toEqual([
+      { cycle: regularCycleOf(added.payGroupId), outcome: "generated" },
+      { cycle, outcome: null },
+    ]);
+    expect(await firstsOfDrafts(added.payGroupId)).toEqual(everyMonth);
+  });
+
+  it("finishes instead with no Cycle left", async () => {
+    const { data } = asUser();
+    const { payGroupId } = await addSchedulablePayGroup(owner, data, "LT");
+    const id = await start(data, payGroupId);
+    await outOfTimeAfterRegular(payGroupId, id);
+
+    await runBulkGeneration(db, { id, launch: 1 });
+
+    expect(await found(id)).toMatchObject({
+      state: "finished",
+      cycles: { total: 1, done: 1 },
+    });
+  });
+});
+
+describe("generating the rest", () => {
+  /** One stopped by itself or cut off, with its first Cycle generated. */
+  async function stoppedPartway(how: "stopped itself" | "was cut off") {
+    const { user, data } = asUser();
+    const added = await addSchedulablePayGroup(owner, data, "SK");
+    const { cycle, cycleId } = await addSupplementaryCycle(owner, data, added);
+    await holdCountryYears(owner, "SK", { 2026: {}, 2027: {}, 2028: {} });
+    const id = await start(data, added.payGroupId);
+    await outOfTimeAfterRegular(added.payGroupId, id);
+    await runBulkGeneration(db, { id, launch: 1 });
+    if (how === "was cut off") {
+      // As a run that was cut off leaves it: running, launched long ago.
+      await owner
+        .updateTable("bulkGenerations")
+        .set({ state: "running", endedAt: null })
+        .where("id", "=", id)
+        .execute();
+      await launchedAgo(id, 16);
+    }
+    expect((await found(id)).state).toBe("stopped");
+    launches = [];
+    return { user, data, id, cycle, cycleId, ...added };
+  }
+
+  it.each(["stopped itself", "was cut off"] as const)(
+    "carries on one that %s with only the Cycles that have no outcome, for 15 minutes more",
+    async (how) => {
+      const { data, id, cycle, payGroupId } = await stoppedPartway(how);
+      const [done] = await data.listBulkGenerationCycles(id);
+
+      expect(await data.generateRest(id)).toEqual({ ok: true, value: { id } });
+
+      expect(launches).toEqual([{ id, launch: 2 }]);
+      expect(await found(id)).toMatchObject({
+        state: "running",
+        endedAt: null,
+        cycles: { total: 2, done: 1 },
+      });
+      // What its first launch had left to do is no longer its to do.
+      await runBulkGeneration(db, { id, launch: 1 });
+      expect((await found(id)).cycles.done).toBe(1);
+
+      await runBulkGeneration(db, { id, launch: 2 });
+
+      expect((await found(id)).state).toBe("finished");
+      expect(await outcomesOf(id)).toEqual([
+        { cycle: regularCycleOf(payGroupId), outcome: "generated" },
+        { cycle, outcome: "generated" },
+      ]);
+      expect((await data.listBulkGenerationCycles(id))[0]).toEqual(done);
+      expect(await data.listGenerations(payGroupId)).toHaveLength(2);
+    },
+  );
+
+  it("doesn't try a refused Cycle again", async () => {
+    const { data, id, cycle, cycleId, payGroupId } =
+      await stoppedPartway("was cut off");
+    // The Regular cycle, as though it had been refused.
+    await owner
+      .updateTable("bulkGenerationCycles")
+      .set({
+        outcome: "refused",
+        refusal: "noMilestoneSet",
+        generationId: null,
+      })
+      .where("bulkGenerationId", "=", id)
+      .where("supplementaryCycleId", "is", null)
+      .execute();
+
+    await data.generateRest(id);
+    await runBulkGeneration(db, { id, launch: 2 });
+
+    expect(await outcomesOf(id)).toEqual([
+      { cycle: regularCycleOf(payGroupId), outcome: "refused" },
+      { cycle, outcome: "generated" },
+    ]);
+    const generations = await data.listGenerations(payGroupId);
+    expect(generations).toHaveLength(2);
+    expect(generations).toContainEqual(
+      expect.objectContaining({ supplementaryCycleId: cycleId }),
+    );
+  });
+
+  it("leaves out Pay periods that have passed since it started, and skips a Cycle with none left", async () => {
+    const { data } = asUser();
+    const added = await addSchedulablePayGroup(owner, data, "SK");
+    const { cycle, cycleId } = await addSupplementaryCycle(owner, data, added);
+    const { payGroupId } = added;
+    await holdCountryYears(owner, "SK", { 2026: {}, 2027: {}, 2028: {} });
+    const id = await start(data, payGroupId);
+    // The Supplementary cycle's last Pay period is one that has passed.
+    await owner
+      .updateTable("bulkGenerationCycles")
+      .set((eb) => ({ toFirstDay: eb.ref("fromFirstDay") }))
+      .where("bulkGenerationId", "=", id)
+      .where("supplementaryCycleId", "=", cycleId)
+      .execute();
+    await launchedAgo(id, 16);
+    vi.setSystemTime(new Date("2027-11-01T00:00:01Z"));
+
+    await data.generateRest(id);
+    await runBulkGeneration(db, { id, launch: 2 });
+
+    expect(await outcomesOf(id)).toEqual([
+      { cycle: regularCycleOf(payGroupId), outcome: "generated" },
+      { cycle, outcome: "skipped" },
+    ]);
+    expect(await firstsOfDrafts(payGroupId)).toEqual([
+      "2027-11-01",
+      "2027-12-01",
+    ]);
+  });
+
+  it("refuses anyone but the User who started it, and an unknown one", async () => {
+    const { id } = await stoppedPartway("stopped itself");
+    const other = asUser();
+
+    expect(await other.data.generateRest(id)).toEqual({
+      ok: false,
+      failure: "notMine",
+    });
+    expect((await other.data.findBulkGeneration(id))!.mine).toBe(false);
+    for (const unknown of [newId(), "x"]) {
+      expect(await other.data.generateRest(unknown)).toEqual({
+        ok: false,
+        failure: "notFound",
+      });
+    }
+    expect(launches).toEqual([]);
+    expect((await found(id)).state).toBe("stopped");
+  });
+
+  it("refuses a User with another running, naming it, until it's cut off", async () => {
+    const { data, id, payGroupId } = await stoppedPartway("stopped itself");
+    const running = await start(data, payGroupId);
+
+    expect(await data.generateRest(id)).toEqual({
+      ok: false,
+      failure: "alreadyRunning",
+      running,
+    });
+    expect((await found(id)).state).toBe("stopped");
+
+    await launchedAgo(running, 16);
+    expect((await data.generateRest(id)).ok).toBe(true);
+    expect((await found(running)).state).toBe("stopped");
+  });
+
+  it("relaunches it once when asked twice at once", async () => {
+    const { data, id } = await stoppedPartway("was cut off");
+
+    const asked = await Promise.all([
+      data.generateRest(id),
+      data.generateRest(id),
+    ]);
+
+    expect(asked.filter(({ ok }) => ok)).toHaveLength(1);
+    expect(asked).toContainEqual({
+      ok: false,
+      failure: "alreadyRunning",
+      running: id,
+    });
+    expect(launches).toEqual([{ id, launch: 2 }]);
+  });
+
+  it("refuses one with no Cycle left", async () => {
+    const { data } = asUser();
+    const { payGroupId } = await addSchedulablePayGroup(owner, data, "SK");
+    const id = await startAndRun(data, payGroupId);
+
+    expect(await data.generateRest(id)).toEqual({
+      ok: false,
+      failure: "nothingLeft",
+    });
+    expect((await found(id)).state).toBe("finished");
+  });
+
+  it("marks it stopped again when it can't be launched", async () => {
+    const logged = vi.spyOn(console, "error").mockReturnValue();
+    const { user, id } = await stoppedPartway("stopped itself");
+    const unlaunchable = createEntitiesData(
+      db,
+      user,
+      memoryPublisher(),
+      undefined,
+      {
+        launchBulkGeneration: async () => {
+          throw new Error("No Lambda");
+        },
+      },
+    );
+
+    await unlaunchable.generateRest(id);
+
+    expect(await found(id)).toMatchObject({
+      state: "stopped",
+      cycles: { total: 2, done: 1 },
+    });
+    expect(logged).toHaveBeenCalledOnce();
   });
 });

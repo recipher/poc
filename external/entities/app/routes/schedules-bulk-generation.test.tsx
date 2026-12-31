@@ -1,18 +1,26 @@
 import { newId } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
+import { withFga } from "@poc/fga/react-router.testing";
 import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { RouterContextProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { runBulkGeneration } from "../data/bulk-generation-run.server";
-import { createEntitiesData } from "../data/legal-entities.server";
-import { renderAt } from "../test/render";
+import {
+  createEntitiesData,
+  entitiesDataContext,
+  type EntitiesData,
+} from "../data/legal-entities.server";
+import { location, renderAt } from "../test/render";
 import {
   addSchedulablePayGroup,
   addSupplementaryCycle,
   holdCountryYears,
 } from "../test/schedules";
+import { action } from "./schedules-bulk-generation";
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -33,13 +41,27 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** A Bulk generation of a Pay group's Regular cycle and one Supplementary. */
-async function started() {
-  const data = createEntitiesData(
+/** Has its latest launch have been cut off. */
+const cutOff = (id: string) =>
+  owner
+    .updateTable("bulkGenerations")
+    .set({ launchedAt: new Date("2026-01-01T00:00:00Z") })
+    .where("id", "=", id)
+    .execute();
+
+/** Entities' data as a User of its own. */
+const asUser = (name: string) =>
+  createEntitiesData(
     db,
-    { id: `auth0|${newId()}`, name: "Alice", email: "alice@example.com" },
+    { id: `auth0|${newId()}`, name, email: `${name}@example.com` },
     memoryPublisher(),
   );
+
+const generateTheRest = { name: "Generate the rest" };
+
+/** A Bulk generation of a Pay group's Regular cycle and one Supplementary. */
+async function started() {
+  const data = asUser("Alice");
   const added = await addSchedulablePayGroup(owner, data, "EE");
   const { cycleId } = await addSupplementaryCycle(owner, data, added, {
     name: "Quarterly bonus",
@@ -59,6 +81,20 @@ async function started() {
     path: `/schedules/bulk-generations/${id}`,
   };
 }
+
+/** Submits Generate the rest without the page, which may not offer it. */
+const submitRest = async (id: string, data: EntitiesData) => {
+  const context = new RouterContextProvider();
+  context.set(entitiesDataContext, data);
+  withFga(context);
+  const url = new URL(`http://localhost/schedules/bulk-generations/${id}`);
+  return action({
+    request: new Request(url, { method: "POST" }),
+    url,
+    params: { bulkGenerationId: id },
+    context,
+  } as never);
+};
 
 const page = async () =>
   within(
@@ -147,11 +183,7 @@ describe("/schedules/bulk-generations/:id", () => {
 
   it("says one that was cut off has stopped, and doesn't refresh it", async () => {
     const { data, id, path } = await started();
-    await owner
-      .updateTable("bulkGenerations")
-      .set({ launchedAt: new Date("2026-01-01T00:00:00Z") })
-      .where("id", "=", id)
-      .execute();
+    await cutOff(id);
     const read = vi.spyOn(data, "findBulkGeneration");
     renderAt(path, data);
 
@@ -159,6 +191,85 @@ describe("/schedules/bulk-generations/:id", () => {
     expect(await page()).toHaveTextContent("0 of 2 cycles");
     await vi.advanceTimersByTimeAsync(10_000);
     expect(read).toHaveBeenCalledOnce();
+  });
+
+  it("says how many Cycles a stopped one has left, and generates them for the User who started it", async () => {
+    const { data, id, path } = await started();
+    renderAt(`${path}?q=payroll`, data);
+    await page();
+    // It's watched until it stops, so what's shown is the refreshed page.
+    await cutOff(id);
+    await vi.advanceTimersByTimeAsync(2000);
+    const button = await screen.findByRole("button", generateTheRest);
+    expect(await page()).toHaveTextContent("Stopped");
+    expect(await page()).toHaveTextContent("It stopped with 2 cycles left.");
+
+    await userEvent.click(button);
+
+    expect(
+      await screen.findByText("Started generating the rest of the schedules"),
+    ).toBeInTheDocument();
+    await waitFor(async () =>
+      expect(await page()).toHaveTextContent("Running"),
+    );
+    expect(screen.queryByRole("button", generateTheRest)).toBeNull();
+    expect(location()).toBe(`${path}?q=payroll`);
+
+    await runBulkGeneration(db, { id, launch: 2 });
+    await vi.advanceTimersByTimeAsync(2000);
+    await waitFor(async () =>
+      expect(await page()).toHaveTextContent("Finished"),
+    );
+  });
+
+  it("offers the rest to no other Administrator, and refuses them", async () => {
+    const { id, path } = await started();
+    await cutOff(id);
+    const bob = asUser("Bob");
+    renderAt(path, bob);
+
+    expect(await page()).toHaveTextContent("It stopped with 2 cycles left.");
+    expect(screen.queryByRole("button", generateTheRest)).toBeNull();
+    await expect(submitRest(id, bob)).rejects.toMatchObject({
+      init: { status: 403 },
+    });
+    expect((await bob.findBulkGeneration(id))!.state).toBe("stopped");
+  });
+
+  it("refuses the rest while the User has another running, with a link to it", async () => {
+    const { data, id, path, payGroupId } = await started();
+    await cutOff(id);
+    const other = await data.startBulkGeneration({
+      kind: "pay-group",
+      payGroupId,
+    });
+    if (!other.ok) throw new Error(other.failure);
+    renderAt(`${path}?q=payroll`, data);
+
+    await userEvent.click(await screen.findByRole("button", generateTheRest));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("You have another bulk generation running");
+    expect(within(alert).getByRole("link")).toHaveAttribute(
+      "href",
+      `/schedules/bulk-generations/${other.value.id}?q=payroll`,
+    );
+    expect(await page()).toHaveTextContent("Stopped");
+  });
+
+  it("shows how it stands when the rest was already asked for elsewhere", async () => {
+    const { data, id, path } = await started();
+    await cutOff(id);
+    renderAt(path, data);
+    const button = await screen.findByRole("button", generateTheRest);
+    await data.generateRest(id);
+
+    await userEvent.click(button);
+
+    await waitFor(async () =>
+      expect(await page()).toHaveTextContent("Running"),
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it.each([
