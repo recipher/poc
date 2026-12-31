@@ -32,12 +32,13 @@ export function listInWords(items: readonly string[]) {
 }
 
 /**
- * Why a period was skipped, in words: `GB 2028`, `No payroll provider`,
- * `No working day shared by legal entity and payroll provider`, `No
- * working day for legal entity`.
+ * Why a period was skipped, in words: `GB 2028`, `No Payroll provider`,
+ * `No Working day shared by Legal Entity and Payroll provider`, `No
+ * Working day for Legal Entity`.
  */
 export function unmadeReasonWords(reason: UnmadeReason) {
-  const named = (party: Party) => partyNames[party].toLowerCase();
+  const named = (party: Party) =>
+    party === "legalEntity" ? "Legal Entity" : partyNames[party];
   switch (reason.kind) {
     case "missing-country-year":
       return `${reason.country} ${reason.year}`;
@@ -45,8 +46,8 @@ export function unmadeReasonWords(reason: UnmadeReason) {
       return `No ${named(reason.party)}`;
     case "no-shared-working-day":
       return reason.parties.length === 1
-        ? `No working day for ${named(reason.parties[0]!)}`
-        : `No working day shared by ${listInWords(reason.parties.map(named))}`;
+        ? `No Working day for ${named(reason.parties[0]!)}`
+        : `No Working day shared by ${listInWords(reason.parties.map(named))}`;
   }
 }
 

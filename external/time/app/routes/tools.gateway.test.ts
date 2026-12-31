@@ -6,10 +6,10 @@ import { credentialHeader } from "@poc/tools";
 import { appServer } from "@poc/tools/react-router.testing";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { toolFixtures } from "../test/tool-fixtures.ts";
 import { loader as rootLoader, middleware } from "../root";
+import { worker } from "../test/worker.ts";
 import { action } from "./tool";
 import { loader } from "./tools";
 
@@ -24,7 +24,7 @@ const gateway = await vi.hoisted(async () => {
   return gatewayStandIn("time");
 });
 
-const sanne = seededWorkers.find(({ name }) => name === "Sanne Visser")!;
+const sanne = worker("Sanne Visser");
 
 vi.mock("sst", () => ({
   Resource: { ...gateway.links, TimeAuth: gateway.client },

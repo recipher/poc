@@ -170,7 +170,7 @@ describe("/milestones/:id, its Used by tab", () => {
     ).toBeNull();
   });
 
-  it("shows them too, marked Archived, with the list's Show archived", async () => {
+  it("shows them too, marked Archived, with the list's Show Archived", async () => {
     const set = await setWithArchivedUsers("Shows");
     renderAt(`/milestones/${set}?archived`, data);
 
@@ -221,7 +221,7 @@ describe("/milestones/:id, its Used by tab", () => {
     ).toBeNull();
   });
 
-  it("shows Archived Supplementary cycles too, marked Archived, with the list's Show archived", async () => {
+  it("shows Archived Supplementary cycles too, marked Archived, with the list's Show Archived", async () => {
     const set = await addMilestoneSet(owner, {
       name: "Archived bonus quarterly",
       frequency: "quarterly",

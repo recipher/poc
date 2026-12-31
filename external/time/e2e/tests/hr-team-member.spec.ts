@@ -110,7 +110,7 @@ test("decides, records and corrects for a Worker they cover, but never decides t
   await expect(waits).toContainText("Waiting");
   await page.keyboard.press("Escape");
   await expect(waits).toHaveCount(0);
-  const selected = page.getByRole("region", { name: "Selected worker" });
+  const selected = page.getByRole("region", { name: "Selected Worker" });
   const toDecide = selected.getByRole("region", { name: "To decide" });
   await toDecide.getByRole("button", { name: "Approve" }).click();
   await expect(

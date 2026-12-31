@@ -127,7 +127,7 @@ describe("/providers/:id, its Used by tab", () => {
     expect(location()).toBe(`/entities/${zeta}`);
   });
 
-  it("lists Archived ones too, badged, with Show archived", async () => {
+  it("lists Archived ones too, badged, with Show Archived", async () => {
     const provider = await addProvider("Paie Archivée");
     await addLegalEntity("Ouverte SAS", provider);
     await addLegalEntity("Fermée SAS", provider, true);
@@ -163,7 +163,7 @@ describe("/providers/:id, its Used by tab", () => {
     );
   });
 
-  it("says nothing uses it when only Archived ones do, with Show archived off", async () => {
+  it("says nothing uses it when only Archived ones do, with Show Archived off", async () => {
     const provider = await addProvider("Paie Oubliée");
     await addLegalEntity("Oubliée SAS", provider, true);
     renderAt(`/providers/${provider}`, data);
@@ -220,7 +220,7 @@ describe("/providers/:id, its Used by tab's Pay groups", () => {
     expect(screen.queryByText("Overrides")).toBeNull();
   });
 
-  it("lists Archived Pay groups and Legal Entities too, badged, with Show archived", async () => {
+  it("lists Archived Pay groups and Legal Entities too, badged, with Show Archived", async () => {
     const provider = await addProvider("Paie Tout");
     const legalEntity = await addLegalEntity("Tout SAS", provider);
     await addPayGroup(legalEntity, "Open");
@@ -242,7 +242,7 @@ describe("/providers/:id, its Used by tab's Pay groups", () => {
     expect(payGroupsOf("Fermée Override SAS")).toEqual(["WeeklyOverride"]);
   });
 
-  it("leaves off an override whose Legal Entity is Archived, with Show archived off", async () => {
+  it("leaves off an override whose Legal Entity is Archived, with Show Archived off", async () => {
     const provider = await addProvider("Paie Cachée");
     const archived = await addLegalEntity("Cachée SAS", lohnwerk, true);
     await addPayGroup(archived, "Weekly", { payrollProviderId: provider });

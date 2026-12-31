@@ -125,13 +125,13 @@ describe("an Operations team's Members tab", () => {
   it.each([
     [
       "hr",
-      "Members can see and change the workers this team covers.",
-      "They can no longer see the workers",
+      "Members can see and change the Workers this team covers.",
+      "They can no longer see the Workers",
     ],
     [
       "account",
-      "Members can see and change the accounts this team covers.",
-      "They can no longer see the accounts",
+      "Members can see and change the Accounts this team covers.",
+      "They can no longer see the Accounts",
     ],
   ] as const)(
     "says what a member of a team of the Team kind %s can do, and what one who's removed can't",
@@ -164,7 +164,7 @@ describe("an Operations team's Members tab", () => {
     );
     expect(
       await screen.findByText(
-        `They’re no longer a member of ${name}. It’s archived, so you can’t add them again.`,
+        `They’re no longer a member of ${name}. It’s Archived, so you can’t add them again.`,
       ),
     ).toBeVisible();
     expect(screen.queryByText(/files/i)).toBeNull();

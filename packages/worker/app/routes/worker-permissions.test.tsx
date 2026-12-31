@@ -166,7 +166,7 @@ function renderAt(url: string, asking: Asking) {
  * Worker, the whole page: its profile split has no list.
  */
 const pane = () =>
-  screen.queryByRole("region", { name: "Selected worker" }) ??
+  screen.queryByRole("region", { name: "Selected Worker" }) ??
   screen.getByRole("main");
 /** The Worker's actions in its header, in order. */
 const actionsIn = () =>
@@ -404,7 +404,7 @@ describe("the edit form", () => {
 
     expect(field("Email")).not.toHaveAttribute("readonly");
     expect(await accountChoices()).toEqual([
-      "No account",
+      "No Account",
       ...(await notArchivedAccounts()).map(({ name }) => name),
     ]);
   });
@@ -415,7 +415,7 @@ describe("the edit form", () => {
 
     expect(field("Email")).not.toHaveAttribute("readonly");
     expect(await accountChoices()).toEqual([
-      "Choose an account",
+      "Choose an Account",
       brightside.name,
     ]);
   });
@@ -464,7 +464,7 @@ describe("the edit form", () => {
     fireEvent.click(within(pane()).getByRole("button", { name: /^Save/ }));
 
     expect(await screen.findByText("Site manager")).toBeInTheDocument();
-    expect(screen.queryByText("Choose an account")).not.toBeInTheDocument();
+    expect(screen.queryByText("Choose an Account")).not.toBeInTheDocument();
   });
 
   it("lets a User who is both change their own email and Account", async () => {
@@ -472,7 +472,7 @@ describe("the edit form", () => {
     await screen.findByRole("heading", { name: `Edit ${robert.name}` });
 
     expect(field("Email")).not.toHaveAttribute("readonly");
-    expect(await accountChoices()).toEqual(["Choose an account", harbour.name]);
+    expect(await accountChoices()).toEqual(["Choose an Account", harbour.name]);
   });
 });
 
@@ -528,7 +528,7 @@ describe("saving a Worker", () => {
     const response = await editWith(luka, { accountId: "" }, asOwner);
     expect(response).toMatchObject({
       init: { status: 400 },
-      data: { errors: { accountId: "Choose an account" } },
+      data: { errors: { accountId: "Choose an Account" } },
     });
     expect((await stored(luka.id)).accountId).toBe(brightside.id);
 
@@ -707,10 +707,10 @@ describe("adding a Worker", () => {
 
   it("offers an Account Owner only their own Accounts, and requires one", async () => {
     renderAt("/workers/new", asOwner);
-    await screen.findByRole("heading", { name: "New worker" });
+    await screen.findByRole("heading", { name: "New Worker" });
 
     expect(await accountChoices()).toEqual([
-      "Choose an account",
+      "Choose an Account",
       brightside.name,
     ]);
     await expect(
@@ -738,7 +738,7 @@ describe("adding a Worker", () => {
 
   it("fills in the Account the Account's Workers tab gave, as `?account=`", async () => {
     renderAt(`/workers/new?account=${brightside.id}`, asOwner);
-    await screen.findByRole("heading", { name: "New worker" });
+    await screen.findByRole("heading", { name: "New Worker" });
 
     expect(
       within(pane()).getByRole("combobox", { name: "Account" }),
@@ -750,11 +750,11 @@ describe("adding a Worker", () => {
 
   it("ignores an `?account=` that isn't one of the form's Account choices", async () => {
     renderAt(`/workers/new?account=${acme.id}`, asOwner);
-    await screen.findByRole("heading", { name: "New worker" });
+    await screen.findByRole("heading", { name: "New Worker" });
 
     expect(
       within(pane()).getByRole("combobox", { name: "Account" }),
-    ).toHaveTextContent("Choose an account");
+    ).toHaveTextContent("Choose an Account");
     expect(pane().querySelector('input[name="accountId"]')).toHaveValue("");
   });
 
@@ -841,16 +841,16 @@ describe("an HR team member", () => {
       expect(within(list).getByText(name)).toBeInTheDocument();
     }
     expect(covered).toContain(hannah);
-    expect(screen.queryByRole("link", { name: "Add worker" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Add Worker" })).toBeNull();
   });
 
   it("is told their teams cover nobody, not that they may not use Worker", async () => {
     renderAt("/", { grants: hrTeamMemberOf([]) });
 
     expect(
-      await screen.findByText("Your HR teams cover no workers yet."),
+      await screen.findByText("Your HR teams cover no Workers yet."),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Add worker" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Add Worker" })).toBeNull();
   });
 
   it("gets Not found for a Worker outside their coverage, on every page and action", async () => {

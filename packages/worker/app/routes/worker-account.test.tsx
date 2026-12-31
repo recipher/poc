@@ -120,7 +120,7 @@ function renderAt(url: string, { isolated = false } = {}) {
   render(<Stub initialEntries={[url]} />);
 }
 
-const pane = () => screen.getByRole("region", { name: "Selected worker" });
+const pane = () => screen.getByRole("region", { name: "Selected Worker" });
 
 /**
  * The summary line under the Worker's name in its page's header: its role,
@@ -195,13 +195,13 @@ describe("a Worker's page header", () => {
     expect(line.queryByRole("link")).toBeNull();
   });
 
-  it("says Unknown account, still linked, when the Copy doesn't know it", async () => {
+  it("says Unknown Account, still linked, when the Copy doesn't know it", async () => {
     const kenji = worker("Kenji Watanabe");
     await assign(kenji.id, unknownId);
     renderAt(`/workers/${kenji.id}`);
 
     const line = await summary("Kenji Watanabe");
-    expect(line.getByRole("link", { name: "Unknown account" })).toHaveAttribute(
+    expect(line.getByRole("link", { name: "Unknown Account" })).toHaveAttribute(
       "href",
       `https://shell.example/account/accounts/${unknownId}`,
     );
@@ -236,7 +236,7 @@ describe("the list", () => {
     );
   });
 
-  it("reads Role · Unknown account when the Copy doesn't know the Account", async () => {
+  it("reads Role · Unknown Account when the Copy doesn't know the Account", async () => {
     const kenji = worker("Kenji Watanabe");
     await assign(kenji.id, unknownId);
     renderAt("/?q=kenji");
@@ -244,7 +244,7 @@ describe("the list", () => {
     const list = within(await screen.findByRole("list"));
     expect(
       list.getByText("Kenji Watanabe").nextElementSibling!.textContent,
-    ).toBe(`${kenji.role} · Unknown account`);
+    ).toBe(`${kenji.role} · Unknown Account`);
   });
 
   it("still searches only names and roles", async () => {
@@ -252,19 +252,19 @@ describe("the list", () => {
 
     expect(
       (await screen.findByText("acme", { selector: "strong" })).closest("p"),
-    ).toHaveTextContent(/^No workers match acme\.$/);
+    ).toHaveTextContent(/^No Workers match acme\.$/);
   });
 });
 
 describe("assigning a Worker's Account", () => {
-  it("starts a new Worker with No account, offering the Copy's Accounts by name", async () => {
+  it("starts a new Worker with No Account, offering the Copy's Accounts by name", async () => {
     await archiveInCopy(account("Granite & Co").id);
     renderAt("/workers/new");
-    await screen.findByRole("heading", { name: "New worker" });
+    await screen.findByRole("heading", { name: "New Worker" });
 
-    expect(picker()).toHaveTextContent("No account");
+    expect(picker()).toHaveTextContent("No Account");
     expect(await offered()).toEqual([
-      "No account",
+      "No Account",
       "Acme Construction",
       "Brightside Homes",
       "Cobalt Facilities",
@@ -277,7 +277,7 @@ describe("assigning a Worker's Account", () => {
 
   it("picks an Account for a new Worker, showing it", async () => {
     renderAt("/workers/new");
-    await screen.findByRole("heading", { name: "New worker" });
+    await screen.findByRole("heading", { name: "New Worker" });
     const type = (label: string, value: string) =>
       fireEvent.change(within(pane()).getByLabelText(label), {
         target: { value },
@@ -321,12 +321,12 @@ describe("assigning a Worker's Account", () => {
     ).toBeInTheDocument();
   });
 
-  it("clears a Worker's Account with No account", async () => {
+  it("clears a Worker's Account with No Account", async () => {
     const lotte = worker("Lotte Peeters");
     renderAt(`/workers/${lotte.id}/edit`);
     await screen.findByRole("heading", { name: "Edit Lotte Peeters" });
 
-    await pick("No account");
+    await pick("No Account");
     save();
 
     const line = await summary("Lotte Peeters");
@@ -356,18 +356,18 @@ describe("assigning a Worker's Account", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows an Account the Copy doesn't know as Unknown account, and keeps it", async () => {
+  it("shows an Account the Copy doesn't know as Unknown Account, and keeps it", async () => {
     const mariana = worker("Mariana Quispe");
     await assign(mariana.id, unknownId);
     renderAt(`/workers/${mariana.id}/edit`);
     await screen.findByRole("heading", { name: "Edit Mariana Quispe" });
 
-    expect(picker()).toHaveTextContent("Unknown account");
+    expect(picker()).toHaveTextContent("Unknown Account");
     save();
 
     const line = await summary("Mariana Quispe");
     expect(
-      line.getByRole("link", { name: "Unknown account" }),
+      line.getByRole("link", { name: "Unknown Account" }),
     ).toBeInTheDocument();
   });
 });
@@ -386,7 +386,7 @@ describe("the new and edit actions", () => {
   };
   const unavailable = {
     init: { status: 400 },
-    data: { errors: { accountId: "That account is no longer available" } },
+    data: { errors: { accountId: "That Account is no longer available" } },
   };
 
   it("refuses an unknown or Archived Account as a field error", async () => {
@@ -431,10 +431,10 @@ describe("the new and edit actions", () => {
     save();
 
     expect(
-      await within(pane()).findByText("That account is no longer available"),
+      await within(pane()).findByText("That Account is no longer available"),
     ).toBeInTheDocument();
     expect(picker()).toHaveAccessibleDescription(
-      "That account is no longer available",
+      "That Account is no longer available",
     );
     await expectNoToast();
   });

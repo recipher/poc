@@ -68,12 +68,12 @@ describe("RecordHeader", () => {
     render(
       <RecordHeader
         title="Acme"
-        back={<a href="/">All accounts</a>}
+        back={<a href="/">All Accounts</a>}
         details={[]}
       />,
     );
 
-    const back = screen.getByRole("link", { name: "All accounts" });
+    const back = screen.getByRole("link", { name: "All Accounts" });
     expect(back.nextElementSibling).toContainElement(
       screen.getByRole("heading", { level: 2, name: "Acme" }),
     );

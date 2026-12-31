@@ -67,6 +67,7 @@ export default [
         ),
         route("changes", "routes/schedules-pay-group-changes.tsx"),
       ]),
+      route("bulk-generations", "routes/schedules-bulk-generations.tsx"),
       route(
         "bulk-generations/:bulkGenerationId",
         "routes/schedules-bulk-generation.tsx",

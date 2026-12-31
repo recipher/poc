@@ -1,21 +1,16 @@
-import type { BulkGenerationCycle } from "../data/bulk-generations.server";
+import type { OutcomeTotals } from "../lib/schedules/bulk-generation-results";
 
-/** How many Cycles a Bulk generation generated, was refused and skipped. */
-export function BulkGenerationTotals({
-  results,
-}: {
-  results: readonly BulkGenerationCycle[];
-}) {
-  const count = (outcome: BulkGenerationCycle["outcome"]) =>
-    results.filter((result) => result.outcome === outcome).length;
+/** What a Bulk generation did, over every Pay period it came to. */
+export function BulkGenerationTotals({ totals }: { totals: OutcomeTotals }) {
   return (
     <section aria-label="Totals">
-      <dl className="flex gap-6 text-sm">
+      <dl className="flex flex-wrap gap-x-6 gap-y-3 text-sm">
         {(
           [
-            ["Generated", count("generated")],
-            ["Refused", count("refused")],
-            ["Skipped", count("skipped")],
+            ["Drafts made", totals.drafted],
+            ["Drafts kept", totals.kept],
+            ["Live unchanged", totals.unchanged],
+            ["Pay periods skipped", totals.skipped],
           ] as const
         ).map(([label, total]) => (
           <div key={label}>

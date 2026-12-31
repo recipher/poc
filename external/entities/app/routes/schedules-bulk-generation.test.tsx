@@ -2,7 +2,7 @@ import { newId } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import { withFga } from "@poc/fga/react-router.testing";
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RouterContextProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -14,6 +14,7 @@ import {
   entitiesDataContext,
   type EntitiesData,
 } from "../data/legal-entities.server";
+import { regularCycleOf } from "../lib/schedules/schedule-keys";
 import { location, renderAt } from "../test/render";
 import {
   addSchedulablePayGroup,
@@ -25,6 +26,7 @@ import { action } from "./schedules-bulk-generation";
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 await holdCountryYears(owner, "EE", { 2026: {}, 2027: {}, 2028: {} });
+await holdCountryYears(owner, "LV", { 2026: {}, 2027: {} });
 
 let visibility: DocumentVisibilityState = "visible";
 
@@ -96,6 +98,55 @@ const submitRest = async (id: string, data: EntitiesData) => {
   } as never);
 };
 
+/**
+ * One run over a Regular cycle with a Live Schedule and a Draft that still
+ * match, an annual one whose second Pay period runs past the Holidays held,
+ * and one Archived once it had started.
+ */
+async function ranWithProblems() {
+  const data = createEntitiesData(
+    db,
+    { id: `auth0|${newId()}`, name: "Alice", email: "alice@example.com" },
+    memoryPublisher(),
+  );
+  const added = await addSchedulablePayGroup(owner, data, "LV");
+  const { payGroupId } = added;
+  await data.generateSchedules(regularCycleOf(payGroupId), {
+    from: "2026-12-01",
+    to: "2027-01-01",
+  });
+  const [december] = await data.listSchedules(payGroupId);
+  const approved = await data.approveSchedules(payGroupId, [
+    december!.draft!.id,
+  ]);
+  if (!approved.ok) throw new Error(approved.failure);
+  await addSupplementaryCycle(owner, data, added, {
+    name: "Annual bonus",
+    frequency: "annually",
+    periodStart: "2026-07-01",
+  });
+  const quarterly = await addSupplementaryCycle(owner, data, added, {
+    name: "Quarterly bonus",
+  });
+  const result = await data.startBulkGeneration({
+    kind: "pay-group",
+    payGroupId,
+  });
+  if (!result.ok) throw new Error(result.failure);
+  await owner
+    .updateTable("supplementaryCycles")
+    .set({ archived: true })
+    .where("id", "=", quarterly.cycleId)
+    .execute();
+  const { id } = result.value;
+  await runBulkGeneration(db, { id, launch: 1 });
+  return { data, path: `/schedules/bulk-generations/${id}` };
+}
+
+/** The Cycles under a heading of the page, in order. */
+const itemsOf = (shown: HTMLElement, name: string) =>
+  [...within(shown).getByRole("list", { name }).children] as HTMLElement[];
+
 const page = async () =>
   within(
     await screen.findByRole("region", { name: "Selected pay group" }),
@@ -132,7 +183,7 @@ describe("/schedules/bulk-generations/:id", () => {
     const totals = await within(await page()).findByRole("region", {
       name: "Totals",
     });
-    expect(totals).toHaveTextContent("Generated2");
+    expect(totals).toHaveTextContent("Drafts made18");
     expect(await page()).toHaveTextContent("Finished");
     expect(searched).toHaveBeenCalledOnce();
 
@@ -158,26 +209,142 @@ describe("/schedules/bulk-generations/:id", () => {
     );
   });
 
-  it("lists what became of each Cycle, saying why one was refused", async () => {
-    const { data, path, run, cycleId } = await started();
-    await owner
-      .updateTable("supplementaryCycles")
-      .set({ archived: true })
-      .where("id", "=", cycleId)
-      .execute();
-    await run();
+  it("counts the Drafts it made and kept, and the Pay periods it left unchanged and skipped", async () => {
+    const { data, path } = await ranWithProblems();
     renderAt(path, data);
 
-    const results = within(await page()).getByRole("list", { name: "Cycles" });
+    const totals = within(await page()).getByRole("region", { name: "Totals" });
     expect(
-      within(results)
+      within(totals)
+        .getAllByRole("term")
+        .map((term) => [
+          term.textContent,
+          term.nextElementSibling!.textContent,
+        ]),
+    ).toEqual([
+      ["Drafts made", "12"],
+      ["Drafts kept", "1"],
+      ["Live unchanged", "1"],
+      ["Pay periods skipped", "1"],
+    ]);
+  });
+
+  it("puts refused Cycles and those with skipped Pay periods first, with why, then the rest", async () => {
+    const { data, path } = await ranWithProblems();
+    renderAt(path, data);
+
+    const shown = await page();
+    expect(
+      within(shown)
+        .getAllByRole("heading", { level: 3 })
+        .map(({ textContent }) => textContent),
+    ).toEqual(["2 cycles need attention", "Other cycles"]);
+    const [annual, quarterly] = itemsOf(shown, "2 cycles need attention");
+    expect(annual).toHaveTextContent(/Annual bonus.*1 draft made, 1 skipped/);
+    expect(
+      within(annual!)
         .getAllByRole("listitem")
         .map(({ textContent }) => textContent),
+    ).toEqual(["Jul 2027 – Jun 2028 · LV 2028"]);
+    expect(quarterly).toHaveTextContent(
+      /Quarterly bonus.*This cycle has been archived, so its schedules can’t be generated\.$/,
+    );
+    expect(
+      itemsOf(shown, "Other cycles").map(({ textContent }) => textContent),
     ).toEqual([
-      expect.stringMatching(/Regular.*Generated$/),
-      expect.stringMatching(
-        /Quarterly bonus.*This cycle has been archived, so its schedules can’t be generated\.$/,
-      ),
+      expect.stringMatching(/Regular.*11 drafts made, 1 kept, 1 unchanged$/),
+    ]);
+  });
+
+  it("names each result's Legal Entity, Pay group and Cycle, and opens the Pay group's Schedules, keeping the list's search", async () => {
+    const { data, path, run, payGroupId } = await started();
+    await run();
+    renderAt(`${path}?q=payroll`, data);
+
+    const [regular, bonus] = itemsOf(await page(), "Cycles");
+    expect(regular).toHaveTextContent(/^Payroll \w+ Ltd · MonthlyRegular/);
+    expect(bonus).toHaveTextContent(
+      /^Payroll \w+ Ltd · MonthlyQuarterly bonus/,
+    );
+    const link = within(bonus!).getByRole("link", {
+      name: /^Payroll \w+ Ltd · Monthly$/,
+    });
+    expect(link).toHaveAttribute("href", `/schedules/${payGroupId}?q=payroll`);
+    fireEvent.click(link);
+    expect(
+      await screen.findByRole("table", { name: "Schedules" }),
+    ).toBeVisible();
+  });
+
+  it("shows a stopped one's results so far, and which Cycles it didn't reach", async () => {
+    const { data, id, path, run, cycleId } = await started();
+    await run();
+    await owner
+      .updateTable("bulkGenerations")
+      .set({ state: "stopped" })
+      .where("id", "=", id)
+      .execute();
+    await owner
+      .updateTable("bulkGenerationCycles")
+      .set({ outcome: null, generationId: null })
+      .where("bulkGenerationId", "=", id)
+      .where("supplementaryCycleId", "=", cycleId)
+      .execute();
+    renderAt(path, data);
+
+    const shown = await page();
+    expect(shown).toHaveTextContent("Stopped");
+    expect(shown).toHaveTextContent("1 of 2 cycles");
+    expect(
+      within(shown).getByRole("region", { name: "Totals" }),
+    ).toHaveTextContent("Drafts made13");
+    expect(itemsOf(shown, "Cycles")).toHaveLength(1);
+    expect(
+      itemsOf(shown, "Not reached").map(({ textContent }) => textContent),
+    ).toEqual([expect.stringMatching(/Quarterly bonus$/)]);
+  });
+
+  it.each([
+    ["all-legal-entities", () => "Every legal entity"],
+    ["legal-entity", (legalName: string) => `Every pay group of ${legalName}`],
+    [
+      "pay-group",
+      (legalName: string) => `Every cycle of Monthly · ${legalName}`,
+    ],
+  ] as const)("says what one for %s covers", async (scope, words) => {
+    const { data, id, path, legalEntityId, payGroupId } = await started();
+    await owner
+      .updateTable("bulkGenerations")
+      .set({
+        scope,
+        legalEntityId: scope === "legal-entity" ? legalEntityId : null,
+        payGroupId: scope === "pay-group" ? payGroupId : null,
+      })
+      .where("id", "=", id)
+      .execute();
+    const legalEntity = await data.findLegalEntity(legalEntityId);
+    renderAt(path, data);
+
+    expect(
+      within(await page()).getByText(words(legalEntity!.legalName)),
+    ).toBeVisible();
+  });
+
+  it("leaves each Generation it made on its Pay group's page, as any other", async () => {
+    const { data, run, payGroupId } = await started();
+    await run();
+    renderAt(`/schedules/${payGroupId}/generations`, data);
+
+    const generations = await screen.findByRole("list", {
+      name: "Generations",
+    });
+    expect(
+      within(generations)
+        .getAllByRole("link")
+        .map(({ textContent }) => textContent),
+    ).toEqual([
+      expect.stringMatching(/^Quarterly bonus.*Alice.*5 drafted/),
+      expect.stringMatching(/^Regular.*Alice.*13 drafted/),
     ]);
   });
 

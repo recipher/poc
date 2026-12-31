@@ -233,7 +233,7 @@ describe("/providers", () => {
     ).toHaveAttribute("href", "/providers?q=l&kind=external&page=3&size=1");
   });
 
-  it("leaves Archived ones out, and Show archived lists only them, keeping the query", async () => {
+  it("leaves Archived ones out, and Show Archived lists only them, keeping the query", async () => {
     await addArchived("Defunct Payroll");
     renderAt("/providers?country=GB", data);
 
@@ -242,7 +242,7 @@ describe("/providers", () => {
       "Recipher Payroll",
     ]);
     fireEvent.click(
-      within(await list()).getByRole("link", { name: "Show archived" }),
+      within(await list()).getByRole("link", { name: "Show Archived" }),
     );
 
     await waitFor(() =>
@@ -252,7 +252,7 @@ describe("/providers", () => {
       expect(await shownNames()).toEqual(["Defunct Payroll"]),
     );
     expect(
-      within(await list()).getByRole("link", { name: "Hide archived" }),
+      within(await list()).getByRole("link", { name: "Hide Archived" }),
     ).toHaveAttribute("href", "/providers?country=GB");
   });
 
@@ -324,7 +324,7 @@ describe("/providers/:id", () => {
     expect(country.querySelector("svg, img")).not.toBeNull();
   });
 
-  it("opens an Archived one with Show archived off, badged, with no row highlighted", async () => {
+  it("opens an Archived one with Show Archived off, badged, with no row highlighted", async () => {
     const id = await addArchived("Defunct Payroll");
     renderAt(`/providers/${id}`, data);
 

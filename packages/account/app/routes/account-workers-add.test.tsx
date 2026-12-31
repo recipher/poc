@@ -84,7 +84,7 @@ function renderTab(id: string, grants: Grants) {
 }
 
 /** The Workers tab's Add, once the tab has loaded. */
-const add = () => screen.findByRole("link", { name: "Add worker" });
+const add = () => screen.findByRole("link", { name: "Add Worker" });
 const newWorkerFor = (id: string) =>
   `${shell}/worker/workers/new?account=${id}`;
 
@@ -110,7 +110,7 @@ describe("the Workers tab's Add", () => {
 
     expect(await add()).toHaveAttribute("href", newWorkerFor(empty.id));
     expect(
-      screen.getByText("No workers for this account."),
+      screen.getByText("No Workers for this Account."),
     ).toBeInTheDocument();
   });
 
@@ -129,7 +129,7 @@ describe("the Workers tab's Add", () => {
     const list = await screen.findByRole("list", { name: "Workers" });
     expect(within(list).getAllByRole("listitem").length).toBeGreaterThan(0);
     expect(
-      screen.queryByRole("link", { name: "Add worker" }),
+      screen.queryByRole("link", { name: "Add Worker" }),
     ).not.toBeInTheDocument();
   });
 });

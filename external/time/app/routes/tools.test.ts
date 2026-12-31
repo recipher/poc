@@ -7,12 +7,12 @@ import { appServer } from "@poc/tools/react-router.testing";
 import { alice } from "@poc/tools/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { createPoliciesData } from "../data/policies.server.ts";
 import { timeDb } from "../lib/db.server";
 import { noCarryOver } from "../lib/policies.ts";
 import { loader as rootLoader, middleware } from "../root";
+import { worker } from "../test/worker.ts";
 import { action } from "./tool";
 import { loader } from "./tools";
 import { setUpDay } from "../test/set-up-day.ts";
@@ -20,7 +20,7 @@ import { setUpDay } from "../test/set-up-day.ts";
 const alices = "alice's";
 
 const impersonating = "alice's, as sanne";
-const sannesWorker = seededWorkers.find(({ name }) => name === "Sanne Visser")!;
+const sannesWorker = worker("Sanne Visser");
 const sanne = {
   id: "auth0|sanne",
   name: sannesWorker.name,

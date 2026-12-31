@@ -14,6 +14,7 @@ import { createTimeData } from "../data/workers.server";
 import { noCarryOver } from "../lib/policies";
 import { location, renderAt as renderPage } from "../test/render";
 import { setUpDay } from "../test/set-up-day.ts";
+import { worker } from "../test/worker.ts";
 
 // Team at `account=yours`, which Home links to for someone who manages
 // Accounts and is on an HR team too (ADR 0108).
@@ -39,8 +40,6 @@ const on = (...accounts: string[]) =>
   seededWorkers.filter(
     ({ accountId }) => accountId !== null && accounts.includes(accountId),
   );
-const worker = (name: string) =>
-  seededWorkers.find((worker) => worker.name === name)!;
 /** On Acme, and covered. */
 const oliver = worker("Oliver Bennett");
 /** Unallocated, and covered. */
@@ -153,7 +152,7 @@ describe("Team filtered to your Accounts", () => {
     const shown = await filter();
     expect(shown.getByText("Your Accounts")).toBeVisible();
     expect(shown.queryByRole("button")).not.toBeInTheDocument();
-    expect(shown.getByRole("link", { name: "All accounts" })).toHaveAttribute(
+    expect(shown.getByRole("link", { name: "All Accounts" })).toHaveAttribute(
       "href",
       "/team?q=Oliver",
     );
@@ -163,7 +162,7 @@ describe("Team filtered to your Accounts", () => {
     renderAt("/team?account=yours");
 
     fireEvent.change(
-      (await team()).getByRole("searchbox", { name: "Search workers" }),
+      (await team()).getByRole("searchbox", { name: "Search Workers" }),
       { target: { value: "Oliver Bennett" } },
     );
     await waitFor(() =>
@@ -217,7 +216,7 @@ describe("Team filtered to your Accounts", () => {
   it("is Team's usual empty list for someone who manages no Account", async () => {
     renderAt("/team?account=yours", covers);
 
-    expect(await (await team()).findByText("No workers.")).toBeVisible();
+    expect(await (await team()).findByText("No Workers.")).toBeVisible();
     expect((await filter()).getByText("Your Accounts")).toBeVisible();
   });
 });

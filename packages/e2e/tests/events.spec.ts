@@ -56,7 +56,7 @@ async function newWorkerOffering(page: Page, account: string) {
 async function addAccount(page: Page, name: string) {
   await page.goto(`${urls.shell}/account/accounts/new`);
   await fillAccount(appIn(page), name);
-  await save(appIn(page), "Selected account", name);
+  await save(appIn(page), "Selected Account", name);
   return page.url();
 }
 
@@ -76,13 +76,13 @@ async function addWorker(page: Page, name: string, account: string) {
     .getByRole("textbox", { name: "Email" })
     .fill(`${name.replaceAll(" ", ".").toLowerCase()}@example.com`);
   await pickDate(app, "Start date", "2026-02-01");
-  await save(app, "Selected worker", name);
+  await save(app, "Selected Worker", name);
   return page.url();
 }
 
 function accountOf(app: FrameLocator): Locator {
   return app
-    .getByRole("region", { name: "Selected worker" })
+    .getByRole("region", { name: "Selected Worker" })
     .locator('header a[href*="/accounts/"]');
 }
 
@@ -102,7 +102,7 @@ test.describe("an Account's Events", () => {
     await page.goto(accountUrl);
     await app.getByRole("link", { name: "Edit" }).click();
     await app.getByRole("textbox", { name: "Name" }).fill(renamed);
-    await save(app, "Selected account", renamed);
+    await save(app, "Selected Account", renamed);
 
     await expect(async () => {
       await page.goto(workerUrl);

@@ -114,7 +114,7 @@ function renderAt(url: string, server?: () => never) {
   render(<Stub initialEntries={[url]} />);
 }
 
-const pane = () => screen.getByRole("region", { name: "Selected account" });
+const pane = () => screen.getByRole("region", { name: "Selected Account" });
 const field = (label: string) => within(pane()).getByLabelText(label);
 
 function type(label: string, value: string) {
@@ -173,12 +173,12 @@ describe("adding an Account", () => {
   it("opens a blank form beside the list from the list's Add, keeping the search", async () => {
     renderAt("/?q=e");
 
-    const add = await screen.findByRole("link", { name: "Add account" });
+    const add = await screen.findByRole("link", { name: "Add Account" });
     expect(add).toHaveAttribute("href", "/accounts/new?q=e");
     fireEvent.click(add);
 
     expect(
-      await screen.findByRole("heading", { name: "New account" }),
+      await screen.findByRole("heading", { name: "New Account" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Accounts" })).toBeVisible();
     for (const label of ["Name", "Owner email"]) {
@@ -201,7 +201,7 @@ describe("adding an Account", () => {
 
   it("saves a valid Account, showing it and listing it, keeping the search, with a toast", async () => {
     renderAt("/accounts/new?q=juniper");
-    await screen.findByRole("heading", { name: "New account" });
+    await screen.findByRole("heading", { name: "New Account" });
 
     type("Name", "Juniper Builds");
     type("Owner email", "ada@x.test");
@@ -230,7 +230,7 @@ describe("adding an Account", () => {
 
   it("asks for a Region once a country is chosen, in its word, and clears it for a new country", async () => {
     renderAt("/accounts/new");
-    await screen.findByRole("heading", { name: "New account" });
+    await screen.findByRole("heading", { name: "New Account" });
 
     const region = (label: string) =>
       within(pane()).getByRole("combobox", { name: label });
@@ -250,7 +250,7 @@ describe("adding an Account", () => {
 
   it("saves a Region with the country, showing them together", async () => {
     renderAt("/accounts/new");
-    await screen.findByRole("heading", { name: "New account" });
+    await screen.findByRole("heading", { name: "New Account" });
 
     type("Name", "Juniper Builds Texas");
     type("Owner email", "ada@x.test");
@@ -279,7 +279,7 @@ describe("adding an Account", () => {
 
   it("shows each missing field's error, keeping what was typed, without a toast", async () => {
     renderAt("/accounts/new");
-    await screen.findByRole("heading", { name: "New account" });
+    await screen.findByRole("heading", { name: "New Account" });
 
     type("Owner email", "ada@x.test");
     type("Seats", "-1");
@@ -311,7 +311,7 @@ describe("adding an Account", () => {
 
   it("refuses an Owner email that doesn't look like one, by the field", async () => {
     renderAt("/accounts/new");
-    await screen.findByRole("heading", { name: "New account" });
+    await screen.findByRole("heading", { name: "New Account" });
 
     type("Owner email", "Ada Byrne");
     saveUnchecked();
@@ -329,7 +329,7 @@ describe("adding an Account", () => {
 describe("the form's inline errors", () => {
   it("shows a field's error in place of its hint once the User leaves it wrong, and the hint once it's fixed", async () => {
     renderAt("/accounts/new");
-    await screen.findByRole("heading", { name: "New account" });
+    await screen.findByRole("heading", { name: "New Account" });
 
     expect(field("Seats")).toHaveAccessibleDescription(
       "A whole number, 0 or more",
@@ -356,7 +356,7 @@ describe("the form's inline errors", () => {
 
   it("doesn't send a Save with errors, but goes to the first and counts them, then rechecks as the User types", async () => {
     renderAt("/accounts/new");
-    await screen.findByRole("heading", { name: "New account" });
+    await screen.findByRole("heading", { name: "New Account" });
 
     type("Name", "Ada Builders");
     type("Owner email", "Ada Byrne");
@@ -386,7 +386,7 @@ describe("the form's inline errors", () => {
 
   it("gives no field an id or autocomplete a browser would fill with the User's own details", async () => {
     renderAt("/accounts/new");
-    await screen.findByRole("heading", { name: "New account" });
+    await screen.findByRole("heading", { name: "New Account" });
 
     for (const [label, id] of [
       ["Name", "account-name"],
@@ -470,7 +470,7 @@ describe("editing an Account", () => {
       within(pane()).getByText("Owned by priya@x.test"),
     ).toBeInTheDocument();
     expect(
-      within(pane()).getByRole("link", { name: "All accounts" }),
+      within(pane()).getByRole("link", { name: "All Accounts" }),
     ).toHaveAttribute("href", "/?q=acme");
     expect(
       await owner
@@ -538,7 +538,7 @@ describe("a save that fails unexpectedly", () => {
     renderAt("/accounts/new", () => {
       throw data(null, { status: 502 });
     });
-    await screen.findByRole("heading", { name: "New account" });
+    await screen.findByRole("heading", { name: "New Account" });
 
     type("Name", "Juniper Builds");
     type("Owner email", "ada@x.test");
@@ -552,7 +552,7 @@ describe("a save that fails unexpectedly", () => {
     expect(await findToast("alert")).toHaveTextContent(
       "Couldn't save Juniper Builds: something went wrong. Try again.",
     );
-    expect(screen.getByRole("heading", { name: "New account" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "New Account" })).toBeVisible();
     expect(field("Name")).toHaveValue("Juniper Builds");
     expect(field("Owner email")).toHaveValue("ada@x.test");
     expect(

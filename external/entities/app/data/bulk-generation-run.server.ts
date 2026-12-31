@@ -42,10 +42,10 @@ export interface LaunchedBulkGeneration {
  * Runs the Bulk generation `launched` names: generates each Cycle that has
  * no outcome yet, one after the other, then marks it finished, or stopped if
  * it runs out of time first (`outOfTimeAfter`). A Cycle's Generation is saved
- * with its outcome. One that's refused, or fails with an
- * error, which is logged, is recorded, and the next begins. It leaves off,
- * changing nothing more, once the Bulk generation isn't running under this
- * launch: it ended, was cut off or was launched again.
+ * with its outcome. One that's refused, or fails with an error, which is
+ * logged, is recorded, and the next begins. It leaves off, changing nothing
+ * more, once the Bulk generation isn't running under this launch: it ended,
+ * was cut off or was launched again.
  */
 export async function runBulkGeneration(
   db: Kysely<DB>,

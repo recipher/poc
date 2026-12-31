@@ -10,8 +10,8 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createTimeOffData } from "../app/data/time-off.server.ts";
 import { createPoliciesData } from "../app/data/policies.server.ts";
 import { noCarryOver } from "../app/lib/policies.ts";
+import { worker } from "../app/test/worker.ts";
 import { carryOverJob } from "./carry-over-job.ts";
-import { seededWorkers } from "./seeded-workers.ts";
 import type { DB } from "./types.ts";
 import { setUpDay } from "../app/test/set-up-day.ts";
 
@@ -24,9 +24,9 @@ import { setUpDay } from "../app/test/set-up-day.ts";
 
 const db = await testDb<DB>();
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
-const joao = seededWorkers.find(({ name }) => name === "João Ferreira")!;
-const kenji = seededWorkers.find(({ name }) => name === "Kenji Watanabe")!;
-const ines = seededWorkers.find(({ name }) => name === "Inês Carvalho")!;
+const joao = worker("João Ferreira");
+const kenji = worker("Kenji Watanabe");
+const ines = worker("Inês Carvalho");
 
 let connection: object;
 let annual: string;

@@ -74,7 +74,7 @@ test.describe(`${users.rhys.name}, expecting a child`, () => {
       await sara.page.setViewportSize({ width: 1280, height: 800 });
       await open(sara.page, `${timeUrl}/team/${expectingWorker.id}`);
       const selected = sara.page.getByRole("region", {
-        name: "Selected worker",
+        name: "Selected Worker",
       });
       const toDecide = selected.getByRole("region", { name: "To decide" });
       const leave = toDecide.getByRole("article", {
@@ -175,7 +175,7 @@ test.describe(`${users.sara.name}, Cobalt Facilities' Owner`, () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await open(page, `${timeUrl}/team/${placingWorker.id}`);
 
-    const selected = page.getByRole("region", { name: "Selected worker" });
+    const selected = page.getByRole("region", { name: "Selected Worker" });
     const toDecide = selected.getByRole("region", { name: "To decide" });
     const leave = toDecide.getByRole("article", {
       name: "Leave for Placement, expected 27 Jul 2026",

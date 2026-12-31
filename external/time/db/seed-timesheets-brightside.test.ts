@@ -5,8 +5,8 @@ import { memoryPublisher } from "@poc/events/server";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { createPoliciesData } from "../app/data/policies.server.ts";
+import { worker } from "../app/test/worker.ts";
 import { seededAccount } from "./seeded-accounts.ts";
-import { seededWorkers } from "./seeded-workers.ts";
 import { seedRecords } from "./seed-records.ts";
 import { seedTimesheets } from "./seed-timesheets.ts";
 import type { DB } from "./types.ts";
@@ -20,8 +20,7 @@ const owner = await testDb<DB>({ owner: true });
 const today = "2026-06-15";
 const policies = createPoliciesData(owner, SYSTEM, memoryPublisher());
 const brightside = seededAccount("Brightside Homes");
-const named = (wanted: string) =>
-  seededWorkers.find(({ name }) => name === wanted)!.id;
+const named = (wanted: string) => worker(wanted).id;
 
 const recordedBy = (workerId: string) =>
   owner

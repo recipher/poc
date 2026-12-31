@@ -4,7 +4,6 @@ import type { Grants } from "@poc/fga/testing";
 import { fireEvent, screen, within } from "@testing-library/react";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { createPoliciesData } from "../data/policies.server";
 import { createTimeOffData } from "../data/time-off.server";
@@ -14,6 +13,7 @@ import { noCarryOver } from "../lib/policies";
 import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
 import { setUpDay } from "../test/set-up-day.ts";
+import { worker } from "../test/worker.ts";
 
 // Days drawn by their length, wherever Time off is drawn: the year
 // calendar, the Time off dialog, the request form and Team's request card.
@@ -29,7 +29,7 @@ const policies = createPoliciesData(db, alice, memoryPublisher());
 const timeOff = createTimeOffData(db, alice, memoryPublisher());
 const patterns = createWorkingPatternsData(db, alice, memoryPublisher());
 
-const oliver = seededWorkers.find(({ name }) => name === "Oliver Bennett")!;
+const oliver = worker("Oliver Bennett");
 const today = "2026-06-15";
 
 const asOliver = {

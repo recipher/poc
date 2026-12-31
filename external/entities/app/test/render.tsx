@@ -167,6 +167,9 @@ import SchedulesBulkGeneration, {
   ErrorBoundary as SchedulesBulkGenerationError,
   loader as schedulesBulkGenerationLoader,
 } from "../routes/schedules-bulk-generation";
+import SchedulesBulkGenerations, {
+  loader as schedulesBulkGenerationsLoader,
+} from "../routes/schedules-bulk-generations";
 import SchedulesGenerate, {
   action as schedulesGenerateAction,
   clientAction as schedulesGenerateClientAction,
@@ -564,6 +567,11 @@ export function renderAt(
                         loader: schedulesPayGroupChangesLoader,
                       },
                     ],
+                  },
+                  {
+                    path: "bulk-generations",
+                    Component: SchedulesBulkGenerations,
+                    loader: schedulesBulkGenerationsLoader,
                   },
                   {
                     path: "bulk-generations/:bulkGenerationId",

@@ -20,7 +20,7 @@ test.describe("a link to another App's Location", () => {
     });
 
     await appIn(page)
-      .getByRole("link", { name: /Active workers/ })
+      .getByRole("link", { name: /Active Workers/ })
       .click();
 
     await expect(

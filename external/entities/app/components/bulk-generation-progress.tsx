@@ -1,10 +1,5 @@
 import type { BulkGeneration } from "../data/bulk-generations.server";
-
-const stateWords = {
-  running: "Running",
-  finished: "Finished",
-  stopped: "Stopped",
-} satisfies Record<BulkGeneration["state"], string>;
+import { bulkGenerationStateWords } from "../lib/schedules/bulk-generation-words";
 
 /** How a Bulk generation stands, and how many of its Cycles are done. */
 export function BulkGenerationProgress({
@@ -15,7 +10,7 @@ export function BulkGenerationProgress({
   return (
     <div className="flex flex-col gap-2 text-sm">
       <p role="status" className="font-medium">
-        {stateWords[state]}
+        {bulkGenerationStateWords[state]}
       </p>
       <div
         role="progressbar"

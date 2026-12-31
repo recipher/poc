@@ -20,6 +20,7 @@ import {
 } from "../test/approvers.ts";
 import { setApprovalWorkflow } from "../test/approval-workflow.ts";
 import { setUpDay } from "../test/set-up-day.ts";
+import { worker } from "../test/worker.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 
@@ -45,10 +46,8 @@ beforeEach(() => {
   publisher = memoryPublisher<TimeEvent>();
 });
 
-const named = (name: string) =>
-  seededWorkers.find((worker) => worker.name === name)!;
 /** On Brightside Homes, whose workflow each test sets. */
-const kenji = named("Kenji Watanabe");
+const kenji = worker("Kenji Watanabe");
 const brightside = kenji.accountId!;
 const unallocated = seededWorkers.find(({ accountId }) => !accountId)!;
 

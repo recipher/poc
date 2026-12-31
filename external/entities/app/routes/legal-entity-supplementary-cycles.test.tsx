@@ -205,10 +205,10 @@ async function cycleAction(name: string, action: "Archive" | "Restore") {
 
 async function showArchived() {
   await groups();
-  fireEvent.click(screen.getByRole("switch", { name: "Show archived" }));
+  fireEvent.click(screen.getByRole("switch", { name: "Show Archived" }));
 }
 
-describe("Show archived", () => {
+describe("Show Archived", () => {
   it("shows the Archived cycles, marked Archived, hidden at first", async () => {
     const { legalEntityId } = await addWithCycles();
     renderAt(`/entities/${legalEntityId}/supplementary-cycles`, data);
@@ -231,13 +231,13 @@ describe("Show archived", () => {
   });
 });
 
-describe("Show archived, on the last Add line", () => {
+describe("Show Archived, on the last Add line", () => {
   it("sits on the same line as the last Pay group's Add supplementary cycle", async () => {
     const { legalEntityId, weeklyId } = await addWithCycles();
     renderAt(`/entities/${legalEntityId}/supplementary-cycles`, data);
 
     await groups();
-    const toggle = screen.getByRole("switch", { name: "Show archived" });
+    const toggle = screen.getByRole("switch", { name: "Show Archived" });
     const line = toggle.closest("label")!.parentElement!;
     expect(
       within(line).getByRole("link", { name: "Add supplementary cycle" }),
@@ -254,7 +254,7 @@ describe("Show archived, on the last Add line", () => {
 
     await groups();
     expect(
-      screen.getByRole("switch", { name: "Show archived" }),
+      screen.getByRole("switch", { name: "Show Archived" }),
     ).toBeInTheDocument();
   });
 
@@ -272,7 +272,7 @@ describe("Show archived, on the last Add line", () => {
     );
 
     expect(await cycleRow("Old bonus")).toBeInTheDocument();
-    expect(screen.getByRole("switch", { name: "Show archived" })).toBeChecked();
+    expect(screen.getByRole("switch", { name: "Show Archived" })).toBeChecked();
   });
 });
 
@@ -348,7 +348,7 @@ describe("archiving and restoring a cycle", () => {
     return { ...added, cycle, cycleId };
   }
 
-  it("asks first, saying it discards its Drafts, then leaves the default view, read-only under Show archived", async () => {
+  it("asks first, saying it discards its Drafts, then leaves the default view, read-only under Show Archived", async () => {
     const { legalEntityId, cycle } = await withDrafts("FI");
     renderAt(`/entities/${legalEntityId}/supplementary-cycles?q=fi`, data);
 

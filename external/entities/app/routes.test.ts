@@ -254,6 +254,14 @@ describe("Entities' routes", () => {
       ],
     ],
     [
+      "/schedules/bulk-generations",
+      [
+        "routes/sections.tsx",
+        "routes/schedules.tsx",
+        "routes/schedules-bulk-generations.tsx",
+      ],
+    ],
+    [
       "/schedules/bulk-generations/01KJ4M8Z2B3W5Q6R7T8V9PG002",
       [
         "routes/sections.tsx",

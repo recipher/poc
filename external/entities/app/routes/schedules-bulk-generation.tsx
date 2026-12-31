@@ -24,6 +24,7 @@ import {
   bulkGenerationPageAt,
   keepScheduleSearch,
 } from "../lib/schedule-search";
+import { bulkGenerationResultsOf } from "../lib/schedules/bulk-generation-results";
 import { toastSubmission } from "../lib/submission-toast";
 
 import type { Route } from "./+types/schedules-bulk-generation";
@@ -41,7 +42,9 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     results:
       bulkGeneration.state === "running"
         ? null
-        : await entities.listBulkGenerationCycles(bulkGeneration.id),
+        : bulkGenerationResultsOf(
+            await entities.listBulkGenerationCycles(bulkGeneration.id),
+          ),
   };
 }
 
@@ -124,7 +127,7 @@ export default function SchedulesBulkGeneration({
       )}
       {results && (
         <>
-          <BulkGenerationTotals results={results} />
+          <BulkGenerationTotals totals={results.totals} />
           <BulkGenerationResults results={results} />
         </>
       )}

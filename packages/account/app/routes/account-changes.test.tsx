@@ -148,7 +148,7 @@ function renderAt(url: string) {
 }
 
 const pane = () =>
-  within(screen.getByRole("region", { name: "Selected account" }));
+  within(screen.getByRole("region", { name: "Selected Account" }));
 const tab = (name: string) =>
   within(pane().getByRole("navigation", { name: "Account" })).getByRole(
     "link",
@@ -498,7 +498,7 @@ describe("the Changes tab's pages", () => {
       "href",
       `/accounts/${kestrelId}/edit?q=kestrel&size=5`,
     );
-    expect(pane().getByRole("link", { name: "All accounts" })).toHaveAttribute(
+    expect(pane().getByRole("link", { name: "All Accounts" })).toHaveAttribute(
       "href",
       "/?q=kestrel&size=5",
     );

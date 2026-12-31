@@ -4,8 +4,8 @@ import { memoryPublisher } from "@poc/events/server";
 import { describe, expect, it } from "vitest";
 
 import { createTimeOffData } from "../app/data/time-off.server.ts";
+import { worker } from "../app/test/worker.ts";
 import { seededOn } from "./seeded-on.ts";
-import { seededWorkers } from "./seeded-workers.ts";
 import { seedParentalLeave } from "./seed-parental-leave.ts";
 import { seedRecords } from "./seed-records.ts";
 
@@ -17,7 +17,7 @@ import { seedRecords } from "./seed-records.ts";
 const today = "2026-12-19";
 const { owner, warned } = await seededOn(today, seedRecords, seedParentalLeave);
 const timeOff = createTimeOffData(owner, SYSTEM, memoryPublisher());
-const ashley = seededWorkers.find(({ name }) => name === "Ashley Nguyen")!.id;
+const ashley = worker("Ashley Nguyen").id;
 
 describe("Time's seeded parental leave, on 19 December 2026", () => {
   it("leaves nothing out", () => {

@@ -21,7 +21,7 @@ export async function addAccount(
   await app.getByRole("button", { name: "Save" }).click();
   await expect(
     app
-      .getByRole("region", { name: "Selected account" })
+      .getByRole("region", { name: "Selected Account" })
       .getByRole("heading", { name }),
   ).toBeVisible();
   return page.url();

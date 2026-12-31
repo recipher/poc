@@ -10,6 +10,7 @@ import { createTimeOffData } from "../data/time-off.server";
 import { createTimesheetData } from "../data/timesheet.server";
 import { createTimeData } from "../data/workers.server";
 import { location, renderAt as renderPage } from "../test/render";
+import { worker } from "../test/worker.ts";
 
 // Team's list filtered to one Account: each Account's heading
 // narrows the list to it, and the list so filtered offers Export, an
@@ -22,7 +23,7 @@ const policies = createPoliciesData(db, alice, memoryPublisher());
 const timeOff = createTimeOffData(db, alice, memoryPublisher());
 const timesheet = createTimesheetData(db, alice, memoryPublisher());
 
-const kenji = seededWorkers.find(({ name }) => name === "Kenji Watanabe")!;
+const kenji = worker("Kenji Watanabe");
 const brightside = kenji.accountId!;
 const brightsiders = seededWorkers
   .filter((worker) => worker.accountId === brightside)
@@ -66,7 +67,7 @@ describe("Team's list filtered to one Account", () => {
     const list = await shown();
     const filter = within(await list.findByRole("group", { name: "Account" }));
     expect(filter.getByText("Brightside Homes")).toBeVisible();
-    expect(filter.getByRole("link", { name: "All accounts" })).toHaveAttribute(
+    expect(filter.getByRole("link", { name: "All Accounts" })).toHaveAttribute(
       "href",
       "/team",
     );
@@ -102,7 +103,7 @@ describe("Team's list filtered to one Account", () => {
     const list = await shown();
     const filter = within(await list.findByRole("group", { name: "Account" }));
     expect(filter.getByText("Unallocated")).toBeVisible();
-    expect(filter.getByRole("link", { name: "All accounts" })).toHaveAttribute(
+    expect(filter.getByRole("link", { name: "All Accounts" })).toHaveAttribute(
       "href",
       "/team?q=Hannah+Price",
     );
@@ -114,7 +115,7 @@ describe("Team's list filtered to one Account", () => {
   it("offers no Export for an Account Time doesn't hold", async () => {
     renderAt("/team?account=01JZ0000000000000000000000");
     const list = await shown();
-    expect(await list.findByText(/No workers/)).toBeVisible();
+    expect(await list.findByText(/No Workers/)).toBeVisible();
     expect(
       list.queryByRole("button", { name: "Export" }),
     ).not.toBeInTheDocument();

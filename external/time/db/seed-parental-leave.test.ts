@@ -10,8 +10,8 @@ import { createTimeData } from "../app/data/workers.server.ts";
 import { doesNotCount } from "../app/lib/policies.ts";
 import { workerYearOf } from "../app/lib/worker-year.server.ts";
 import { contextOf } from "../app/test/render.tsx";
+import { worker } from "../app/test/worker.ts";
 import { seededAccount } from "./seeded-accounts.ts";
-import { seededWorkers } from "./seeded-workers.ts";
 import { seedParentalLeave } from "./seed-parental-leave.ts";
 import { seedRecords } from "./seed-records.ts";
 import type { DB } from "./types.ts";
@@ -30,7 +30,7 @@ const timeOff = createTimeOffData(owner, SYSTEM, memoryPublisher());
 
 /** The Worker named `name`'s Leave year `year`, as My time off shows it. */
 async function yearOf(name: string, year = 2026) {
-  const workerId = seededWorkers.find((worker) => worker.name === name)!.id;
+  const workerId = worker(name).id;
   const { view } = await workerYearOf(
     contextOf(createTimeData(owner), { policies, timeOff, today }),
     new Request(`http://time.test/my-time-off/${year}`),

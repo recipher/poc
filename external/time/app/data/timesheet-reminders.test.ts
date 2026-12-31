@@ -6,6 +6,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { noCarryOver } from "../lib/policies.ts";
+import { worker } from "../test/worker.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { remindTimesheets } from "./timesheet-reminders.server.ts";
@@ -18,23 +19,23 @@ const owner = await testDb<DB>({ owner: true });
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 
-const worker = (name: string) => {
-  const found = seededWorkers.find((worker) => worker.name === name)!;
+const withUser = (name: string) => {
+  const found = worker(name);
   return {
     ...found,
     user: { id: `auth0|${found.email}`, name: found.name, email: found.email },
   };
 };
-const inigo = worker("Íñigo Fernández");
-const oliver = worker("Oliver Bennett");
-const aoife = worker("Aoife Byrne");
-const camille = worker("Camille Lefèvre");
-const lotte = worker("Lotte Peeters");
-const thomas = worker("Thomas Dubois");
+const inigo = withUser("Íñigo Fernández");
+const oliver = withUser("Oliver Bennett");
+const aoife = withUser("Aoife Byrne");
+const camille = withUser("Camille Lefèvre");
+const lotte = withUser("Lotte Peeters");
+const thomas = withUser("Thomas Dubois");
 // Optional.
-const sanne = worker("Sanne Visser");
+const sanne = withUser("Sanne Visser");
 // Left 31 March 2026.
-const jose = worker("José Alvarado");
+const jose = withUser("José Alvarado");
 
 let annual: { id: string };
 

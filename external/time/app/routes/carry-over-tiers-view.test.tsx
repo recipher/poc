@@ -12,7 +12,6 @@ import { sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { asWorkforceManager } from "../../db/decide-as-shown.ts";
-import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { makeCarryOvers } from "../data/carry-overs.server";
 import { createEntitlementsData } from "../data/entitlements.server";
@@ -23,6 +22,7 @@ import type { TypeSettings } from "../lib/policies";
 import { chooseOption } from "../test/select";
 import { renderAt } from "../test/render";
 import { setUpDay } from "../test/set-up-day.ts";
+import { worker } from "../test/worker.ts";
 
 // The Carry-overs view, its forecasts and its Adjust, with a carry-over
 // rule of two Tiers (ADR 0088): up to 5 days for 6 months, then up to 10
@@ -38,8 +38,6 @@ const policies = createPoliciesData(db, alice, memoryPublisher());
 const timeOff = createTimeOffData(db, alice, memoryPublisher());
 const entitlements = createEntitlementsData(db, alice, memoryPublisher());
 
-const worker = (name: string) =>
-  seededWorkers.find((worker) => worker.name === name)!;
 /** Took 5 days in 2026: 20 left, 10 in the second Tier, 5 in the first, 5 lapsed. */
 const sanne = worker("Sanne Visser");
 /** Took no Long leave in 2026: 15 carried by its two Tiers. */

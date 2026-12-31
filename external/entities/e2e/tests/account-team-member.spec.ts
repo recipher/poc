@@ -28,7 +28,7 @@ test("an Administrator adds an Account team, whose member reads its Accounts' Le
   await form.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText(`Added ${name}`)).toBeVisible();
   await expect(
-    page.getByText("Covers accounts in United Kingdom"),
+    page.getByText("Covers Accounts in United Kingdom"),
   ).toBeVisible();
   const teamUrl = page.url();
   await page
@@ -88,7 +88,7 @@ test("an Administrator adds an Account team, whose member reads its Accounts' Le
     .getByRole("button", { name: "Archive", exact: true })
     .click();
   await expect(
-    page.getByText("Covers no accounts while it’s archived"),
+    page.getByText("Covers no Accounts while it’s Archived"),
   ).toBeVisible();
   // Once the local OpenFGA's 10 s check cache lets go.
   await expect(async () => {
@@ -100,7 +100,7 @@ test("an Administrator adds an Account team, whose member reads its Accounts' Le
 
   await page.getByRole("button", { name: "Restore", exact: true }).click();
   await expect(
-    page.getByText("Covers accounts in United Kingdom"),
+    page.getByText("Covers Accounts in United Kingdom"),
   ).toBeVisible();
   await expect(async () => {
     await theirs.goto(`${entitiesUrl}/entities`);

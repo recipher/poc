@@ -14,6 +14,7 @@ import { createPoliciesData } from "../data/policies.server";
 import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
 import { location, renderAt as renderWith } from "../test/render";
+import { worker as workerNamed } from "../test/worker.ts";
 
 const db = await testDb<DB>();
 const approvalsData = createApprovalsData(
@@ -51,7 +52,7 @@ const renderAt = (...[url, data, options]: Parameters<typeof renderWith>) =>
 
 const acme = seededAccount("Acme Construction");
 const brightside = seededAccount("Brightside Homes");
-const sanne = seededWorkers.find(({ name }) => name === "Sanne Visser")!;
+const sanne = workerNamed("Sanne Visser");
 const idsOf = (accountId: string) =>
   seededWorkers.filter((w) => w.accountId === accountId).map(({ id }) => id);
 
@@ -144,7 +145,7 @@ describe("which sections each User has, and where / lands", () => {
     renderAt("/", data, paula);
 
     expect(
-      await screen.findByText("No workers on your accounts yet."),
+      await screen.findByText("No Workers on your Accounts yet."),
     ).toBeVisible();
     expect(location()).toBe("/");
     expect(strip()).not.toBeInTheDocument();
@@ -157,7 +158,7 @@ describe("which sections each User has, and where / lands", () => {
     });
 
     expect(
-      await screen.findByText("Your HR teams cover no workers yet."),
+      await screen.findByText("Your HR teams cover no Workers yet."),
     ).toBeVisible();
     expect(location()).toBe("/");
   });
@@ -376,7 +377,7 @@ describe("the App header", () => {
   it("heads the empty state with Time", async () => {
     renderAt("/", data, paula);
 
-    await screen.findByText("No workers on your accounts yet.");
+    await screen.findByText("No Workers on your Accounts yet.");
     expect(
       screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent),
     ).toEqual(["Time"]);

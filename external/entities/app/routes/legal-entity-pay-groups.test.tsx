@@ -113,7 +113,7 @@ describe("/entities/:id, its Pay groups", () => {
     expect(tabs[4]).not.toHaveAttribute("aria-current");
   });
 
-  it("lists each one's name and its Pay frequency and rule in words, open ones first, then, with Show archived, Archived ones with a badge", async () => {
+  it("lists each one's name and its Pay frequency and rule in words, open ones first, then, with Show Archived, Archived ones with a badge", async () => {
     const id = await addLegalEntity();
     await addPayGroup(
       id,
@@ -139,7 +139,7 @@ describe("/entities/:id, its Pay groups", () => {
       ),
     ).toEqual(["Fortnightly hourly", "Monthly salaried"]);
 
-    fireEvent.click(screen.getByRole("switch", { name: "Show archived" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Show Archived" }));
 
     const shown = (await rows()).map((row) => ({
       name: row.querySelector("[data-pay-group-name]")!.textContent,
@@ -284,13 +284,13 @@ describe("/entities/:id, its Pay groups", () => {
     ).toEqual(structures.map(([, words]) => words));
   });
 
-  it("puts Show archived below the list, on Add pay group's line", async () => {
+  it("puts Show Archived below the list, on Add pay group's line", async () => {
     const id = await addLegalEntity();
     await addPayGroup(id, "Monthly");
     renderAt(`/entities/${id}`, data);
 
     const list = await screen.findByRole("list", { name: "Pay groups" });
-    const toggle = screen.getByRole("switch", { name: "Show archived" });
+    const toggle = screen.getByRole("switch", { name: "Show Archived" });
     expect(toggle).not.toBeChecked();
     expect(
       list.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -300,7 +300,7 @@ describe("/entities/:id, its Pay groups", () => {
     ).toBe(toggle.closest("label")!.parentElement);
   });
 
-  it("turns Show archived on at first when the link that opened the tab goes to an Archived one", async () => {
+  it("turns Show Archived on at first when the link that opened the tab goes to an Archived one", async () => {
     const id = await addLegalEntity();
     await addPayGroup(id, "Monthly");
     const archived = await addPayGroup(id, "Old weekly", undefined, true);
@@ -311,7 +311,7 @@ describe("/entities/:id, its Pay groups", () => {
         (row) => row.querySelector("[data-pay-group-name]")!.textContent,
       ),
     ).toEqual(["Monthly", "Old weekly"]);
-    expect(screen.getByRole("switch", { name: "Show archived" })).toBeChecked();
+    expect(screen.getByRole("switch", { name: "Show Archived" })).toBeChecked();
   });
 
   it("says there's no pay group yet for a Legal Entity with none", async () => {

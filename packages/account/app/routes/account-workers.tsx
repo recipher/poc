@@ -64,7 +64,7 @@ export default function AccountWorkers({ loaderData }: Route.ComponentProps) {
       <div className="flex flex-col gap-4">
         <Alert role="note" className="border-0 bg-transparent px-0">
           <InformationCircleIcon aria-hidden className="size-4" />
-          <AlertTitle>No workers for this account.</AlertTitle>
+          <AlertTitle>No Workers for this Account.</AlertTitle>
         </Alert>
         {add}
       </div>
@@ -127,7 +127,7 @@ function AddWorker({ accountId }: { accountId: string }) {
       <Button size="sm" asChild>
         <ShellLink {...newWorkerPage({ account: accountId })}>
           <PlusIcon aria-hidden className="size-4" />
-          Add worker
+          Add Worker
         </ShellLink>
       </Button>
     </div>

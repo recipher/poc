@@ -1,40 +1,79 @@
-import type { BulkGenerationCycle } from "../data/bulk-generations.server";
-import { bulkRefusalWords } from "../lib/schedules/refusals";
-import { supplementaryCycleIdOf } from "../lib/schedules/schedule-keys";
+import { useId } from "react";
+import { Link } from "react-router";
 
-function outcomeWords({ outcome, refusal }: BulkGenerationCycle) {
-  switch (outcome) {
-    case "generated":
-      return "Generated";
-    case "refused":
-      return bulkRefusalWords[refusal!];
-    case "skipped":
-      return "Skipped: its pay periods have passed.";
-    case null:
-      return "Not reached";
-  }
-}
+import { schedulesPath, useScheduleSearch } from "../lib/schedule-search";
+import type {
+  BulkGenerationResultsShown,
+  ShownResult,
+} from "../lib/schedules/bulk-generation-results";
 
-/** What became of each Cycle a Bulk generation covers. */
+/** What became of each Cycle a Bulk generation covers, problems first. */
 export function BulkGenerationResults({
-  results,
+  results: { problems, others, notReached },
 }: {
-  results: readonly BulkGenerationCycle[];
+  results: BulkGenerationResultsShown;
 }) {
   return (
-    <ul aria-label="Cycles" className="flex flex-col divide-y text-sm">
-      {results.map((result) => (
-        <li
-          key={`${result.cycle.payGroupId}/${supplementaryCycleIdOf(result.cycle) ?? ""}`}
-          className="flex flex-col py-2"
-        >
-          <span className="font-medium">{result.cycleName ?? "Regular"}</span>
-          <span className="text-muted-foreground">
-            {result.payGroupName} · {result.legalEntity.legalName}
-          </span>
-          <span>{outcomeWords(result)}</span>
-        </li>
-      ))}
-    </ul>
+    <>
+      <Results
+        heading={
+          problems.length === 1
+            ? "1 cycle needs attention"
+            : `${problems.length} cycles need attention`
+        }
+        results={problems}
+      />
+      <Results
+        heading={problems.length > 0 ? "Other cycles" : "Cycles"}
+        results={others}
+      />
+      <Results heading="Not reached" results={notReached} />
+    </>
+  );
+}
+
+function Results({
+  heading,
+  results,
+}: {
+  heading: string;
+  results: readonly ShownResult[];
+}) {
+  const headingId = useId();
+  const search = useScheduleSearch();
+  if (results.length === 0) return null;
+  return (
+    <section>
+      <h3 id={headingId} className="font-medium">
+        {heading}
+      </h3>
+      <ul
+        aria-labelledby={headingId}
+        className="flex flex-col divide-y text-sm"
+      >
+        {results.map((result, index) => (
+          <li key={index} className="flex flex-col items-start py-2">
+            <Link
+              to={{
+                pathname: `${schedulesPath}/${result.payGroupId}`,
+                search,
+              }}
+              className="font-medium underline-offset-4 hover:underline"
+            >
+              {result.legalName} · {result.payGroupName}
+            </Link>
+            <span className="text-muted-foreground">{result.cycle}</span>
+            {result.outcome && <span>{result.outcome}</span>}
+            {result.skipped.length > 0 && (
+              <ul className="list-disc pl-5">
+                {result.skipped.map((period) => (
+                  <li key={period}>{period}</li>
+                ))}
+              </ul>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

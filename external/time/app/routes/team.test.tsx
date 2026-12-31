@@ -35,6 +35,7 @@ import { dialogClosed, dialogOpened } from "../test/dialog";
 import { contextOf, location, renderAt as renderPage } from "../test/render";
 import { chooseOption } from "../test/select";
 import { setUpDay } from "../test/set-up-day.ts";
+import { worker } from "../test/worker.ts";
 import { action as teamWorkerAction } from "./team-worker-time-off";
 import { doesNotCount, noCarryOver } from "../lib/policies";
 
@@ -57,8 +58,6 @@ const renderAt = (...[url, data, options]: Parameters<typeof renderPage>) =>
 
 const acme = seededAccount("Acme Construction");
 const brightside = seededAccount("Brightside Homes");
-const worker = (name: string) =>
-  seededWorkers.find((worker) => worker.name === name)!;
 const sanne = worker("Sanne Visser");
 const sione = worker("Sione Taufa");
 const brightOne = seededWorkers.find((w) => w.accountId === brightside)!;
@@ -241,7 +240,7 @@ describe("Team's list", () => {
     ).toBeVisible();
   });
 
-  it("groups by Account name, Unallocated last, an Account the Copy doesn't hold as Unknown account", async () => {
+  it("groups by Account name, Unallocated last, an Account the Copy doesn't hold as Unknown Account", async () => {
     renderAt("/team", data, {
       email: "approver@example.com",
       grants: on(
@@ -253,7 +252,7 @@ describe("Team's list", () => {
     expect(await groups()).toEqual([
       ["Acme Construction", [sanne.name]],
       ["Brightside Homes", [brightOne.name]],
-      ["Unknown account", [elsewhere.name]],
+      ["Unknown Account", [elsewhere.name]],
       ["Unallocated", [sione.name]],
     ]);
   });
@@ -261,7 +260,7 @@ describe("Team's list", () => {
   it("lists nobody but a Worker FGA knows and the Copy doesn't hold yet", async () => {
     renderAt("/team", data, approverOf(lagging));
 
-    expect(await (await shown()).findByText("No workers.")).toBeVisible();
+    expect(await (await shown()).findByText("No Workers.")).toBeVisible();
   });
 });
 
@@ -281,7 +280,7 @@ describe("Team's Nudges", () => {
   it("refetches a Worker's page when a Nudge names them", async () => {
     renderAt(`/team/${sanne.id}`, data, approverOf(sanne.id));
 
-    await screen.findByRole("region", { name: "Selected worker" });
+    await screen.findByRole("region", { name: "Selected Worker" });
     expect(useNudges).toHaveBeenCalledWith({
       kinds: ["worker"],
       id: sanne.id,
@@ -339,7 +338,7 @@ describe("searching and paging Team's list", () => {
   it("says when nothing matches", async () => {
     renderAt("/team?q=zzz", data, tom);
 
-    expect(await (await shown()).findByText(/No workers match/)).toBeVisible();
+    expect(await (await shown()).findByText(/No Workers match/)).toBeVisible();
   });
 
   it("pages, keeping the search", async () => {
@@ -353,19 +352,19 @@ describe("searching and paging Team's list", () => {
   });
 });
 
-describe("Show archived", () => {
+describe("Show Archived", () => {
   it("hides Archived Workers until asked, then shows only them", async () => {
     renderAt("/team", data, approverOf(sanne.id, archived.id));
     expect(await groups()).toEqual([["Acme Construction", [sanne.name]]]);
 
     fireEvent.click(
-      (await shown()).getByRole("link", { name: "Show archived" }),
+      (await shown()).getByRole("link", { name: "Show Archived" }),
     );
 
     await waitFor(() => expect(location()).toBe("/team?archived"));
     expect(await groups()).toEqual([["Brightside Homes", [archived.name]]]);
     expect(
-      (await shown()).getByRole("link", { name: "Hide archived" }),
+      (await shown()).getByRole("link", { name: "Hide Archived" }),
     ).toHaveAttribute("href", "/team");
   });
 
@@ -384,7 +383,7 @@ describe("Show archived", () => {
 describe("a Worker's page in Team", () => {
   /** The selected Worker's region, once it shows. */
   const page = async () =>
-    within(await screen.findByRole("region", { name: "Selected worker" }));
+    within(await screen.findByRole("region", { name: "Selected Worker" }));
 
   it("shows beside the list, with name, role, Country, Account and status, and no Pay group", async () => {
     renderAt(`/team/${sanne.id}`, data, approverOf(sanne.id));
@@ -714,7 +713,7 @@ describe("a Worker's year in Team", () => {
   /** The selected Worker's region, once their year shows. */
   const year = async () => {
     const shown = within(
-      await screen.findByRole("region", { name: "Selected worker" }),
+      await screen.findByRole("region", { name: "Selected Worker" }),
     );
     await shown.findByRole("navigation", { name: "Leave years" });
     return shown;
@@ -1179,7 +1178,7 @@ describe("deciding requests", () => {
   };
   /** The selected Worker's region, once it shows. */
   const page = async () =>
-    within(await screen.findByRole("region", { name: "Selected worker" }));
+    within(await screen.findByRole("region", { name: "Selected Worker" }));
   /** The cards of requests to decide, once they show. */
   const cards = async () =>
     within(
@@ -1922,7 +1921,7 @@ describe("deciding and recording with carried days", () => {
   /** The selected Worker's region, once its calendar shows. */
   const page = async () => {
     const shown = within(
-      await screen.findByRole("region", { name: "Selected worker" }),
+      await screen.findByRole("region", { name: "Selected Worker" }),
     );
     await shown.findAllByRole("heading", { name: /\w+ 2026$/ });
     return shown;
@@ -2089,7 +2088,7 @@ describe("who's off", () => {
   const weeks = async () =>
     within(
       within(
-        await screen.findByRole("region", { name: "Selected worker" }),
+        await screen.findByRole("region", { name: "Selected Worker" }),
       ).getByRole("region", { name: "Upcoming time off" }),
     );
   /** The Workers off on the day headed `day`, by their links' names. */
@@ -2236,7 +2235,7 @@ describe("recording, correcting, cancelling and ending", () => {
   /** The selected Worker's region, once its calendar shows. */
   const page = async () => {
     const shown = within(
-      await screen.findByRole("region", { name: "Selected worker" }),
+      await screen.findByRole("region", { name: "Selected Worker" }),
     );
     await shown.findAllByRole("heading", { name: /\w+ 2026$/ });
     return shown;
@@ -2601,7 +2600,7 @@ describe("deciding a request for an Arrival", () => {
   const aminata = worker("Aminata Diop");
   const aminatasApprover = approverOf(aminata.id);
   const page = async () =>
-    within(await screen.findByRole("region", { name: "Selected worker" }));
+    within(await screen.findByRole("region", { name: "Selected Worker" }));
   let paternityTypeId: string | undefined;
   const paternityId = () => paternityTypeId!;
   /** Posts `values` to Aminata's page's action, as her Approver. */
@@ -3008,7 +3007,7 @@ describe("putting an Arrival right as an Approver", () => {
   const juliana = worker("Juliana Ospina");
   const aoife = worker("Aoife Byrne");
   const page = async () =>
-    within(await screen.findByRole("region", { name: "Selected worker" }));
+    within(await screen.findByRole("region", { name: "Selected Worker" }));
   const card = async (name: string) =>
     within(
       await (await page()).findByRole("region", { name: "Balances" }),

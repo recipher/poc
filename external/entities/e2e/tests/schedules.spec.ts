@@ -338,7 +338,7 @@ test("an Administrator Archives a Pay group with Drafts, told they're discarded,
   ).toBeVisible();
 });
 
-test("an Administrator Archives a Supplementary cycle with Drafts, finds it read-only under Show archived, and Restores it with none", async ({
+test("an Administrator Archives a Supplementary cycle with Drafts, finds it read-only under Show Archived, and Restores it with none", async ({
   page,
 }) => {
   // The longest journey: it adds, generates, Archives and Restores.
@@ -400,16 +400,16 @@ test("an Administrator Archives a Supplementary cycle with Drafts, finds it read
   const cycle = page.locator("[data-cycle]", { hasText: "Monthly commission" });
   await expect(cycle).toHaveCount(0);
 
-  // Under Show archived, it's marked Archived.
-  await page.getByRole("switch", { name: "Show archived" }).click();
+  // Under Show Archived, it's marked Archived.
+  await page.getByRole("switch", { name: "Show Archived" }).click();
   await expect(cycle).toContainText("Archived");
 
-  // The timeline leaves it out, and Show archived shows it, with no Draft
+  // The timeline leaves it out, and Show Archived shows it, with no Draft
   // and nothing to choose.
   await openSchedules(page, "Schedules Journey Five Ltd");
   const strip = page.getByRole("list", { name: "Cycles" });
   await expect(strip.getByRole("listitem")).toHaveText(["Regular"]);
-  await page.getByRole("switch", { name: "Show archived" }).click();
+  await page.getByRole("switch", { name: "Show Archived" }).click();
   await expect(strip.getByRole("listitem")).toHaveText([
     "Regular",
     /Monthly commission\s*Archived/,
@@ -418,7 +418,7 @@ test("an Administrator Archives a Supplementary cycle with Drafts, finds it read
 
   // Restored, it's open again, with none of its Drafts back.
   await open(page, cyclesTab);
-  await page.getByRole("switch", { name: "Show archived" }).click();
+  await page.getByRole("switch", { name: "Show Archived" }).click();
   await page
     .getByRole("button", { name: "Actions for Monthly commission" })
     .click();
@@ -706,7 +706,7 @@ test("an Administrator adds and approves an Off-cycle, changes its Pay date, gen
   await expect(table.locator("[data-version='1']")).toContainText(march.label);
 });
 
-test("an Administrator calls off a Live Off-cycle by Archiving it, and finds its Schedule still Live, read-only and marked Archived under Show archived", async ({
+test("an Administrator calls off a Live Off-cycle by Archiving it, and finds its Schedule still Live, read-only and marked Archived under Show Archived", async ({
   page,
 }) => {
   test.slow();
@@ -730,11 +730,11 @@ test("an Administrator calls off a Live Off-cycle by Archiving it, and finds its
     .click();
   await expect(page.getByText("Archived Spot bonus")).toBeVisible();
 
-  // It leaves the default view, and Show archived shows it.
+  // It leaves the default view, and Show Archived shows it.
   const strip = page.getByRole("list", { name: "Cycles" });
   await expect(strip.getByRole("listitem")).toHaveText(["Regular"]);
   await expect(rowOf(page, "Spot bonus")).toHaveCount(0);
-  await page.getByRole("switch", { name: "Show archived" }).click();
+  await page.getByRole("switch", { name: "Show Archived" }).click();
   await expect(strip.getByRole("listitem")).toHaveText([
     "Regular",
     /Spot bonus\s*Archived/,

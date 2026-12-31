@@ -37,7 +37,7 @@ import type { Route } from "./+types/accounts";
  * included, the list goes straight to it, and its page and edit form show
  * it in the profile split, with no list (`@poc/chrome`'s `useOneRecord`). When FGA doesn't answer and
  * nothing is cached, it lists nothing, hides Add and offers a retry: it
- * fails closed. Add account, the App header's action, shows only with
+ * fails closed. Add Account, the App header's action, shows only with
  * `can_create` on `app:account`.
  */
 export async function loader({ request, context }: Route.LoaderArgs) {
@@ -93,7 +93,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 
 /** What the list says when it lists nothing. */
 function emptyMessage(query: string, archived: boolean) {
-  const accounts = archived ? "archived accounts" : "accounts";
+  const accounts = archived ? "Archived Accounts" : "Accounts";
   return query.trim() ? (
     <>
       No {accounts} match{" "}
@@ -148,7 +148,7 @@ export default function Accounts({ loaderData }: Route.ComponentProps) {
 }
 
 /**
- * Account's page: its App header, "Account", with Add account as its
+ * Account's page: its App header, "Account", with Add Account as its
  * action when `canCreate`, then `children` below the line, filling the
  * rest of the frame's height.
  */
@@ -169,7 +169,7 @@ function AccountPage({
             <Button size="sm" asChild>
               <Link to={{ pathname: "/accounts/new", search }}>
                 <PlusIcon aria-hidden className="size-4" />
-                Add account
+                Add Account
               </Link>
             </Button>
           )
@@ -209,7 +209,7 @@ function AccountsList({
           )}
         >
           <SearchInput
-            label="Search accounts"
+            label="Search Accounts"
             placeholder="Name or owner email"
             value={query}
             onSearch={onSearch}
@@ -249,7 +249,7 @@ function AccountsList({
           ) : (
             <p className="text-sm text-muted-foreground">
               {coversNone
-                ? "Your Account teams cover no accounts yet."
+                ? "Your Account teams cover no Accounts yet."
                 : emptyMessage(query, archived)}
             </p>
           )}
@@ -271,11 +271,11 @@ function AccountsList({
             }}
             className="self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
           >
-            {archived ? "Hide archived" : "Show archived"}
+            {archived ? "Hide Archived" : "Show Archived"}
           </Link>
         </section>
         <section
-          aria-label="Selected account"
+          aria-label="Selected Account"
           className={cn("min-w-0 flex-1 py-6 md:block", !selected && "hidden")}
         >
           <Outlet />
