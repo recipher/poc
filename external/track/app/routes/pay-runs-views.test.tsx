@@ -107,6 +107,7 @@ describe("which view of Pay runs an address opens", () => {
     ["a search", "q=acme"],
     ["an Account, as Home links it", `account=${acme.accountId}`],
     ["a Payroll team", `operations-team=${team.id}`],
+    ["the Account as a Party", "account-party=yes"],
     ["a page", "progress-page=2"],
     ["a filter with no such value", "status=late"],
   ])("is Progress with only %s", async (_, query) => {

@@ -571,13 +571,13 @@ export function createTrackData(
           );
     },
 
-    async readPayRunsProgress({ page, ...filters } = {}) {
+    async readPayRunsProgress({ page, accountIsParty, ...filters } = {}) {
       const viewer = await viewerOf(db, asker);
       const [read, { held, accounts, operationsTeams }] = await Promise.all([
         rowsWithMilestones(filters, viewer),
         filterOptionsOf(viewer),
       ]);
-      const progress = progressOfAll(read, todayUtc());
+      const progress = progressOfAll(read, todayUtc(), accountIsParty);
       const shown = pageOfList(progress.payRuns, page);
       return {
         ...progress,

@@ -125,6 +125,7 @@ function Progress({
             filters={filters}
             accounts={progress.accounts}
             operationsTeams={progress.operationsTeams}
+            accountPartyCount={progress.accountPartyCount}
           />
           <PayRunsProgressView
             progress={progress}

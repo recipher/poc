@@ -2,6 +2,7 @@
 // falls in, and what it says of its Milestones. Worked out from its live
 // Milestones and today's UTC date as it's read, never stored.
 import type { Named } from "../data/track.server";
+import type { Party } from "./parties.ts";
 import {
   type CycleKind,
   isActive,
@@ -41,6 +42,8 @@ export interface ProgressMilestone {
   state: MilestoneState;
   /** Open and planned before today's UTC date. */
   overdue: boolean;
+  /** Its Parties, in order, or `null` while Track doesn't know them. */
+  parties: Party[] | null;
 }
 
 /** A current Pay run as Progress shows it. */
@@ -60,7 +63,9 @@ export interface PayRunProgress {
 
 /**
  * A page of the current Pay runs that match, and what's said of every page:
- * its counts, later count and next Pay date.
+ * its counts, later count and next Pay date. All but the rows, their pages
+ * and `groupCounts` stay the same when it's narrowed to the Pay runs with
+ * their Account as a Party to the next Milestone.
  */
 export interface PayRunsProgress {
   /** Whether the User may see any Pay run at all, matching or not. */
@@ -71,8 +76,12 @@ export interface PayRunsProgress {
   payRuns: PayRunProgress[];
   page: number;
   pages: number;
-  /** How many each group holds. */
+  /** How many each group holds of all that match, for the summary. */
   counts: Record<ProgressGroup, number>;
+  /** How many each group shows, once narrowed. */
+  groupCounts: Record<ProgressGroup, number>;
+  /** How many have their Account as a Party to the next Milestone. */
+  accountPartyCount: number;
   /** How many active Pay runs are too far ahead to be current. */
   later: number;
   /**
@@ -130,6 +139,22 @@ export function relativeDay(today: string, day: string) {
   if (days === 1) return "tomorrow";
   if (days === -1) return "yesterday";
   return days > 0 ? `in ${days} days` : `${-days} days ago`;
+}
+
+/** Whether a Pay run's Account is a Party to its next Milestone. */
+export const accountIsNextParty = ({ nextMilestone }: PayRunProgress) =>
+  nextMilestone?.parties?.some(({ kind }) => kind === "account") ?? false;
+
+/** How many of `payRuns` each group holds. */
+export function groupCountsOf(payRuns: readonly PayRunProgress[]) {
+  const counts: Record<ProgressGroup, number> = {
+    attention: 0,
+    "under-way": 0,
+    soon: 0,
+    completed: 0,
+  };
+  for (const { group } of payRuns) counts[group] += 1;
+  return counts;
 }
 
 /** How many of `milestones` are Completed or Skipped. */

@@ -1,8 +1,11 @@
+import { searchOf } from "@poc/ui/lib/search-string";
+
 import type { PayRunView } from "../data/track.server";
 import { askedPageOf, firstPage, searchForPage } from "./list-page";
 import { filtersOf, type ListFilters, searchWith } from "./pay-run-filters";
 
 const viewParameter = "view";
+const accountPartyParameter = "account-party";
 
 const listViews: readonly (string | null)[] = [
   "active",
@@ -28,11 +31,13 @@ export function listViewOf(search: string): PayRunView {
 }
 
 /**
- * The query that opens the List on `view`, keeping `search`'s filters. It
- * always names the view, as an address without one may open Progress.
+ * The query that opens the List on `view`, keeping `search`'s filters but
+ * the one only Progress offers. It always names the view, as an address
+ * without one may open Progress.
  */
 export function searchForList(search: string, view: PayRunView = "active") {
   const params = firstPage(new URLSearchParams(search));
+  params.delete(accountPartyParameter);
   params.set(viewParameter, view);
   return `?${params}`;
 }
@@ -51,21 +56,40 @@ export function searchWithinList(search: string, filters: ListFilters) {
 export type ProgressFilters = Pick<
   ListFilters,
   "search" | "accountId" | "operationsTeamId"
->;
+> & {
+  /** Only those with their Account as a Party to the next Milestone. */
+  accountIsParty?: boolean;
+};
 
-/** The filters an address holds that Progress shares with the List. */
+/** The filters an address holds for Progress: the List's, and its own. */
 export function progressFiltersOf(search: string): ProgressFilters {
   const { search: text, accountId, operationsTeamId } = filtersOf(search);
+  const accountIsParty =
+    new URLSearchParams(search).get(accountPartyParameter) === "yes";
   return {
     ...(text && { search: text }),
     ...(accountId && { accountId }),
     ...(operationsTeamId && { operationsTeamId }),
+    ...(accountIsParty && { accountIsParty }),
   };
 }
 
-/** The query that opens Progress, keeping the filters it shares. */
-export const searchForProgress = (search: string) =>
-  searchWith("", progressFiltersOf(search));
+/** `search` with Progress narrowed by its own filter or not, on page one. */
+export function searchForAccountParty(search: string, narrowed: boolean) {
+  const params = firstPage(new URLSearchParams(search));
+  if (narrowed) params.set(accountPartyParameter, "yes");
+  else params.delete(accountPartyParameter);
+  return searchOf(params);
+}
+
+/** The query that opens Progress, keeping the filters it offers. */
+export function searchForProgress(search: string) {
+  const filters = progressFiltersOf(search);
+  return searchForAccountParty(
+    searchWith("", filters),
+    filters.accountIsParty ?? false,
+  );
+}
 
 /** The query back to Progress from a Pay run opened from it, at its page. */
 export const searchBackToProgress = (search: string) =>
