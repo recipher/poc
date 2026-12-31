@@ -41,11 +41,14 @@ function nextPayOf(active: PayRunListing[], today: string) {
   };
 }
 
-/** Progress of the Pay runs `read`, each with its live Milestones, `today`. */
+/**
+ * Progress of the Pay runs `read`, each with its live Milestones, `today`:
+ * every current one, not yet in pages.
+ */
 export function progressOfAll(
   read: { row: PayRunRow; milestones: MilestoneRow[] }[],
   today: string,
-): Omit<PayRunsProgress, "severalAccounts"> {
+): Pick<PayRunsProgress, "today" | "payRuns" | "counts" | "later" | "nextPay"> {
   const active: PayRunListing[] = [];
   const held: Record<ProgressGroup, PayRunProgress[]> = {
     attention: [],
@@ -81,7 +84,6 @@ export function progressOfAll(
     });
   }
   return {
-    held: read.length > 0,
     today,
     payRuns: progressGroups.flatMap(({ id }) =>
       held[id].sort(byPayDateThenName),

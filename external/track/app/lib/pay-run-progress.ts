@@ -1,6 +1,7 @@
 // What Progress shows of a Pay run: whether it's current, the group it
 // falls in, and what it says of its Milestones. Worked out from its live
 // Milestones and today's UTC date as it's read, never stored.
+import type { Named } from "../data/track.server";
 import {
   type CycleKind,
   isActive,
@@ -57,14 +58,19 @@ export interface PayRunProgress {
   nextMilestone: ProgressMilestone | null;
 }
 
-/** Every current Pay run, and what the summary says of them all. */
+/**
+ * A page of the current Pay runs that match, and what's said of every page:
+ * its counts, later count and next Pay date.
+ */
 export interface PayRunsProgress {
-  /** Whether the User may see any Pay run at all, current or not. */
+  /** Whether the User may see any Pay run at all, matching or not. */
   held: boolean;
   /** The UTC date it was worked out on. */
   today: string;
-  /** By group, each by Pay date then Pay group. */
+  /** The page's, by group, each by Pay date then Pay group. */
   payRuns: PayRunProgress[];
+  page: number;
+  pages: number;
   /** How many each group holds. */
   counts: Record<ProgressGroup, number>;
   /** How many active Pay runs are too far ahead to be current. */
@@ -78,8 +84,10 @@ export interface PayRunsProgress {
     payGroups: number;
     payGroupName: string | null;
   } | null;
-  /** Whether the User's Pay runs are of more than one Account. */
-  severalAccounts: boolean;
+  /** The Accounts of every Pay run the User may see, matching or not. */
+  accounts: Named[];
+  /** The Payroll teams of every Pay run the User may see, likewise. */
+  operationsTeams: Named[];
 }
 
 export const daysBetween = (from: string, to: string) =>

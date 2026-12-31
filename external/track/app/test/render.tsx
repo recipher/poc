@@ -76,7 +76,10 @@ const noPayRuns: TrackData = {
     counts: { attention: 0, "under-way": 0, soon: 0, completed: 0 },
     later: 0,
     nextPay: null,
-    severalAccounts: false,
+    page: 1,
+    pages: 1,
+    accounts: [],
+    operationsTeams: [],
   }),
   listPayGroups: async () => ({
     payGroups: [],

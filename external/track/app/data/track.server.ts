@@ -16,7 +16,9 @@ import { type Kysely, sql } from "kysely";
 import { createContext } from "react-router";
 
 import type { DB } from "../../db/types.ts";
+import { pageOfList } from "../lib/list-page.ts";
 import type { PayRunFilters } from "../lib/pay-run-filters.ts";
+import type { ProgressFilters } from "../lib/pay-run-views.ts";
 import { partiesOf, type Party } from "../lib/parties.ts";
 import {
   isActive,
@@ -226,10 +228,13 @@ export interface TrackData {
   ): Promise<PayRunListing[]>;
   /**
    * The current Pay runs of those `listPayRuns` lists, grouped by how much
-   * they need a look, with their Milestones and what's said of them all.
-   * No one gets a reason or an Author from it, whoever manages them.
+   * they need a look, with their Milestones, a page at a time, what's said
+   * of every page and what the User can filter them by. No one gets
+   * a reason or an Author from it, whoever manages them.
    */
-  readPayRunsProgress(): Promise<PayRunsProgress>;
+  readPayRunsProgress(
+    options?: { page?: number } & ProgressFilters,
+  ): Promise<PayRunsProgress>;
   /**
    * What the User's Pay runs list can be filtered by: the Accounts, Legal
    * Entities, effective Operations teams and effective Payroll providers of
@@ -462,6 +467,47 @@ export function createTrackData(
     ]);
   };
 
+  /** What `viewer` can filter by: of every Pay run they may see. */
+  const filterOptionsOf = async (
+    viewer: Viewer,
+  ): Promise<PayRunFilterOptions> => {
+    const options: PayRunFilterOptions = {
+      held: false,
+      accounts: [],
+      legalEntities: [],
+      operationsTeams: [],
+      payrollProviders: [],
+    };
+    const rows = await payRunRows(db)
+      .where(listedFor(viewer, listedColumns))
+      .execute();
+    if (rows.length === 0) return options;
+    const each = (named: (row: PayRunRow) => Named | null) =>
+      [
+        ...new Map(
+          rows.flatMap((row) => {
+            const one = named(row);
+            return one ? [[one.id, one] as const] : [];
+          }),
+        ).values(),
+      ].sort(
+        (a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
+      );
+    return {
+      held: rows.length > 0,
+      accounts: await accountsOf(rows, viewer),
+      legalEntities: each((row) =>
+        namedOf(row.legalEntityId, row.legalEntityName),
+      ),
+      operationsTeams: each((row) =>
+        namedOf(row.operationsTeamId, row.operationsTeamName),
+      ),
+      payrollProviders: each((row) =>
+        namedOf(row.payrollProviderId, row.payrollProviderName),
+      ),
+    };
+  };
+
   /** The Pay groups Track holds a Pay run of, with their Copies' names. */
   const payGroupRows = () =>
     db
@@ -525,16 +571,22 @@ export function createTrackData(
           );
     },
 
-    async readPayRunsProgress() {
+    async readPayRunsProgress({ page, ...filters } = {}) {
       const viewer = await viewerOf(db, asker);
-      const read = await rowsWithMilestones({}, viewer);
-      const accounts = await accountsOf(
-        read.map(({ row }) => row),
-        viewer,
-      );
+      const [read, { held, accounts, operationsTeams }] = await Promise.all([
+        rowsWithMilestones(filters, viewer),
+        filterOptionsOf(viewer),
+      ]);
+      const progress = progressOfAll(read, todayUtc());
+      const shown = pageOfList(progress.payRuns, page);
       return {
-        ...progressOfAll(read, todayUtc()),
-        severalAccounts: accounts.length > 1,
+        ...progress,
+        payRuns: shown.items,
+        page: shown.page,
+        pages: shown.pages,
+        held,
+        accounts,
+        operationsTeams,
       };
     },
 
@@ -613,42 +665,7 @@ export function createTrackData(
     },
 
     async listPayRunFilterOptions() {
-      const options: PayRunFilterOptions = {
-        held: false,
-        accounts: [],
-        legalEntities: [],
-        operationsTeams: [],
-        payrollProviders: [],
-      };
-      const viewer = await viewerOf(db, asker);
-      const rows = await payRunRows(db)
-        .where(listedFor(viewer, listedColumns))
-        .execute();
-      if (rows.length === 0) return options;
-      const each = (named: (row: PayRunRow) => Named | null) =>
-        [
-          ...new Map(
-            rows.flatMap((row) => {
-              const one = named(row);
-              return one ? [[one.id, one] as const] : [];
-            }),
-          ).values(),
-        ].sort(
-          (a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
-        );
-      return {
-        held: rows.length > 0,
-        accounts: await accountsOf(rows, viewer),
-        legalEntities: each((row) =>
-          namedOf(row.legalEntityId, row.legalEntityName),
-        ),
-        operationsTeams: each((row) =>
-          namedOf(row.operationsTeamId, row.operationsTeamName),
-        ),
-        payrollProviders: each((row) =>
-          namedOf(row.payrollProviderId, row.payrollProviderName),
-        ),
-      };
+      return filterOptionsOf(await viewerOf(db, asker));
     },
 
     async readPayRun(id) {

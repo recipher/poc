@@ -1,6 +1,6 @@
 import type { PayRunView } from "../data/track.server";
-import { firstPage } from "./list-page";
-import { filtersOf, searchWith } from "./pay-run-filters";
+import { askedPageOf, firstPage, searchForPage } from "./list-page";
+import { filtersOf, type ListFilters, searchWith } from "./pay-run-filters";
 
 const viewParameter = "view";
 
@@ -23,12 +23,32 @@ export function searchForList(search: string, view: PayRunView = "active") {
   return query ? `?${query}` : "";
 }
 
+export type ProgressFilters = Pick<
+  ListFilters,
+  "search" | "accountId" | "operationsTeamId"
+>;
+
+/** The filters an address holds that Progress shares with the List. */
+export function progressFiltersOf(search: string): ProgressFilters {
+  const { search: text, accountId, operationsTeamId } = filtersOf(search);
+  return {
+    ...(text && { search: text }),
+    ...(accountId && { accountId }),
+    ...(operationsTeamId && { operationsTeamId }),
+  };
+}
+
 /** The query that opens Progress, keeping the filters it shares. */
 export function searchForProgress(search: string) {
-  const { search: text, accountId, operationsTeamId } = filtersOf(search);
-  const params = new URLSearchParams(
-    searchWith("", { search: text, accountId, operationsTeamId }),
-  );
+  const params = new URLSearchParams(searchWith("", progressFiltersOf(search)));
   params.set(viewParameter, "progress");
   return `?${params}`;
 }
+
+/** The query back to Progress from a Pay run opened from it, at its page. */
+export const searchBackToProgress = (search: string) =>
+  searchForPage(
+    searchForProgress(search),
+    askedPageOf(search, "progress-page"),
+    "progress-page",
+  );

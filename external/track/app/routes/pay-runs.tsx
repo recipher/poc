@@ -12,7 +12,10 @@ import {
 
 import { ListPager } from "../components/list-pager";
 import { NoPayRuns } from "../components/no-pay-runs";
-import { PayRunFilterBar } from "../components/pay-run-filters";
+import {
+  PayRunFilterBar,
+  ProgressFilterBar,
+} from "../components/pay-run-filters";
 import { OverdueBadge, PayRunStatusBadge } from "../components/pay-run-badges";
 import { PayRunsProgressView } from "../components/pay-runs-progress";
 import { PayRunsViewSwitch } from "../components/pay-runs-view-switch";
@@ -22,7 +25,13 @@ import { askedPageOf, pageOfList } from "../lib/list-page";
 import { readTrack } from "../lib/track-data.server";
 import { filtersOf, isFiltered, searchWith } from "../lib/pay-run-filters";
 import type { PayRunsProgress } from "../lib/pay-run-progress";
-import { isProgress, listViewOf, searchForList } from "../lib/pay-run-views";
+import {
+  isProgress,
+  listViewOf,
+  type ProgressFilters,
+  progressFiltersOf,
+  searchForList,
+} from "../lib/pay-run-views";
 import { cycleKindLabels } from "../lib/pay-runs";
 
 import type { Route } from "./+types/pay-runs";
@@ -45,10 +54,13 @@ const showsProgress = ({
 
 export async function loader({ url, context }: Route.LoaderArgs) {
   if (showsProgress(url)) {
+    const filters = progressFiltersOf(url.search);
+    const page = askedPageOf(url.search, "progress-page");
     return {
       progress: await readTrack(context, (track) =>
-        track.readPayRunsProgress(),
+        track.readPayRunsProgress({ page, ...filters }),
       ),
+      filters,
     };
   }
   const view = listViewOf(url.search);
@@ -89,19 +101,33 @@ export default function PayRuns({ loaderData }: Route.ComponentProps) {
   // Any Pay run's change may move Progress, the list and the page beside it.
   useNudges({ kinds: ["pay-run"] });
   return loaderData.progress ? (
-    <Progress progress={loaderData.progress} />
+    <Progress progress={loaderData.progress} filters={loaderData.filters} />
   ) : (
     <List {...loaderData} />
   );
 }
 
-function Progress({ progress }: { progress: PayRunsProgress }) {
+function Progress({
+  progress,
+  filters,
+}: {
+  progress: PayRunsProgress;
+  filters: ProgressFilters;
+}) {
   return (
     <main className="flex flex-1 flex-col gap-6 px-6 py-6">
       {progress.held ? (
         <>
           <PayRunsViewSwitch shown="progress" />
-          <PayRunsProgressView progress={progress} />
+          <ProgressFilterBar
+            filters={filters}
+            accounts={progress.accounts}
+            operationsTeams={progress.operationsTeams}
+          />
+          <PayRunsProgressView
+            progress={progress}
+            filtered={isFiltered(filters)}
+          />
         </>
       ) : (
         <NoPayRuns />
