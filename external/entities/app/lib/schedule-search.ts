@@ -1,3 +1,4 @@
+import { bulkGenerationPage } from "@poc/chrome/record-pages";
 import { pageOf, pageSize, sizeOf } from "@poc/db/paging";
 import { searchOf } from "@poc/ui/lib/search-string";
 import type { Path } from "react-router";
@@ -73,7 +74,7 @@ export const bulkGenerationsPath = `${schedulesPath}/bulk-generations`;
 
 /** The page of the Bulk generation `id`, keeping the list's search, `kept`. */
 export const bulkGenerationPageAt = (id: string, kept = ""): Partial<Path> => ({
-  pathname: `${bulkGenerationsPath}/${id}`,
+  pathname: bulkGenerationPage(id).to,
   search: kept,
 });
 

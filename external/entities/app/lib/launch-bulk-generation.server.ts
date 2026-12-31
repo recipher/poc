@@ -5,6 +5,7 @@ import { Resource } from "sst";
 import { runBulkGeneration } from "../data/bulk-generation-run.server.ts";
 import type { LaunchBulkGeneration } from "../data/bulk-generations.server.ts";
 import { entitiesDb } from "./db.server.ts";
+import { publisher } from "./publisher.server.ts";
 
 let lambda: LambdaClient | undefined;
 
@@ -16,8 +17,9 @@ let lambda: LambdaClient | undefined;
  */
 export const launchBulkGeneration: LaunchBulkGeneration = async (launched) => {
   if (isolated()) {
-    void runBulkGeneration(entitiesDb(), launched).catch((error: unknown) =>
-      console.error(`Bulk generation ${launched.id} failed`, error),
+    void runBulkGeneration(entitiesDb(), launched, { publisher }).catch(
+      (error: unknown) =>
+        console.error(`Bulk generation ${launched.id} failed`, error),
     );
     return;
   }

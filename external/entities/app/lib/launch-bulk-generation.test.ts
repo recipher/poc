@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { newId } from "@poc/db";
 import { testDb } from "@poc/db/testing";
-import { memoryPublisher } from "@poc/events/server";
+import type { EntitiesEvent } from "@poc/events";
+import { memoryPublisher, type MemoryPublisher } from "@poc/events/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
@@ -17,6 +18,9 @@ vi.mock("sst", () => ({
   Resource: { EntitiesBulkGeneration: { name: "poc-test-bulk-generation" } },
 }));
 vi.mock("./db.server.ts", () => ({ entitiesDb: () => db }));
+vi.mock("./publisher.server.ts", () => ({
+  publisher: memoryPublisher<EntitiesEvent>(),
+}));
 vi.mock("@aws-sdk/client-lambda", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   LambdaClient: class {
@@ -26,6 +30,8 @@ vi.mock("@aws-sdk/client-lambda", async (importOriginal) => ({
 
 const { launchBulkGeneration } =
   await import("./launch-bulk-generation.server.ts");
+const { published } = (await import("./publisher.server.ts"))
+  .publisher as MemoryPublisher<EntitiesEvent>;
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -59,6 +65,24 @@ describe("launching a Bulk generation", () => {
 
     await expect.poll(state).toBe("finished");
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it("publishes that it ended as soon as it does, in Isolation", async () => {
+    vi.stubEnv("POC_ISOLATED", "1");
+
+    const { id } = await start();
+
+    await expect
+      .poll(() => published)
+      .toContainEqual(
+        expect.objectContaining({
+          detailType: "Bulk generation ended",
+          detail: expect.objectContaining({
+            bulkGenerationId: id,
+            outcome: "finished",
+          }),
+        }),
+      );
   });
 
   it("otherwise invokes its Lambda, without waiting, with its id and launch", async () => {

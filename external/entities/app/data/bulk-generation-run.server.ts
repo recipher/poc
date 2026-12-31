@@ -1,11 +1,19 @@
 // Running a started Bulk generation: each of its Cycles in a transaction of
 // its own, in which it holds the Bulk generation's row lock, then the Pay
 // group's. Anything else that takes both must take them in that order.
-import type { Author } from "@poc/db";
+import { newId, type Author } from "@poc/db";
+import {
+  bulkGenerationEndedDetailType,
+  entitiesSource,
+  type EntitiesEvent,
+} from "@poc/events";
+import { addToOutbox, drainOutbox, type Publisher } from "@poc/events/server";
 import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import { isProblem } from "../lib/schedules/bulk-generation-results.ts";
 import type { BulkRefusal } from "../lib/schedules/bulk-generations.ts";
+import type { PeriodOutcome } from "../lib/schedules/generations.ts";
 import {
   regularCycleOf,
   supplementaryCycleKeyOf,
@@ -46,12 +54,26 @@ export interface LaunchedBulkGeneration {
  * logged, is recorded, and the next begins. It leaves off, changing nothing
  * more, once the Bulk generation isn't running under this launch: it ended,
  * was cut off or was launched again.
+ *
+ * Ending it announces `Bulk generation ended`, in the same transaction. With
+ * a `publisher` the outbox is drained before this returns; without one, or
+ * should that fail, which is logged, the Event waits for the sweep.
  */
 export async function runBulkGeneration(
   db: Kysely<DB>,
   launched: LaunchedBulkGeneration,
+  { publisher }: { publisher?: Publisher<EntitiesEvent> } = {},
 ): Promise<void> {
   while (await runNextCycle(db, launched));
+  if (!publisher) return;
+  try {
+    await drainOutbox(db, publisher);
+  } catch (error) {
+    console.error(
+      `Bulk generation ${launched.id}'s Events weren't all published; the sweep will publish the rest.`,
+      error,
+    );
+  }
 }
 
 /** Generates its next Cycle, or ends it: whether there may be more. */
@@ -66,11 +88,9 @@ async function runNextCycle(
       if (!held) return false;
       const next = await nextCycle(trx, launched.id);
       if (!next || held.outOfTime) {
-        await endBulkGeneration(
-          trx,
-          launched.id,
-          next ? "stopped" : "finished",
-        );
+        const outcome = next ? "stopped" : "finished";
+        await endBulkGeneration(trx, launched.id, outcome);
+        await announceEnded(trx, launched.id, held.startedBy, outcome);
         return false;
       }
       taken.cycle = next;
@@ -202,6 +222,49 @@ async function endBulkGeneration(
     .set({ state, endedAt: sql<Date>`now()` })
     .where("id", "=", id)
     .execute();
+}
+
+/**
+ * Adds to the outbox, in `trx`, that the Bulk generation `by` started has
+ * finished or stopped itself, with an id of its own, since one may do both.
+ * One that was cut off or couldn't be launched announces nothing.
+ */
+async function announceEnded(
+  trx: Transaction<DB>,
+  id: string,
+  by: Author,
+  outcome: "finished" | "stopped",
+) {
+  const rows = await trx
+    .selectFrom("bulkGenerationCycles as covered")
+    .leftJoin("generations", "generations.id", "covered.generationId")
+    .select(["covered.outcome", "covered.generationId", "generations.outcomes"])
+    .where("covered.bulkGenerationId", "=", id)
+    .execute();
+  const problems = rows.filter(({ outcome, generationId, outcomes }) =>
+    isProblem({
+      outcome,
+      generation:
+        generationId === null
+          ? null
+          : { id: generationId, outcomes: outcomes as PeriodOutcome[] },
+    }),
+  );
+  await addToOutbox(trx, {
+    source: entitiesSource,
+    detailType: bulkGenerationEndedDetailType,
+    detail: {
+      id: newId(),
+      by,
+      bulkGenerationId: id,
+      outcome,
+      cycles: {
+        total: rows.length,
+        done: rows.filter(({ outcome }) => outcome !== null).length,
+        problems: problems.length,
+      },
+    },
+  } satisfies EntitiesEvent);
 }
 
 /**
