@@ -151,7 +151,7 @@ test("an Administrator generates a year, sees the Generation's result, and appro
   expect(stripe!.width).toBeGreaterThanOrEqual(4);
 
   // The result now says which were approved.
-  await page.getByRole("link", { name: "Generations" }).click();
+  await page.getByRole("link", { name: "Generations", exact: true }).click();
   await page
     .getByRole("list", { name: "Generations" })
     .getByRole("link")
