@@ -36,6 +36,7 @@ export const findLeaveRequests = defineTool({
   description: [
     "The requests for Leave waiting for the User to decide, from the Workers they are an Approver of, by first day.",
     "Use it for what's waiting for them. You can't approve or decline a request: deciding is done in Time, so give the request's `link`, which opens it there.",
+    "To point to all that waits, give this result's own `link` on the words \"Team's Requests\". It's the only link to Team itself: never write its address as the words, and never link to Team at any other address.",
     "It holds only what they could decide now, not what waits for someone else, or for a later step than one they approved: find_team_leave and get_worker_leave give those, with who they wait for.",
     approvalRule,
     leaveOnlyRule,
