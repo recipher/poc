@@ -105,19 +105,21 @@ describe("an Operations team's Members tab", () => {
     await waitFor(async () => expect(await shown()).toEqual(["zoe@ours.test"]));
   });
 
-  it("says a Payroll team's members exchange its files, and that one who's removed can't open them", async () => {
+  it("says a Payroll team's members manage its Legal Entities and exchange its files, and that one who's removed can't", async () => {
     const { name, url } = await teamOf("pam@ours.test");
     renderAt(url, data);
 
     expect(
-      await screen.findByText(/^Members exchange this team’s files in Files/),
+      await screen.findByText(
+        /^Members manage the legal entities this team operates/,
+      ),
     ).toBeVisible();
     fireEvent.click(
       screen.getByRole("button", { name: "Remove pam@ours.test" }),
     );
     expect(
       await screen.findByText(
-        `They can no longer open ${name}’s files. You can add them again.`,
+        `They can no longer open ${name}’s files, or manage the legal entities it operates. You can add them again.`,
       ),
     ).toBeVisible();
   });

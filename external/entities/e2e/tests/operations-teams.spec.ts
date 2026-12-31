@@ -189,17 +189,22 @@ test("an Administrator adds themselves and a colleague to an Operations team and
     expect(await may(email, "can_view", "app:files")).toBe(true);
   }
 
-  // Bob, a member and nothing else, still can't open Entities.
-  expect(await may(bob.email, "can_view", "app:entities")).toBe(false);
+  // Bob, a member and nothing else, opens Entities, for their team's Legal
+  // Entities alone, of which there are none, and Track.
+  for (const app of ["app:entities", "app:track"]) {
+    expect(await may(bob.email, "can_view", app)).toBe(true);
+  }
   const asBob = await browser.newContext({ ignoreHTTPSErrors: true });
   await asBob.request.post(`${stubUrl}/__test/session`, {
     data: { user: "bob" },
   });
   const bobs = await asBob.newPage();
   await bobs.goto(`${entitiesUrl}/entities`);
+  await expect(bobs.getByRole("link", { name: "Schedules" })).toBeVisible();
   await expect(
-    bobs.getByText("You don’t have access to this in Entities."),
-  ).toBeVisible();
+    bobs.getByRole("link", { name: "Operations Teams" }),
+  ).toHaveCount(0);
+  await expect(bobs.getByText("Recipher Ltd")).toHaveCount(0);
   await asBob.close();
 
   await members.getByRole("button", { name: `Remove ${bob.email}` }).click();
@@ -210,7 +215,9 @@ test("an Administrator adds themselves and a colleague to an Operations team and
   await expect(page.getByText(`Removed ${bob.email}`)).toBeVisible();
   await expect(members.getByRole("listitem")).toHaveCount(1);
   expect(await may(bob.email, "can_exchange_files", team)).toBe(false);
-  expect(await may(bob.email, "can_view", "app:files")).toBe(false);
+  for (const app of ["app:files", "app:entities", "app:track"]) {
+    expect(await may(bob.email, "can_view", app)).toBe(false);
+  }
 
   await page.getByRole("link", { name: "Changes" }).last().click();
   await expect(page.getByText(bob.email).first()).toBeVisible();

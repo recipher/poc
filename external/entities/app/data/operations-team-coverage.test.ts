@@ -84,6 +84,11 @@ const appsOf = (email: string) =>
     .sort();
 
 const hrApps = ["app:worker#hr_team_member"];
+const payrollApps = [
+  "app:entities#operations_member",
+  "app:files#operations_member",
+  "app:track#operations_member",
+];
 const accountApps = [
   "app:account#account_team_member",
   "app:entities#account_team_member",
@@ -157,7 +162,7 @@ describe("the Apps an HR or Account team's members get", () => {
     ["account", accountApps],
     ["finance", []],
     ["onboarding", []],
-    ["payroll", ["app:files#operations_member"]],
+    ["payroll", payrollApps],
   ] as const)(
     "makes a member of a team of the Team kind %s %j, until they're removed",
     async (kind, apps) => {

@@ -3,8 +3,9 @@ import { newId, SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import type { EntitiesEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
-import { drainTupleOutbox } from "@poc/fga/server";
+import { drainTupleOutbox, listCache } from "@poc/fga/server";
 import { fakeWriter } from "@poc/fga/testing";
+import { sql } from "kysely";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
@@ -63,11 +64,12 @@ const member = (id: string, email: string) => ({
   relation: "member",
   object: `operations_team:${id}`,
 });
-const files = (email: string) => ({
-  user: `user:${email}`,
-  relation: "operations_member",
-  object: "app:files",
-});
+const apps = (email: string) =>
+  ["app:files", "app:entities", "app:track"].map((object) => ({
+    user: `user:${email}`,
+    relation: "operations_member",
+    object,
+  }));
 
 const changedAt = "2026-12-28T10:00:00Z";
 const changeEmail = (from: string, to: string) =>
@@ -237,23 +239,23 @@ describe("Entities' writes write its Operations teams' tuples", () => {
     expect(writer.deleted).toEqual([]);
   });
 
-  it("makes a new member one of the team and of Files, and of nothing in Entities", async () => {
+  it("makes a new member one of the team, and of Files, Entities and Track", async () => {
     const id = await teamOf();
 
     await data.addOperationsTeamMember(id, "pam1@ours.test");
 
-    expect(writer.written).toHaveLength(3);
+    expect(writer.written).toHaveLength(5);
     expect(writer.written).toEqual(
       expect.arrayContaining([
         platform(id),
         member(id, "pam1@ours.test"),
-        files("pam1@ours.test"),
+        ...apps("pam1@ours.test"),
       ]),
     );
   });
 
   it.each(["hr", "finance", "onboarding", "account"] as const)(
-    "makes a new member of a team of the Team kind %s one of the team, but not of Files",
+    "makes a new member of a team of the Team kind %s one of the team, but of none of a Payroll team's Apps",
     async (kind) => {
       const id = await teamOfKind(kind);
 
@@ -262,11 +264,13 @@ describe("Entities' writes write its Operations teams' tuples", () => {
       expect(writer.written).toEqual(
         expect.arrayContaining([member(id, `pam-${kind}@ours.test`)]),
       );
-      expect(writer.written).not.toContainEqual(files(`pam-${kind}@ours.test`));
+      for (const app of apps(`pam-${kind}@ours.test`)) {
+        expect(writer.written).not.toContainEqual(app);
+      }
     },
   );
 
-  it("takes Files with their last Payroll team, though they're in one of another Team kind", async () => {
+  it("takes those Apps with their last Payroll team, though they're in one of another Team kind", async () => {
     const payroll = await teamOf("pam8@ours.test");
     await teamOfKind("finance", "pam8@ours.test");
 
@@ -275,12 +279,12 @@ describe("Entities' writes write its Operations teams' tuples", () => {
     expect(writer.deleted).toEqual(
       expect.arrayContaining([
         member(payroll, "pam8@ours.test"),
-        files("pam8@ours.test"),
+        ...apps("pam8@ours.test"),
       ]),
     );
   });
 
-  it("keeps Files while they're in any Payroll team, Archived ones included, and takes it with their last", async () => {
+  it("keeps those Apps while they're in any Payroll team, Archived ones included, and takes them with their last", async () => {
     const first = await teamOf("pam2@ours.test");
     const second = await teamOf("pam2@ours.test");
     await data.archiveOperationsTeam(second);
@@ -292,12 +296,50 @@ describe("Entities' writes write its Operations teams' tuples", () => {
 
     await data.removeOperationsTeamMember(second, "pam2@ours.test");
 
-    expect(writer.deleted).toHaveLength(2);
+    expect(writer.deleted).toHaveLength(4);
     expect(writer.deleted).toEqual(
       expect.arrayContaining([
         member(second, "pam2@ours.test"),
-        files("pam2@ours.test"),
+        ...apps("pam2@ours.test"),
       ]),
+    );
+  });
+
+  it("clears the cached lists of whoever joins or leaves", async () => {
+    const id = await teamOf();
+    const cache = listCache(db);
+    const key = {
+      email: "pam9@ours.test",
+      relation: "can_manage_legal_entities",
+      type: "operations_team",
+    };
+
+    for (const change of [
+      () => data.addOperationsTeamMember(id, key.email),
+      () => data.removeOperationsTeamMember(id, key.email),
+    ]) {
+      const fetchedAt = new Date();
+      await cache.put(key, { ids: [], fetchedAt });
+      expect((await cache.get(key))?.fetchedAt).toEqual(fetchedAt);
+      await change();
+      expect((await cache.get(key))?.fetchedAt).not.toEqual(fetchedAt);
+    }
+  });
+
+  it("gives a current member every one of those Apps when the README's reconcile runs", async () => {
+    const id = await teamOf("pam10@ours.test");
+    await data.archiveOperationsTeam(id);
+    writer.clear();
+
+    // As "Reconciling by hand" enqueues each team.
+    await sql`
+      insert into tuple_outbox (record_id, after)
+      values (${id}, '{"type": "operations_team", "members": []}')
+    `.execute(db);
+    await drainTupleOutbox(db, writer, entitiesTuples);
+
+    expect(writer.written).toEqual(
+      expect.arrayContaining(apps("pam10@ours.test")),
     );
   });
 
@@ -343,7 +385,7 @@ describe("Entities' writes write its Operations teams' tuples", () => {
     expect(writer.deleted).toEqual(
       expect.arrayContaining([
         member(id, "pam3@ours.test"),
-        files("pam3@ours.test"),
+        ...apps("pam3@ours.test"),
       ]),
     );
     expect(await db.selectFrom("tupleOutbox").select("id").execute()).toEqual(
@@ -410,14 +452,14 @@ describe("Email changed", () => {
       expect.arrayContaining([
         member(first, "pamela@ours.example"),
         member(second, "pamela@ours.example"),
-        files("pamela@ours.example"),
+        ...apps("pamela@ours.example"),
       ]),
     );
     expect(writer.deleted).toEqual(
       expect.arrayContaining([
         member(first, "pam4@ours.test"),
         member(second, "pam4@ours.test"),
-        files("pam4@ours.test"),
+        ...apps("pam4@ours.test"),
       ]),
     );
   });
@@ -440,7 +482,7 @@ describe("Email changed", () => {
     expect(writer.deleted).toEqual(
       expect.arrayContaining([
         member(id, "pam5@ours.test"),
-        files("pam5@ours.test"),
+        ...apps("pam5@ours.test"),
       ]),
     );
   });
