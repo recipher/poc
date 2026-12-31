@@ -10,7 +10,7 @@ import { regionValue } from "@poc/ui/components/country-and-region";
 import { isDate } from "@poc/ui/lib/date";
 import { Link, useLocation } from "react-router";
 
-import { requireManager } from "../lib/legal-entity-access.server";
+import { requireLegalEntityManager } from "../lib/legal-entity-access.server";
 import {
   entitiesDataContext,
   type AccountListing,
@@ -107,10 +107,7 @@ function fieldsOf(
 }
 
 export async function loader({ url, params, context }: Route.LoaderArgs) {
-  await requireManager(context, {
-    by: "legalEntity",
-    legalEntityId: params.id,
-  });
+  await requireLegalEntityManager(context, params.id);
   const entities = context.get(entitiesDataContext);
   const page = tabPageOf(url.search, "changes-page");
   const [

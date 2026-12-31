@@ -5,7 +5,7 @@ import { data, Link } from "react-router";
 import { ApproveSchedules } from "../components/approve-schedules";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { isAdministrator } from "../lib/fga.server";
-import { requireManager } from "../lib/legal-entity-access.server";
+import { requirePayGroupManager } from "../lib/legal-entity-access.server";
 import type {
   CycleGenerationListing,
   DraftNow,
@@ -42,10 +42,7 @@ function nowInWords(now: DraftNow) {
 }
 
 export async function loader({ params, context }: Route.LoaderArgs) {
-  await requireManager(context, {
-    by: "payGroup",
-    payGroupId: params.payGroupId,
-  });
+  await requirePayGroupManager(context, params.payGroupId);
   const entities = context.get(entitiesDataContext);
   const found = await entities.findSchedulePayGroup(params.payGroupId);
   if (!found) throw data(null, { status: 404 });

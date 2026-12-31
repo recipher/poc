@@ -64,29 +64,44 @@ async function requireView(
 }
 
 /**
- * Whether the request's User may manage `within` now, as {@link mayManageAs}
- * says of the team operating it: `false` for one that doesn't exist, but to
- * an Administrator. For a page that is a manager's alone.
+ * Lets on whoever may manage the Legal Entity `id` now, as {@link mayManageAs}
+ * says of the team operating it, and refuses anyone else, for one that
+ * doesn't exist too. Pass `{ mutation: true }` from an action, so a former
+ * member can't act while FGA's reads lag (ADR 0036).
  */
-export async function mayManage(
+export function requireLegalEntityManager(
   context: Readonly<RouterContextProvider>,
-  within: Within,
+  id: string,
   options?: AskOptions,
-): Promise<boolean> {
-  const operationsTeamId = await context
-    .get(entitiesDataContext)
-    .operatingTeam(within);
-  return askFga(context, (asker) =>
-    mayManageAs(asker, operationsTeamId, options),
+): Promise<void> {
+  return requireManager(
+    context,
+    { by: "legalEntity", legalEntityId: id },
+    options,
   );
 }
 
-export async function requireManager(
+/** The same, for the Legal Entity of the Pay group `id`. */
+export function requirePayGroupManager(
+  context: Readonly<RouterContextProvider>,
+  id: string,
+  options?: AskOptions,
+): Promise<void> {
+  return requireManager(context, { by: "payGroup", payGroupId: id }, options);
+}
+
+async function requireManager(
   context: Readonly<RouterContextProvider>,
   within: Within,
   options?: AskOptions,
 ): Promise<void> {
-  if (!(await mayManage(context, within, options))) notPermitted();
+  const operationsTeamId = await context
+    .get(entitiesDataContext)
+    .operatingTeam(within);
+  const manages = await askFga(context, (asker) =>
+    mayManageAs(asker, operationsTeamId, options),
+  );
+  if (!manages) notPermitted();
 }
 
 export function workersViewable(

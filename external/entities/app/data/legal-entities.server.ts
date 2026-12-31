@@ -764,8 +764,8 @@ export function createEntitiesData(
       );
     },
 
-    async editLegalEntity(id, input) {
-      return refusingTakenNumber(db, input, id, () =>
+    async editLegalEntity(id, edit) {
+      return refusingTakenNumber(db, edit, id, () =>
         announcing(async (trx): Promise<Announcing<EditLegalEntityResult>> => {
           const current = await trx
             .selectFrom("legalEntities")
@@ -780,17 +780,21 @@ export function createEntitiesData(
           if (current.archived) {
             return { result: { ok: false, failure: "archived" } };
           }
+          const input = { operationsTeamId: current.operationsTeamId, ...edit };
           const refused = await refuseNewPayrollProvider(
             trx,
             input.payrollProviderId,
             current.payrollProviderId,
           );
           if (refused) return { result: { ok: false, failure: refused } };
-          const refusedTeam = await refuseNewOperationsTeam(
-            trx,
-            input.operationsTeamId,
-            current.operationsTeamId,
-          );
+          const refusedTeam =
+            edit.operationsTeamId === undefined
+              ? undefined
+              : await refuseNewOperationsTeam(
+                  trx,
+                  edit.operationsTeamId,
+                  current.operationsTeamId,
+                );
           if (refusedTeam) {
             return { result: { ok: false, failure: refusedTeam } };
           }

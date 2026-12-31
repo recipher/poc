@@ -10,10 +10,7 @@ import { TabBar } from "@poc/ui/components/tab-bar";
 import { Fragment } from "react";
 import { data, Link, Outlet, redirect, useLocation } from "react-router";
 
-import {
-  isAdministrator,
-  requireAdministratorToWrite,
-} from "../lib/fga.server";
+import { isAdministrator } from "../lib/fga.server";
 import {
   listPayGroupsSeenAs,
   type SeenAs,
@@ -22,6 +19,7 @@ import {
 } from "../data/legal-entity-access.server";
 import {
   paidWorkersSeen,
+  requireLegalEntityManager,
   requireLegalEntityView,
 } from "../lib/legal-entity-access.server";
 import { ArchiveLegalEntity } from "../components/archive-legal-entity";
@@ -152,7 +150,7 @@ export async function action({
   params,
   context,
 }: Route.ActionArgs) {
-  await requireAdministratorToWrite(context);
+  await requireLegalEntityManager(context, params.id, { mutation: true });
   const intent = (await request.formData()).get("intent");
   const entities = context.get(entitiesDataContext);
   const written =
@@ -248,8 +246,15 @@ function Actions({
   );
 }
 export default function LegalEntity({ loaderData }: Route.ComponentProps) {
-  const { legalEntity, parties, administrator, by, openPayGroups, drafts } =
-    loaderData;
+  const {
+    legalEntity,
+    parties,
+    administrator,
+    manages,
+    by,
+    openPayGroups,
+    drafts,
+  } = loaderData;
   // A trailing slash reaches the same tab, so it's the same page.
   const path = useLocation().pathname.replace(/\/+$/, "");
   const search = useListSearch();
@@ -275,7 +280,7 @@ export default function LegalEntity({ loaderData }: Route.ComponentProps) {
         title={legalEntity.legalName}
         badges={legalEntity.archived && <ArchivedBadge />}
         actions={
-          administrator && (
+          manages && (
             <Actions
               legalEntity={legalEntity}
               search={search}
@@ -323,7 +328,7 @@ export default function LegalEntity({ loaderData }: Route.ComponentProps) {
                 payGroupsDetail(
                   openPayGroups,
                   `${base}${search}`,
-                  legalEntity.archived || !administrator
+                  legalEntity.archived || !manages
                     ? undefined
                     : `${base}/pay-groups/new${search}`,
                 ),

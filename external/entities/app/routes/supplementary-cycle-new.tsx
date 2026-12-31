@@ -1,9 +1,6 @@
 import { data, redirect } from "react-router";
 
-import {
-  requireAdministrator,
-  requireAdministratorToWrite,
-} from "../lib/fga.server";
+import { requireLegalEntityManager } from "../lib/legal-entity-access.server";
 import { LegalEntityNotFound } from "../components/legal-entity-not-found";
 import { SupplementaryCycleForm } from "../components/supplementary-cycle-form";
 import { entitiesDataContext } from "../data/legal-entities.server";
@@ -18,7 +15,7 @@ import { invalidIn, toastSaveUnlessArchived } from "../lib/submission-toast";
 import type { Route } from "./+types/supplementary-cycle-new";
 
 export async function loader({ url, params, context }: Route.LoaderArgs) {
-  await requireAdministrator(context);
+  await requireLegalEntityManager(context, params.id);
   const entities = context.get(entitiesDataContext);
   const [found, payGroup] = await Promise.all([
     entities.findLegalEntity(params.id),
@@ -47,7 +44,7 @@ export async function action({
   params,
   context,
 }: Route.ActionArgs) {
-  await requireAdministratorToWrite(context);
+  await requireLegalEntityManager(context, params.id, { mutation: true });
   const entities = context.get(entitiesDataContext);
   return saveSupplementaryCycle(
     {

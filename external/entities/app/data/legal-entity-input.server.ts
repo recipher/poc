@@ -50,7 +50,18 @@ export const legalEntityEdit = legalEntityFieldsInput
   .omit({ belongsTo: true })
   .superRefine(...regionOfCountry);
 
-export type LegalEntityEdit = z.output<typeof legalEntityEdit>;
+/**
+ * An edit by a member of the Payroll team operating it, who can't choose
+ * which does (ADR 0127), so it names none.
+ */
+export const legalEntityTeamEdit = legalEntityFieldsInput
+  .omit({ belongsTo: true, operationsTeamId: true })
+  .superRefine(...regionOfCountry);
+
+/** Without an Operations team, it keeps the one operating it. */
+export type LegalEntityEdit = z.output<typeof legalEntityTeamEdit> & {
+  operationsTeamId?: string;
+};
 
 export function fieldErrors<F extends string>(
   error: z.ZodError,

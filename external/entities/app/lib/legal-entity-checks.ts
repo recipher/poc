@@ -20,12 +20,15 @@ export const legalEntityMessages = {
 
 /**
  * Why a registration number can't be saved: `holder` already has it in
- * `country`.
+ * `country`. Leave `holder` out for a User who may not see which that is.
  */
 export function registrationNumberTaken(
-  holder: { legalName: string; archived: boolean },
+  holder: { legalName: string; archived: boolean } | undefined,
   country: Country,
 ) {
+  if (!holder) {
+    return `Another legal entity already has this registration number in ${countryName(country)}`;
+  }
   return `${holder.legalName} already has this registration number in ${countryName(country)}${holder.archived ? " (archived)" : ""}`;
 }
 
