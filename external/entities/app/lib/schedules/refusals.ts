@@ -2,7 +2,9 @@ import type {
   ApproveRefusal,
   OutOfDatePeriod,
 } from "../../data/schedule-approval.server";
+import type { GenerateRefusal } from "../../data/schedule-generation.server";
 import type { PayFrequency } from "../pay-groups";
+import type { BulkRefusal } from "./bulk-generations";
 
 import { payPeriodLabel, type PayPeriod } from "./pay-periods";
 import { supplementaryCycleIdOf } from "./schedule-keys";
@@ -25,6 +27,42 @@ export const refusalWords: Record<
     "This pay group has been archived, so its schedules can’t be approved.",
   legalEntityArchived:
     "This pay group’s legal entity has been archived, so its schedules can’t be approved.",
+};
+
+/**
+ * Why a Cycle's Schedules can't be generated, in words. Those the
+ * generate form says its own way aren't here: an unknown Cycle, and an
+ * Archived Pay group or Legal Entity.
+ */
+export const generateRefusalWords: Record<
+  Exclude<
+    GenerateRefusal,
+    "notFound" | "payGroupArchived" | "legalEntityArchived"
+  >,
+  string
+> = {
+  outOfRange:
+    "Choose From and To from the periods offered, From no later than To. Reload to see today’s.",
+  noMilestoneSet:
+    "This Cycle has no Milestone set: choose one for it, or make one its default.",
+  supplementaryCycleArchived:
+    "This Cycle has been Archived, so its Schedules can’t be generated.",
+};
+
+/**
+ * Why a Bulk generation was refused one of its Cycles, in words for its
+ * page, where nothing's left to choose.
+ */
+export const bulkRefusalWords: Record<BulkRefusal, string> = {
+  ...generateRefusalWords,
+  outOfRange:
+    "This Cycle’s Pay periods have changed since this started, so its Schedules weren’t generated.",
+  notFound: "This Cycle isn’t there any more.",
+  payGroupArchived:
+    "This Pay group has been Archived, so its Schedules can’t be generated.",
+  legalEntityArchived:
+    "This Pay group’s Legal Entity has been Archived, so its Schedules can’t be generated.",
+  unexpected: "Something went wrong, so its Schedules weren’t generated.",
 };
 
 export interface Refused {
@@ -100,3 +138,7 @@ export function outOfDateRefusalOf(
     generateOffCyclesAgain: offCyclesAffected,
   };
 }
+
+/** Why a Bulk generation can't start when its scope and months hold no Cycle. */
+export const nothingCoveredWords =
+  "No Cycle has a Pay period to generate in these months any more. Choose again.";

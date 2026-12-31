@@ -155,7 +155,7 @@ async function liveAndDraft(country: Country) {
   };
 }
 
-const pane = () => screen.findByRole("region", { name: "Selected pay group" });
+const pane = () => screen.findByRole("region", { name: "Selected Pay group" });
 
 async function gridRows({ withoutSchedules = false } = {}) {
   const grid = await within(await pane()).findByRole("table", {
@@ -190,7 +190,7 @@ describe("an Employer of record's Pay group, for a Payroll manager", () => {
 
     const item = await screen.findByRole("listitem", { name: legalName });
     expect(item).toHaveTextContent("Live to 31 Dec 2026");
-    expect(item).not.toHaveTextContent("draft");
+    expect(item).not.toHaveTextContent("Draft");
   });
 
   it("shows its Live Schedules, read-only, with no Drafts", async () => {
@@ -210,7 +210,7 @@ describe("an Employer of record's Pay group, for a Payroll manager", () => {
       ).toBeNull();
     }
     expect(
-      screen.queryByRole("link", { name: "Generate schedules" }),
+      screen.queryByRole("link", { name: "Generate Schedules" }),
     ).toBeNull();
     const tabs = within(
       screen.getByRole("navigation", { name: "Pay group" }),

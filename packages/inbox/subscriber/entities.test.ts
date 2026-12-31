@@ -1,6 +1,7 @@
 // @vitest-environment node
 import {
   type Author,
+  bulkGenerationEndedDetailType,
   type EntitiesEvent,
   entitiesSource,
   operationsTeamAnnouncedDetailType,
@@ -448,5 +449,83 @@ describe("a reminder to Administrators", () => {
         path: `/providers/${providerId}/overseas-basis`,
       },
     });
+  });
+});
+
+describe("a Bulk generation that ended", () => {
+  const bulkGenerationId = "01KH00000000000000000000B1";
+
+  /** One Alice started, which finished all 12 of its Cycles unless said otherwise. */
+  const ended = ({
+    by = alice,
+    outcome = "finished" as "finished" | "stopped",
+    total = 12,
+    done = 12,
+    problems = 0,
+  } = {}): EntitiesEvent => ({
+    source: entitiesSource,
+    detailType: bulkGenerationEndedDetailType,
+    detail: {
+      id: eventId,
+      by,
+      bulkGenerationId,
+      outcome,
+      cycles: { total, done, problems },
+    },
+  });
+
+  it("tells only the Administrator who started it, by their email as a key, opening its page", async () => {
+    const { users, asked } = fga();
+
+    expect(await entitiesNotifications(ended({ problems: 2 }), users)).toEqual([
+      {
+        workflow: "entities-changed",
+        to: "alice@example.com",
+        subject: "Bulk generation finished",
+        body: "12 Cycles done: 2 had problems.",
+        data: {
+          app: "entities",
+          path: `/schedules/bulk-generations/${bulkGenerationId}`,
+        },
+      },
+    ]);
+    expect(asked).toEqual([]);
+  });
+
+  it.each([
+    [
+      "finished with no problems",
+      ended(),
+      "Bulk generation finished",
+      "12 Cycles done: none had problems.",
+    ],
+    [
+      "finished, of one Cycle",
+      ended({ total: 1, done: 1, problems: 1 }),
+      "Bulk generation finished",
+      "1 Cycle done: 1 had problems.",
+    ],
+    [
+      "stopped",
+      ended({ outcome: "stopped", done: 5, problems: 2 }),
+      "Bulk generation stopped",
+      "It stopped after 5 of 12 Cycles: 2 had problems. Open it to generate the rest.",
+    ],
+    [
+      "stopped before its first Cycle",
+      ended({ outcome: "stopped", done: 0 }),
+      "Bulk generation stopped",
+      "It stopped after 0 of 12 Cycles: none had problems. Open it to generate the rest.",
+    ],
+  ])("words one that %s", async (_, event, subject, body) => {
+    const [told] = await entitiesNotifications(event, fga().users);
+
+    expect(told).toMatchObject({ subject, body });
+  });
+
+  it("tells nobody of one System started", async () => {
+    expect(
+      await entitiesNotifications(ended({ by: system }), fga().users),
+    ).toEqual([]);
   });
 });

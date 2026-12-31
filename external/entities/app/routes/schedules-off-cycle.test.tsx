@@ -32,7 +32,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const pane = () => screen.findByRole("region", { name: "Selected pay group" });
+const pane = () => screen.findByRole("region", { name: "Selected Pay group" });
 
 async function grid() {
   return within(

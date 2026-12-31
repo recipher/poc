@@ -6,8 +6,10 @@ import { NavLink } from "react-router";
 
 import { ListSection } from "../components/list-section";
 import { entitiesDataContext } from "../data/legal-entities.server";
+import { isAdministrator } from "../lib/fga.server";
 import { listFilter } from "../lib/legal-entity-access.server";
 import {
+  bulkGenerationsPath,
   scheduleListSearchOf,
   scheduleSearchFor,
   schedulesPath,
@@ -21,10 +23,13 @@ export async function loader({ url, context }: Route.LoaderArgs) {
   // `url`, not `request.url`, which ends `.data` on a client-side navigation.
   const list = scheduleListSearchOf(url.search);
   const filter = await listFilter(context);
-  const page = await context
-    .get(entitiesDataContext)
-    .searchSchedules(list.query, { ...list, ...filter });
-  return { ...list, ...page };
+  const [page, administrator] = await Promise.all([
+    context
+      .get(entitiesDataContext)
+      .searchSchedules(list.query, { ...list, ...filter }),
+    isAdministrator(context),
+  ]);
+  return { ...list, ...page, administrator };
 }
 
 export function meta() {
@@ -32,7 +37,8 @@ export function meta() {
 }
 
 export default function Schedules({ loaderData }: Route.ComponentProps) {
-  const { query, archived, size, legalEntities, page, pages } = loaderData;
+  const { query, archived, size, legalEntities, page, pages, administrator } =
+    loaderData;
   const search = useScheduleSearch();
   const navigateList = useScheduleListNavigate();
   const listSearch = { query, archived, page, size };
@@ -40,20 +46,35 @@ export default function Schedules({ loaderData }: Route.ComponentProps) {
   return (
     <ListSection
       label="Schedules"
-      selectedLabel="Selected pay group"
-      things="legal entities"
+      selectedLabel="Selected Pay group"
+      things="Legal Entities"
       path={schedulesPath}
       list={listSearch}
       pages={pages}
       searchFor={scheduleSearchFor}
       empty={legalEntities.length === 0}
       filters={
-        <SearchInput
-          label="Search legal entities"
-          placeholder="Legal name"
-          value={query}
-          onSearch={(changed) => navigateList({ query: changed })}
-        />
+        <>
+          <SearchInput
+            label="Search Legal Entities"
+            placeholder="Legal name"
+            value={query}
+            onSearch={(changed) => navigateList({ query: changed })}
+          />
+          {administrator && (
+            <NavLink
+              to={{ pathname: bulkGenerationsPath, search }}
+              className={({ isActive }) =>
+                cn(
+                  "rounded-md px-3 py-1.5 text-sm hover:bg-muted",
+                  isActive && "bg-muted",
+                )
+              }
+            >
+              Recent Bulk generations
+            </NavLink>
+          )}
+        </>
       }
     >
       <ul aria-label="Legal Entities" className="flex flex-col gap-3">
@@ -84,16 +105,16 @@ export default function Schedules({ loaderData }: Route.ComponentProps) {
                     }
                   >
                     {payGroup.archived
-                      ? `${payGroup.name} (archived)`
+                      ? `${payGroup.name} (Archived)`
                       : payGroup.name}
                   </NavLink>
                   <p className="truncate pr-3 pl-11 text-xs text-muted-foreground">
                     {payGroup.liveTo
                       ? `Live to ${formatDate(payGroup.liveTo)}`
-                      : "No live schedules"}
+                      : "No Live Schedules"}
                     {payGroup.drafts > 0 && (
                       <span>
-                        {` · ${payGroup.drafts} ${payGroup.drafts === 1 ? "draft" : "drafts"}`}
+                        {` · ${payGroup.drafts} ${payGroup.drafts === 1 ? "Draft" : "Drafts"}`}
                       </span>
                     )}
                     {payGroup.outOfDate > 0 && (

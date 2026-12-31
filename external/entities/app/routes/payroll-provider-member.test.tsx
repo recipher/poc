@@ -162,14 +162,14 @@ describe("a Payroll provider's member, in the lists", () => {
     renderAt("/schedules", data, { grants: member });
 
     expect(await listedSchedules()).toEqual([
-      [world.ownName, "Monthly", "Old monthly (archived)"],
+      [world.ownName, "Monthly", "Old monthly (Archived)"],
       [world.partlyName, "Ours alone"],
     ]);
     const item = screen.getByRole("listitem", { name: world.ownName });
     expect(item).toHaveTextContent("Live to 31 Dec 2026");
-    expect(item).not.toHaveTextContent("draft");
+    expect(item).not.toHaveTextContent("Draft");
     expect(
-      screen.queryByRole("link", { name: "Generate schedules" }),
+      screen.queryByRole("link", { name: "Generate Schedules" }),
     ).not.toBeInTheDocument();
   });
 
@@ -365,7 +365,7 @@ describe("a Payroll provider's member, on a Legal Entity", () => {
 describe("a Payroll provider's member, on a Pay group's Schedules", () => {
   async function rows() {
     const pane = within(
-      await screen.findByRole("region", { name: "Selected pay group" }),
+      await screen.findByRole("region", { name: "Selected Pay group" }),
     );
     const table = await pane.findByRole("table", { name: "Schedules" });
     fireEvent.click(
@@ -460,6 +460,8 @@ describe("a Payroll provider's member, on a Pay group's Schedules", () => {
     ["its Changes", `${world.monthly}/changes`],
     ["its Generate", `${world.monthly}/generate`],
     ["Generate", "generate"],
+    ["recent Bulk generations", "bulk-generations"],
+    ["a Bulk generation", `bulk-generations/${world.monthly}`],
   ])("is Not permitted %s, by its address", async (_, page) => {
     renderAt(`/schedules/${page}`, data, { grants: member });
 

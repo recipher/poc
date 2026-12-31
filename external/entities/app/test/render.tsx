@@ -161,6 +161,15 @@ import PayrollProviders, {
 } from "../routes/payroll-providers";
 import PayrollProvidersIndex from "../routes/payroll-providers-index";
 import Schedules, { loader as schedulesLoader } from "../routes/schedules";
+import SchedulesBulkGeneration, {
+  action as schedulesBulkGenerationAction,
+  clientAction as schedulesBulkGenerationClientAction,
+  ErrorBoundary as SchedulesBulkGenerationError,
+  loader as schedulesBulkGenerationLoader,
+} from "../routes/schedules-bulk-generation";
+import SchedulesBulkGenerations, {
+  loader as schedulesBulkGenerationsLoader,
+} from "../routes/schedules-bulk-generations";
 import SchedulesGenerate, {
   action as schedulesGenerateAction,
   clientAction as schedulesGenerateClientAction,
@@ -558,6 +567,21 @@ export function renderAt(
                         loader: schedulesPayGroupChangesLoader,
                       },
                     ],
+                  },
+                  {
+                    path: "bulk-generations",
+                    Component: SchedulesBulkGenerations,
+                    loader: schedulesBulkGenerationsLoader,
+                  },
+                  {
+                    path: "bulk-generations/:bulkGenerationId",
+                    Component: SchedulesBulkGeneration,
+                    ErrorBoundary: SchedulesBulkGenerationError,
+                    loader: schedulesBulkGenerationLoader,
+                    action: withServer(
+                      schedulesBulkGenerationClientAction,
+                      server ?? schedulesBulkGenerationAction,
+                    ),
                   },
                   {
                     path: ":payGroupId/generate",

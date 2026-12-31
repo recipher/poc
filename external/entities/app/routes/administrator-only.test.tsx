@@ -34,6 +34,7 @@ import { action as archiveSupplementaryCycle } from "./legal-entity-supplementar
 import { action as editPayrollProvider } from "./payroll-provider-edit";
 import { action as changePayrollProviderDays } from "./payroll-provider-holidays";
 import { action as addPayrollProvider } from "./payroll-provider-new";
+import { action as generateRest } from "./schedules-bulk-generation";
 import { action as generate } from "./schedules-generate";
 import { action as addOffCycle } from "./schedules-off-cycle";
 import { action as approve } from "./schedules-pay-group-schedules";
@@ -152,6 +153,8 @@ describe("a User who isn't an Administrator", () => {
     ],
     ["Generate", "/schedules/generate"],
     ["Generate on a Pay group", `/schedules/generate?payGroup=${payGroup.id}`],
+    ["recent Bulk generations", "/schedules/bulk-generations"],
+    ["a Bulk generation", `/schedules/bulk-generations/${payGroup.id}`],
     ["a Pay group's old Generate", `/schedules/${payGroup.id}/generate`],
     ["a Pay group's Generations", `/schedules/${payGroup.id}/generations`],
     ["a Pay group's Changes", `/schedules/${payGroup.id}/changes`],
@@ -186,6 +189,11 @@ describe("a User who isn't an Administrator", () => {
       { id: payGroup.legalEntityId, payGroupId: payGroup.id },
     ],
     ["generating Schedules", generate, {}],
+    [
+      "generating the rest of a Bulk generation",
+      generateRest,
+      { bulkGenerationId: payGroup.id },
+    ],
     ["adding an Off-cycle", addOffCycle, { payGroupId: payGroup.id }],
     ["approving Schedules", approve, { payGroupId: payGroup.id }],
     ["adding a Payroll provider", addPayrollProvider, {}],
@@ -364,7 +372,7 @@ describe("the controls", () => {
 
     await screen.findByRole("table", { name: "Schedules" });
     expect(
-      screen.queryByRole("link", { name: "Generate schedules" }),
+      screen.queryByRole("link", { name: "Generate Schedules" }),
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: /^Approve/ }),
@@ -418,7 +426,7 @@ describe("the controls", () => {
 
     await screen.findByRole("table", { name: "Schedules" });
     expect(
-      screen.getByRole("link", { name: "Generate schedules" }),
+      screen.getByRole("link", { name: "Generate Schedules" }),
     ).toBeVisible();
     expect(screen.getByRole("button", { name: /^Approve 2/ })).toBeVisible();
     expect(screen.getByRole("button", { name: /^Discard 2/ })).toBeVisible();

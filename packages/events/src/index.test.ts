@@ -77,6 +77,8 @@ import {
   payrollProviderDetail,
   payrollProviderDetailTypes,
   payrollProviderAnnouncedDetailType,
+  bulkGenerationEndedDetail,
+  bulkGenerationEndedDetailType,
   overseasBasisReviewDueDetail,
   overseasBasisReviewDueDetailType,
   payrollProviderMembershipsEndingDetail,
@@ -2164,7 +2166,7 @@ describe("the detail-types", () => {
       source: "poc.worker",
       schema: workerDetail,
     });
-    expect(Object.keys(detailSchemas)).toHaveLength(100);
+    expect(Object.keys(detailSchemas)).toHaveLength(101);
   });
 });
 
@@ -2965,6 +2967,53 @@ describe("an Overseas basis review due Event's detail (ADR 0118)", () => {
     };
     expect(isRecordEvent(event)).toBe(false);
     expect(isPayrollProviderEvent(event)).toBe(false);
+  });
+});
+
+describe("a Bulk generation ended Event's detail", () => {
+  const detail = {
+    id: "01KH00000000000000000000EC",
+    by: { id: "auth0|alice", name: "Alice", email: "alice@example.com" },
+    bulkGenerationId: "01KH00000000000000000000B1",
+    outcome: "finished",
+    cycles: { total: 12, done: 12, problems: 2 },
+  };
+
+  it("accepts who started it, whether it finished or stopped, and its Cycles", () => {
+    const stopped = {
+      ...detail,
+      outcome: "stopped",
+      cycles: { total: 12, done: 5, problems: 0 },
+    };
+    for (const each of [detail, stopped]) {
+      expect(bulkGenerationEndedDetail.parse(each)).toEqual(each);
+    }
+  });
+
+  it("refuses another outcome, a count missing or below 0, and one without its id or who started it", () => {
+    const { by, bulkGenerationId, ...rest } = detail;
+    for (const each of [
+      { ...detail, outcome: "running" },
+      { ...detail, cycles: { total: 12, done: 12 } },
+      { ...detail, cycles: { ...detail.cycles, problems: -1 } },
+      { ...rest, by },
+      { ...rest, bulkGenerationId },
+    ]) {
+      expect(bulkGenerationEndedDetail.safeParse(each).success).toBe(false);
+    }
+  });
+
+  it("comes from Entities, and isn't a record Event a Copy is kept of", () => {
+    expect(detailSchemas["Bulk generation ended"]).toEqual({
+      source: "poc.entities",
+      schema: bulkGenerationEndedDetail,
+    });
+    const event: BusEvent = {
+      source: entitiesSource,
+      detailType: bulkGenerationEndedDetailType,
+      detail: bulkGenerationEndedDetail.parse(detail),
+    };
+    expect(isRecordEvent(event)).toBe(false);
   });
 });
 

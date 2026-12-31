@@ -64,6 +64,9 @@ export const newLegalEntityPage = ({
 export const payGroupPage = (id: string): AppPage =>
   page("entities", `/schedules/${segment(id)}`);
 
+export const bulkGenerationPage = (id: string): AppPage =>
+  page("entities", `/schedules/bulk-generations/${segment(id)}`);
+
 export const operationsTeamMembersPage = (id: string): AppPage =>
   page("entities", `/teams/${segment(id)}/members`);
 

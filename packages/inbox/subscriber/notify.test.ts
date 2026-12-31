@@ -1366,6 +1366,36 @@ describe("InboxSubscriber, on Entities' Events (ADR 0116)", () => {
     ]);
   });
 
+  it("tells whoever started a Bulk generation when it ends, each time it does, linking to its page", async () => {
+    const fake = fakeNovu(novu);
+    const bulkGenerationId = "01KH00000000000000000000B1";
+    const stoppedId = "01KH0000000000000000000EM2";
+    const ended = (id: string, outcome: string, done: number) =>
+      envelope("Bulk generation ended", "poc.entities", {
+        id,
+        by: jane,
+        bulkGenerationId,
+        outcome,
+        cycles: { total: 12, done, problems: 0 },
+      });
+
+    await handler()(ended(stoppedId, "stopped", 5));
+    await handler()(ended(eventId, "finished", 12));
+
+    expect(fake.triggers).toEqual(
+      [stoppedId, eventId].map((id) =>
+        expect.objectContaining({
+          name: "entities-changed",
+          to: { subscriberId: "jane@example.com", email: "jane@example.com" },
+          transactionId: `${id}:jane@example.com`,
+          payload: expect.objectContaining({
+            url: `https://platform.example/entities/schedules/bulk-generations/${bulkGenerationId}`,
+          }),
+        }),
+      ),
+    );
+  });
+
   it("tells nobody of a team announced again", async () => {
     const fake = fakeNovu(novu);
 

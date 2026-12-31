@@ -26,6 +26,7 @@ import type { MilestoneSetsData } from "./milestone-sets.server.ts";
 import { pageOfMatches } from "./paging.server.ts";
 import type { PayGroupMilestoneSetData } from "./pay-group-milestone-sets.server.ts";
 import { payGroupColumns, payGroupOf } from "./pay-groups.server.ts";
+import { generatablePayGroups } from "./bulk-generation-scope.server.ts";
 import {
   generateSchedules,
   unmadePeriods,
@@ -473,21 +474,13 @@ export function createSchedulesData(
     },
 
     async listGeneratableLegalEntities() {
-      const rows = await db
-        .selectFrom("payGroups")
-        .innerJoin(
-          "legalEntities",
-          "legalEntities.id",
-          "payGroups.legalEntityId",
-        )
+      const rows = await generatablePayGroups(db)
         .select([
           "legalEntities.id as legalEntityId",
           "legalEntities.legalName",
           "payGroups.id",
           "payGroups.name",
         ])
-        .where("legalEntities.archived", "=", false)
-        .where("payGroups.archived", "=", false)
         .orderBy("legalEntities.legalName")
         .orderBy("legalEntities.id")
         .orderBy(sql`lower(pay_groups.name)`)

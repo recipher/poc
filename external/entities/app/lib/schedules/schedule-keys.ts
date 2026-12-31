@@ -127,8 +127,8 @@ export function scheduleKeyOf(
 }
 
 /**
- * The Cycle a page's `cycle` search parameter or form field names, of the
- * Pay group `payGroupId`: a Supplementary cycle by its id, the Regular
+ * The Cycle a page's `cycle` search parameter or form field names, or a
+ * column, of the Pay group `payGroupId`: a Supplementary cycle by its id, the Regular
  * cycle for none.
  */
 export const cycleKeyFrom = (
