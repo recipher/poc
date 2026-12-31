@@ -36,7 +36,7 @@ afterEach(() => {
 
 async function grid() {
   const pane = await screen.findByRole("region", {
-    name: "Selected pay group",
+    name: "Selected Pay group",
   });
   return within(await within(pane).findByRole("table", { name: "Schedules" }));
 }

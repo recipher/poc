@@ -76,11 +76,11 @@ async function archivePayGroup(id: string) {
     .execute();
 }
 
-const pane = () => screen.findByRole("region", { name: "Selected pay group" });
+const pane = () => screen.findByRole("region", { name: "Selected Pay group" });
 
 async function form() {
   const heading = await within(await pane()).findByRole("heading", {
-    name: "Generate schedules",
+    name: "Generate Schedules",
   });
   return within(heading.closest("form")!);
 }
@@ -128,7 +128,7 @@ describe("/schedules/generate", () => {
     renderAt(`/schedules/${payGroupId}?q=payroll`, data);
 
     await within(await pane()).findByRole("navigation", { name: "Pay group" });
-    const generate = screen.getByRole("link", { name: "Generate schedules" });
+    const generate = screen.getByRole("link", { name: "Generate Schedules" });
     expect(generate).toHaveAttribute(
       "href",
       `/schedules/generate?payGroup=${payGroupId}&q=payroll`,
@@ -186,7 +186,7 @@ describe("/schedules/generate", () => {
     expect(
       await (
         await form()
-      ).findByText(`13 pay periods, built against ${set.name}, version 1.`),
+      ).findByText(`13 Pay periods, built against ${set.name}, version 1.`),
     ).toBeVisible();
 
     await choose("From", "Nov 2027");
@@ -194,7 +194,7 @@ describe("/schedules/generate", () => {
     expect(
       await (
         await form()
-      ).findByText(`2 pay periods, built against ${set.name}, version 1.`),
+      ).findByText(`2 Pay periods, built against ${set.name}, version 1.`),
     ).toBeVisible();
   });
 
@@ -211,13 +211,13 @@ describe("/schedules/generate", () => {
 
     expect(await shown("From")).toBe("Jan 2027");
     expect(await shown("To")).toBe("Dec 2027");
-    expect(await (await form()).findByText(/^12 pay periods/)).toBeVisible();
+    expect(await (await form()).findByText(/^12 Pay periods/)).toBeVisible();
 
     fireEvent.click(years[0]!);
 
     expect(await shown("From")).toBe("Dec 2026");
     expect(await shown("To")).toBe("Dec 2026");
-    expect(await (await form()).findByText(/^1 pay period,/)).toBeVisible();
+    expect(await (await form()).findByText(/^1 Pay period,/)).toBeVisible();
   });
 
   it("generates the chosen periods' Drafts, landing on the Generation's result, whose grid shows their dates, striped amber", async () => {
@@ -288,7 +288,7 @@ describe("/schedules/generate", () => {
       await form()
     ).findByRole("note", { name: "Before generating" });
     expect(warning).toHaveTextContent(
-      "12 of these pay periods will be skipped:Entities doesn’t hold the Holidays for LT 2027",
+      "12 of these Pay periods will be skipped:Entities doesn’t hold the Holidays for LT 2027",
     );
 
     fireEvent.click(
@@ -325,7 +325,7 @@ describe("/schedules/generate", () => {
 
     expect(
       await (await form()).findByRole("note", { name: "Before generating" }),
-    ).toHaveTextContent("13 of these pay periods will be skipped:No Account");
+    ).toHaveTextContent("13 of these Pay periods will be skipped:No Account");
   });
 
   it("warns before generating of Parties whose Working weeks share no day", async () => {
@@ -361,7 +361,7 @@ describe("/schedules/generate", () => {
     expect(
       await (await form()).findByRole("note", { name: "Before generating" }),
     ).toHaveTextContent(
-      "13 of these pay periods will be skipped:No Working day shared by Legal Entity and Payroll provider",
+      "13 of these Pay periods will be skipped:No Working day shared by Legal Entity and Payroll provider",
     );
   });
 
@@ -408,7 +408,7 @@ describe("/schedules/generate", () => {
     expect(await options("Cycle")).toEqual([
       "Regular",
       "Quarterly bonus",
-      "All cycles",
+      "All Cycles",
     ]);
   });
 
@@ -480,7 +480,7 @@ describe("/schedules/generate", () => {
       name: "Before generating",
     });
     expect(note).toHaveTextContent(
-      "4 of these pay periods will be skipped:Entities doesn’t hold the Holidays for LT 2027",
+      "4 of these Pay periods will be skipped:Entities doesn’t hold the Holidays for LT 2027",
     );
   });
 
@@ -522,8 +522,8 @@ describe("/schedules/generate", () => {
       const id = await payGroup();
       renderAt(`/schedules/generate${id ? `?payGroup=${id}` : ""}`, data);
 
-      expect(await shown("Legal entity")).toBe("Choose a legal entity");
-      expect(await shown("Pay group")).toBe("Choose a pay group");
+      expect(await shown("Legal Entity")).toBe("Choose a Legal Entity");
+      expect(await shown("Pay group")).toBe("Choose a Pay group");
       const shows = await form();
       for (const label of ["Cycle", "From", "To"]) {
         expect(shows.queryByLabelText(label)).not.toBeInTheDocument();
@@ -562,7 +562,7 @@ describe("/schedules/generate", () => {
     );
     renderAt(`/schedules/generate?payGroup=${payGroupId}`, data);
 
-    expect(await shown("Legal entity")).toBe(await legalNameOf(legalEntityId));
+    expect(await shown("Legal Entity")).toBe(await legalNameOf(legalEntityId));
     expect(await shown("Pay group")).toBe("Monthly");
   });
 
@@ -570,7 +570,7 @@ describe("/schedules/generate", () => {
     const { payGroupId } = await addSchedulablePayGroup(owner, data, "PL");
     renderAt(`/schedules/generate?payGroup=${payGroupId}`, data);
 
-    const field = (await form()).getByLabelText("Legal entity");
+    const field = (await form()).getByLabelText("Legal Entity");
     expect([...new FormData(field.closest("form")!).keys()]).not.toContain(
       "legalEntity",
     );
@@ -590,7 +590,7 @@ describe("/schedules/generate", () => {
     renderAt("/schedules/generate", data);
 
     await form();
-    const offered = await options("Legal entity");
+    const offered = await options("Legal Entity");
     expect(offered).toContain(await legalNameOf(internal.legalEntityId));
     expect(offered).toContain(await legalNameOf(account.legalEntityId));
     expect(offered).not.toContain(await legalNameOf(archived.legalEntityId));
@@ -611,13 +611,13 @@ describe("/schedules/generate", () => {
     );
     renderAt("/schedules/generate?q=payroll", data);
 
-    await choose("Legal entity", await legalNameOf(legalEntityId));
+    await choose("Legal Entity", await legalNameOf(legalEntityId));
 
-    expect(await shown("Pay group")).toBe("Choose a pay group");
+    expect(await shown("Pay group")).toBe("Choose a Pay group");
     expect(await options("Pay group")).toEqual([
       "Monthly",
       "Weekly staff",
-      "All pay groups",
+      "All Pay groups",
     ]);
     expect(location()).toBe("/schedules/generate?q=payroll");
     expect(
@@ -633,7 +633,7 @@ describe("/schedules/generate", () => {
     );
     renderAt("/schedules/generate?q=payroll", data);
 
-    await choose("Legal entity", await legalNameOf(legalEntityId));
+    await choose("Legal Entity", await legalNameOf(legalEntityId));
 
     await waitFor(async () => expect(await shown("From")).toBe("Dec 2026"));
     expect(await shown("Pay group")).toBe("Monthly");
@@ -657,15 +657,15 @@ describe("/schedules/generate", () => {
     );
 
     await form();
-    await choose("Legal entity", await legalNameOf(other.legalEntityId));
+    await choose("Legal Entity", await legalNameOf(other.legalEntityId));
 
     await waitFor(() =>
       expect(location()).toBe("/schedules/generate?q=payroll"),
     );
-    expect(await shown("Legal entity")).toBe(
+    expect(await shown("Legal Entity")).toBe(
       await legalNameOf(other.legalEntityId),
     );
-    expect(await shown("Pay group")).toBe("Choose a pay group");
+    expect(await shown("Pay group")).toBe("Choose a Pay group");
     const shows = await form();
     for (const label of ["Cycle", "From", "To"]) {
       expect(shows.queryByLabelText(label)).not.toBeInTheDocument();
@@ -700,7 +700,7 @@ describe("/schedules/generate", () => {
     expect(await shown("Cycle")).toBe("Regular");
   });
 
-  it("offers All cycles of a Pay group with only its Regular cycle, over every month, saying how much that covers", async () => {
+  it("offers All Cycles of a Pay group with only its Regular cycle, over every month, saying how much that covers", async () => {
     const { payGroupId } = await addSchedulablePayGroup(owner, data, "PL");
     renderAt(
       `/schedules/generate?payGroup=${payGroupId}&q=payroll&from=2027-01-01&to=2027-01-01`,
@@ -708,44 +708,44 @@ describe("/schedules/generate", () => {
     );
     expect(await shown("Cycle")).toBe("Regular");
 
-    await choose("Cycle", "All cycles");
+    await choose("Cycle", "All Cycles");
 
     await waitFor(() =>
       expect(location()).toBe(
         `/schedules/generate?payGroup=${payGroupId}&q=payroll&cycle=all`,
       ),
     );
-    await waitFor(async () => expect(await shown("Cycle")).toBe("All cycles"));
+    await waitFor(async () => expect(await shown("Cycle")).toBe("All Cycles"));
     const shows = await form();
     for (const label of ["From", "To"]) {
       expect(shows.queryByLabelText(label)).not.toBeInTheDocument();
     }
     expect(await shown("From month")).toBe("Dec 2026");
     expect(await shown("To month")).toBe("Dec 2027");
-    expect(shows.getByText(/^1 cycle in 1 pay group/)).toBeVisible();
+    expect(shows.getByText(/^1 Cycle in 1 Pay group/)).toBeVisible();
     expect(shows.getByRole("button", { name: "Generate" })).toBeEnabled();
   });
 
-  it("offers All pay groups of a Legal Entity, and says how much each choice of months covers", async () => {
+  it("offers All Pay groups of a Legal Entity, and says how much each choice of months covers", async () => {
     const added = await addSchedulablePayGroup(owner, data, "PL");
     await addSupplementaryCycle(owner, data, added);
     await addPayGroup(added.legalEntityId, "Directors", null);
     renderAt("/schedules/generate?q=payroll", data);
 
     await form();
-    await choose("Legal entity", await legalNameOf(added.legalEntityId));
+    await choose("Legal Entity", await legalNameOf(added.legalEntityId));
     await waitFor(async () =>
       expect(await options("Pay group")).toEqual([
         "Directors",
         "Monthly",
-        "All pay groups",
+        "All Pay groups",
       ]),
     );
     const generate = async () =>
       (await form()).getByRole("button", { name: "Generate" });
     expect(await generate()).toBeDisabled();
 
-    await choose("Pay group", "All pay groups");
+    await choose("Pay group", "All Pay groups");
 
     await waitFor(() =>
       expect(location()).toBe(
@@ -753,9 +753,9 @@ describe("/schedules/generate", () => {
       ),
     );
     expect(
-      await (await form()).findByText(/^3 cycles in 2 pay groups/),
+      await (await form()).findByText(/^3 Cycles in 2 Pay groups/),
     ).toBeVisible();
-    expect(await shown("Pay group")).toBe("All pay groups");
+    expect(await shown("Pay group")).toBe("All Pay groups");
     expect((await form()).queryByLabelText("Cycle")).not.toBeInTheDocument();
     const months = await options("From month");
     expect(months).toHaveLength(13);
@@ -767,14 +767,14 @@ describe("/schedules/generate", () => {
     await choose("To month", "Mar 2027");
 
     expect(
-      await (await form()).findByText(/^2 cycles in 2 pay groups/),
+      await (await form()).findByText(/^2 Cycles in 2 Pay groups/),
     ).toBeVisible();
     expect(await generate()).toBeEnabled();
 
     await choose("To month", "Jan 2027");
 
     expect(
-      await (await form()).findByText(/^0 cycles in 0 pay groups/),
+      await (await form()).findByText(/^0 Cycles in 0 Pay groups/),
     ).toBeVisible();
     expect(await generate()).toBeDisabled();
   });
@@ -794,14 +794,14 @@ describe("/schedules/generate", () => {
     const page = await within(await pane()).findByRole("article", {
       name: "Bulk generation",
     });
-    expect(page).toHaveTextContent(`Every pay group of ${legalName}`);
+    expect(page).toHaveTextContent(`Every Pay group of ${legalName}`);
     expect(page).toHaveTextContent("Jan 2027 – Mar 2027");
     expect(
-      await screen.findByText(`Started generating schedules for ${legalName}`),
+      await screen.findByText(`Started generating Schedules for ${legalName}`),
     ).toBeInTheDocument();
   });
 
-  it("starts a Bulk generation for All legal entities, once that's chosen", async () => {
+  it("starts a Bulk generation for All Legal Entities, once that's chosen", async () => {
     const data = asUser();
     const { legalEntityId } = await addSchedulablePayGroup(owner, data, "EE");
     await addPayGroup(legalEntityId, "Directors", null);
@@ -810,17 +810,17 @@ describe("/schedules/generate", () => {
       (await form()).getByRole("button", { name: "Generate" }),
     ).toBeDisabled();
 
-    await choose("Legal entity", "All legal entities");
+    await choose("Legal Entity", "All Legal Entities");
 
     await waitFor(() =>
       expect(location()).toBe("/schedules/generate?q=payroll&legalEntity=all"),
     );
     const size = await (
       await form()
-    ).findByText(/^\d+ cycles in \d+ pay groups/);
+    ).findByText(/^\d+ Cycles in \d+ Pay groups/);
     const cycles = /^\d+/.exec(size.textContent)![0];
-    expect(await shown("Legal entity")).toBe("All legal entities");
-    expect(await shown("Pay group")).toBe("All pay groups");
+    expect(await shown("Legal Entity")).toBe("All Legal Entities");
+    expect(await shown("Pay group")).toBe("All Pay groups");
     expect((await form()).getByLabelText("Pay group")).toBeDisabled();
 
     fireEvent.click((await form()).getByRole("button", { name: "Generate" }));
@@ -828,11 +828,11 @@ describe("/schedules/generate", () => {
     const page = await within(await pane()).findByRole("article", {
       name: "Bulk generation",
     });
-    expect(page).toHaveTextContent("Every legal entity");
-    expect(page).toHaveTextContent(`0 of ${cycles} cycles`);
+    expect(page).toHaveTextContent("Every Legal Entity");
+    expect(page).toHaveTextContent(`0 of ${cycles} Cycles`);
     expect(
       await screen.findByText(
-        "Started generating schedules for all legal entities",
+        "Started generating Schedules for all Legal Entities",
       ),
     ).toBeInTheDocument();
   });
@@ -843,18 +843,18 @@ describe("/schedules/generate", () => {
     renderAt("/schedules/generate?q=payroll&legalEntity=all", data);
     await (await form()).findByLabelText("From month");
 
-    await choose("Legal entity", await legalNameOf(legalEntityId));
+    await choose("Legal Entity", await legalNameOf(legalEntityId));
 
     await waitFor(() =>
       expect(location()).toBe("/schedules/generate?q=payroll"),
     );
-    expect(await shown("Pay group")).toBe("Choose a pay group");
+    expect(await shown("Pay group")).toBe("Choose a Pay group");
     expect(
       (await form()).getByRole("button", { name: "Generate" }),
     ).toBeDisabled();
   });
 
-  it("leaves for the Schedules list when the Legal Entity is Archived before All pay groups starts", async () => {
+  it("leaves for the Schedules list when the Legal Entity is Archived before All Pay groups starts", async () => {
     const data = asUser();
     const { legalEntityId } = await addSchedulablePayGroup(owner, data, "EE");
     const legalName = await legalNameOf(legalEntityId);
@@ -874,7 +874,7 @@ describe("/schedules/generate", () => {
     await waitFor(() => expect(location()).toBe("/schedules?q=payroll"));
     expect(
       await screen.findByText(
-        `Couldn’t start generating schedules for ${legalName}: it was archived by someone else`,
+        `Couldn’t start generating Schedules for ${legalName}: it was archived by someone else`,
       ),
     ).toBeInTheDocument();
   });
@@ -896,11 +896,11 @@ describe("/schedules/generate", () => {
     fireEvent.click(generate);
 
     expect(await (await form()).findByRole("alert")).toHaveTextContent(
-      "No cycle has a pay period to generate in these months any more",
+      "No Cycle has a Pay period to generate in these months any more",
     );
   });
 
-  it("starts a Bulk generation for All cycles, landing on its page", async () => {
+  it("starts a Bulk generation for All Cycles, landing on its page", async () => {
     const data = asUser();
     const added = await addSchedulablePayGroup(owner, data, "EE");
     await addSupplementaryCycle(owner, data, added);
@@ -914,16 +914,16 @@ describe("/schedules/generate", () => {
     const page = await within(await pane()).findByRole("article", {
       name: "Bulk generation",
     });
-    expect(page).toHaveTextContent("0 of 2 cycles");
+    expect(page).toHaveTextContent("0 of 2 Cycles");
     expect(location()).toMatch(
       /^\/schedules\/bulk-generations\/\w{26}\?q=payroll$/,
     );
     expect(
-      await screen.findByText("Started generating schedules for Monthly"),
+      await screen.findByText("Started generating Schedules for Monthly"),
     ).toBeInTheDocument();
   });
 
-  it("refuses All cycles while the User has a Bulk generation running, with a link to it", async () => {
+  it("refuses All Cycles while the User has a Bulk generation running, with a link to it", async () => {
     const data = asUser();
     const { payGroupId } = await addSchedulablePayGroup(owner, data, "EE");
     const running = await data.startBulkGeneration({
@@ -939,14 +939,14 @@ describe("/schedules/generate", () => {
     fireEvent.click((await form()).getByRole("button", { name: "Generate" }));
 
     const alert = await (await form()).findByRole("alert");
-    expect(alert).toHaveTextContent("You have a bulk generation running");
+    expect(alert).toHaveTextContent("You have a Bulk generation running");
     expect(within(alert).getByRole("link")).toHaveAttribute(
       "href",
       `/schedules/bulk-generations/${running.value.id}?q=payroll`,
     );
   });
 
-  it("leaves for the Pay group's page when it's Archived before All cycles starts", async () => {
+  it("leaves for the Pay group's page when it's Archived before All Cycles starts", async () => {
     const data = asUser();
     const { payGroupId } = await addSchedulablePayGroup(owner, data, "EE");
     renderAt(`/schedules/generate?payGroup=${payGroupId}&cycle=all`, data);
@@ -958,7 +958,7 @@ describe("/schedules/generate", () => {
     await waitFor(() => expect(location()).toBe(`/schedules/${payGroupId}`));
     expect(
       await screen.findByText(
-        "Couldn’t start generating schedules for Monthly: it was archived by someone else",
+        "Couldn’t start generating Schedules for Monthly: it was archived by someone else",
       ),
     ).toBeInTheDocument();
   });
@@ -973,7 +973,7 @@ describe("/schedules/generate", () => {
     );
 
     await form();
-    await choose("Legal entity", await legalNameOf(other.legalEntityId));
+    await choose("Legal Entity", await legalNameOf(other.legalEntityId));
     await waitFor(async () => expect(await shown("From")).toBe("Dec 2026"));
     await choose("To", "Dec 2026");
     fireEvent.click((await form()).getByRole("button", { name: "Generate" }));
@@ -995,7 +995,7 @@ describe("/schedules/generate", () => {
     );
 
     await form();
-    await choose("Legal entity", await legalNameOf(other.legalEntityId));
+    await choose("Legal Entity", await legalNameOf(other.legalEntityId));
     await waitFor(async () => expect(await shown("From")).toBe("Dec 2026"));
     fireEvent.click((await form()).getByRole("link", { name: "Cancel" }));
 
@@ -1004,18 +1004,18 @@ describe("/schedules/generate", () => {
     );
   });
 
-  it("starts afresh, with nothing chosen, from the App header's Generate schedules while it's open, its Cancel going to the Schedules list", async () => {
+  it("starts afresh, with nothing chosen, from the App header's Generate Schedules while it's open, its Cancel going to the Schedules list", async () => {
     const { payGroupId } = await addSchedulablePayGroup(owner, data, "PL");
     renderAt(`/schedules/generate?payGroup=${payGroupId}&q=payroll`, data);
     await waitFor(async () => expect(await shown("From")).toBe("Dec 2026"));
 
-    fireEvent.click(screen.getByRole("link", { name: "Generate schedules" }));
+    fireEvent.click(screen.getByRole("link", { name: "Generate Schedules" }));
 
     await waitFor(() =>
       expect(location()).toBe("/schedules/generate?q=payroll"),
     );
-    expect(await shown("Legal entity")).toBe("Choose a legal entity");
-    expect(await shown("Pay group")).toBe("Choose a pay group");
+    expect(await shown("Legal Entity")).toBe("Choose a Legal Entity");
+    expect(await shown("Pay group")).toBe("Choose a Pay group");
     expect((await form()).queryByLabelText("From")).not.toBeInTheDocument();
     fireEvent.click((await form()).getByRole("link", { name: "Cancel" }));
 
@@ -1048,13 +1048,13 @@ describe("/schedules/generate", () => {
         await (
           await form()
         ).findByText(
-          "13 pay periods, with no milestone set to build them against.",
+          "13 Pay periods, with no Milestone set to build them against.",
         ),
       ).toBeVisible();
       fireEvent.click((await form()).getByRole("button", { name: "Generate" }));
 
       expect(await (await form()).findByRole("alert")).toHaveTextContent(
-        "This cycle has no milestone set: choose one for it, or make one its default.",
+        "This Cycle has no Milestone set: choose one for it, or make one its default.",
       );
     } finally {
       await owner

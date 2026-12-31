@@ -148,7 +148,7 @@ const itemsOf = (shown: HTMLElement, name: string) =>
 
 const page = async () =>
   within(
-    await screen.findByRole("region", { name: "Selected pay group" }),
+    await screen.findByRole("region", { name: "Selected Pay group" }),
   ).findByRole("article", { name: "Bulk generation" });
 
 describe("/schedules/bulk-generations/:id", () => {
@@ -157,13 +157,13 @@ describe("/schedules/bulk-generations/:id", () => {
     renderAt(path, data);
 
     const shown = await page();
-    expect(shown).toHaveTextContent(/Every cycle of Monthly · Payroll \w+ Ltd/);
+    expect(shown).toHaveTextContent(/Every Cycle of Monthly · Payroll \w+ Ltd/);
     expect(shown).toHaveTextContent("Dec 2026 – Dec 2027");
     expect(shown).toHaveTextContent("Started by Alice");
     expect(
       within(shown).getByRole("progressbar", { name: "Cycles done" }),
     ).toHaveAttribute("aria-valuenow", "0");
-    expect(shown).toHaveTextContent("0 of 2 cycles");
+    expect(shown).toHaveTextContent("0 of 2 Cycles");
     expect(
       within(shown).queryByRole("region", { name: "Totals" }),
     ).not.toBeInTheDocument();
@@ -174,7 +174,7 @@ describe("/schedules/bulk-generations/:id", () => {
     const searched = vi.spyOn(data, "searchSchedules");
     const read = vi.spyOn(data, "findBulkGeneration");
     renderAt(path, data);
-    expect(await page()).toHaveTextContent("0 of 2 cycles");
+    expect(await page()).toHaveTextContent("0 of 2 Cycles");
 
     await run();
     await vi.advanceTimersByTimeAsync(2000);
@@ -199,7 +199,7 @@ describe("/schedules/bulk-generations/:id", () => {
 
     visibility = "hidden";
     await vi.advanceTimersByTimeAsync(4000);
-    expect(await page()).toHaveTextContent("0 of 2 cycles");
+    expect(await page()).toHaveTextContent("0 of 2 Cycles");
 
     visibility = "visible";
     await vi.advanceTimersByTimeAsync(2000);
@@ -237,21 +237,21 @@ describe("/schedules/bulk-generations/:id", () => {
       within(shown)
         .getAllByRole("heading", { level: 3 })
         .map(({ textContent }) => textContent),
-    ).toEqual(["2 cycles need attention", "Other cycles"]);
-    const [annual, quarterly] = itemsOf(shown, "2 cycles need attention");
-    expect(annual).toHaveTextContent(/Annual bonus.*1 draft made, 1 skipped/);
+    ).toEqual(["2 Cycles need attention", "Other Cycles"]);
+    const [annual, quarterly] = itemsOf(shown, "2 Cycles need attention");
+    expect(annual).toHaveTextContent(/Annual bonus.*1 Draft made, 1 skipped/);
     expect(
       within(annual!)
         .getAllByRole("listitem")
         .map(({ textContent }) => textContent),
     ).toEqual(["Jul 2027 – Jun 2028 · LV 2028"]);
     expect(quarterly).toHaveTextContent(
-      /Quarterly bonus.*This cycle has been archived, so its schedules can’t be generated\.$/,
+      /Quarterly bonus.*This Cycle has been Archived, so its Schedules can’t be generated\.$/,
     );
     expect(
-      itemsOf(shown, "Other cycles").map(({ textContent }) => textContent),
+      itemsOf(shown, "Other Cycles").map(({ textContent }) => textContent),
     ).toEqual([
-      expect.stringMatching(/Regular.*11 drafts made, 1 kept, 1 unchanged$/),
+      expect.stringMatching(/Regular.*11 Drafts made, 1 kept, 1 unchanged$/),
     ]);
   });
 
@@ -293,7 +293,7 @@ describe("/schedules/bulk-generations/:id", () => {
 
     const shown = await page();
     expect(shown).toHaveTextContent("Stopped");
-    expect(shown).toHaveTextContent("1 of 2 cycles");
+    expect(shown).toHaveTextContent("1 of 2 Cycles");
     expect(
       within(shown).getByRole("region", { name: "Totals" }),
     ).toHaveTextContent("Drafts made13");
@@ -304,11 +304,11 @@ describe("/schedules/bulk-generations/:id", () => {
   });
 
   it.each([
-    ["all-legal-entities", () => "Every legal entity"],
-    ["legal-entity", (legalName: string) => `Every pay group of ${legalName}`],
+    ["all-legal-entities", () => "Every Legal Entity"],
+    ["legal-entity", (legalName: string) => `Every Pay group of ${legalName}`],
     [
       "pay-group",
-      (legalName: string) => `Every cycle of Monthly · ${legalName}`,
+      (legalName: string) => `Every Cycle of Monthly · ${legalName}`,
     ],
   ] as const)("says what one for %s covers", async (scope, words) => {
     const { data, id, path, legalEntityId, payGroupId } = await started();
@@ -354,7 +354,7 @@ describe("/schedules/bulk-generations/:id", () => {
     renderAt(path, data);
 
     expect(await page()).toHaveTextContent("Stopped");
-    expect(await page()).toHaveTextContent("0 of 2 cycles");
+    expect(await page()).toHaveTextContent("0 of 2 Cycles");
     await vi.advanceTimersByTimeAsync(10_000);
     expect(read).toHaveBeenCalledOnce();
   });
@@ -368,12 +368,12 @@ describe("/schedules/bulk-generations/:id", () => {
     await vi.advanceTimersByTimeAsync(2000);
     const button = await screen.findByRole("button", generateTheRest);
     expect(await page()).toHaveTextContent("Stopped");
-    expect(await page()).toHaveTextContent("It stopped with 2 cycles left.");
+    expect(await page()).toHaveTextContent("It stopped with 2 Cycles left.");
 
     fireEvent.click(button);
 
     expect(
-      await screen.findByText("Started generating the rest of the schedules"),
+      await screen.findByText("Started generating the rest of the Schedules"),
     ).toBeInTheDocument();
     await waitFor(async () =>
       expect(await page()).toHaveTextContent("Running"),
@@ -394,7 +394,7 @@ describe("/schedules/bulk-generations/:id", () => {
     const bob = asUser("Bob");
     renderAt(path, bob);
 
-    expect(await page()).toHaveTextContent("It stopped with 2 cycles left.");
+    expect(await page()).toHaveTextContent("It stopped with 2 Cycles left.");
     expect(screen.queryByRole("button", generateTheRest)).toBeNull();
     await expect(submitRest(id, bob)).rejects.toMatchObject({
       init: { status: 403 },
@@ -415,7 +415,7 @@ describe("/schedules/bulk-generations/:id", () => {
     fireEvent.click(await screen.findByRole("button", generateTheRest));
 
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("You have another bulk generation running");
+    expect(alert).toHaveTextContent("You have another Bulk generation running");
     expect(within(alert).getByRole("link")).toHaveAttribute(
       "href",
       `/schedules/bulk-generations/${other.value.id}?q=payroll`,

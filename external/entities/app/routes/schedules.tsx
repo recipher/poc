@@ -46,8 +46,8 @@ export default function Schedules({ loaderData }: Route.ComponentProps) {
   return (
     <ListSection
       label="Schedules"
-      selectedLabel="Selected pay group"
-      things="legal entities"
+      selectedLabel="Selected Pay group"
+      things="Legal Entities"
       path={schedulesPath}
       list={listSearch}
       pages={pages}
@@ -56,7 +56,7 @@ export default function Schedules({ loaderData }: Route.ComponentProps) {
       filters={
         <>
           <SearchInput
-            label="Search legal entities"
+            label="Search Legal Entities"
             placeholder="Legal name"
             value={query}
             onSearch={(changed) => navigateList({ query: changed })}
@@ -71,7 +71,7 @@ export default function Schedules({ loaderData }: Route.ComponentProps) {
                 )
               }
             >
-              Recent bulk generations
+              Recent Bulk generations
             </NavLink>
           )}
         </>
@@ -105,16 +105,16 @@ export default function Schedules({ loaderData }: Route.ComponentProps) {
                     }
                   >
                     {payGroup.archived
-                      ? `${payGroup.name} (archived)`
+                      ? `${payGroup.name} (Archived)`
                       : payGroup.name}
                   </NavLink>
                   <p className="truncate pr-3 pl-11 text-xs text-muted-foreground">
                     {payGroup.liveTo
                       ? `Live to ${formatDate(payGroup.liveTo)}`
-                      : "No live schedules"}
+                      : "No Live Schedules"}
                     {payGroup.drafts > 0 && (
                       <span>
-                        {` · ${payGroup.drafts} ${payGroup.drafts === 1 ? "draft" : "drafts"}`}
+                        {` · ${payGroup.drafts} ${payGroup.drafts === 1 ? "Draft" : "Drafts"}`}
                       </span>
                     )}
                     {payGroup.outOfDate > 0 && (

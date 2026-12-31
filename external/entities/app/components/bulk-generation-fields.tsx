@@ -87,8 +87,8 @@ export function BulkGenerationFields({
       </div>
       <p aria-live="polite" className="text-sm text-muted-foreground">
         {counted
-          ? `${countOf(size.cycles, "cycle")} in ${countOf(size.payGroups, "pay group")}, generated in the background.`
-          : "Counting cycles…"}
+          ? `${countOf(size.cycles, "Cycle")} in ${countOf(size.payGroups, "Pay group")}, generated in the background.`
+          : "Counting Cycles…"}
       </p>
       {refusal && (
         <p role="alert" className="text-sm font-medium text-destructive">
@@ -97,7 +97,7 @@ export function BulkGenerationFields({
       )}
       {runningId && (
         <BulkGenerationRunning bulkGenerationId={runningId}>
-          You have a bulk generation running, and can start another once it
+          You have a Bulk generation running, and can start another once it
           ends.
         </BulkGenerationRunning>
       )}

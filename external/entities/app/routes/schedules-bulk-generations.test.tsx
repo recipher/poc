@@ -32,14 +32,14 @@ async function start(data: ReturnType<typeof as>, payGroupId: string) {
 
 const listed = async () =>
   within(
-    await screen.findByRole("list", { name: "Recent bulk generations" }),
+    await screen.findByRole("list", { name: "Recent Bulk generations" }),
   ).findAllByRole("listitem");
 
 describe("/schedules/bulk-generations", () => {
   it("says there are none yet", async () => {
     renderAt("/schedules/bulk-generations", as("Alice"));
 
-    expect(await screen.findByText("No bulk generations yet.")).toBeVisible();
+    expect(await screen.findByText("No Bulk generations yet.")).toBeVisible();
   });
 
   it("lists everyone's, latest first, with what each covers, who started it, when, and how it stands", async () => {
@@ -71,13 +71,13 @@ describe("/schedules/bulk-generations", () => {
     const items = await listed();
     expect(items.map(({ textContent }) => textContent)).toEqual([
       expect.stringMatching(
-        /^Every cycle of Monthly · Payroll \w+ Ltd.*Running.*Alice, 11 Dec 2026, 12:00$/,
+        /^Every Cycle of Monthly · Payroll \w+ Ltd.*Running.*Alice, 11 Dec 2026, 12:00$/,
       ),
       expect.stringMatching(
-        /^Every pay group of Payroll \w+ Ltd.*Stopped.*Bob, 10 Dec 2026, 09:30$/,
+        /^Every Pay group of Payroll \w+ Ltd.*Stopped.*Bob, 10 Dec 2026, 09:30$/,
       ),
       expect.stringMatching(
-        /^Every legal entity.*Finished.*Alice, 9 Dec 2026, 08:00$/,
+        /^Every Legal Entity.*Finished.*Alice, 9 Dec 2026, 08:00$/,
       ),
     ]);
 
@@ -96,17 +96,17 @@ describe("/schedules/bulk-generations", () => {
     const data = as("Alice");
     renderAt("/schedules?q=payroll", data);
     fireEvent.click(
-      await screen.findByRole("link", { name: "Recent bulk generations" }),
+      await screen.findByRole("link", { name: "Recent Bulk generations" }),
     );
     expect(
-      await screen.findByRole("heading", { name: "Recent bulk generations" }),
+      await screen.findByRole("heading", { name: "Recent Bulk generations" }),
     ).toBeVisible();
     cleanup();
 
     renderAt("/schedules", data, { grants: { "app:entities": ["can_view"] } });
     await screen.findByRole("region", { name: "Schedules" });
     expect(
-      screen.queryByRole("link", { name: "Recent bulk generations" }),
+      screen.queryByRole("link", { name: "Recent Bulk generations" }),
     ).not.toBeInTheDocument();
   });
 });

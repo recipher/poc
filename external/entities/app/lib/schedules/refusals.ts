@@ -44,9 +44,9 @@ export const generateRefusalWords: Record<
   outOfRange:
     "Choose From and To from the periods offered, From no later than To. Reload to see today’s.",
   noMilestoneSet:
-    "This cycle has no milestone set: choose one for it, or make one its default.",
+    "This Cycle has no Milestone set: choose one for it, or make one its default.",
   supplementaryCycleArchived:
-    "This cycle has been archived, so its schedules can’t be generated.",
+    "This Cycle has been Archived, so its Schedules can’t be generated.",
 };
 
 /**
@@ -56,13 +56,13 @@ export const generateRefusalWords: Record<
 export const bulkRefusalWords: Record<BulkRefusal, string> = {
   ...generateRefusalWords,
   outOfRange:
-    "This cycle’s pay periods have changed since this started, so its schedules weren’t generated.",
-  notFound: "This cycle isn’t there any more.",
+    "This Cycle’s Pay periods have changed since this started, so its Schedules weren’t generated.",
+  notFound: "This Cycle isn’t there any more.",
   payGroupArchived:
-    "This pay group has been archived, so its schedules can’t be generated.",
+    "This Pay group has been Archived, so its Schedules can’t be generated.",
   legalEntityArchived:
-    "This pay group’s legal entity has been archived, so its schedules can’t be generated.",
-  unexpected: "Something went wrong, so its schedules weren’t generated.",
+    "This Pay group’s Legal Entity has been Archived, so its Schedules can’t be generated.",
+  unexpected: "Something went wrong, so its Schedules weren’t generated.",
 };
 
 export interface Refused {
@@ -141,4 +141,4 @@ export function outOfDateRefusalOf(
 
 /** Why a Bulk generation can't start when its scope and months hold no Cycle. */
 export const nothingCoveredWords =
-  "No cycle has a pay period to generate in these months any more. Choose again.";
+  "No Cycle has a Pay period to generate in these months any more. Choose again.";

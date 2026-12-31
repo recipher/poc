@@ -18,13 +18,13 @@ export function BulkGenerationResults({
       <Results
         heading={
           problems.length === 1
-            ? "1 cycle needs attention"
-            : `${problems.length} cycles need attention`
+            ? "1 Cycle needs attention"
+            : `${problems.length} Cycles need attention`
         }
         results={problems}
       />
       <Results
-        heading={problems.length > 0 ? "Other cycles" : "Cycles"}
+        heading={problems.length > 0 ? "Other Cycles" : "Cycles"}
         results={others}
       />
       <Results heading="Not reached" results={notReached} />

@@ -26,7 +26,7 @@ export async function loader({ context }: Route.LoaderArgs) {
 }
 
 export function meta() {
-  return [{ title: "Recent bulk generations" }];
+  return [{ title: "Recent Bulk generations" }];
 }
 
 export default function SchedulesBulkGenerations({
@@ -44,12 +44,12 @@ export default function SchedulesBulkGenerations({
           id="bulk-generations-heading"
           className="text-xl leading-9 font-semibold"
         >
-          Recent bulk generations
+          Recent Bulk generations
         </h2>
       </header>
       {bulkGenerations.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          No bulk generations yet.
+          No Bulk generations yet.
         </p>
       ) : (
         <ul

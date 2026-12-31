@@ -14,7 +14,7 @@ import { payPeriodLabel, payPeriodsFromTo, todayInUtc } from "./pay-periods";
 /** "All", as a field's value and in the address. No id is it, as each is a ULID. */
 export const all = "all";
 
-/** What a choice of all legal entities, pay groups or cycles covers, if it is one. */
+/** What a choice of All Legal Entities, Pay groups or Cycles covers, if it is one. */
 export function bulkScopeIn(
   fields: URLSearchParams | FormData,
 ): BulkGenerationScope | undefined {
@@ -66,7 +66,7 @@ function bulkChoiceOf(
   scope: BulkGenerationScope,
 ) {
   if (scope.kind === "all-legal-entities") {
-    return { legalEntityId: all, payGroupId: all, name: "all legal entities" };
+    return { legalEntityId: all, payGroupId: all, name: "all Legal Entities" };
   }
   if (scope.kind === "legal-entity") {
     const legalEntity = legalEntities.find(

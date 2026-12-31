@@ -20,12 +20,12 @@ export function BulkGenerationStopped({
   return (
     <div className="flex flex-col items-start gap-3 text-sm">
       <p>
-        It stopped with {left} {left === 1 ? "cycle" : "cycles"} left. The
-        drafts it made are kept.
+        It stopped with {left} {left === 1 ? "Cycle" : "Cycles"} left. The
+        Drafts it made are kept.
       </p>
       {runningId && (
         <BulkGenerationRunning bulkGenerationId={runningId}>
-          You have another bulk generation running, and can generate the rest of
+          You have another Bulk generation running, and can generate the rest of
           this one once it ends.
         </BulkGenerationRunning>
       )}
