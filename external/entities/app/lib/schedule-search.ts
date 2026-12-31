@@ -68,9 +68,12 @@ export function generateFormAt(
   return { pathname: `${schedulesPath}/generate`, search: searchOf(params) };
 }
 
+/** Where recent Bulk generations are listed. */
+export const bulkGenerationsPath = `${schedulesPath}/bulk-generations`;
+
 /** The page of the Bulk generation `id`, keeping the list's search, `kept`. */
 export const bulkGenerationPageAt = (id: string, kept = ""): Partial<Path> => ({
-  pathname: `${schedulesPath}/bulk-generations/${id}`,
+  pathname: `${bulkGenerationsPath}/${id}`,
   search: kept,
 });
 

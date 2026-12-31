@@ -460,6 +460,7 @@ describe("a Payroll provider's member, on a Pay group's Schedules", () => {
     ["its Changes", `${world.monthly}/changes`],
     ["its Generate", `${world.monthly}/generate`],
     ["Generate", "generate"],
+    ["recent Bulk generations", "bulk-generations"],
     ["a Bulk generation", `bulk-generations/${world.monthly}`],
   ])("is Not permitted %s, by its address", async (_, page) => {
     renderAt(`/schedules/${page}`, data, { grants: member });
