@@ -6,15 +6,25 @@ import type {
   BulkGenerationResultsShown,
   ShownResult,
 } from "../lib/schedules/bulk-generation-results";
+import { missingHolidaysWords } from "../lib/schedules/generations";
 
 /** What became of each Cycle a Bulk generation covers, problems first. */
 export function BulkGenerationResults({
-  results: { problems, others, notReached },
+  results: { missingHolidays, problems, others, notReached },
 }: {
   results: BulkGenerationResultsShown;
 }) {
   return (
     <>
+      {missingHolidays.length > 0 && (
+        <ul className="list-disc pl-5 text-sm">
+          {missingHolidays.map(({ countryYear, cycles }) => (
+            <li key={countryYear}>
+              {`${missingHolidaysWords([countryYear])} · ${cycles} ${cycles === 1 ? "Cycle" : "Cycles"}`}
+            </li>
+          ))}
+        </ul>
+      )}
       <Results
         heading={
           problems.length === 1

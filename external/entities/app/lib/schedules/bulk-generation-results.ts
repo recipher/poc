@@ -1,7 +1,18 @@
 import type { BulkGenerationCycle } from "../../data/bulk-generations.server";
-import { skippedPeriodWords, type PeriodOutcome } from "./generations";
-import { payPeriodContaining, payPeriodLabel } from "./pay-periods";
+import {
+  missingCountryYears,
+  skippedPeriodWords,
+  unmadeReasonWords,
+  type PeriodOutcome,
+} from "./generations";
+import {
+  payPeriodContaining,
+  payPeriodRunLabel,
+  type PayPeriod,
+  type PayPeriodStructure,
+} from "./pay-periods";
 import { bulkRefusalWords } from "./refusals";
+import type { UnmadeReason } from "./schedule";
 
 type OutcomeKind = PeriodOutcome["kind"];
 
@@ -15,12 +26,21 @@ export interface ShownResult {
   legalName: string;
   cycle: string;
   outcome: string;
-  /** The Pay periods its Generation skipped, each with why. */
+  /** The runs of Pay periods its Generation skipped, each with why. */
   skipped: string[];
+}
+
+/** A Country and year whose Holidays Entities doesn't hold. */
+export interface MissingHolidays {
+  /** `GB 2027`. */
+  countryYear: string;
+  /** How many Cycles it had skip a Pay period. */
+  cycles: number;
 }
 
 export interface BulkGenerationResultsShown {
   totals: OutcomeTotals;
+  missingHolidays: MissingHolidays[];
   /** Those needing attention: `isProblem`. */
   problems: ShownResult[];
   others: ShownResult[];
@@ -49,6 +69,7 @@ export function bulkGenerationResultsOf(
     totals: totalsOf(
       cycles.flatMap(({ generation }) => generation?.outcomes ?? []),
     ),
+    missingHolidays: missingHolidaysOf(cycles),
     problems: shown(reached.filter(isProblem)),
     others: shown(reached.filter((cycle) => !isProblem(cycle))),
     notReached: shown(cycles.filter(({ outcome }) => outcome === null)),
@@ -61,6 +82,62 @@ function totalsOf(outcomes: readonly PeriodOutcome[]): OutcomeTotals {
   return totals;
 }
 
+/** Each missing Country and year once, in order. */
+function missingHolidaysOf(
+  cycles: readonly BulkGenerationCycle[],
+): MissingHolidays[] {
+  const counts = new Map<string, number>();
+  for (const { generation } of cycles) {
+    const reasons = (generation?.outcomes ?? []).flatMap((outcome) =>
+      outcome.kind === "skipped" ? outcome.reasons : [],
+    );
+    for (const countryYear of missingCountryYears(reasons)) {
+      counts.set(countryYear, (counts.get(countryYear) ?? 0) + 1);
+    }
+  }
+  return [...counts.keys()]
+    .sort()
+    .map((countryYear) => ({ countryYear, cycles: counts.get(countryYear)! }));
+}
+
+/**
+ * A line for each run of back-to-back Pay periods skipped for the same
+ * reasons: `Jan – Dec 2027 · GB 2027`.
+ * `outcomes` are a Generation's, whose Pay periods are always in a row.
+ */
+function skippedRuns(
+  outcomes: readonly PeriodOutcome[],
+  structure: PayPeriodStructure,
+): string[] {
+  const runs: {
+    from: PayPeriod;
+    to: PayPeriod;
+    reasons: UnmadeReason[];
+    key: string;
+  }[] = [];
+  let run: (typeof runs)[number] | undefined;
+  for (const outcome of outcomes) {
+    if (outcome.kind !== "skipped") {
+      run = undefined;
+      continue;
+    }
+    const { reasons } = outcome;
+    const period = payPeriodContaining(structure, outcome.first);
+    const key = reasons.map(unmadeReasonWords).sort().join();
+    if (run?.key === key) {
+      run.to = period;
+    } else {
+      runs.push((run = { from: period, to: period, reasons, key }));
+    }
+  }
+  return runs.map(({ from, to, reasons }) =>
+    skippedPeriodWords(
+      payPeriodRunLabel(from, to, structure.frequency),
+      reasons,
+    ),
+  );
+}
+
 function resultOf(result: BulkGenerationCycle): ShownResult {
   const { cycle, structure, generation } = result;
   return {
@@ -69,19 +146,7 @@ function resultOf(result: BulkGenerationCycle): ShownResult {
     legalName: result.legalEntity.legalName,
     cycle: result.cycleName ?? "Regular",
     outcome: outcomeWords(result),
-    skipped: (generation?.outcomes ?? []).flatMap((outcome) =>
-      outcome.kind === "skipped"
-        ? [
-            skippedPeriodWords(
-              payPeriodLabel(
-                payPeriodContaining(structure, outcome.first),
-                structure.frequency,
-              ),
-              outcome.reasons,
-            ),
-          ]
-        : [],
-    ),
+    skipped: skippedRuns(generation?.outcomes ?? [], structure),
   };
 }
 

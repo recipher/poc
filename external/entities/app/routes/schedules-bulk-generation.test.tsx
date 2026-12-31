@@ -259,6 +259,14 @@ describe("/schedules/bulk-generations/:id", () => {
         .getAllByRole("listitem")
         .map(({ textContent }) => textContent),
     ).toEqual(["Jul 2027 – Jun 2028 · LV 2028"]);
+    const missing = within(shown).getByText(
+      "Entities doesn’t hold the Holidays for LV 2028 · 1 Cycle",
+    );
+    expect(
+      missing.compareDocumentPosition(
+        within(shown).getByRole("heading", { name: "2 Cycles need attention" }),
+      ),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(quarterly).toHaveTextContent(
       /Quarterly bonus.*This Cycle has been Archived, so its Schedules can’t be generated\.$/,
     );
@@ -275,6 +283,7 @@ describe("/schedules/bulk-generations/:id", () => {
     renderAt(`${path}?q=payroll`, data);
 
     const [regular, bonus] = itemsOf(await page(), "Cycles");
+    expect(await page()).not.toHaveTextContent("Entities doesn’t hold");
     expect(regular).toHaveTextContent(/^Payroll \w+ Ltd · MonthlyRegular/);
     expect(bonus).toHaveTextContent(
       /^Payroll \w+ Ltd · MonthlyQuarterly bonus/,
