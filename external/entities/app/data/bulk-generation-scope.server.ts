@@ -38,11 +38,18 @@ export interface CoveredCycle {
   to: string;
 }
 
-/** What a User can start a Bulk generation for. */
-export type StartableScope = Extract<
-  BulkGenerationScope,
-  { kind: "pay-group" }
->;
+/** The open Pay groups in `scope`. */
+function payGroupsIn(db: Kysely<DB>, scope: BulkGenerationScope) {
+  const all = generatablePayGroups(db);
+  switch (scope.kind) {
+    case "all-legal-entities":
+      return all;
+    case "legal-entity":
+      return all.where("legalEntities.id", "=", scope.legalEntityId);
+    case "pay-group":
+      return all.where("payGroups.id", "=", scope.payGroupId);
+  }
+}
 
 /**
  * The Cycles `scope` covers, read in `db`: each open Pay group's Regular
@@ -53,38 +60,46 @@ export type StartableScope = Extract<
  */
 export async function coveredCycles(
   db: Kysely<DB>,
-  scope: StartableScope,
+  scope: BulkGenerationScope,
   months: Months,
 ): Promise<CoveredCycle[]> {
-  const payGroups = await generatablePayGroups(db)
+  const payGroups = await payGroupsIn(db, scope)
     .select(["payGroups.id", "payGroups.frequency", "payGroups.periodStart"])
-    .where("payGroups.id", "=", scope.payGroupId)
     .orderBy("payGroups.id")
     .execute();
-  if (payGroups.length === 0) return [];
-  const supplementary = await db
-    .selectFrom("supplementaryCycles")
-    .select(["id", "payGroupId", "frequency", "periodStart"])
-    .where(
-      "payGroupId",
-      "in",
-      payGroups.map(({ id }) => id),
+  const supplementary = await payGroupsIn(db, scope)
+    .innerJoin(
+      "supplementaryCycles",
+      "supplementaryCycles.payGroupId",
+      "payGroups.id",
     )
-    .where("archived", "=", false)
-    .orderBy("createdAt")
-    .orderBy("id")
+    .select([
+      "supplementaryCycles.id",
+      "supplementaryCycles.payGroupId",
+      "supplementaryCycles.frequency",
+      "supplementaryCycles.periodStart",
+    ])
+    .where("supplementaryCycles.archived", "=", false)
+    .orderBy("supplementaryCycles.createdAt")
+    .orderBy("supplementaryCycles.id")
     .execute();
+  const supplementaryOf = new Map<string, typeof supplementary>();
+  for (const structure of supplementary) {
+    const { payGroupId } = structure;
+    supplementaryOf.set(payGroupId, [
+      ...(supplementaryOf.get(payGroupId) ?? []),
+      structure,
+    ]);
+  }
   const today = todayInUtc();
   const lastDay = monthEnd(months.to);
   return payGroups
     .flatMap((payGroup) => [
       { cycle: regularCycleOf(payGroup.id), structure: payGroup },
-      ...supplementary
-        .filter(({ payGroupId }) => payGroupId === payGroup.id)
-        .map((structure) => ({
-          cycle: supplementaryCycleKeyOf(payGroup.id, structure.id),
-          structure,
-        })),
+      ...(supplementaryOf.get(payGroup.id) ?? []).map((structure) => ({
+        cycle: supplementaryCycleKeyOf(payGroup.id, structure.id),
+        structure,
+      })),
     ])
     .flatMap(({ cycle, structure }): CoveredCycle[] => {
       const periods = schedulablePayPeriods(structure, today).filter(

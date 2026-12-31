@@ -11,9 +11,17 @@ import {
   regularCycleOf,
   supplementaryCycleKeyOf,
 } from "../lib/schedules/schedule-keys";
+import type {
+  BulkGenerationScope,
+  Months,
+} from "../lib/schedules/bulk-generations.ts";
+import { payDateMilestone } from "../lib/milestone-sets.ts";
+import { addMilestoneSet } from "../test/milestone-sets.ts";
+import { monthlyPayGroup } from "../test/pay-groups.ts";
 import {
   addSchedulablePayGroup,
   addSupplementaryCycle,
+  funding,
   holdCountryYears,
 } from "../test/schedules.ts";
 import {
@@ -21,6 +29,7 @@ import {
   type LaunchedBulkGeneration,
 } from "./bulk-generation-run.server.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
+import type { PayGroupInput } from "./pay-group-input.server.ts";
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -59,14 +68,44 @@ afterEach(() => {
 
 type Data = typeof data;
 
-async function start(data: Data, payGroupId: string) {
-  const started = await data.startBulkGeneration({
-    kind: "pay-group",
-    payGroupId,
-  });
+const start = (data: Data, payGroupId: string) =>
+  startFor(data, { kind: "pay-group", payGroupId });
+
+async function startFor(
+  data: Data,
+  scope: BulkGenerationScope,
+  months?: Months,
+) {
+  const started = await data.startBulkGeneration(scope, months);
   if (!started.ok) throw new Error(started.failure);
   return started.value.id;
 }
+
+/** The Cycles it covers, by key, as they're listed. */
+const covered = async (id: string) =>
+  (await data.listBulkGenerationCycles(id)).map(({ cycle }) => cycle);
+
+async function addPayGroup(
+  legalEntityId: string,
+  input: Partial<PayGroupInput> & { name: string },
+) {
+  const added = await data.addPayGroup(legalEntityId, {
+    ...monthlyPayGroup,
+    ...input,
+  });
+  if (!added.ok) throw new Error(added.failure);
+  return added.value.id;
+}
+
+const archive = (
+  table: "legalEntities" | "payGroups" | "supplementaryCycles",
+  id: string,
+) =>
+  owner
+    .updateTable(table)
+    .set({ archived: true })
+    .where("id", "=", id)
+    .execute();
 
 /** Starts one for the Pay group, as `data`'s User, and runs it to its end. */
 async function startAndRun(data: Data, payGroupId: string) {
@@ -184,6 +223,161 @@ describe("starting a Bulk generation", () => {
   });
 });
 
+/**
+ * A Legal Entity with two open Pay groups, "Monthly", with a Supplementary
+ * cycle, and "Weekly", and everything a Bulk generation leaves out: an
+ * Archived Pay group, an Archived Supplementary cycle and an Off-cycle.
+ */
+async function addLegalEntityOfTwo() {
+  const added = await addSchedulablePayGroup(owner, data, "PL");
+  const { legalEntityId, payGroupId } = added;
+  const bonus = await addSupplementaryCycle(owner, data, added);
+  const oldBonus = await addSupplementaryCycle(owner, data, added);
+  await archive("supplementaryCycles", oldBonus.cycleId);
+  const offCycle = await data.addOffCycle(payGroupId, {
+    name: "Retention",
+    payDate: "2027-03-17",
+    milestoneSetId: await addMilestoneSet(owner, {
+      name: `Off-cycle set ${newId()}`,
+      frequency: null,
+      milestones: [funding, payDateMilestone],
+    }),
+  });
+  if (!offCycle.ok) throw new Error(offCycle.failure);
+  const weekly = await addPayGroup(legalEntityId, {
+    name: "Weekly",
+    frequency: "weekly",
+    periodStart: "2026-11-30",
+    rule: { kind: "days-after-end", days: 3 },
+  });
+  const closed = await addPayGroup(legalEntityId, { name: "Closed" });
+  await archive("payGroups", closed);
+  return {
+    ...added,
+    cycles: [regularCycleOf(payGroupId), bonus.cycle, regularCycleOf(weekly)],
+  };
+}
+
+describe("starting a Bulk generation of many Pay groups", () => {
+  it("covers every open Cycle of a Legal Entity's open Pay groups, and no other Legal Entity's or Off-cycle", async () => {
+    const { data } = asUser();
+    const { legalEntityId, cycles } = await addLegalEntityOfTwo();
+    await addSchedulablePayGroup(owner, data, "PL");
+
+    const id = await startFor(data, { kind: "legal-entity", legalEntityId });
+
+    expect(await covered(id)).toEqual(cycles);
+    expect(await data.findBulkGeneration(id)).toMatchObject({
+      scope: { kind: "legal-entity", legalEntity: { id: legalEntityId } },
+      cycles: { total: 3, done: 0 },
+    });
+  });
+
+  it("covers every open Legal Entity's, for all of them, leaving out an Archived one's", async () => {
+    const { data } = asUser();
+    const first = await addLegalEntityOfTwo();
+    const second = await addSchedulablePayGroup(owner, data, "FI");
+    const archived = await addSchedulablePayGroup(owner, data, "FI");
+    await archive("legalEntities", archived.legalEntityId);
+
+    const id = await startFor(data, { kind: "all-legal-entities" });
+
+    const cycles = await covered(id);
+    expect(cycles).toEqual(
+      expect.arrayContaining([
+        ...first.cycles,
+        regularCycleOf(second.payGroupId),
+      ]),
+    );
+    expect(cycles).not.toContainEqual(regularCycleOf(archived.payGroupId));
+    expect((await found(id)).scope).toEqual({ kind: "all-legal-entities" });
+  });
+});
+
+describe("a Bulk generation's months", () => {
+  // The weekly Pay period today is in began on Mon 30 Nov, the annual on 1 April.
+  beforeEach(() => vi.setSystemTime(new Date("2026-12-03T12:00:00Z")));
+
+  /** A Legal Entity with a monthly, an annual and a weekly Cycle. */
+  async function addEachFrequency() {
+    const added = await addSchedulablePayGroup(owner, data, "PL");
+    const { cycle: annual } = await addSupplementaryCycle(owner, data, added, {
+      frequency: "annually",
+      periodStart: "2026-04-01",
+    });
+    const weekly = await addPayGroup(added.legalEntityId, {
+      name: "Weekly",
+      frequency: "weekly",
+      periodStart: "2026-11-30",
+      rule: { kind: "days-after-end", days: 3 },
+    });
+    return {
+      scope: { kind: "legal-entity", legalEntityId: added.legalEntityId },
+      monthly: regularCycleOf(added.payGroupId),
+      annual,
+      weekly: regularCycleOf(weekly),
+    } as const;
+  }
+
+  it("cover each Cycle's Pay periods that start in them, the current one as of the first month offered, leaving out a Cycle with none", async () => {
+    const { scope, monthly, annual, weekly } = await addEachFrequency();
+    const covers = async (from: string, to: string) => {
+      const id = await startFor(asUser().data, scope, { from, to });
+      expect(await found(id)).toMatchObject({ fromMonth: from, toMonth: to });
+      return (await data.listBulkGenerationCycles(id)).map(
+        ({ cycle, from, to }) => ({ cycle, from, to }),
+      );
+    };
+
+    expect(await covers("2026-12-01", "2026-12-01")).toEqual([
+      { cycle: monthly, from: "2026-12-01", to: "2026-12-01" },
+      { cycle: annual, from: "2026-04-01", to: "2026-04-01" },
+      { cycle: weekly, from: "2026-11-30", to: "2026-12-28" },
+    ]);
+    expect(await covers("2027-01-01", "2027-03-01")).toEqual([
+      { cycle: monthly, from: "2027-01-01", to: "2027-03-01" },
+      { cycle: weekly, from: "2027-01-04", to: "2027-03-29" },
+    ]);
+    expect(await covers("2027-04-01", "2027-12-01")).toEqual([
+      { cycle: monthly, from: "2027-04-01", to: "2027-12-01" },
+      { cycle: annual, from: "2027-04-01", to: "2027-04-01" },
+      { cycle: weekly, from: "2027-04-05", to: "2027-12-27" },
+    ]);
+  });
+
+  it("are every schedulable one unless chosen, and never others", async () => {
+    const { scope } = await addEachFrequency();
+    const everything = { fromMonth: "2026-12-01", toMonth: "2027-12-01" };
+
+    expect(await found(await startFor(asUser().data, scope))).toMatchObject(
+      everything,
+    );
+    const wider = { from: "2026-10-01", to: "2028-02-01" };
+    expect(
+      await found(await startFor(asUser().data, scope, wider)),
+    ).toMatchObject(everything);
+  });
+
+  it("give the size a scope has before it's started", async () => {
+    const { scope } = await addEachFrequency();
+    const sizeOver = (from: string, to: string) =>
+      data.sizeOfBulkGeneration(scope, { from, to });
+
+    expect(await sizeOver("2026-12-01", "2027-12-01")).toEqual({
+      cycles: 3,
+      payGroups: 2,
+    });
+    expect(await sizeOver("2027-01-01", "2027-03-01")).toEqual({
+      cycles: 2,
+      payGroups: 2,
+    });
+    expect(await sizeOver("2027-03-01", "2027-01-01")).toEqual({
+      cycles: 0,
+      payGroups: 0,
+    });
+  });
+});
+
 describe("starting a Bulk generation, refused", () => {
   it("refuses an Archived Pay group, an Archived Legal Entity's and an unknown one", async () => {
     const { user, data } = asUser();
@@ -218,6 +412,52 @@ describe("starting a Bulk generation, refused", () => {
         .where("startedBy", "@>", JSON.stringify({ id: user.id }) as never)
         .execute(),
     ).toEqual([]);
+  });
+
+  it("refuses an Archived Legal Entity and an unknown one", async () => {
+    const { data } = asUser();
+    const { legalEntityId } = await addSchedulablePayGroup(owner, data, "PL");
+    await archive("legalEntities", legalEntityId);
+
+    for (const [id, failure] of [
+      [legalEntityId, "legalEntityArchived"],
+      [newId(), "notFound"],
+      ["not-a-legal-entity", "notFound"],
+    ] as const) {
+      expect(
+        await data.startBulkGeneration({
+          kind: "legal-entity",
+          legalEntityId: id,
+        }),
+      ).toEqual({ ok: false, failure });
+    }
+    expect(launches).toEqual([]);
+  });
+
+  it("refuses a scope with no Cycle to cover in its months", async () => {
+    const { data } = asUser();
+    const { legalEntityId, payGroupId } = await addSchedulablePayGroup(
+      owner,
+      data,
+      "PL",
+    );
+    await owner
+      .updateTable("payGroups")
+      .set({ frequency: "annually", periodStart: "2026-04-01" })
+      .where("id", "=", payGroupId)
+      .execute();
+    const january = { from: "2027-01-01", to: "2027-01-01" };
+
+    for (const scope of [
+      { kind: "legal-entity", legalEntityId },
+      { kind: "pay-group", payGroupId },
+    ] as const) {
+      expect(await data.startBulkGeneration(scope, january)).toEqual({
+        ok: false,
+        failure: "nothingCovered",
+      });
+    }
+    expect(launches).toEqual([]);
   });
 
   it("refuses a User with one running another, naming it, until it ends, but not another User", async () => {
@@ -593,6 +833,56 @@ describe("running a Bulk generation", () => {
     );
     expect(await firstsOfDrafts(payGroupId)).toEqual(everyMonth);
   });
+
+  it("takes turns with another User's wider one on the Pay group both cover, one Draft for each Pay period", async () => {
+    const wide = asUser();
+    const narrow = asUser();
+    const added = await addSchedulablePayGroup(owner, data, "IE");
+    const other = await addPayGroup(added.legalEntityId, {
+      name: "Directors",
+      milestoneSetId: added.milestoneSetId,
+    });
+    await holdCountryYears(owner, "IE", { 2026: {}, 2027: {}, 2028: {} });
+    const wideId = await startFor(wide.data, {
+      kind: "legal-entity",
+      legalEntityId: added.legalEntityId,
+    });
+    const narrowId = await startFor(
+      narrow.data,
+      { kind: "pay-group", payGroupId: added.payGroupId },
+      { from: "2027-01-01", to: "2027-03-01" },
+    );
+
+    await Promise.all([
+      runBulkGeneration(db, { id: wideId, launch: 1 }),
+      runBulkGeneration(db, { id: narrowId, launch: 1 }),
+    ]);
+
+    for (const id of [wideId, narrowId]) {
+      expect((await found(id)).state).toBe("finished");
+      for (const { outcome } of await data.listBulkGenerationCycles(id)) {
+        expect(outcome).toBe("generated");
+      }
+    }
+    expect(await firstsOfDrafts(added.payGroupId)).toEqual(everyMonth);
+    expect(await firstsOfDrafts(other)).toEqual(everyMonth);
+    const firstQuarter = await Promise.all(
+      [wideId, narrowId].map(async (id) => {
+        const cycle = (await data.listBulkGenerationCycles(id)).find(
+          ({ cycle }) => cycle.payGroupId === added.payGroupId,
+        );
+        return cycle!
+          .generation!.outcomes.filter(
+            ({ first }) => first >= "2027-01-01" && first <= "2027-03-01",
+          )
+          .map(({ kind }) => kind);
+      }),
+    );
+    expect(firstQuarter.sort()).toEqual([
+      ["drafted", "drafted", "drafted"],
+      ["kept", "kept", "kept"],
+    ]);
+  });
 });
 
 describe("a Bulk generation that runs out of time", () => {
@@ -688,6 +978,52 @@ describe("generating the rest", () => {
       ]);
       expect((await data.listBulkGenerationCycles(id))[0]).toEqual(done);
       expect(await data.listGenerations(payGroupId)).toHaveLength(2);
+    },
+  );
+
+  it.each(["legal-entity", "all-legal-entities"] as const)(
+    "carries on one for many Pay groups (%s), over the months it was started with",
+    async (kind) => {
+      const { data } = asUser();
+      const { legalEntityId, payGroupId, milestoneSetId } =
+        await addSchedulablePayGroup(owner, data, "SK");
+      const other = await addPayGroup(legalEntityId, {
+        name: "Directors",
+        milestoneSetId,
+      });
+      await holdCountryYears(owner, "SK", { 2026: {}, 2027: {}, 2028: {} });
+      const id = await startFor(
+        data,
+        kind === "legal-entity" ? { kind, legalEntityId } : { kind },
+        { from: "2027-01-01", to: "2027-03-01" },
+      );
+      await outOfTimeAfterRegular(payGroupId, id);
+      await runBulkGeneration(db, { id, launch: 1 });
+      expect((await found(id)).state).toBe("stopped");
+      const before = await data.listBulkGenerationCycles(id);
+      expect(before).toContainEqual(
+        expect.objectContaining({
+          cycle: regularCycleOf(other),
+          outcome: null,
+        }),
+      );
+
+      expect(await data.generateRest(id)).toEqual({ ok: true, value: { id } });
+      await runBulkGeneration(db, { id, launch: 2 });
+
+      const { state, cycles } = await found(id);
+      expect(state).toBe("finished");
+      expect(cycles.done).toBe(cycles.total);
+      const after = await data.listBulkGenerationCycles(id);
+      expect(after).toHaveLength(before.length);
+      before.forEach((cycle, position) => {
+        if (cycle.outcome !== null) expect(after[position]).toEqual(cycle);
+      });
+      const firstQuarter = ["2027-01-01", "2027-02-01", "2027-03-01"];
+      for (const each of [payGroupId, other]) {
+        expect(await firstsOfDrafts(each)).toEqual(firstQuarter);
+        expect(await data.listGenerations(each)).toHaveLength(1);
+      }
     },
   );
 

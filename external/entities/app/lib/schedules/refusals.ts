@@ -138,3 +138,7 @@ export function outOfDateRefusalOf(
     generateOffCyclesAgain: offCyclesAffected,
   };
 }
+
+/** Why a Bulk generation can't start when its scope and months hold no Cycle. */
+export const nothingCoveredWords =
+  "No cycle has a pay period to generate in these months any more. Choose again.";

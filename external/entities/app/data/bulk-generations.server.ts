@@ -7,8 +7,10 @@ import type { DB } from "../../db/types.ts";
 import {
   schedulableMonths,
   type BulkCycleOutcome,
+  type BulkGenerationScope,
   type BulkGenerationState,
   type BulkRefusal,
+  type Months,
 } from "../lib/schedules/bulk-generations.ts";
 import type { PeriodOutcome } from "../lib/schedules/generations.ts";
 import {
@@ -29,10 +31,7 @@ import {
   stopUnlaunched,
   type LaunchedBulkGeneration,
 } from "./bulk-generation-run.server.ts";
-import {
-  coveredCycles,
-  type StartableScope,
-} from "./bulk-generation-scope.server.ts";
+import { coveredCycles } from "./bulk-generation-scope.server.ts";
 import type { PayGroupLockRefusal } from "./schedule-records.server.ts";
 import { isUniqueClash } from "./writes.server.ts";
 
@@ -53,8 +52,11 @@ interface AlreadyRunning {
   running: string;
 }
 
+/** `nothingCovered`: no open Cycle of it has a Pay period in its months. */
+type StartRefusal = PayGroupLockRefusal | "nothingCovered";
+
 export type StartBulkGenerationResult =
-  Result<{ id: string }, PayGroupLockRefusal> | AlreadyRunning;
+  Result<{ id: string }, StartRefusal> | AlreadyRunning;
 
 /**
  * Refused with `notMine` for one another User started, and `nothingLeft` once
@@ -114,14 +116,27 @@ export interface BulkGenerationCycle {
   generation: { id: string; outcomes: PeriodOutcome[] } | null;
 }
 
+/** How many Cycles a Bulk generation covers, and of how many Pay groups. */
+export interface BulkGenerationSize {
+  cycles: number;
+  payGroups: number;
+}
+
 export interface BulkGenerationsData {
   /**
-   * Starts one over every schedulable Pay period, and launches it. One that
-   * can't be launched is marked stopped, and still starts.
+   * Starts one over `months`, those outside the schedulable ones left out,
+   * and by default all of them, and launches it. One that can't be launched
+   * is marked stopped, and still starts.
    */
   startBulkGeneration(
-    scope: StartableScope,
+    scope: BulkGenerationScope,
+    months?: Months,
   ): Promise<StartBulkGenerationResult>;
+  /** What one started now, over `months`, would cover. */
+  sizeOfBulkGeneration(
+    scope: BulkGenerationScope,
+    months: Months,
+  ): Promise<BulkGenerationSize>;
   /**
    * Launches again the User's own one that stopped or was cut off, for the
    * Cycles that have no outcome yet. One that can't be launched is marked
@@ -140,16 +155,37 @@ export function createBulkGenerationsData(
   author: Author,
   { launchBulkGeneration }: BulkGenerationOptions = {},
 ): BulkGenerationsData {
-  async function refusalOf({
-    payGroupId,
-  }: StartableScope): Promise<PayGroupLockRefusal> {
-    const row = await db
-      .selectFrom("payGroups")
-      .select("archived")
-      .where("id", "=", payGroupId)
-      .executeTakeFirst();
-    if (!row) return "notFound";
-    return row.archived ? "payGroupArchived" : "legalEntityArchived";
+  /** Why `scope`, which covers no Cycle, can't be started. */
+  async function refusalOf(scope: BulkGenerationScope): Promise<StartRefusal> {
+    if (scope.kind === "all-legal-entities") return "nothingCovered";
+    const archived =
+      scope.kind === "legal-entity"
+        ? await db
+            .selectFrom("legalEntities")
+            .select([
+              "archived as legalEntityArchived",
+              sql<boolean>`false`.as("payGroupArchived"),
+            ])
+            .where("id", "=", scope.legalEntityId)
+            .executeTakeFirst()
+        : await db
+            .selectFrom("payGroups")
+            .innerJoin(
+              "legalEntities",
+              "legalEntities.id",
+              "payGroups.legalEntityId",
+            )
+            .select([
+              "legalEntities.archived as legalEntityArchived",
+              "payGroups.archived as payGroupArchived",
+            ])
+            .where("payGroups.id", "=", scope.payGroupId)
+            .executeTakeFirst();
+    if (!archived) return "notFound";
+    if (archived.payGroupArchived) return "payGroupArchived";
+    return archived.legalEntityArchived
+      ? "legalEntityArchived"
+      : "nothingCovered";
   }
 
   async function runningId(): Promise<string | undefined> {
@@ -163,9 +199,14 @@ export function createBulkGenerationsData(
   }
 
   /** Saves one and its Cycles: `undefined` when `scope` covers none. */
-  async function save(scope: StartableScope): Promise<string | undefined> {
+  async function save(
+    scope: BulkGenerationScope,
+    chosen?: Months,
+  ): Promise<string | undefined> {
     return db.transaction().execute(async (trx) => {
       const months = schedulableMonths(todayInUtc());
+      if (chosen && chosen.from > months.from) months.from = chosen.from;
+      if (chosen && chosen.to < months.to) months.to = chosen.to;
       const cycles = await coveredCycles(trx, scope, months);
       if (cycles.length === 0) return undefined;
       await stopCutOff(trx, author.id);
@@ -176,7 +217,9 @@ export function createBulkGenerationsData(
           id,
           startedBy: author,
           scope: scope.kind,
-          payGroupId: scope.payGroupId,
+          legalEntityId:
+            scope.kind === "legal-entity" ? scope.legalEntityId : null,
+          payGroupId: scope.kind === "pay-group" ? scope.payGroupId : null,
           fromMonth: months.from,
           toMonth: months.to,
         })
@@ -234,12 +277,16 @@ export function createBulkGenerationsData(
   }
 
   async function start(
-    scope: StartableScope,
+    scope: BulkGenerationScope,
+    months?: Months,
   ): Promise<StartBulkGenerationResult> {
-    if (!ulid.test(scope.payGroupId)) {
+    if (
+      (scope.kind === "legal-entity" && !ulid.test(scope.legalEntityId)) ||
+      (scope.kind === "pay-group" && !ulid.test(scope.payGroupId))
+    ) {
       return { ok: false, failure: "notFound" };
     }
-    const saved = await unlessRunning(() => save(scope));
+    const saved = await unlessRunning(() => save(scope, months));
     if (!saved) return { ok: false, failure: await refusalOf(scope) };
     if (typeof saved !== "string") return saved;
     return launch({ id: saved, launch: 1 });
@@ -298,6 +345,14 @@ export function createBulkGenerationsData(
       if (!ulid.test(id)) return { ok: false, failure: "notFound" };
       const relaunched = await unlessRunning(() => relaunch(id));
       return relaunched.ok ? launch(relaunched.value) : relaunched;
+    },
+
+    async sizeOfBulkGeneration(scope, months) {
+      const cycles = await coveredCycles(db, scope, months);
+      return {
+        cycles: cycles.length,
+        payGroups: new Set(cycles.map(({ cycle }) => cycle.payGroupId)).size,
+      };
     },
 
     async findBulkGeneration(id) {
