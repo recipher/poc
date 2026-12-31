@@ -138,7 +138,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       range: "Off-cycle",
       summary:
         outcome.kind === "drafted"
-          ? "Generated its draft"
+          ? "Generated its Draft"
           : outcome.kind === "skipped"
             ? "Nothing generated"
             : "Nothing changed",
@@ -214,7 +214,7 @@ function generationShown(
       period.kind === "unchanged"
         ? [`${period.label} · Matches Live`]
         : period.kind === "kept"
-          ? [`${period.label} · Matches its draft · ${nowInWords(period.now)}`]
+          ? [`${period.label} · Matches its Draft · ${nowInWords(period.now)}`]
           : [],
     ),
     skipped: periods.flatMap((period) =>
@@ -239,7 +239,7 @@ export default function SchedulesPayGroupGenerations({
   const search = useScheduleSearch();
   const base = `${schedulesPath}/${payGroupId}`;
   if (generations.length === 0) {
-    return <p className="text-sm text-muted-foreground">No generations yet.</p>;
+    return <p className="text-sm text-muted-foreground">No Generations yet.</p>;
   }
   return (
     <ul aria-label="Generations" className="flex flex-col divide-y text-sm">
@@ -303,7 +303,7 @@ export default function SchedulesPayGroupGenerations({
                       chosen={generation.drafts}
                       payGroupName={payGroupName}
                       action={`${base}?index${search ? `&${search.slice(1)}` : ""}`}
-                      trigger={`Approve its ${generation.drafts.length} ${generation.drafts.length === 1 ? "draft" : "drafts"}…`}
+                      trigger={`Approve its ${generation.drafts.length} ${generation.drafts.length === 1 ? "Draft" : "Drafts"}…`}
                     />
                   )}
                   <Button size="sm" variant="outline" asChild>

@@ -72,7 +72,7 @@ export async function action({
       case "notFound":
         throw data(null, { status: 404 });
       case "archived":
-        return { refused: "it’s archived now", page };
+        return { refused: "it’s Archived now", page };
       case "default":
         return { refused: "it’s the default now", page };
     }

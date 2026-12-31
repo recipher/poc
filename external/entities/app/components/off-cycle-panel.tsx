@@ -165,11 +165,11 @@ export function OffCyclePanel({
           <DialogHeader>
             <DialogTitle>Archive {offCycle.name}?</DialogTitle>
             <DialogDescription>
-              It calls the off-cycle off. Its live schedule, if it has one,
-              stays live, read-only, under Show Archived. You can restore it
+              It calls the Off-cycle off. Its Live Schedule, if it has one,
+              stays Live, read-only, under Show Archived. You can restore it
               there.
               {offCycle.drafted &&
-                " It discards its draft schedule, which restoring won’t bring back."}
+                " It discards its Draft Schedule, which restoring won’t bring back."}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

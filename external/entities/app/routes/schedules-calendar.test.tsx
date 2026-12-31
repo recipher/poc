@@ -209,7 +209,7 @@ describe("the Schedules tab's views", () => {
       within(shown.getByRole("group", { name: "February 2027" })).getByRole(
         "listitem",
       ),
-    ).toHaveTextContent("Feb 2027No schedule");
+    ).toHaveTextContent("Feb 2027No Schedule");
   });
 
   it("opens the List on the period chosen in the Year calendar", async () => {
@@ -346,7 +346,7 @@ describe("the calendars' Closures and Worked Holidays", () => {
     await view("Month");
     expect(
       await holidayOn("Thu 24 Dec 2026", "Closure, Christmas Eve"),
-    ).toHaveAttribute("title", "Legal entity");
+    ).toHaveAttribute("title", "Legal Entity");
     expect(await holidayOn("Tue 22 Dec 2026", "Closure")).toHaveAttribute(
       "title",
       "Payroll provider",
@@ -393,7 +393,7 @@ describe("the calendars' Closures and Worked Holidays", () => {
     ).toHaveAttribute("title", "Account");
     expect(await holidayOn("Tue 29 Dec 2026", "Midwinter")).toHaveAttribute(
       "title",
-      "Legal entity and Payroll provider",
+      "Legal Entity and Payroll provider",
     );
   });
 });

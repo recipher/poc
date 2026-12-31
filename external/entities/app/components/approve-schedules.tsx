@@ -48,7 +48,7 @@ export function ApproveSchedules({
           <DialogDescription>
             {replacing.length === 0
               ? "Each becomes Live, version 1."
-              : "Each becomes Live. These replace their Live schedules:"}
+              : "Each becomes Live. These replace their Live Schedules:"}
           </DialogDescription>
         </DialogHeader>
         {replacing.length > 0 && (

@@ -54,7 +54,7 @@ async function cellOf(tr: HTMLElement, milestone: string) {
 
 async function showPeriodsWithoutASchedule() {
   fireEvent.click(
-    await screen.findByRole("switch", { name: "Periods without a schedule" }),
+    await screen.findByRole("switch", { name: "Periods without a Schedule" }),
   );
 }
 
@@ -140,7 +140,7 @@ describe("a Pay period's status tooltip", () => {
       colour: "amber",
     });
     expect(await statusOf("Mar 2027")).toEqual({
-      text: "No schedule",
+      text: "No Schedule",
       colour: "plain",
     });
   });
@@ -246,7 +246,7 @@ describe("a moved date", () => {
     expect(payDate).toHaveTextContent("Wed 30 Dec");
     expect(payDate.querySelector("[data-moved]")).toBeInTheDocument();
     expect(await dateTooltipOf("Dec 2026", "Pay date")).toBe(
-      "Moved from Thu 31 Dec (Vienna Day: Legal entity, AT-9)",
+      "Moved from Thu 31 Dec (Vienna Day: Legal Entity, AT-9)",
     );
     expect(await dateTooltipOf("Dec 2026", "Funding")).toBe(
       "Moved from Mon 28 Dec (Boxing Monday: Payroll provider, AT)",
@@ -259,7 +259,7 @@ describe("a moved date", () => {
     renderAt(`/schedules/${added.payGroupId}`, data);
 
     expect(await dateTooltipOf("Dec 2026", "Pay date")).toBe(
-      "Moved from Thu 31 Dec (Vienna Day: Legal entity, AT-9)",
+      "Moved from Thu 31 Dec (Vienna Day: Legal Entity, AT-9)",
     );
   });
 
@@ -316,7 +316,7 @@ describe("a date moved off a Closure", () => {
       "Wed 30 Dec",
     );
     expect(await dateTooltipOf("Dec 2026", "Pay date")).toBe(
-      "Moved from Thu 31 Dec (Closure, Year end: Legal entity)",
+      "Moved from Thu 31 Dec (Closure, Year end: Legal Entity)",
     );
   });
 });

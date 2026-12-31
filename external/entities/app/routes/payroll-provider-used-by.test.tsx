@@ -63,7 +63,7 @@ async function addLegalEntity(
 async function legalEntities() {
   const page = await screen.findByRole("article");
   const list = await within(page).findByRole("list", {
-    name: "Legal entities",
+    name: "Legal Entities",
   });
   return [...list.children].map(
     (item) => item.querySelector("[data-legal-entity]") as HTMLElement,
@@ -72,7 +72,7 @@ async function legalEntities() {
 
 function payGroupsOf(legalName: string) {
   const list = screen.queryByRole("list", {
-    name: `${legalName}’s pay groups`,
+    name: `${legalName}’s Pay groups`,
   });
   return list
     ? within(list)
@@ -156,9 +156,9 @@ describe("/providers/:id, its Used by tab", () => {
 
     const page = await screen.findByRole("article");
     expect(await within(page).findByRole("note")).toHaveTextContent(
-      "No legal entity or pay group uses this payroll provider yet.",
+      "No Legal Entity or Pay group uses this Payroll provider yet.",
     );
-    expect(within(page).queryByRole("list", { name: "Legal entities" })).toBe(
+    expect(within(page).queryByRole("list", { name: "Legal Entities" })).toBe(
       null,
     );
   });
@@ -171,7 +171,7 @@ describe("/providers/:id, its Used by tab", () => {
     const page = await screen.findByRole("article");
     expect(
       await within(page).findByText(
-        "No legal entity or pay group uses this payroll provider yet.",
+        "No Legal Entity or Pay group uses this Payroll provider yet.",
       ),
     ).toBeVisible();
   });
@@ -191,7 +191,7 @@ describe("/providers/:id, its Used by tab's Pay groups", () => {
     await legalEntities();
     expect(payGroupsOf("Groupes SAS")).toEqual(["Hourly", "Monthly"]);
     const link = within(
-      screen.getByRole("list", { name: "Groupes SAS’s pay groups" }),
+      screen.getByRole("list", { name: "Groupes SAS’s Pay groups" }),
     ).getByRole("link", { name: "Monthly" });
     expect(link).toHaveAttribute(
       "href",
@@ -214,7 +214,7 @@ describe("/providers/:id, its Used by tab's Pay groups", () => {
     expect(payGroupsOf("Exception SAS")).toEqual(["WeeklyOverride"]);
     expect(
       within(
-        screen.getByRole("list", { name: "Exception SAS’s pay groups" }),
+        screen.getByRole("list", { name: "Exception SAS’s Pay groups" }),
       ).getByRole("link", { name: "Weekly" }),
     ).toHaveAttribute("href", `/entities/${legalEntity}#pay-group-${weekly}`);
     expect(screen.queryByText("Overrides")).toBeNull();
@@ -251,7 +251,7 @@ describe("/providers/:id, its Used by tab's Pay groups", () => {
     const page = await screen.findByRole("article");
     expect(
       await within(page).findByText(
-        "No legal entity or pay group uses this payroll provider yet.",
+        "No Legal Entity or Pay group uses this Payroll provider yet.",
       ),
     ).toBeVisible();
   });

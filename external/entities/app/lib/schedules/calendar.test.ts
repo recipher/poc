@@ -157,7 +157,7 @@ describe("an Operations team's calendar day", () => {
 
   it("names the team by its name, and the other Parties by their roles", () => {
     expect(partiesInWords(["legalEntity", "operationsTeam"], operated)).toBe(
-      "Legal entity and Scotland Payroll Team",
+      "Legal Entity and Scotland Payroll Team",
     );
     expect(partiesInWords(["operationsTeam"], [])).toBe("Operations team");
   });

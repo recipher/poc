@@ -62,7 +62,7 @@ export function MilestoneSetSelect({
           </SelectItem>
           {options.map((set) => (
             <SelectItem key={set.id} value={set.id}>
-              {set.archived ? `${set.name} (archived)` : set.name}
+              {set.archived ? `${set.name} (Archived)` : set.name}
             </SelectItem>
           ))}
         </SelectContent>

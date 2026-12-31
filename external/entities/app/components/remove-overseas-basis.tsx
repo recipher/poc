@@ -3,8 +3,8 @@ import { Remove } from "./remove";
 export function RemoveOverseasBasis({ name }: { name: string }) {
   return (
     <Remove
-      button="Remove overseas basis"
-      title="Remove the overseas basis?"
+      button="Remove Overseas basis"
+      title="Remove the Overseas basis?"
       value={name}
       className="self-start"
       field="payrollProviderName"

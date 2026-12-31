@@ -80,8 +80,8 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
 }
 
 const refusals = {
-  payGroupArchived: "its pay group is archived",
-  legalEntityArchived: "its legal entity is archived",
+  payGroupArchived: "its Pay group is Archived",
+  legalEntityArchived: "its Legal Entity is Archived",
 } as const;
 
 export async function action({
@@ -166,7 +166,7 @@ export default function LegalEntitySupplementaryCycles({
             {payGroup.cycles.filter((cycle) => archived || !cycle.archived)
               .length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                No supplementary cycle yet.
+                No Supplementary cycle yet.
               </p>
             ) : (
               <ul className="flex flex-col divide-y">
@@ -203,7 +203,7 @@ export default function LegalEntitySupplementaryCycles({
                                 >
                                   {cycle.milestoneSet.name}
                                 </OptionalLink>
-                                {cycle.milestoneSet.archived && " (archived)"}
+                                {cycle.milestoneSet.archived && " (Archived)"}
                               </>
                             ) : (
                               "None"
@@ -243,7 +243,7 @@ export default function LegalEntitySupplementaryCycles({
                       }}
                     >
                       <PlusIcon aria-hidden className="size-4" />
-                      Add supplementary cycle
+                      Add Supplementary cycle
                     </Link>
                   </Button>
                 )}

@@ -18,7 +18,7 @@ test("an Administrator filters by whom they belong to, and every link keeps the 
   // The setup Archived Cobalt Facilities' Copy, which Belongs to marks.
   await list.getByRole("combobox", { name: "Belongs to" }).click();
   await expect(
-    page.getByRole("option", { name: `${archivedAccount.name} (archived)` }),
+    page.getByRole("option", { name: `${archivedAccount.name} (Archived)` }),
   ).toBeVisible();
 
   // Filtered to Harbour Property Group, only its two show.
@@ -31,7 +31,7 @@ test("an Administrator filters by whom they belong to, and every link keeps the 
 
   // Searched too, by a registration number typed without its spaces.
   await list
-    .getByRole("searchbox", { name: "Search legal entities" })
+    .getByRole("searchbox", { name: "Search Legal Entities" })
     .fill("509 123456");
   await expect(page).toHaveURL(
     `${entitiesUrl}/entities?q=509+123456&belongs-to=${harbour}`,
@@ -62,7 +62,7 @@ test("an Administrator filters by whom they belong to, and every link keeps the 
   );
   await expect(
     legalEntity
-      .getByRole("navigation", { name: "Legal entity" })
+      .getByRole("navigation", { name: "Legal Entity" })
       .getByRole("link", { name: "Changes" }),
   ).toHaveAttribute(
     "href",
@@ -93,7 +93,7 @@ test("an Administrator filters by whom they belong to, and every link keeps the 
       `/entities/01KJBT5WD57154QHX5BWPE3TJB\\?q=509\\+123456&belongs-to=internal$`,
     ),
   );
-  await expect(list.getByText(/No legal entities match/)).toBeVisible();
+  await expect(list.getByText(/No Legal Entities match/)).toBeVisible();
 });
 
 test("an Administrator opens a Legal Entity by its address, and an unknown one isn't found", async ({
@@ -111,7 +111,7 @@ test("an Administrator opens a Legal Entity by its address, and an unknown one i
 
   await page.goto(`${entitiesUrl}/entities/01KJ4M8Z2B3W5Q6R7T8V9XYZZZ`);
   await expect(
-    page.getByRole("heading", { name: "Legal entity not found" }),
+    page.getByRole("heading", { name: "Legal Entity not found" }),
   ).toBeVisible();
 });
 
@@ -128,13 +128,13 @@ test("an Administrator adds an Internal Legal Entity and an Account's, and a cla
   await open(page, `${entitiesUrl}/entities?belongs-to=internal`);
 
   // Add opens beside the list, pre-selecting Internal from the filter.
-  await page.getByRole("link", { name: "Add legal entity" }).click();
+  await page.getByRole("link", { name: "Add Legal Entity" }).click();
   await expect(page).toHaveURL(
     `${entitiesUrl}/entities/new?belongs-to=internal`,
   );
-  const form = page.getByRole("region", { name: "Selected legal entity" });
+  const form = page.getByRole("region", { name: "Selected Legal Entity" });
   await expect(
-    form.getByRole("heading", { name: "Add a legal entity" }),
+    form.getByRole("heading", { name: "Add a Legal Entity" }),
   ).toBeVisible();
   const belongsTo = form.getByRole("combobox", { name: "Belongs to" });
   await expect(belongsTo).toHaveText("Internal");
@@ -163,7 +163,7 @@ test("an Administrator adds an Internal Legal Entity and an Account's, and a cla
   await form.getByLabel("Registration number (optional)").fill("HRB 4711");
 
   // Its first Pay group, named from its Pay frequency until typed over.
-  const firstPayGroup = form.getByRole("group", { name: "First pay group" });
+  const firstPayGroup = form.getByRole("group", { name: "First Pay group" });
   await firstPayGroup.getByRole("combobox", { name: "Pay frequency" }).click();
   await page.getByRole("option", { name: "Monthly", exact: true }).click();
   await expect(firstPayGroup.getByLabel("Name")).toHaveValue("Monthly");
@@ -284,14 +284,14 @@ test("an Administrator Archives a Legal Entity, then restores it from Show Archi
     name: "Archive Evergreen Maintenance K.K.?",
   });
   await expect(dialog).toContainText(
-    "It leaves the list of legal entities but still opens by its link. You can restore it from Show Archived.",
+    "It leaves the list of Legal Entities but still opens by its link. You can restore it from Show Archived.",
   );
   await dialog.getByRole("button", { name: "Archive" }).click();
   await expect(
     page.getByText("Archived Evergreen Maintenance K.K."),
   ).toBeVisible();
   await expect(header.getByRole("button", { name: "Restore" })).toBeVisible();
-  await expect(list.getByText(/No legal entities match/)).toBeVisible();
+  await expect(list.getByText(/No Legal Entities match/)).toBeVisible();
 
   // Show Archived lists it, and Restore, unasked, puts it back.
   await list.getByRole("link", { name: "Show Archived" }).click();
@@ -337,12 +337,12 @@ test("an Administrator edits a Legal Entity, and its Changes show what changed",
   await expect(page).toHaveURL(
     `${entitiesUrl}/entities/${dunmore}/edit?q=dunmore`,
   );
-  const form = page.getByRole("region", { name: "Selected legal entity" });
+  const form = page.getByRole("region", { name: "Selected Legal Entity" });
   await expect(
     form.getByRole("heading", { name: "Edit Dunmore Estates (Pty) Ltd" }),
   ).toBeVisible();
   await expect(form.getByLabel("Belongs to")).toHaveValue("Dunmore Estates");
-  await expect(form.getByText("A legal entity never moves")).toBeVisible();
+  await expect(form.getByText("A Legal Entity never moves")).toBeVisible();
 
   await form
     .getByLabel("Legal name")

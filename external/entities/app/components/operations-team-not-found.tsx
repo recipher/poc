@@ -9,7 +9,7 @@ export function BackToOperationsTeams() {
   return (
     <BackToList
       to={{ pathname: operationsTeamsPath, search }}
-      label="All operations teams"
+      label="All Operations teams"
     />
   );
 }
@@ -20,7 +20,7 @@ export function OperationsTeamNotFound({ error }: { error: unknown }) {
       error={error}
       back={<BackToOperationsTeams />}
       heading="Operations team not found"
-      hint="Pick an operations team from the list."
+      hint="Pick an Operations team from the list."
     />
   );
 }

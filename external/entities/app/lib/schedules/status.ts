@@ -8,7 +8,7 @@ export type PeriodStatus =
 export function statusInWords(status: PeriodStatus): string {
   switch (status.kind) {
     case "none":
-      return "No schedule";
+      return "No Schedule";
     case "live":
       return `Live v${status.number}`;
     case "draft":

@@ -104,7 +104,7 @@ describe("/entities/:id/changes, its Changes", () => {
 
     expect(await changes()).toHaveLength(2);
     const tabs = within(
-      screen.getByRole("navigation", { name: "Legal entity" }),
+      screen.getByRole("navigation", { name: "Legal Entity" }),
     ).getAllByRole("link");
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       "Pay groups",
@@ -128,7 +128,7 @@ describe("/entities/:id/changes, its Changes", () => {
     expect(await changes()).toHaveLength(2);
     expect(
       within(
-        screen.getByRole("navigation", { name: "Legal entity" }),
+        screen.getByRole("navigation", { name: "Legal Entity" }),
       ).getByRole("link", { name: "Changes" }),
     ).toHaveAttribute("aria-current", "page");
   });
@@ -321,14 +321,14 @@ describe("/entities/:id/changes, its Changes", () => {
       "Pay frequency": "Fortnightly",
       "Period start": "Mon 5 Jan 2026",
       "Pay date rule": "on the last Friday of the period",
-      "Payroll provider": "Same as legal entity",
+      "Payroll provider": "Same as Legal Entity",
       "Milestone set": "Default",
       Archived: "No",
     });
     expect(own).toHaveTextContent(/^Added\s*Alice/);
   });
 
-  it("lists its Pay groups' Supplementary cycles' Changes, each named by the cycle and its Pay group", async () => {
+  it("lists its Pay groups' Supplementary cycles' Changes, each named by the Cycle and its Pay group", async () => {
     const id = await add("internal", "Bonus SAS");
     const [monthly] = await data.listPayGroups(id);
     const added = await data.addSupplementaryCycle(id, monthly!.id, {

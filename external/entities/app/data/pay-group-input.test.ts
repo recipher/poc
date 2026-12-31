@@ -136,40 +136,40 @@ describe("payGroupInput", () => {
     [
       "no Pay frequency",
       { ...monthly, frequency: "" },
-      { frequency: "Choose a pay frequency" },
+      { frequency: "Choose a Pay frequency" },
     ],
     [
       "an unknown Pay frequency",
       { ...monthly, frequency: "daily" },
-      { frequency: "Choose a pay frequency" },
+      { frequency: "Choose a Pay frequency" },
     ],
     [
-      "no period start for a counted frequency",
+      "no Period start for a counted frequency",
       { ...weekly, periodStart: "" },
-      { periodStart: "Choose the date a pay period starts" },
+      { periodStart: "Choose the date a Pay period starts" },
     ],
     [
-      "a period start that's no date",
+      "a Period start that's no date",
       { ...weekly, periodStart: "2026-02-30" },
-      { periodStart: "Choose the date a pay period starts" },
+      { periodStart: "Choose the date a Pay period starts" },
     ],
     [
-      "a Quarterly period start that isn't the 1st of a month",
+      "a Quarterly Period start that isn't the 1st of a month",
       { ...monthly, frequency: "quarterly", periodStart: "2027-02-02" },
       {
         periodStart:
-          "Choose the 1st of a month: a quarterly pay period starts on one",
+          "Choose the 1st of a month: a quarterly Pay period starts on one",
       },
     ],
     [
-      "no period start for an Annual Pay group",
+      "no Period start for an Annual Pay group",
       { ...monthly, frequency: "annually" },
-      { periodStart: "Choose the date a pay period starts" },
+      { periodStart: "Choose the date a Pay period starts" },
     ],
     [
       "no Pay date rule",
       { ...monthly, ruleKind: "" },
-      { ruleKind: "Choose a pay date rule" },
+      { ruleKind: "Choose a Pay date rule" },
     ],
     [
       "a day of the month for a Weekly Pay group",
@@ -181,7 +181,7 @@ describe("payGroupInput", () => {
       },
       {
         ruleKind:
-          "A day of the month is for monthly, quarterly, half-yearly or annual pay groups only",
+          "A day of the month is for monthly, quarterly, half-yearly or annual Pay groups only",
       },
     ],
     [
@@ -217,25 +217,25 @@ describe("payGroupInput", () => {
     [
       "no number of days",
       { ...monthly, ruleKind: "days-before-end" },
-      { ruleDays: "Enter 1 to 31 days: no more than one monthly pay period" },
+      { ruleDays: "Enter 1 to 31 days: no more than one monthly Pay period" },
     ],
     [
       "a number of days that's no whole number",
       { ...monthly, ruleKind: "days-before-end", ruleDays: "2.5" },
-      { ruleDays: "Enter 1 to 31 days: no more than one monthly pay period" },
+      { ruleDays: "Enter 1 to 31 days: no more than one monthly Pay period" },
     ],
     [
       "N days with no Pay frequency",
       { ...monthly, frequency: "", ruleKind: "days-before-end", ruleDays: "3" },
-      { frequency: "Choose a pay frequency" },
+      { frequency: "Choose a Pay frequency" },
     ],
     [
       "everything at once",
       { frequency: "weekly", ruleKind: "days-after-end", ruleDays: "8" },
       {
         payGroupName: "Enter a name",
-        periodStart: "Choose the date a pay period starts",
-        ruleDays: "Enter 1 to 7 days: no more than one weekly pay period",
+        periodStart: "Choose the date a Pay period starts",
+        ruleDays: "Enter 1 to 7 days: no more than one weekly Pay period",
       },
     ],
   ])("refuses %s, as the form's checks do", (_case, values, errors) => {
@@ -262,7 +262,7 @@ describe("payGroupInput", () => {
         ruleDays: String(days),
       });
       const why = {
-        ruleDays: `Enter 1 to ${most} days: no more than one ${period} pay period`,
+        ruleDays: `Enter 1 to ${most} days: no more than one ${period} Pay period`,
       };
       for (const kind of ["days-before-end", "days-after-end"]) {
         expectAllowed(values(kind, 1));
@@ -293,7 +293,7 @@ describe("payGroupInput", () => {
         },
         {
           ruleKind:
-            "A day of the month is for monthly, quarterly, half-yearly or annual pay groups only",
+            "A day of the month is for monthly, quarterly, half-yearly or annual Pay groups only",
         },
       );
     },

@@ -54,9 +54,9 @@ describe("the Schedules tab's options in the address", () => {
     const { page } = await scheduled("EE");
     renderAt(`${page}?q=payroll`, data);
 
-    fireEvent.click(await toggle("Periods without a schedule"));
+    fireEvent.click(await toggle("Periods without a Schedule"));
     await reaches(`${page}?q=payroll&unscheduled`);
-    fireEvent.click(await toggle("Periods without a schedule"));
+    fireEvent.click(await toggle("Periods without a Schedule"));
     await reaches(`${page}?q=payroll`);
 
     fireEvent.click(await toggle("Show Archived"));
@@ -71,7 +71,7 @@ describe("the Schedules tab's options in the address", () => {
     fireEvent.click(await button("Next month"));
     await reaches(`${page}?q=payroll&view=month&month=2027-01`);
     fireEvent.click(await button("Today"));
-    fireEvent.click(await button(/^Legal entity/));
+    fireEvent.click(await button(/^Legal Entity/));
     await reaches(`${page}?q=payroll&view=month&hide-holidays=legalEntity`);
 
     fireEvent.click(await button("Year"));
@@ -93,7 +93,7 @@ describe("the Schedules tab's options in the address", () => {
     ).toBeInTheDocument();
     expect(await button("Month")).toHaveAttribute("aria-pressed", "true");
     expect(await button("Regular")).toHaveAttribute("aria-pressed", "false");
-    expect(await button(/^Legal entity/)).toHaveAttribute(
+    expect(await button(/^Legal Entity/)).toHaveAttribute(
       "aria-pressed",
       "false",
     );

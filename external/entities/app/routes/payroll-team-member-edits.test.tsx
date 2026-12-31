@@ -329,7 +329,7 @@ it("doesn't name another team's Legal Entity that holds a registration number", 
       await call(editLegalEntity, { id: own.id }, { form: taken }),
     ),
   ).toContain(
-    "Another legal entity already has this registration number in Luxembourg",
+    "Another Legal Entity already has this registration number in Luxembourg",
   );
 });
 
@@ -467,7 +467,7 @@ describe("a Payroll team member's buttons", () => {
     expect(await screen.findByRole("link", { name: "Edit" })).toBeVisible();
     expect(screen.getByRole("button", { name: /^Archive/ })).toBeVisible();
     expect(
-      await screen.findByRole("link", { name: "Add pay group" }),
+      await screen.findByRole("link", { name: "Add Pay group" }),
     ).toBeVisible();
   });
 
@@ -477,7 +477,7 @@ describe("a Payroll team member's buttons", () => {
     });
 
     await screen.findByRole("list", { name: "Pay groups" });
-    for (const name of ["Edit", "Add pay group"]) {
+    for (const name of ["Edit", "Add Pay group"]) {
       expect(screen.queryByRole("link", { name })).not.toBeInTheDocument();
     }
     expect(

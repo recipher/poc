@@ -14,12 +14,12 @@ test("an Administrator adds a Payroll provider, chooses it on a Legal Entity, gi
 
   // A new Payroll provider, added from the list.
   await open(page, `${entitiesUrl}/providers`);
-  await page.getByRole("link", { name: "Add payroll provider" }).click();
+  await page.getByRole("link", { name: "Add Payroll provider" }).click();
   const providerForm = page.getByRole("region", {
-    name: "Selected payroll provider",
+    name: "Selected Payroll provider",
   });
   await expect(
-    providerForm.getByRole("heading", { name: "Add a payroll provider" }),
+    providerForm.getByRole("heading", { name: "Add a Payroll provider" }),
   ).toBeVisible();
   await providerForm.getByLabel("Name").fill("Kestrel Payroll");
   await providerForm.getByRole("radio", { name: "External" }).check();
@@ -32,7 +32,7 @@ test("an Administrator adds a Payroll provider, chooses it on a Legal Entity, gi
 
   // Chosen on Granite & Co Pty Ltd, whose one Pay group follows it.
   await open(page, `${entitiesUrl}/entities/${granite}/edit`);
-  const form = page.getByRole("region", { name: "Selected legal entity" });
+  const form = page.getByRole("region", { name: "Selected Legal Entity" });
   await expect(
     form.getByRole("heading", { name: "Edit Granite & Co Pty Ltd" }),
   ).toBeVisible();
@@ -46,14 +46,14 @@ test("an Administrator adds a Payroll provider, chooses it on a Legal Entity, gi
   );
 
   // A second Pay group, naming its own: Liffey Payroll Bureau.
-  await legalEntity.getByRole("link", { name: "Add pay group" }).click();
+  await legalEntity.getByRole("link", { name: "Add Pay group" }).click();
   await expect(
     form.getByRole("heading", {
-      name: "Add a pay group to Granite & Co Pty Ltd",
+      name: "Add a Pay group to Granite & Co Pty Ltd",
     }),
   ).toBeVisible();
   const provider = form.getByRole("combobox", { name: "Payroll provider" });
-  await expect(provider).toHaveText("Same as legal entity");
+  await expect(provider).toHaveText("Same as Legal Entity");
   await form.getByRole("combobox", { name: "Pay frequency" }).click();
   await page.getByRole("option", { name: "Monthly", exact: true }).click();
   await form.getByLabel("Name").fill("Contractors");
@@ -80,12 +80,12 @@ test("an Administrator adds a Payroll provider, chooses it on a Legal Entity, gi
   const usedBy = page.getByRole("article");
   await expect(
     usedBy
-      .getByRole("list", { name: "Legal entities" })
+      .getByRole("list", { name: "Legal Entities" })
       .getByRole("link", { name: "Granite & Co Pty Ltd" }),
   ).toBeVisible();
   await expect(
     usedBy
-      .getByRole("list", { name: "Granite & Co Pty Ltd’s pay groups" })
+      .getByRole("list", { name: "Granite & Co Pty Ltd’s Pay groups" })
       .getByRole("listitem"),
   ).toHaveText(["Fortnightly"]);
 
@@ -94,7 +94,7 @@ test("an Administrator adds a Payroll provider, chooses it on a Legal Entity, gi
   await open(page, `${entitiesUrl}/providers/${liffey}`);
   const liffeysPayGroups = page
     .getByRole("article")
-    .getByRole("list", { name: "Granite & Co Pty Ltd’s pay groups" });
+    .getByRole("list", { name: "Granite & Co Pty Ltd’s Pay groups" });
   await expect(liffeysPayGroups.getByRole("listitem")).toHaveText([
     /^Contractors\s*Override$/,
   ]);
@@ -114,7 +114,7 @@ test("an Administrator lists a Payroll provider's domain and adds a member, whos
 }) => {
   await open(page, `${entitiesUrl}/providers/new`);
   const providerForm = page.getByRole("region", {
-    name: "Selected payroll provider",
+    name: "Selected Payroll provider",
   });
   await providerForm.getByLabel("Name").fill("Members Journey Payroll");
   await providerForm.getByRole("radio", { name: "External" }).check();
@@ -163,7 +163,7 @@ test("an Administrator lists a Payroll provider's domain and adds a member, whos
   await page.getByRole("button", { name: "Archive", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("Its 1 member loses their access at once");
-  await expect(dialog).toContainText("No legal entity uses it");
+  await expect(dialog).toContainText("No Legal Entity uses it");
   await dialog.getByRole("button", { name: "Archive" }).click();
   await expect(page.getByText("Archived Members Journey")).toBeVisible();
   await expectAccess(false);
@@ -176,7 +176,7 @@ test("an Administrator lists a Payroll provider's domain and adds a member, whos
   await expect(dialog).toContainText("This ends 1 membership at it");
   await dialog.getByRole("button", { name: "Remove" }).click();
   await expect(
-    page.getByText("This payroll provider has no members yet."),
+    page.getByText("This Payroll provider has no members yet."),
   ).toBeVisible();
   await expectAccess(false);
 });
@@ -186,7 +186,7 @@ test("an Administrator records a Payroll provider's Overseas basis, and a new Co
 }) => {
   await open(page, `${entitiesUrl}/providers/new`);
   const providerForm = page.getByRole("region", {
-    name: "Selected payroll provider",
+    name: "Selected Payroll provider",
   });
   await providerForm.getByLabel("Name").fill("Overseas Journey Payroll");
   await providerForm.getByRole("radio", { name: "External" }).check();
@@ -209,14 +209,14 @@ test("an Administrator records a Payroll provider's Overseas basis, and a new Co
     .getByRole("button", { name: /^Today/ })
     .click();
   await form.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("Saved the overseas basis of")).toBeVisible();
+  await expect(page.getByText("Saved the Overseas basis of")).toBeVisible();
   await expect(page.getByText("In force until the end of")).toBeVisible();
 
   await page.getByRole("link", { name: "Edit", exact: true }).click();
   await providerForm.getByRole("combobox", { name: "Country" }).click();
   await page.getByRole("option", { name: "Germany" }).click();
   await expect(
-    page.getByText("Changing the country removes the overseas basis"),
+    page.getByText("Changing the Country removes the Overseas basis"),
   ).toBeVisible();
   await providerForm.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Saved Overseas Journey Payroll")).toBeVisible();

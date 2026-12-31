@@ -52,7 +52,7 @@ export function ArchiveOperationsTeam({
           <DialogTitle>Archive {name}?</DialogTitle>
           <DialogDescription>
             {operatesLegalEntities(kind) &&
-              "No legal entity can newly choose it. "}
+              "No Legal Entity can newly choose it. "}
             {covered && `It covers no ${covered} until it’s restored. `}
             Its members stay, but nobody can be added. You can restore it from
             Show Archived.

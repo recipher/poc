@@ -23,8 +23,8 @@ test("an Administrator adds an Operations team, gives it a Legal Entity and a Mi
 
   // 1. A team in Ireland, which keeps Saint Patrick's Day, as GB doesn't.
   await open(page, `${entitiesUrl}/teams`);
-  await page.getByRole("link", { name: "Add operations team" }).click();
-  const team = page.getByRole("form", { name: "Add an operations team" });
+  await page.getByRole("link", { name: "Add Operations team" }).click();
+  const team = page.getByRole("form", { name: "Add an Operations team" });
   await team.getByLabel("Name").fill("Dublin Journey Payroll Team");
   await team.getByRole("combobox", { name: "Team kind" }).click();
   await page.getByRole("option", { name: "Payroll", exact: true }).click();
@@ -41,13 +41,13 @@ test("an Administrator adds an Operations team, gives it a Legal Entity and a Mi
     page,
     `${entitiesUrl}/milestones/new?frequency=monthly&kind=internal`,
   );
-  const set = page.getByRole("region", { name: "Selected milestone set" });
+  const set = page.getByRole("region", { name: "Selected Milestone set" });
   await set
     .getByRole("group", { name: "Milestone set" })
     .getByLabel("Name")
     .fill("Monthly with Dublin sign-off");
   await set
-    .getByRole("button", { name: "Add milestone before the pay date" })
+    .getByRole("button", { name: "Add Milestone before the Pay date" })
     .click();
   const signOff = set
     .getByRole("list", { name: "Milestones" })
@@ -64,7 +64,7 @@ test("an Administrator adds an Operations team, gives it a Legal Entity and a Mi
   // 3. A Legal Entity in GB the team operates, its Monthly paid on the last
   // day of the period, following that set.
   await open(page, `${entitiesUrl}/entities/new?belongs-to=internal`);
-  const entity = page.getByRole("region", { name: "Selected legal entity" });
+  const entity = page.getByRole("region", { name: "Selected Legal Entity" });
   await entity.getByLabel("Legal name").fill("Operations Journey Ltd");
   await entity.getByRole("combobox", { name: "Country" }).click();
   await page.getByRole("option", { name: "United Kingdom" }).click();
@@ -79,7 +79,7 @@ test("an Administrator adds an Operations team, gives it a Legal Entity and a Mi
   await page
     .getByRole("option", { name: "Dublin Journey Payroll Team" })
     .click();
-  const payGroup = entity.getByRole("group", { name: "First pay group" });
+  const payGroup = entity.getByRole("group", { name: "First Pay group" });
   await payGroup.getByRole("combobox", { name: "Pay frequency" }).click();
   await page.getByRole("option", { name: "Monthly", exact: true }).click();
   await payGroup.getByRole("combobox", { name: "Pay date rule" }).click();
@@ -139,7 +139,7 @@ test("an Administrator adds themselves and a colleague to an Operations team and
   browser,
 }) => {
   await open(page, `${entitiesUrl}/teams/new`);
-  const form = page.getByRole("form", { name: "Add an operations team" });
+  const form = page.getByRole("form", { name: "Add an Operations team" });
   await form.getByLabel("Name").fill("Members Journey Team");
   await form.getByRole("combobox", { name: "Team kind" }).click();
   await page.getByRole("option", { name: "Payroll", exact: true }).click();
@@ -158,7 +158,7 @@ test("an Administrator adds themselves and a colleague to an Operations team and
     "Changes",
   ]);
   await expect(
-    page.getByText("This operations team operates no legal entity yet."),
+    page.getByText("This Operations team operates no Legal Entity yet."),
   ).toBeVisible();
   await page.getByRole("link", { name: "Edit", exact: true }).click();
   await expect(page).toHaveURL(/\/teams\/[0-9A-Z]{26}\/edit$/);
@@ -249,7 +249,7 @@ test("an Administrator adds a Finance team, whose member joins the team in FGA b
   page,
 }) => {
   await open(page, `${entitiesUrl}/teams/new`);
-  const form = page.getByRole("form", { name: "Add an operations team" });
+  const form = page.getByRole("form", { name: "Add an Operations team" });
   await form.getByLabel("Name").fill("Finance Journey Team");
   await form.getByRole("combobox", { name: "Team kind" }).click();
   await page.getByRole("option", { name: "Finance", exact: true }).click();
@@ -285,7 +285,7 @@ test("an Administrator adds an HR team, whose member gets the Worker App and Tim
 }) => {
   const name = "HR Journey Team";
   await open(page, `${entitiesUrl}/teams/new`);
-  const form = page.getByRole("form", { name: "Add an operations team" });
+  const form = page.getByRole("form", { name: "Add an Operations team" });
   await form.getByLabel("Name").fill(name);
   await form.getByRole("combobox", { name: "Team kind" }).click();
   await page.getByRole("option", { name: "HR", exact: true }).click();

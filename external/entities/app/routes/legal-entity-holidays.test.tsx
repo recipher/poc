@@ -80,7 +80,7 @@ describe("/entities/:id/holidays, the Holidays tab", () => {
 
     await rows();
     const tabs = within(
-      screen.getByRole("navigation", { name: "Legal entity" }),
+      screen.getByRole("navigation", { name: "Legal Entity" }),
     ).getAllByRole("link");
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       "Pay groups",
@@ -127,7 +127,7 @@ describe("/entities/:id/holidays, the Holidays tab", () => {
     expect(await rows()).toContain("1 JanNew Year's Day");
     expect(
       within(
-        screen.getByRole("navigation", { name: "Legal entity" }),
+        screen.getByRole("navigation", { name: "Legal Entity" }),
       ).getByRole("link", { name: "Holidays" }),
     ).toHaveAttribute("aria-current", "page");
 

@@ -35,7 +35,7 @@ async function addMonthlyPayGroup(
   country: string,
 ) {
   await open(page, `${entitiesUrl}/entities/new?belongs-to=internal`);
-  const form = page.getByRole("region", { name: "Selected legal entity" });
+  const form = page.getByRole("region", { name: "Selected Legal Entity" });
   await form.getByLabel("Legal name").fill(legalName);
   await form.getByRole("combobox", { name: "Country" }).click();
   await page.getByRole("option", { name: country }).click();
@@ -48,7 +48,7 @@ async function addMonthlyPayGroup(
     .click();
   await form.getByRole("combobox", { name: "Operations team" }).click();
   await page.getByRole("option", { name: "UK Payroll Team" }).click();
-  const firstPayGroup = form.getByRole("group", { name: "First pay group" });
+  const firstPayGroup = form.getByRole("group", { name: "First Pay group" });
   await firstPayGroup.getByRole("combobox", { name: "Pay frequency" }).click();
   await page.getByRole("option", { name: "Monthly", exact: true }).click();
   await firstPayGroup.getByRole("combobox", { name: "Pay date rule" }).click();
@@ -133,7 +133,7 @@ test("an Administrator generates a year, sees the Generation's result, and appro
   await expect(dialog).toContainText("Each becomes Live, version 1.");
   await dialog.getByRole("button", { name: "Approve" }).click();
   await expect(
-    page.getByText("Approved 3 schedules for Monthly"),
+    page.getByText("Approved 3 Schedules for Monthly"),
   ).toBeVisible();
 
   for (const month of months.slice(0, 3)) {
@@ -175,13 +175,13 @@ test("an Administrator changes a Pay group's Pay date rule, generates again, app
   await generate(page, { wholeYear: nextYear });
   await page.getByRole("button", { name: "Generate" }).click();
   const result = page.getByRole("region", { name: "Result" });
-  await result.getByRole("button", { name: "Approve its 12 drafts…" }).click();
+  await result.getByRole("button", { name: "Approve its 12 Drafts…" }).click();
   await page
     .getByRole("dialog", { name: "Approve 12: 12 new, 0 replace Live" })
     .getByRole("button", { name: "Approve" })
     .click();
   await expect(
-    page.getByText("Approved 12 schedules for Monthly"),
+    page.getByText("Approved 12 Schedules for Monthly"),
   ).toBeVisible();
   const schedulesUrl = page.url();
 
@@ -189,7 +189,7 @@ test("an Administrator changes a Pay group's Pay date rule, generates again, app
   await open(page, `${entitiesUrl}/entities/${legalEntityId}`);
   await page.getByRole("button", { name: "Actions for Monthly" }).click();
   await page.getByRole("menuitem", { name: "Edit" }).click();
-  const form = page.getByRole("region", { name: "Selected legal entity" });
+  const form = page.getByRole("region", { name: "Selected Legal Entity" });
   await form.getByRole("combobox", { name: "Pay date rule" }).click();
   await page
     .getByRole("option", { name: "Days after the period ends" })
@@ -233,7 +233,7 @@ test("an Administrator changes a Pay group's Pay date rule, generates again, app
   });
   await expect(dialog).toContainText(`${months[0]} replaces version 1`);
   await dialog.getByRole("button", { name: "Approve" }).click();
-  await expect(page.getByText("Approved 1 schedule for Monthly")).toBeVisible();
+  await expect(page.getByText("Approved 1 Schedule for Monthly")).toBeVisible();
 
   // Its versions open beneath it: 2 Live, with the Draft's date, and 1
   // Superseded, still readable, with the Live one's.
@@ -287,8 +287,8 @@ test("an Administrator Archives a Pay group with Drafts, told they're discarded,
     "United Kingdom",
   );
   // A second Pay group, so the Monthly isn't the last open one.
-  await page.getByRole("link", { name: "Add pay group" }).click();
-  const form = page.getByRole("region", { name: "Selected legal entity" });
+  await page.getByRole("link", { name: "Add Pay group" }).click();
+  const form = page.getByRole("region", { name: "Selected Legal Entity" });
   await form.getByRole("combobox", { name: "Pay frequency" }).click();
   await page.getByRole("option", { name: "Monthly", exact: true }).click();
   await form.getByLabel("Name").fill("Second");
@@ -311,7 +311,7 @@ test("an Administrator Archives a Pay group with Drafts, told they're discarded,
   await page.getByRole("menuitem", { name: "Archive" }).click();
   const dialog = page.getByRole("dialog", { name: "Archive Monthly?" });
   await expect(dialog).toContainText(
-    "It discards its 12 draft schedules, which restoring won’t bring back.",
+    "It discards its 12 Draft Schedules, which restoring won’t bring back.",
   );
   await dialog.getByRole("button", { name: "Archive" }).click();
   await expect(page.getByText("Archived Monthly")).toBeVisible();
@@ -321,7 +321,7 @@ test("an Administrator Archives a Pay group with Drafts, told they're discarded,
   await open(page, schedulesUrl);
   await expect(
     page.getByText(
-      "Archived: its live schedules stay readable. Restore it to generate.",
+      "Archived: its Live Schedules stay readable. Restore it to generate.",
     ),
   ).toBeVisible();
   await expect(
@@ -353,11 +353,11 @@ test("an Administrator Archives a Supplementary cycle with Drafts, finds it read
 
   // Adds "Monthly commission", paid on the last day of the period.
   await open(page, cyclesTab);
-  await page.getByRole("link", { name: "Add supplementary cycle" }).click();
+  await page.getByRole("link", { name: "Add Supplementary cycle" }).click();
   await expect(
-    page.getByRole("heading", { name: "Add a supplementary cycle to Monthly" }),
+    page.getByRole("heading", { name: "Add a Supplementary cycle to Monthly" }),
   ).toBeVisible();
-  const form = page.getByRole("region", { name: "Selected legal entity" });
+  const form = page.getByRole("region", { name: "Selected Legal Entity" });
   await form.getByLabel("Name").fill("Monthly commission");
   await form.getByRole("combobox", { name: "Pay frequency" }).click();
   await page.getByRole("option", { name: "Monthly", exact: true }).click();
@@ -393,7 +393,7 @@ test("an Administrator Archives a Supplementary cycle with Drafts, finds it read
     name: "Archive Monthly commission?",
   });
   await expect(dialog).toContainText(
-    "It discards its 12 draft schedules, which restoring won’t bring back.",
+    "It discards its 12 Draft Schedules, which restoring won’t bring back.",
   );
   await dialog.getByRole("button", { name: "Archive" }).click();
   await expect(page.getByText("Archived Monthly commission")).toBeVisible();
@@ -451,9 +451,9 @@ test("an Administrator adds a Quarterly Supplementary cycle, generates it, sees 
     page,
     `${entitiesUrl}/entities/${legalEntityId}/supplementary-cycles`,
   );
-  await page.getByRole("link", { name: "Add supplementary cycle" }).click();
+  await page.getByRole("link", { name: "Add Supplementary cycle" }).click();
   await expect(
-    page.getByRole("heading", { name: "Add a supplementary cycle to Monthly" }),
+    page.getByRole("heading", { name: "Add a Supplementary cycle to Monthly" }),
   ).toBeVisible();
   await page.getByLabel("Name").fill("Quarterly bonus");
   await page.getByRole("combobox", { name: "Pay frequency" }).click();
@@ -502,7 +502,7 @@ test("an Administrator adds a Quarterly Supplementary cycle, generates it, sees 
   // Milestones the seeded default sets count back from it: clashes, each
   // flagged, none refused.
   const clashes = page.getByRole("region", {
-    name: /^\d+ days have dates from more than one cycle$/,
+    name: /^\d+ days have dates from more than one Cycle$/,
   });
   await expect(
     clashes
@@ -533,7 +533,7 @@ test("an Administrator adds a Quarterly Supplementary cycle, generates it, sees 
     .getByRole("button", { name: "Approve" })
     .click();
   await expect(
-    page.getByText("Approved 16 schedules for Monthly"),
+    page.getByText("Approved 16 Schedules for Monthly"),
   ).toBeVisible();
   await expect(exactRow(`Mar ${nextYear}`)).toHaveAttribute(
     "data-status",
@@ -587,9 +587,9 @@ async function addAndApproveOffCycle(
   name: string,
   payDate: string,
 ) {
-  await page.getByRole("button", { name: "Add off-cycle" }).click();
+  await page.getByRole("button", { name: "Add Off-cycle" }).click();
   const dialog = page.getByRole("dialog", {
-    name: "Add an off-cycle to Monthly",
+    name: "Add an Off-cycle to Monthly",
   });
   await expect(dialog.getByRole("button", { name: "Add" })).toBeEnabled();
   await dialog.getByLabel("Name").fill(name);
@@ -607,7 +607,7 @@ async function addAndApproveOffCycle(
     .getByRole("dialog", { name: "Approve 1: 1 new, 0 replace Live" })
     .getByRole("button", { name: "Approve" })
     .click();
-  await expect(page.getByText("Approved 1 schedule for Monthly")).toBeVisible();
+  await expect(page.getByText("Approved 1 Schedule for Monthly")).toBeVisible();
   await expect(rowOf(page, name)).toHaveAttribute("data-status", "live");
 }
 
@@ -672,9 +672,9 @@ test("an Administrator adds and approves an Off-cycle, changes its Pay date, gen
     .getByRole("dialog", { name: "Approve 1: 0 new, 1 replace Live" })
     .getByRole("button", { name: "Approve" })
     .click();
-  const refusal = page.getByRole("alert").filter({ hasText: "out of date" });
+  const refusal = page.getByRole("alert").filter({ hasText: "Out of date" });
   await expect(refusal).toContainText(
-    "Off-cycle Retention payment is out of date: generate it again to approve it.",
+    "Off-cycle Retention payment is Out of date: generate it again to approve it.",
   );
   await refusal.getByRole("button", { name: "Generate again" }).click();
   await expect(page.getByRole("region", { name: "Result" })).toContainText(
@@ -690,7 +690,7 @@ test("an Administrator adds and approves an Off-cycle, changes its Pay date, gen
     .getByRole("dialog", { name: "Approve 1: 0 new, 1 replace Live" })
     .getByRole("button", { name: "Approve" })
     .click();
-  await expect(page.getByText("Approved 1 schedule for Monthly")).toBeVisible();
+  await expect(page.getByText("Approved 1 Schedule for Monthly")).toBeVisible();
 
   // Version 2 Live, on its new Pay date; version 1 Superseded.
   await expect(offCycle).toHaveAttribute("data-status", "live");

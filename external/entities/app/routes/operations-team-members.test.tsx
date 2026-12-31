@@ -63,7 +63,7 @@ describe("an Operations team's Members tab", () => {
     const { url } = await teamOf();
     renderAt(url, data);
     expect(
-      await screen.findByText("This operations team has no members yet."),
+      await screen.findByText("This Operations team has no members yet."),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Members" })).toHaveAttribute(
       "aria-current",
@@ -159,7 +159,7 @@ describe("an Operations team's Members tab", () => {
     renderAt(url, data);
 
     expect(
-      await screen.findByText("This team is archived: nobody can be added."),
+      await screen.findByText("This team is Archived: nobody can be added."),
     ).toBeVisible();
     fireEvent.click(
       screen.getByRole("button", { name: "Remove pam@ours.test" }),
@@ -185,7 +185,7 @@ describe("an Operations team's Members tab", () => {
     await remove("pam@ours.test");
 
     expect(
-      await screen.findByText("This operations team has no members yet."),
+      await screen.findByText("This Operations team has no members yet."),
     ).toBeInTheDocument();
   });
 
@@ -199,7 +199,7 @@ describe("an Operations team's Members tab", () => {
 
     expect(
       await screen.findByText(
-        "Couldn’t add pam@ours.test: the operations team is archived now",
+        "Couldn’t add pam@ours.test: the Operations team is Archived now",
       ),
     ).toBeVisible();
     await waitFor(() =>

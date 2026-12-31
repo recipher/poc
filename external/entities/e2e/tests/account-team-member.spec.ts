@@ -19,7 +19,7 @@ test("an Administrator adds an Account team, whose member reads its Accounts' Le
   test.slow();
   const name = "Account Journey Team";
   await open(page, `${entitiesUrl}/teams/new`);
-  const form = page.getByRole("form", { name: "Add an operations team" });
+  const form = page.getByRole("form", { name: "Add an Operations team" });
   await form.getByLabel("Name").fill(name);
   await form.getByRole("combobox", { name: "Team kind" }).click();
   await page.getByRole("option", { name: "Account", exact: true }).click();
@@ -62,11 +62,11 @@ test("an Administrator adds an Account team, whose member reads its Accounts' Le
     theirs.getByRole("navigation", { name: "Sections" }).getByRole("link"),
   ).toHaveText(["Legal Entities", "Schedules"]);
   await expect(
-    theirs.getByRole("link", { name: "Add legal entity" }),
+    theirs.getByRole("link", { name: "Add Legal Entity" }),
   ).toHaveCount(0);
   await names.getByText("Acme Construction Ltd", { exact: true }).click();
   const selected = theirs.getByRole("region", {
-    name: "Selected legal entity",
+    name: "Selected Legal Entity",
   });
   await expect(
     selected.getByRole("heading", { name: "Acme Construction Ltd" }),

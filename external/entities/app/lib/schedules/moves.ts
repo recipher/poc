@@ -54,11 +54,11 @@ const listed = (names: readonly string[]) =>
  * A moved date's tooltip: `Moved from Fri 26 Mar` (its gap-alone day),
  * then why: each Holiday, or the weekday outside a Working week, with
  * whose it is and where (a Country, or a Region for a Region's Holiday),
- * `(Good Friday: Legal entity and Payroll provider, GB)`, and each
+ * `(Good Friday: Legal Entity and Payroll provider, GB)`, and each
  * Closure, by its name should it have one, with whose it is, `(Closure,
- * Christmas Eve: Legal entity)`, each Party by
+ * Christmas Eve: Legal Entity)`, each Party by
  * its role, or by its name should the reason give it: `(Good Friday:
- * Legal entity and UK Payroll Team, GB)`. Nothing more
+ * Legal Entity and UK Payroll Team, GB)`. Nothing more
  * when there's no reason now.
  */
 export function movedInWords(

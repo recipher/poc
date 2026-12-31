@@ -63,7 +63,7 @@ export function PayGroupForm({
     >
       <h2 className="text-xl font-semibold">{title}</h2>
       {!payGroup && <input type="hidden" name="intent" value="add" />}
-      <FormSection title="The pay group">
+      <FormSection title="The Pay group">
         <PayGroupFields
           field={checks.field}
           payGroup={payGroup}

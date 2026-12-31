@@ -74,11 +74,11 @@ export function PayrollProviderForm({
     >
       <h2 className="text-xl font-semibold">{title}</h2>
       {!payrollProvider && <input type="hidden" name="intent" value="add" />}
-      <FormSection title="The payroll provider">
+      <FormSection title="The Payroll provider">
         <FormField
           {...checks.field("payrollProviderName")}
           label="Name"
-          hint="Unique within its country"
+          hint="Unique within its Country"
         >
           {(control) => (
             <Input
@@ -168,7 +168,7 @@ export function PayrollProviderForm({
             <Alert role="status">
               <ExclamationTriangleIcon aria-hidden className="size-4" />
               <AlertTitle>
-                Changing the country removes the overseas basis, which was
+                Changing the Country removes the Overseas basis, which was
                 recorded for {countryName(payrollProvider.country)}.
               </AlertTitle>
             </Alert>

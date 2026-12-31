@@ -83,8 +83,8 @@ export default function LegalEntities({ loaderData }: Route.ComponentProps) {
   return (
     <ListSection
       label="Legal Entities"
-      selectedLabel="Selected legal entity"
-      things="legal entities"
+      selectedLabel="Selected Legal Entity"
+      things="Legal Entities"
       path={legalEntitiesPath}
       list={listSearch}
       pages={pages}
@@ -93,7 +93,7 @@ export default function LegalEntities({ loaderData }: Route.ComponentProps) {
       filters={
         <>
           <SearchInput
-            label="Search legal entities"
+            label="Search Legal Entities"
             placeholder="Legal name or registration number"
             value={query}
             onSearch={(changed) => navigateList({ query: changed })}
@@ -116,7 +116,7 @@ export default function LegalEntities({ loaderData }: Route.ComponentProps) {
                 {accounts.map((account) => (
                   <SelectItem key={account.id} value={account.id}>
                     {account.archived
-                      ? `${account.name} (archived)`
+                      ? `${account.name} (Archived)`
                       : account.name}
                   </SelectItem>
                 ))}

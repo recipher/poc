@@ -55,7 +55,7 @@ const archive = (id: string) =>
     .execute();
 
 const form = () =>
-  within(screen.getByRole("region", { name: "Selected legal entity" }));
+  within(screen.getByRole("region", { name: "Selected Legal Entity" }));
 const field = (label: string) => form().getAllByLabelText(label)[0]!;
 
 const header = () =>
@@ -99,7 +99,7 @@ function errorFor(label: string) {
 
 async function openAdd(url = "/entities/new") {
   renderAt(url, data);
-  await screen.findByRole("heading", { name: "Add a legal entity" });
+  await screen.findByRole("heading", { name: "Add a Legal Entity" });
 }
 
 async function fillIn(legalName: string, registrationNumber = "") {
@@ -144,7 +144,7 @@ async function fillInPayGroup() {
 }
 
 const firstPayGroup = () =>
-  within(form().getByRole("group", { name: "First pay group" }));
+  within(form().getByRole("group", { name: "First Pay group" }));
 
 async function optionsOf(label: string) {
   await open(label);
@@ -155,10 +155,10 @@ async function optionsOf(label: string) {
 }
 
 describe("/entities/new", () => {
-  it("opens from Add legal entity, keeping the list's search", async () => {
+  it("opens from Add Legal Entity, keeping the list's search", async () => {
     renderAt("/entities?q=acme&belongs-to=internal", data);
 
-    const add = await screen.findByRole("link", { name: "Add legal entity" });
+    const add = await screen.findByRole("link", { name: "Add Legal Entity" });
     expect(add).toHaveAttribute(
       "href",
       "/entities/new?q=acme&belongs-to=internal",
@@ -166,7 +166,7 @@ describe("/entities/new", () => {
     fireEvent.click(add);
 
     expect(
-      await screen.findByRole("heading", { name: "Add a legal entity" }),
+      await screen.findByRole("heading", { name: "Add a Legal Entity" }),
     ).toBeVisible();
     expect(location()).toBe("/entities/new?q=acme&belongs-to=internal");
   });
@@ -179,7 +179,7 @@ describe("/entities/new", () => {
     expect(form().getByText("As registered")).toBeVisible();
     expect(field("Country")).toHaveTextContent("Choose a country");
     expect(field("Registration number (optional)")).toHaveValue("");
-    expect(form().getByText("Unique within its country")).toBeVisible();
+    expect(form().getByText("Unique within its Country")).toBeVisible();
   });
 
   it.each(["Legal name", "Registration number (optional)"])(
@@ -292,12 +292,12 @@ describe("/entities/new", () => {
     expect(changes[1]).toHaveTextContent(/^Added\s*Alice/);
   });
 
-  it("asks for the first Pay group's name, Pay frequency and Pay date rule, and a period start only for a counted frequency", async () => {
+  it("asks for the first Pay group's name, Pay frequency and Pay date rule, and a Period start only for a counted frequency", async () => {
     await openAdd();
 
     expect(firstPayGroup().getByLabelText("Name")).toHaveValue("");
-    expect(field("Pay frequency")).toHaveTextContent("Choose a pay frequency");
-    expect(field("Pay date rule")).toHaveTextContent("Choose a pay date rule");
+    expect(field("Pay frequency")).toHaveTextContent("Choose a Pay frequency");
+    expect(field("Pay date rule")).toHaveTextContent("Choose a Pay date rule");
     expect(form().queryByLabelText("Period start")).toBeNull();
     expect(await optionsOf("Pay frequency")).toEqual([
       "Weekly",
@@ -401,7 +401,7 @@ describe("/entities/new", () => {
     leave("Days");
 
     expect(errorFor("Days")).toBe(
-      "Enter 1 to 14 days: no more than one fortnightly pay period",
+      "Enter 1 to 14 days: no more than one fortnightly Pay period",
     );
   });
 
@@ -414,9 +414,9 @@ describe("/entities/new", () => {
 
     await choose("Pay frequency", "Weekly");
 
-    expect(field("Pay date rule")).toHaveTextContent("Choose a pay date rule");
+    expect(field("Pay date rule")).toHaveTextContent("Choose a Pay date rule");
     await waitFor(() =>
-      expect(errorFor("Pay date rule")).toBe("Choose a pay date rule"),
+      expect(errorFor("Pay date rule")).toBe("Choose a Pay date rule"),
     );
     expect(form().queryByLabelText("Day of the month")).toBeNull();
 
@@ -429,7 +429,7 @@ describe("/entities/new", () => {
     expect(field("Days")).toHaveValue("");
     await waitFor(() =>
       expect(errorFor("Days")).toBe(
-        "Enter 1 to 15 days: no more than one semi-monthly pay period",
+        "Enter 1 to 15 days: no more than one semi-monthly Pay period",
       ),
     );
 
@@ -475,12 +475,12 @@ describe("/entities/new", () => {
       form().getByRole("button", { name: "Save (9 to fix)" }),
     ).toBeVisible();
     expect(errorFor("Belongs to")).toBe("Choose who it belongs to");
-    expect(errorFor("Country")).toBe("Choose a country");
-    expect(errorFor("Payroll provider")).toBe("Choose a payroll provider");
-    expect(errorFor("Operations team")).toBe("Choose an operations team");
+    expect(errorFor("Country")).toBe("Choose a Country");
+    expect(errorFor("Payroll provider")).toBe("Choose a Payroll provider");
+    expect(errorFor("Operations team")).toBe("Choose an Operations team");
     expect(errorFor("Name")).toBe("Enter a name");
-    expect(errorFor("Pay frequency")).toBe("Choose a pay frequency");
-    expect(errorFor("Pay date rule")).toBe("Choose a pay date rule");
+    expect(errorFor("Pay frequency")).toBe("Choose a Pay frequency");
+    expect(errorFor("Pay date rule")).toBe("Choose a Pay date rule");
   });
 
   it("shows the server's errors when the browser doesn't check", async () => {
@@ -495,11 +495,11 @@ describe("/entities/new", () => {
       ),
     );
     expect(errorFor("Belongs to")).toBe("Choose who it belongs to");
-    expect(errorFor("Country")).toBe("Choose a country");
-    expect(errorFor("Payroll provider")).toBe("Choose a payroll provider");
-    expect(errorFor("Operations team")).toBe("Choose an operations team");
-    expect(errorFor("Pay frequency")).toBe("Choose a pay frequency");
-    expect(errorFor("Pay date rule")).toBe("Choose a pay date rule");
+    expect(errorFor("Country")).toBe("Choose a Country");
+    expect(errorFor("Payroll provider")).toBe("Choose a Payroll provider");
+    expect(errorFor("Operations team")).toBe("Choose an Operations team");
+    expect(errorFor("Pay frequency")).toBe("Choose a Pay frequency");
+    expect(errorFor("Pay date rule")).toBe("Choose a Pay date rule");
     expect(location()).toBe("/entities/new");
   });
 
@@ -513,11 +513,11 @@ describe("/entities/new", () => {
 
     await waitFor(() =>
       expect(errorFor("Days")).toBe(
-        "Enter 1 to 7 days: no more than one weekly pay period",
+        "Enter 1 to 7 days: no more than one weekly Pay period",
       ),
     );
     expect(errorFor("Period start")).toBe(
-      "Choose the date a pay period starts",
+      "Choose the date a Pay period starts",
     );
     expect(location()).toBe("/entities/new?belongs-to=internal");
     await expectNoToast();
@@ -591,7 +591,7 @@ describe("/entities/new", () => {
 
     await waitFor(() =>
       expect(errorFor("Registration number (optional)")).toBe(
-        "Recipher B.V. already has this registration number in Netherlands (archived)",
+        "Recipher B.V. already has this registration number in Netherlands (Archived)",
       ),
     );
   });
@@ -601,7 +601,7 @@ describe("/entities/new", () => {
     ["the server fails", serverError],
   ])("keeps the form with an error toast when %s", async (_case, server) => {
     renderAt("/entities/new?belongs-to=internal", data, { server });
-    await screen.findByRole("heading", { name: "Add a legal entity" });
+    await screen.findByRole("heading", { name: "Add a Legal Entity" });
     await fillIn("Recipher GmbH");
 
     save();
@@ -643,7 +643,7 @@ describe("/entities/new's Payroll provider", () => {
     await openAdd();
 
     expect(field("Payroll provider")).toHaveTextContent(
-      "Choose a payroll provider",
+      "Choose a Payroll provider",
     );
     const labels = Array.from(
       form().getAllByText(/^(Country|Payroll provider)$/, {
@@ -659,7 +659,7 @@ describe("/entities/new's Payroll provider", () => {
     await openAdd();
 
     expect(await payrollProviderOptions()).toEqual([
-      "Choose a payroll provider",
+      "Choose a Payroll provider",
       "Liffey Payroll BureauExternal",
       "Lohnwerk GmbHExternal",
       "Recipher PayrollInternal",
@@ -725,7 +725,7 @@ describe("/entities/new's Payroll provider", () => {
 
     await waitFor(() =>
       expect(errorFor("Payroll provider")).toBe(
-        "That payroll provider is archived now",
+        "That Payroll provider is Archived now",
       ),
     );
     expect(field("Legal name")).toHaveValue("Geschlossen GmbH");
@@ -746,7 +746,7 @@ describe("/entities/new's Payroll provider", () => {
 
     await waitFor(() =>
       expect(errorFor("Payroll provider")).toBe(
-        "That payroll provider is no longer available",
+        "That Payroll provider is no longer available",
       ),
     );
     expect(
@@ -778,12 +778,12 @@ describe("/entities/new's Operations team", () => {
     await openAdd();
 
     expect(field("Operations team")).toHaveTextContent(
-      "Choose an operations team",
+      "Choose an Operations team",
     );
     const options = await optionsOf("Operations team");
     expect(options).toEqual(
       expect.arrayContaining([
-        "Choose an operations team",
+        "Choose an Operations team",
         "Netherlands Payroll Team",
         "UK Payroll Team",
       ]),
@@ -829,7 +829,7 @@ describe("/entities/new's Operations team", () => {
 
     await waitFor(() =>
       expect(errorFor("Operations team")).toBe(
-        "That operations team is archived now",
+        "That Operations team is Archived now",
       ),
     );
     expect(
@@ -838,7 +838,7 @@ describe("/entities/new's Operations team", () => {
   });
 });
 
-describe("/entities/new's First pay group's Payroll provider", () => {
+describe("/entities/new's First Pay group's Payroll provider", () => {
   const payGroupPayrollProvider = () =>
     firstPayGroup().getByLabelText("Payroll provider");
 
@@ -853,11 +853,11 @@ describe("/entities/new's First pay group's Payroll provider", () => {
     );
   }
 
-  it("is Same as legal entity by default, offering it first, then the providers, the Legal Entity's Country's first", async () => {
+  it("is Same as Legal Entity by default, offering it first, then the providers, the Legal Entity's Country's first", async () => {
     await openAdd();
     await choose("Country", "Ireland");
 
-    expect(payGroupPayrollProvider()).toHaveTextContent("Same as legal entity");
+    expect(payGroupPayrollProvider()).toHaveTextContent("Same as Legal Entity");
     await act(() => new Promise((resolve) => setTimeout(resolve)));
     fireEvent.click(payGroupPayrollProvider());
     expect(
@@ -865,7 +865,7 @@ describe("/entities/new's First pay group's Payroll provider", () => {
         (option) => option.textContent,
       ),
     ).toEqual([
-      "Same as legal entity",
+      "Same as Legal Entity",
       "Liffey Payroll BureauExternal",
       "Lohnwerk GmbHExternal",
       "Northgate Payroll ServicesExternal",
@@ -908,7 +908,7 @@ describe("/entities/new's First pay group's Payroll provider", () => {
       document.getElementById(
         payGroupPayrollProvider().getAttribute("aria-describedby")!,
       )?.textContent,
-    ).toBe("That payroll provider is archived now");
+    ).toBe("That Payroll provider is Archived now");
     expect(field("Payroll provider")).not.toHaveAttribute(
       "aria-invalid",
       "true",

@@ -43,7 +43,7 @@ export const milestoneSetInput = milestoneSetFieldsInput
         ctx.addIssue({
           code: "custom",
           path: ["milestones"],
-          message: "A milestone set has one pay date",
+          message: "A Milestone set has one Pay date",
         });
       }
       const pool = milestoneSetPoolOf(values.frequency);

@@ -57,10 +57,10 @@ function DiscardButton({
       <DialogContent showCloseButton={false}>
         <DialogHeader>
           <DialogTitle>
-            Discard {count} {count === 1 ? "draft" : "drafts"}?
+            Discard {count} {count === 1 ? "Draft" : "Drafts"}?
           </DialogTitle>
           <DialogDescription>
-            Their periods keep any Live schedules. Generate again to draft them
+            Their periods keep any Live Schedules. Generate again to draft them
             anew.
           </DialogDescription>
         </DialogHeader>

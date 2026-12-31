@@ -139,7 +139,7 @@ async function timelineText() {
 async function showPeriodsWithoutASchedule() {
   fireEvent.click(
     await within(await pane()).findByRole("switch", {
-      name: "Periods without a schedule",
+      name: "Periods without a Schedule",
     }),
   );
 }
@@ -149,7 +149,7 @@ describe("/schedules/:payGroupId", () => {
     renderAt(`/schedules/${acmeMonthly}`, data);
 
     expect(await details("Acme Construction Ltd Monthly")).toEqual({
-      "Legal entity": "Acme Construction Ltd",
+      "Legal Entity": "Acme Construction Ltd",
       "Belongs to": "Acme Construction",
       "Payroll provider": "Northgate Payroll Services",
       "Operations team": "UK Payroll Team",
@@ -163,7 +163,7 @@ describe("/schedules/:payGroupId", () => {
 
     expect(Object.keys(await details("Acme Construction Ltd Monthly"))).toEqual(
       [
-        "Legal entity",
+        "Legal Entity",
         "Belongs to",
         "Payroll provider",
         "Operations team",
@@ -268,7 +268,7 @@ describe("/schedules/:payGroupId", () => {
     renderAt(`/schedules/${acmeMonthly}/generations`, data);
 
     expect(
-      await within(await pane()).findByText("No generations yet."),
+      await within(await pane()).findByText("No Generations yet."),
     ).toBeVisible();
     expect(
       within(await pane()).getByRole("link", { name: "Generations" }),
@@ -356,7 +356,7 @@ describe("/schedules/:payGroupId", () => {
       expect(january).toHaveAttribute("data-status", "draft");
     });
 
-    it("leaves out the periods without a schedule until Periods without a schedule is on, then lists them by their last day, blank", async () => {
+    it("leaves out the periods without a Schedule until Periods without a Schedule is on, then lists them by their last day, blank", async () => {
       const { payGroupId } = await addSchedulablePayGroup(owner, data, "LV");
       await holdCountryYears(owner, "LV", { 2026: {}, 2027: {} });
       await data.generateSchedules(regularCycleOf(payGroupId), {
@@ -369,7 +369,7 @@ describe("/schedules/:payGroupId", () => {
       expect(await periods()).toEqual(["Dec 2026"]);
       expect(
         within(await pane()).getByRole("switch", {
-          name: "Periods without a schedule",
+          name: "Periods without a Schedule",
         }),
       ).not.toBeChecked();
 
@@ -401,7 +401,7 @@ describe("/schedules/:payGroupId", () => {
       const [, january] = await rows();
       expect(january).toHaveAttribute("data-status", "none");
       expect(within(january!).getAllByRole("cell")[0]).toHaveTextContent(
-        "No schedule",
+        "No Schedule",
       );
     });
 
@@ -429,7 +429,7 @@ describe("/schedules/:payGroupId", () => {
       return within(strip).getByRole("button", { name });
     }
 
-    it("lists a Supplementary cycle's Schedules beside the Regular cycle's, each tagged by its cycle in its own swatch", async () => {
+    it("lists a Supplementary cycle's Schedules beside the Regular cycle's, each tagged by its Cycle in its own swatch", async () => {
       const { payGroupId } = await addWithQuarterlyBonus("MT");
 
       renderAt(`/schedules/${payGroupId}`, data);
@@ -449,7 +449,7 @@ describe("/schedules/:payGroupId", () => {
       ).toHaveClass("bg-orange-500");
     });
 
-    it("shows and hides a cycle's Schedules with its chip", async () => {
+    it("shows and hides a Cycle's Schedules with its chip", async () => {
       const { payGroupId } = await addWithQuarterlyBonus("MT");
       renderAt(`/schedules/${payGroupId}`, data);
 
@@ -468,17 +468,17 @@ describe("/schedules/:payGroupId", () => {
 
     const clashList = async () =>
       within(await pane()).queryByRole("region", {
-        name: /from more than one cycle/,
+        name: /from more than one Cycle/,
       });
 
-    it("lists the days with dates from more than one cycle above the views, each naming its Schedules and Milestones, and marks their chips", async () => {
+    it("lists the days with dates from more than one Cycle above the views, each naming its Schedules and Milestones, and marks their chips", async () => {
       const { payGroupId } = await addWithQuarterlyBonus("MT");
       renderAt(`/schedules/${payGroupId}`, data);
       await timeline();
 
       const list = (await clashList())!;
       expect(list).toHaveAccessibleName(
-        "2 days have dates from more than one cycle",
+        "2 days have dates from more than one Cycle",
       );
       expect(
         within(list)
@@ -497,7 +497,7 @@ describe("/schedules/:payGroupId", () => {
       }
     });
 
-    it("counts only the cycles shown as clashing", async () => {
+    it("counts only the Cycles shown as clashing", async () => {
       const { payGroupId } = await addWithQuarterlyBonus("MT");
       renderAt(`/schedules/${payGroupId}`, data);
       await timeline();
@@ -510,7 +510,7 @@ describe("/schedules/:payGroupId", () => {
       expect(regular!.querySelector("[data-clash]")).toBeNull();
     });
 
-    it("shows every cycle shown on Month and Year, each Schedule by its cycle, clashes marked", async () => {
+    it("shows every Cycle shown on Month and Year, each Schedule by its Cycle, clashes marked", async () => {
       const { payGroupId } = await addWithQuarterlyBonus("MT");
       renderAt(`/schedules/${payGroupId}`, data);
       await timeline();
@@ -604,7 +604,7 @@ describe("/schedules/:payGroupId", () => {
       );
       expect(panel).toHaveTextContent(`Milestone set: ${set!.name}`);
       expect(
-        within(panel).getByRole("link", { name: "Open on its legal entity" }),
+        within(panel).getByRole("link", { name: "Open on its Legal Entity" }),
       ).toHaveAttribute(
         "href",
         `/entities/${legalEntityId}/supplementary-cycles#supplementary-cycle-${cycleId}`,
@@ -784,7 +784,7 @@ describe("/schedules/:payGroupId/changes", () => {
     ]);
   });
 
-  it("heads a Supplementary cycle's Changes by its cycle and period, beside the Regular cycle's", async () => {
+  it("heads a Supplementary cycle's Changes by its Cycle and period, beside the Regular cycle's", async () => {
     const added = await addSchedulablePayGroup(owner, data, "MT");
     await holdCountryYears(owner, "MT", { 2026: {}, 2027: {} });
     const { cycle } = await addSupplementaryCycle(owner, data, added, {
@@ -919,14 +919,14 @@ describe("an Archived Pay group's page", () => {
     renderAt(`/schedules/${payGroupId}`, data);
 
     await expectReadOnly(
-      "Archived: its live schedules stay readable. Restore it to generate.",
+      "Archived: its Live Schedules stay readable. Restore it to generate.",
     );
 
     fireEvent.click(
       within(await pane()).getByRole("link", { name: "Changes" }),
     );
     expect(
-      await within(await pane()).findAllByText(/Pay group archived/),
+      await within(await pane()).findAllByText(/Pay group Archived/),
     ).toHaveLength(2);
   });
 
@@ -936,7 +936,7 @@ describe("an Archived Pay group's page", () => {
     renderAt(`/schedules/${payGroupId}`, data);
 
     await expectReadOnly(
-      "Its legal entity is archived: its live schedules stay readable. Restore it to generate.",
+      "Its Legal Entity is Archived: its Live Schedules stay readable. Restore it to generate.",
     );
   });
 });

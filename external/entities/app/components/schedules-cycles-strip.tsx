@@ -133,7 +133,7 @@ function CyclePanel({
           </span>
         )}
         <Link to={panel.manage} className="self-start underline">
-          Open on its legal entity
+          Open on its Legal Entity
         </Link>
       </PopoverContent>
     </Popover>

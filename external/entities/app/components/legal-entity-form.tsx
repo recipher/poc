@@ -54,7 +54,7 @@ type LegalEntityFormProps = {
 
 const hints: Partial<Record<Field, string>> = {
   legalName: "As registered",
-  registrationNumber: "Unique within its country",
+  registrationNumber: "Unique within its Country",
 };
 
 function checkEdit(values: Record<string, string>) {
@@ -149,7 +149,7 @@ export function LegalEntityForm({
     >
       <h2 className="text-xl font-semibold">{title}</h2>
       {!legalEntity && <input type="hidden" name="intent" value="add" />}
-      <FormSection title="The legal entity">
+      <FormSection title="The Legal Entity">
         {legalEntity
           ? row(
               "belongsTo",
@@ -162,7 +162,7 @@ export function LegalEntityForm({
                   readOnly
                 />
               ),
-              "A legal entity never moves",
+              "A Legal Entity never moves",
             )
           : row("belongsTo", "Belongs to", (control) => (
               <Combobox
@@ -213,7 +213,7 @@ export function LegalEntityForm({
           <PayrollProviderPicker
             {...control}
             name="payrollProviderId"
-            none="Choose a payroll provider"
+            none="Choose a Payroll provider"
             payrollProviders={payrollProviders}
             countryField="country"
             country={country && isCountry(country) ? country : undefined}
@@ -226,8 +226,8 @@ export function LegalEntityForm({
               <Combobox
                 {...control}
                 name="operationsTeamId"
-                none="Choose an operations team"
-                searchPlaceholder="Search operations teams"
+                none="Choose an Operations team"
+                searchPlaceholder="Search Operations teams"
                 options={operationsTeams.map(({ id, name }) => ({
                   value: id,
                   label: name,
@@ -247,7 +247,7 @@ export function LegalEntityForm({
                   readOnly
                 />
               ),
-              "Only an administrator can change it",
+              "Only an Administrator can change it",
             )}
         {row(
           "registrationNumber",
@@ -256,7 +256,7 @@ export function LegalEntityForm({
         )}
       </FormSection>
       {!legalEntity && (
-        <FormSection title="First pay group">
+        <FormSection title="First Pay group">
           <PayGroupFields
             field={checks.field}
             values={invalid?.values}

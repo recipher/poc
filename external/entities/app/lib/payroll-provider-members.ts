@@ -107,9 +107,9 @@ export const domainMessages = {
 } as const;
 
 export const payrollProviderMemberRefusals = {
-  noDomains: "Add one of the payroll provider’s email domains first",
+  noDomains: "Add one of the Payroll provider’s email domains first",
   otherDomain: (domains: readonly string[]) =>
-    `Enter an email at one of the payroll provider’s domains: ${domains.join(", ")}`,
+    `Enter an email at one of the Payroll provider’s domains: ${domains.join(", ")}`,
   ownDomain: "That’s one of our own domains, so it can’t be an external one",
   ownDomainsUnknown:
     "This stage has no email domains of ours set, so none can be added",

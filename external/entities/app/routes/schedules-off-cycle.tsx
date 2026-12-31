@@ -65,16 +65,16 @@ export async function loader({ params, context }: Route.LoaderArgs) {
 
 const refusals = {
   payGroupArchived:
-    "This pay group has been archived, so its off-cycles can’t be changed.",
+    "This Pay group has been Archived, so its Off-cycles can’t be changed.",
   legalEntityArchived:
-    "This pay group’s legal entity has been archived, so its off-cycles can’t be changed.",
+    "This Pay group’s Legal Entity has been Archived, so its Off-cycles can’t be changed.",
   offCycleArchived:
-    "This off-cycle has been archived. Restore it to change it.",
+    "This Off-cycle has been Archived. Restore it to change it.",
   payDatePast: payDatePastRefusal,
   noMilestoneSet:
-    "There’s no default off-cycle milestone set: edit it to choose one.",
+    "There’s no default Off-cycle milestone set: edit it to choose one.",
   notFound:
-    "This off-cycle is no longer here. Reload to see the pay group as it is now.",
+    "This Off-cycle is no longer here. Reload to see the Pay group as it is now.",
 };
 
 export type OffCycleFields = "name" | "payDate" | "milestoneSetId";
@@ -123,7 +123,7 @@ export async function action({
   else if (name.length > mostPayGroupNameCharacters) {
     errors.name = `Keep the name to ${mostPayGroupNameCharacters} characters or fewer`;
   }
-  if (!isDate(payDate)) errors.payDate = "Pick a pay date";
+  if (!isDate(payDate)) errors.payDate = "Pick a Pay date";
   if (Object.keys(errors).length > 0) return invalid(errors);
 
   const input = { name, payDate, milestoneSetId: milestoneSetId || null };
@@ -143,19 +143,19 @@ export async function action({
       case "payDateOutOfRange": {
         const { from, to } = pickablePayDates(todayInUtc());
         return invalid({
-          payDate: `Pick a pay date from ${formatDate(from)} to ${formatDate(to)}`,
+          payDate: `Pick a Pay date from ${formatDate(from)} to ${formatDate(to)}`,
         });
       }
       case "noMilestoneSet":
         return invalid({
           milestoneSetId:
-            "There’s no default off-cycle milestone set: choose one",
+            "There’s no default Off-cycle milestone set: choose one",
         });
       case "nameTaken": {
         const found = await entities.findSchedulePayGroup(payGroupId);
         return invalid({
           name: cycleNameTaken(
-            found?.payGroup.name ?? "Its pay group",
+            found?.payGroup.name ?? "Its Pay group",
             saved.holder,
           ),
         });

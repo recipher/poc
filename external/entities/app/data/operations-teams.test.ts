@@ -578,7 +578,7 @@ describe("operationsTeamInput", () => {
     expect(parsed.error?.issues).toEqual([
       expect.objectContaining({
         path: ["region"],
-        message: "Choose one of the country’s regions",
+        message: "Choose one of the Country’s Regions",
       }),
     ]);
   });
@@ -593,8 +593,8 @@ describe("operationsTeamInput", () => {
       parsed.error?.issues.map(({ path, message }) => [path[0], message]),
     ).toEqual([
       ["operationsTeamName", "Enter a name"],
-      ["country", "Choose a country"],
-      ["kind", "Choose a team kind"],
+      ["country", "Choose a Country"],
+      ["kind", "Choose a Team kind"],
     ]);
   });
 

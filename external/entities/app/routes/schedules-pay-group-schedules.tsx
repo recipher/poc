@@ -533,7 +533,7 @@ function SchedulesTab({
               checked={unscheduled}
               onCheckedChange={(on) => onOptions({ unscheduled: on })}
             />
-            Periods without a schedule
+            Periods without a Schedule
           </label>
         )}
         <div

@@ -37,7 +37,7 @@ export function PayrollProvider({
   linked: boolean;
 }) {
   const name = payrollProvider.archived
-    ? `${payrollProvider.name} (archived)`
+    ? `${payrollProvider.name} (Archived)`
     : payrollProvider.name;
   return (
     <OptionalLink

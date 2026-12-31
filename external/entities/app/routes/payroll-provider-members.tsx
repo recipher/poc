@@ -108,9 +108,9 @@ export async function action({
     case "notFound":
       throw data(null, { status: 404 });
     case "archived":
-      return { refused: "the payroll provider is archived now", page };
+      return { refused: "the Payroll provider is Archived now", page };
     case "internal":
-      return { refused: "the payroll provider is internal now", page };
+      return { refused: "the Payroll provider is Internal now", page };
     case "notMember":
       return { refused: "they’re no longer a member", page };
     case "alreadyMember":
@@ -220,8 +220,8 @@ export default function PayrollProviderMembers({
         </h3>
         <p className="text-sm text-muted-foreground">
           {archived
-            ? "This payroll provider is archived, so its members have no access. Restoring it brings back those whose membership hasn’t ended."
-            : "Members exchange this payroll provider’s files in Files. Each membership ends after 6 months unless it’s renewed."}
+            ? "This Payroll provider is Archived, so its members have no access. Restoring it brings back those whose membership hasn’t ended."
+            : "Members exchange this Payroll provider’s files in Files. Each membership ends after 6 months unless it’s renewed."}
         </p>
         {canAdd && (
           <AddMemberForm
@@ -237,7 +237,7 @@ export default function PayrollProviderMembers({
         {members.length === 0 ? (
           <Alert role="note" className="border-0 bg-transparent px-0">
             <InformationCircleIcon aria-hidden className="size-4" />
-            <AlertTitle>This payroll provider has no members yet.</AlertTitle>
+            <AlertTitle>This Payroll provider has no members yet.</AlertTitle>
           </Alert>
         ) : (
           <ul aria-label="Members" className="flex max-w-xl flex-col divide-y">
