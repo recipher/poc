@@ -83,5 +83,5 @@ const single: Record<Exclude<Variant, "D">, Look> = {
   },
 };
 
-/* Johnny's pick, 31 Dec 2026: A's statuses, B's notices and unread, C's days. */
-export const looks: Record<Variant, Look> = { ...single, D: { Status: single.A.Status, Notice: single.B.Notice, day: single.C.day, isToday: single.C.isToday } };
+/* Johnny's pick, 31 Dec 2026: A's statuses, B's notices and unread, C's days with the holiday line moved to the top, clear of the Time off strip. */
+export const looks: Record<Variant, Look> = { ...single, D: { Status: single.A.Status, Notice: single.B.Notice, day: { ...single.C.day, holiday: "bg-muted font-medium shadow-[inset_0_2px_0_var(--foreground)]" }, isToday: single.C.isToday } };
