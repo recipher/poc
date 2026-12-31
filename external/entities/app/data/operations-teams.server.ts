@@ -3,7 +3,7 @@ import type { EntitiesEvent } from "@poc/events";
 import type { Publisher } from "@poc/events/server";
 import { addChange, readHistory, type RecordChangesPage } from "@poc/history";
 import type { Country } from "@poc/ui/lib/countries";
-import { sql, type Kysely } from "kysely";
+import { expressionBuilder, sql, type Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import type { LegalEntityUser } from "../lib/legal-entity-users.ts";
@@ -81,6 +81,21 @@ export interface OperationsTeamsData extends OperationsTeamMembersData {
   listOperationsTeamUsedBy(id: string | undefined): Promise<LegalEntityUser[]>;
   archiveOperationsTeam(id: string): Promise<ArchiveOperationsTeamResult>;
   restoreOperationsTeam(id: string): Promise<RestoreOperationsTeamResult>;
+}
+
+/**
+ * Whether the outer query's `legal_entities` row is one that an Operations
+ * team of `operationsTeamIds` operates now, so one its members manage (ADR
+ * 0127).
+ */
+export function legalEntityOperatedBy(operationsTeamIds: readonly string[]) {
+  const eb = expressionBuilder<DB, "legalEntities">();
+  if (operationsTeamIds.length === 0) return eb.lit(false);
+  return eb(
+    "legalEntities.operationsTeamId",
+    "=",
+    sql<string>`any(${operationsTeamIds}::text[])`,
+  );
 }
 
 export const operationsTeamColumns = [

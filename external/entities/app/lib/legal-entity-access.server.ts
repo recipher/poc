@@ -1,4 +1,4 @@
-import type { Viewable } from "@poc/fga";
+import type { AskOptions, Viewable } from "@poc/fga";
 import { askFga } from "@poc/fga/react-router.server";
 import type { RouterContextProvider } from "react-router";
 
@@ -7,6 +7,7 @@ import {
   legalEntityViewAs,
   type ListFilter,
   listFilterAs,
+  mayManageAs,
   paidWorkersSeenAs,
   type Within,
   workersViewableOf,
@@ -60,6 +61,32 @@ async function requireView(
   );
   if (!view) notPermitted();
   return view;
+}
+
+/**
+ * Whether the request's User may manage `within` now, as {@link mayManageAs}
+ * says of the team operating it: `false` for one that doesn't exist, but to
+ * an Administrator. For a page that is a manager's alone.
+ */
+export async function mayManage(
+  context: Readonly<RouterContextProvider>,
+  within: Within,
+  options?: AskOptions,
+): Promise<boolean> {
+  const operationsTeamId = await context
+    .get(entitiesDataContext)
+    .operatingTeam(within);
+  return askFga(context, (asker) =>
+    mayManageAs(asker, operationsTeamId, options),
+  );
+}
+
+export async function requireManager(
+  context: Readonly<RouterContextProvider>,
+  within: Within,
+  options?: AskOptions,
+): Promise<void> {
+  if (!(await mayManage(context, within, options))) notPermitted();
 }
 
 export function workersViewable(

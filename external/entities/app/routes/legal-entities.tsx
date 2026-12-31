@@ -32,14 +32,9 @@ export async function loader({ url, context }: Route.LoaderArgs) {
   const list = listSearchOf(url.search);
   const entities = context.get(entitiesDataContext);
   const filter = await listFilter(context);
-  const { viewable } = filter;
-  const internal = viewable === "all";
-  const accounts = await entities.listAccounts(viewable);
+  const offered = await entities.listBelongsTo(filter);
   const { belongsTo } = list;
-  if (
-    belongsTo !== undefined &&
-    !offersBelongsTo(belongsTo, viewable, accounts)
-  ) {
+  if (belongsTo !== undefined && !offersBelongsTo(belongsTo, offered)) {
     throw redirect(url.pathname + searchFor({ ...list, belongsTo: undefined }));
   }
   const found = await entities.searchLegalEntities(list.query, {
@@ -48,8 +43,7 @@ export async function loader({ url, context }: Route.LoaderArgs) {
   });
   return {
     ...list,
-    internal,
-    accounts,
+    ...offered,
     page: found.page,
     pages: found.pages,
     legalEntities: found.legalEntities.map(

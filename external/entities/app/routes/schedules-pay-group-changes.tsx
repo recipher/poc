@@ -3,7 +3,7 @@ import { isDate } from "@poc/ui/lib/date";
 import { data, Link, useLocation } from "react-router";
 
 import { entitiesDataContext } from "../data/legal-entities.server";
-import { requireAdministrator } from "../lib/fga.server";
+import { requireManager } from "../lib/legal-entity-access.server";
 import { tabPageOf } from "../lib/list-search";
 import {
   scheduleListSearchOf,
@@ -82,7 +82,10 @@ function subjectOf(
 }
 
 export async function loader({ url, params, context }: Route.LoaderArgs) {
-  await requireAdministrator(context);
+  await requireManager(context, {
+    by: "payGroup",
+    payGroupId: params.payGroupId,
+  });
   const entities = context.get(entitiesDataContext);
   const [found, { changes, ...pages }, cycles, offCycles] = await Promise.all([
     entities.findSchedulePayGroup(params.payGroupId),

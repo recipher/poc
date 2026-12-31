@@ -99,7 +99,10 @@ export async function workersSeenIn(
 ): Promise<Viewable | ToolRefusal> {
   const [view, accountId] =
     paidBy.by === "account"
-      ? [{ whole: true } as const, paidBy.accountId]
+      ? [
+          { whole: true, manages: false, byAccount: true } as const,
+          paidBy.accountId,
+        ]
       : [paidBy.view, paidBy.belongsTo];
   const seen = await paidWorkersSeenAs(entities, asker, view, accountId);
   if (seen !== undefined) return seen;

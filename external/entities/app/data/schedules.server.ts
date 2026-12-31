@@ -1,7 +1,6 @@
 import { contains, type Author } from "@poc/db";
 import type { EntitiesEvent } from "@poc/events";
 import type { Publisher } from "@poc/events/server";
-import type { Viewable } from "@poc/fga";
 import { readHistory, type RecordChangesPage } from "@poc/history";
 import type { Country } from "@poc/ui/lib/countries";
 import { sql, type Kysely } from "kysely";
@@ -79,6 +78,8 @@ import {
   hasPayGroupRunBy,
   payGroupRunBy,
 } from "./payroll-provider-use.server.ts";
+import type { ListFilter } from "./legal-entity-access.server.ts";
+import { legalEntityOperatedBy } from "./operations-teams.server.ts";
 import { legalEntityViewable, paysWorkersOf } from "./workers.server.ts";
 
 export interface ScheduleLegalEntity {
@@ -131,9 +132,7 @@ export interface SchedulesData {
       archived?: boolean;
       page?: number;
       size?: number;
-      viewable?: Viewable;
-      payrollProviders?: readonly string[];
-    },
+    } & Partial<ListFilter>,
   ): Promise<SchedulesPage>;
   findSchedulePayGroup(
     id: string | undefined,
@@ -360,6 +359,7 @@ export function createSchedulesData(
         size,
         viewable = "all",
         payrollProviders = [],
+        operationsTeams = [],
       } = {},
     ) {
       const pattern = contains(query);
@@ -370,6 +370,7 @@ export function createSchedulesData(
           eb.or([
             legalEntityViewable(viewable),
             hasPayGroupRunBy(payrollProviders),
+            legalEntityOperatedBy(operationsTeams),
           ]),
         )
         .$if(pattern !== undefined, (qb) =>
@@ -380,7 +381,7 @@ export function createSchedulesData(
         size,
       });
       const legalEntities = await matching
-        .select(["id", "legalName", "country", "accountId"])
+        .select(["id", "legalName", "country", "accountId", "operationsTeamId"])
         .orderBy("legalName")
         .orderBy("id")
         .limit(limit)
@@ -389,11 +390,14 @@ export function createSchedulesData(
       // Those they see whole: the others' Pay groups are only the ones their
       // EOR workers are in, or their Payroll providers run, and those
       // Drafts are never theirs (ADRs 0064, 0110).
-      const whole = legalEntities.flatMap(({ id, accountId }) =>
-        viewable === "all" ||
-        (accountId !== null && viewable.includes(accountId))
-          ? [id]
-          : [],
+      const whole = legalEntities.flatMap(
+        ({ id, accountId, operationsTeamId }) =>
+          viewable === "all" ||
+          (accountId !== null && viewable.includes(accountId)) ||
+          (operationsTeamId !== null &&
+            operationsTeams.includes(operationsTeamId))
+            ? [id]
+            : [],
       );
       const payGroups =
         legalEntities.length === 0

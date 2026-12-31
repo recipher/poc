@@ -58,7 +58,9 @@ export const getLegalEntity = defineTool({
     const payGroups = await listPayGroupsSeenAs(entities, view, legalEntity.id);
     const archivedTotal = payGroups.filter(({ archived }) => archived).length;
     return {
-      ...legalEntityFieldsOf(legalEntity, { accountLinked: view.whole }),
+      ...legalEntityFieldsOf(legalEntity, {
+        accountLinked: view.whole && view.byAccount,
+      }),
       payGroups: {
         total: payGroups.length - archivedTotal,
         archivedTotal,

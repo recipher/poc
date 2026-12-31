@@ -25,7 +25,12 @@ import {
   type NewChange,
   type RecordChangesPage,
 } from "@poc/history";
-import { type Asker, canViewPaidWorkers, type Viewable } from "@poc/fga";
+import {
+  type Asker,
+  canManageLegalEntities,
+  canViewPaidWorkers,
+  type Viewable,
+} from "@poc/fga";
 import { listCache } from "@poc/fga/server";
 import type { Country } from "@poc/ui/lib/countries";
 import {
@@ -83,10 +88,16 @@ import {
 import type { MemberOptions } from "./member-writes.server.ts";
 import {
   createOperationsTeamsData,
+  legalEntityOperatedBy,
   refuseNewOperationsTeam,
   type OperationsTeamsData,
 } from "./operations-teams.server.ts";
-import { payrollProvidersConfirmed } from "./legal-entity-access.server.ts";
+import {
+  type BelongsToOffered,
+  type ListFilter,
+  payrollProvidersConfirmed,
+  type Within,
+} from "./legal-entity-access.server.ts";
 import {
   createPayrollProviderUseData,
   legalEntityRunBy,
@@ -236,11 +247,13 @@ export interface EntitiesData
       archived?: boolean;
       page?: number;
       size?: number;
-      viewable?: Viewable;
-      payrollProviders?: readonly string[];
-    },
+    } & Partial<ListFilter>,
   ): Promise<LegalEntitiesPage>;
   listAccounts(viewable?: Viewable): Promise<AccountListing[]>;
+  /** What the list's Belongs to offers a User whose list `filter` gives. */
+  listBelongsTo(
+    filter: Pick<ListFilter, "viewable" | "operationsTeams">,
+  ): Promise<BelongsToOffered>;
   viewableAccounts(asker: Asker): Promise<Viewable>;
   /** The Accounts whose Workers the User sees as paid, cached likewise. */
   paidWorkersViewable(asker: Asker): Promise<Viewable>;
@@ -255,6 +268,17 @@ export interface EntitiesData
    * `FgaUnavailable` when FGA doesn't answer.
    */
   memberPayrollProviders(asker: Asker): Promise<string[]>;
+  /**
+   * The Operations teams whose Legal Entities a list shows `asker`'s User for
+   * managing them (ADR 0127), cached as `viewableAccounts` is. None for an
+   * Administrator, whom `viewableAccounts` shows every one.
+   */
+  memberOperationsTeams(asker: Asker): Promise<string[]>;
+  /**
+   * The Operations team operating `within` now, or `null` if none does or
+   * there's no such Legal Entity or Pay group.
+   */
+  operatingTeam(within: Within): Promise<string | null>;
   findLegalEntity(id: string | undefined): Promise<LegalEntity | undefined>;
   addLegalEntity(input: NewLegalEntity): Promise<AddLegalEntityResult>;
   editLegalEntity(
@@ -487,6 +511,7 @@ export function createEntitiesData(
         size = pageSize,
         viewable = "all",
         payrollProviders = [],
+        operationsTeams = [],
       } = {},
     ) {
       const pattern = contains(query);
@@ -497,6 +522,7 @@ export function createEntitiesData(
           eb.or([
             legalEntityViewable(viewable),
             legalEntityRunBy(payrollProviders),
+            legalEntityOperatedBy(operationsTeams),
           ]),
         )
         .$if(belongsTo === "internal", (qb) =>
@@ -540,6 +566,7 @@ export function createEntitiesData(
             : eb.and([
                 eb("legalEntities.accountId", "is", null),
                 legalEntityViewable(viewable),
+                eb.not(legalEntityOperatedBy(operationsTeams)),
               ])
           ).as("employerOfRecord"),
         )
@@ -563,6 +590,35 @@ export function createEntitiesData(
       });
     },
 
+    async memberOperationsTeams(asker) {
+      const listed = await asker.listViewable(
+        "operations_team",
+        listCache(db),
+        { relation: canManageLegalEntities },
+      );
+      return listed === "all" ? [] : listed;
+    },
+
+    async operatingTeam(within) {
+      const row = await db
+        .selectFrom("legalEntities")
+        .select("operationsTeamId")
+        .where((eb) =>
+          within.by === "legalEntity"
+            ? eb("id", "=", within.legalEntityId)
+            : eb(
+                "id",
+                "=",
+                eb
+                  .selectFrom("payGroups")
+                  .select("legalEntityId")
+                  .where("payGroups.id", "=", within.payGroupId),
+              ),
+        )
+        .executeTakeFirst();
+      return row?.operationsTeamId ?? null;
+    },
+
     async paidWorkersViewable(asker) {
       return asker.listViewable("account", listCache(db), {
         relation: canViewPaidWorkers,
@@ -576,6 +632,30 @@ export function createEntitiesData(
         { relation: "can_view_legal_entities" },
       );
       return listed === "all" ? [] : payrollProvidersConfirmed(asker, listed);
+    },
+
+    async listBelongsTo({ viewable, operationsTeams }) {
+      if (viewable === "all" || operationsTeams.length === 0) {
+        return {
+          internal: viewable === "all",
+          accounts: await this.listAccounts(viewable),
+        };
+      }
+      const operated = await db
+        .selectFrom("legalEntities")
+        .select("accountId")
+        .distinct()
+        .where(legalEntityOperatedBy(operationsTeams))
+        .execute();
+      const accountIds = operated.flatMap(({ accountId }) =>
+        accountId === null ? [] : [accountId],
+      );
+      return {
+        internal: accountIds.length < operated.length,
+        accounts: await this.listAccounts([
+          ...new Set([...viewable, ...accountIds]),
+        ]),
+      };
     },
 
     async listAccounts(viewable = "all") {

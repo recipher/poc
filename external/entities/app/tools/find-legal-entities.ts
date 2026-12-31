@@ -92,7 +92,7 @@ export const findLegalEntities = defineTool({
     const { viewable } = filter;
     if (
       account !== undefined &&
-      !offersBelongsTo(account, viewable, await entities.listAccounts(viewable))
+      !offersBelongsTo(account, await entities.listBelongsTo(filter))
     ) {
       return account === "internal"
         ? refuse(
@@ -108,8 +108,10 @@ export const findLegalEntities = defineTool({
     });
     return {
       // An Account's, and the Internal ones, are all there are of them to
-      // whoever may filter by them.
-      ...(account === undefined
+      // whoever may filter by them, but for a Payroll team's member, who
+      // sees those their team operates (ADR 0127).
+      ...(account === undefined ||
+      !(viewable === "all" || viewable.includes(account))
         ? { note: covers(viewable) }
         : account !== "internal" &&
             found.legalEntities.some(({ belongsTo }) => belongsTo === null)

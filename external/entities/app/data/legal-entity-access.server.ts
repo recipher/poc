@@ -6,12 +6,14 @@
 // record of one of those Accounts' EOR workers (ADR 0064), while Entities'
 // Copy of Workers holds one there. A Payroll
 // provider's member sees part of the Legal Entities it runs, or runs a Pay
-// group of, now (ADR 0110). Someone who is several of these sees what any
-// of them lets them. Each throws `FgaUnavailable` when FGA
+// group of, now (ADR 0110). A Payroll team's member manages the Legal
+// Entities it operates now, so sees all of each (ADR 0127). Someone who is
+// several of these sees what any of them lets them. Each throws `FgaUnavailable` when FGA
 // doesn't answer, never a "no".
 import {
   type AskOptions,
   type Asker,
+  canManageLegalEntities,
   canViewPaidWorkers,
   platform,
   type Viewable,
@@ -27,6 +29,29 @@ import type { PaidBy } from "./workers.server.ts";
 
 export const isAdministratorAs = (asker: Asker, options?: AskOptions) =>
   asker.check(platform, "administrator", options);
+
+/**
+ * The one rule for who may manage a Legal Entity (ADR 0127): an
+ * Administrator, or whoever holds `can_manage_legal_entities` on the
+ * Operations team operating it now, `operationsTeamId`. One with no team
+ * (`null`) is an Administrator's alone. Ask with `{ mutation: true }` before
+ * a write.
+ */
+export async function mayManageAs(
+  asker: Asker,
+  operationsTeamId: string | null,
+  options?: AskOptions,
+): Promise<boolean> {
+  if (await isAdministratorAs(asker, options)) return true;
+  return (
+    operationsTeamId !== null &&
+    (await asker.check(
+      `operations_team:${operationsTeamId}`,
+      canManageLegalEntities,
+      options,
+    ))
+  );
+}
 
 export async function legalEntitiesViewableOf(
   asker: Asker,
@@ -45,15 +70,23 @@ export async function legalEntitiesViewableOf(
  * Employer of record, the Workers of the Accounts `accounts` (ADR 0064),
  * and as a member of the Payroll providers `payrollProviders`, what they
  * run (ADR 0110). At least one of the two has something in it.
+ *
+ * Whoever sees it whole `manages` it, as {@link mayManageAs} says, or sees it
+ * `byAccount`, for viewing its Account's Legal Entities, or both. Only the
+ * latter may open the Account.
  */
 export type LegalEntityView =
-  | { whole: true }
+  | { whole: true; manages: boolean; byAccount: boolean }
   | { whole: false; accounts: string[]; payrollProviders: string[] };
 
 /** By which of their roles a User sees a Legal Entity or a Pay group. */
 export interface SeenAs {
-  /** As anyone who may view it: all of it, but what's an Administrator's. */
+  /** As anyone who may view it: all of it, but what only managing it shows. */
   whole: boolean;
+  /** As an Administrator, or a member of the Payroll team operating it. */
+  manages: boolean;
+  /** As someone who may view its Account's Legal Entities. */
+  byAccount: boolean;
   /** As someone whose Accounts' Workers it employs. */
   employerOfRecord: boolean;
   /** As a member of a Payroll provider that runs it, or a Pay group of it. */
@@ -63,6 +96,8 @@ export interface SeenAs {
 /** `view`, as its page is told it: by which roles, with no ids. */
 export const seenAs = (view: LegalEntityView): SeenAs => ({
   whole: view.whole,
+  manages: view.whole && view.manages,
+  byAccount: view.whole && view.byAccount,
   employerOfRecord: !view.whole && view.accounts.length > 0,
   payrollProvider: !view.whole && view.payrollProviders.length > 0,
 });
@@ -70,7 +105,8 @@ export const seenAs = (view: LegalEntityView): SeenAs => ({
 /**
  * The Accounts whose Workers `asker`'s User sees as paid by a Legal Entity,
  * or a Pay group, of the Account `accountId` (`null` for an Internal one)
- * that they have `view` of, or `undefined` if they may see none there. Only
+ * that they have `view` of, or `undefined` if they may see none there. Every
+ * one for whoever manages it (ADR 0127), and otherwise only
  * those they hold `can_view_paid_workers` on, which an Account team member
  * (ADR 0123) and a Payroll provider's member (ADR 0110) don't.
  */
@@ -80,6 +116,7 @@ export async function paidWorkersSeenAs(
   view: LegalEntityView,
   accountId: string | null,
 ): Promise<Viewable | undefined> {
+  if (view.whole && view.manages) return "all";
   if (await isAdministratorAs(asker)) return "all";
   const asked = view.whole
     ? accountId === null
@@ -120,7 +157,10 @@ export type Within = Exclude<PaidBy, { by: "account" }>;
 /** What {@link legalEntityViewAs} reads. */
 type ViewReads = Pick<
   EntitiesData,
-  "viewableAccounts" | "employingAccounts" | "payrollProvidersRunning"
+  | "viewableAccounts"
+  | "employingAccounts"
+  | "payrollProvidersRunning"
+  | "operatingTeam"
 >;
 
 /**
@@ -140,7 +180,8 @@ export const legalEntityViewOf = (
 /**
  * How `asker`'s User sees `within`, of a Legal Entity belonging to the
  * Account `accountId`, or Internal (`null`), or `undefined` if they may
- * not: whole, as {@link legalEntitiesViewableOf} says; else as the
+ * not: whole, as {@link mayManageAs} or {@link legalEntitiesViewableOf}
+ * says; else as the
  * Employer of record of their Accounts, or as a member of a Payroll
  * provider that runs it, or both.
  */
@@ -150,7 +191,13 @@ export async function legalEntityViewAs(
   accountId: string | null,
   within: Within,
 ): Promise<LegalEntityView | undefined> {
-  if (await legalEntitiesViewableOf(asker, accountId)) return { whole: true };
+  const [manages, byAccount] = await Promise.all([
+    entities
+      .operatingTeam(within)
+      .then((operationsTeamId) => mayManageAs(asker, operationsTeamId)),
+    legalEntitiesViewableOf(asker, accountId),
+  ]);
+  if (manages || byAccount) return { whole: true, manages, byAccount };
   const [accounts, payrollProviders] = await Promise.all([
     accountId === null ? accountsEmployedIn(entities, asker, within) : [],
     entities
@@ -207,39 +254,52 @@ export async function payrollProvidersConfirmed(
 /**
  * What the Legal Entities and Schedules lists show `asker`'s User, for
  * their searches to filter by: the Accounts whose Legal Entities they may
- * view (`all` for an Administrator), and the Payroll providers they're a
- * member of, each adding to the other.
+ * view (`all` for an Administrator), and the Payroll providers and Payroll
+ * teams they're a member of, each adding to the others.
  */
 export async function listFilterAs(
-  entities: Pick<EntitiesData, "viewableAccounts" | "memberPayrollProviders">,
+  entities: Pick<
+    EntitiesData,
+    "viewableAccounts" | "memberPayrollProviders" | "memberOperationsTeams"
+  >,
   asker: Asker,
 ): Promise<ListFilter> {
-  const [viewable, payrollProviders] = await Promise.all([
+  const [viewable, payrollProviders, operationsTeams] = await Promise.all([
     entities.viewableAccounts(asker),
     entities.memberPayrollProviders(asker),
+    entities.memberOperationsTeams(asker),
   ]);
-  return { viewable, payrollProviders };
+  return { viewable, payrollProviders, operationsTeams };
 }
 
 /** What a list of Legal Entities is filtered by, as {@link listFilterAs} says. */
 export interface ListFilter {
   viewable: Viewable;
   payrollProviders: readonly string[];
+  /** The Payroll teams whose Legal Entities they manage (ADR 0127). */
+  operationsTeams: readonly string[];
 }
 
-/**
- * Whether the Legal Entities list may be filtered to `belongsTo` for a User
- * whose Accounts are `viewable`, `accounts` being Entities' Copy of them
- * (`listAccounts(viewable)`): an Account only if it's one of theirs, and
- * Internal only for an Administrator, who sees every Account.
- */
+/** What the Legal Entities list's Belongs to offers a User. */
+export interface BelongsToOffered {
+  /**
+   * Internal: to an Administrator, and to a member of a Payroll team that
+   * operates an Internal Legal Entity.
+   */
+  internal: boolean;
+  /**
+   * The Accounts they view the Legal Entities of, and those with one that
+   * their Payroll teams operate.
+   */
+  accounts: AccountListing[];
+}
+
 export function offersBelongsTo(
   belongsTo: BelongsTo,
-  viewable: Viewable,
-  accounts: readonly AccountListing[],
+  { internal, accounts }: BelongsToOffered,
 ): boolean {
   return belongsTo === "internal"
-    ? viewable === "all"
+    ? internal
     : accounts.some(({ id }) => id === belongsTo);
 }
 

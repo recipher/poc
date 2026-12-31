@@ -10,7 +10,7 @@ import { regionValue } from "@poc/ui/components/country-and-region";
 import { isDate } from "@poc/ui/lib/date";
 import { Link, useLocation } from "react-router";
 
-import { requireAdministrator } from "../lib/fga.server";
+import { requireManager } from "../lib/legal-entity-access.server";
 import {
   entitiesDataContext,
   type AccountListing,
@@ -107,7 +107,10 @@ function fieldsOf(
 }
 
 export async function loader({ url, params, context }: Route.LoaderArgs) {
-  await requireAdministrator(context);
+  await requireManager(context, {
+    by: "legalEntity",
+    legalEntityId: params.id,
+  });
   const entities = context.get(entitiesDataContext);
   const page = tabPageOf(url.search, "changes-page");
   const [
@@ -127,6 +130,21 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
   ]);
   const names = new Map(payGroups.map(({ id, name }) => [id, name]));
   const cyclesById = new Map(cycles.map((cycle) => [cycle.id, cycle]));
+  // Only those the Changes name: whoever manages it may see no others.
+  const named = new Set(
+    changes.flatMap(({ before, after }) =>
+      [before, after].flatMap((fields) =>
+        fields
+          ? [
+              fields.belongsTo,
+              fields.payrollProviderId,
+              fields.operationsTeamId,
+            ]
+          : [],
+      ),
+    ),
+  );
+  const isNamed = ({ id }: { id: string }) => named.has(id);
   return {
     ...pages,
     changes: changes.map(({ record, recordId, before, after, ...change }) => {
@@ -152,9 +170,9 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
       }
       return { ...change, before, after };
     }),
-    accounts,
-    payrollProviders,
-    operationsTeams,
+    accounts: accounts.filter(isNamed),
+    payrollProviders: payrollProviders.filter(isNamed),
+    operationsTeams: operationsTeams.filter(isNamed),
   };
 }
 
