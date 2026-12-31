@@ -3,7 +3,7 @@ export const sectionPaths = {
   myTime: "/my-time-off",
   myTimesheet: "/my-timesheet",
   team: "/team",
-  approvals: "/approvals",
   policies: "/policies",
   entitlements: "/entitlements",
+  approvals: "/approvals",
 } as const;

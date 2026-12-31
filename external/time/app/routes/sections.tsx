@@ -27,11 +27,6 @@ const sections = [
   },
   { label: "Team", path: sectionPaths.team, keep: keepTeamSearch, has: "team" },
   {
-    label: "Approvals",
-    path: sectionPaths.approvals,
-    has: "approvals",
-  },
-  {
     label: "Policies",
     path: sectionPaths.policies,
     has: "policies",
@@ -42,6 +37,11 @@ const sections = [
     keep: (search: string) =>
       entitlementsSearchFor(entitlementsSearchOf(search)),
     has: "policies",
+  },
+  {
+    label: "Approvals",
+    path: sectionPaths.approvals,
+    has: "approvals",
   },
 ] as const;
 

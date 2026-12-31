@@ -52,7 +52,7 @@ export const shellClientId = "poc-e2e-shell";
  *
  * - alice, an Administrator, the suite's only one, sees every Worker, and
  *   is a Worker too (`administratorsWorker`), so has My time off, Team,
- *   Approvals, Policies and Entitlements.
+ *   Policies, Entitlements and Approvals.
  * - bob has no tuples.
  * - paula is a Payroll manager of Acme Construction (`payrollManagerOf`),
  *   who may use Entities but not Worker, so not Time.
