@@ -1,0 +1,146 @@
+// What Progress shows of a Pay run: whether it's current, the group it
+// falls in, and what it says of its Milestones. Worked out from its live
+// Milestones and today's UTC date as it's read, never stored.
+import {
+  type CycleKind,
+  isActive,
+  isOpen,
+  type MilestoneState,
+  type PayRunStatus,
+} from "./pay-runs.ts";
+
+/** How near today, in days, a Pay run must be for Progress to show it. */
+export const currentWithin = {
+  /** Since its Pay date, once Completed. */
+  completed: 14,
+  /** Until its next Milestone, while Not started. */
+  nextMilestone: 14,
+  /** Until its Pay date, while Not started. */
+  payDate: 31,
+} as const;
+
+/** The groups of current Pay runs, in the order Progress shows them. */
+export const progressGroups = [
+  { id: "attention", label: "Needs attention" },
+  { id: "under-way", label: "Under way" },
+  { id: "soon", label: "Starting soon" },
+  {
+    id: "completed",
+    label: `Completed in the last ${currentWithin.completed} days`,
+  },
+] as const;
+
+export type ProgressGroup = (typeof progressGroups)[number]["id"];
+
+/** A Milestone as Progress shows it, to every User without its reason. */
+export interface ProgressMilestone {
+  id: string;
+  name: string;
+  plannedDate: string;
+  state: MilestoneState;
+  /** Open and planned before today's UTC date. */
+  overdue: boolean;
+}
+
+/** A current Pay run as Progress shows it. */
+export interface PayRunProgress {
+  id: string;
+  group: ProgressGroup;
+  payGroup: { id: string; name: string };
+  legalEntity: { id: string; name: string } | null;
+  account: { id: string; name: string } | null;
+  cycleKind: CycleKind;
+  payDate: string;
+  /** Its live Milestones, in order. */
+  milestones: ProgressMilestone[];
+  /** Its open Milestone planned first, or `null` once none is open. */
+  nextMilestone: ProgressMilestone | null;
+}
+
+/** Every current Pay run, and what the summary says of them all. */
+export interface PayRunsProgress {
+  /** Whether the User may see any Pay run at all, current or not. */
+  held: boolean;
+  /** The UTC date it was worked out on. */
+  today: string;
+  /** By group, each by Pay date then Pay group. */
+  payRuns: PayRunProgress[];
+  /** How many each group holds. */
+  counts: Record<ProgressGroup, number>;
+  /** How many active Pay runs are too far ahead to be current. */
+  later: number;
+  /**
+   * The first Pay date from today of any active Pay run, later ones
+   * included, and how many Pay groups it pays, with the name of an only one.
+   */
+  nextPay: {
+    payDate: string;
+    payGroups: number;
+    payGroupName: string | null;
+  } | null;
+  /** Whether the User's Pay runs are of more than one Account. */
+  severalAccounts: boolean;
+}
+
+export const daysBetween = (from: string, to: string) =>
+  Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+
+/**
+ * The group a Pay run falls in on `today`, or why Progress doesn't show it:
+ * `later`, active but too far ahead, or `historical`.
+ */
+export function progressGroupOf(
+  payRun: {
+    status: PayRunStatus;
+    overdue: boolean;
+    nextMilestone: { plannedDate: string } | null;
+    payDate: string;
+  },
+  today: string,
+): ProgressGroup | "later" | "historical" {
+  const { status, overdue, nextMilestone, payDate } = payRun;
+  if (!isActive(status)) {
+    return status === "completed" &&
+      daysBetween(payDate, today) <= currentWithin.completed
+      ? "completed"
+      : "historical";
+  }
+  if (status === "blocked" || overdue) return "attention";
+  if (status === "in-progress") return "under-way";
+  const soon =
+    (nextMilestone !== null &&
+      daysBetween(today, nextMilestone.plannedDate) <=
+        currentWithin.nextMilestone) ||
+    daysBetween(today, payDate) <= currentWithin.payDate;
+  return soon ? "soon" : "later";
+}
+
+/** `day` as someone on `today` says it: `in 3 days`, `yesterday`. */
+export function relativeDay(today: string, day: string) {
+  const days = daysBetween(today, day);
+  if (days === 0) return "today";
+  if (days === 1) return "tomorrow";
+  if (days === -1) return "yesterday";
+  return days > 0 ? `in ${days} days` : `${-days} days ago`;
+}
+
+/** How many of `milestones` are Completed or Skipped. */
+export const doneOf = (milestones: readonly ProgressMilestone[]) =>
+  milestones.filter(({ state }) => !isOpen(state)).length;
+
+/**
+ * What's wrong with a Pay run, or `null`: its Blocked Milestone, or else its
+ * next one and how many days Overdue it is, and how many others are. It
+ * never says why, nor that there's a reason.
+ */
+export function troubleOf(
+  { milestones, nextMilestone }: PayRunProgress,
+  today: string,
+) {
+  const blocked = milestones.find(({ state }) => state === "blocked");
+  if (blocked) return `${blocked.name} is blocked`;
+  if (!nextMilestone?.overdue) return null;
+  const days = daysBetween(nextMilestone.plannedDate, today);
+  const more = milestones.filter(({ overdue }) => overdue).length - 1;
+  return `${nextMilestone.name} is ${days} ${days === 1 ? "day" : "days"} overdue${more > 0 ? `, and ${more} more` : ""}`;
+}

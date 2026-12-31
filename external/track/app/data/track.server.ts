@@ -25,6 +25,7 @@ import {
   type PayRunStatus,
   todayUtc,
 } from "../lib/pay-runs.ts";
+import type { PayRunsProgress } from "../lib/pay-run-progress.ts";
 import { type MilestoneMove, moveMilestone } from "./milestone-moves.server.ts";
 import {
   type AddedNote,
@@ -44,6 +45,7 @@ import {
   readVersion,
   supersededBy,
 } from "./pay-run-versions.server.ts";
+import { progressOfAll } from "./pay-runs-progress.server.ts";
 import { byId, byName, byPayDate, distinct } from "./ordering.server.ts";
 import {
   listingOf,
@@ -223,6 +225,12 @@ export interface TrackData {
     options?: { view?: PayRunView } & PayRunFilters,
   ): Promise<PayRunListing[]>;
   /**
+   * The current Pay runs of those `listPayRuns` lists, grouped by how much
+   * they need a look, with their Milestones and what's said of them all.
+   * No one gets a reason or an Author from it, whoever manages them.
+   */
+  readPayRunsProgress(): Promise<PayRunsProgress>;
+  /**
    * What the User's Pay runs list can be filtered by: the Accounts, Legal
    * Entities, effective Operations teams and effective Payroll providers of
    * the Pay runs they may see, active and historical, each once, by name:
@@ -391,26 +399,34 @@ export function createTrackData(
   };
 
   /**
+   * The Pay runs `filters` narrow to of those `viewer` may see, each with
+   * its live Milestones, which one query reads for them all.
+   */
+  const rowsWithMilestones = async (filters: PayRunFilters, viewer: Viewer) => {
+    const rows = await filtered(payRunRows(db), filters, viewer)
+      .where(listedFor(viewer, listedColumns))
+      .execute();
+    const held = new Map<string, MilestoneRow[]>();
+    for (const milestone of await liveMilestones(
+      db,
+      rows.map(({ id }) => id),
+    )) {
+      const milestones = held.get(milestone.payRunId) ?? [];
+      milestones.push(milestone);
+      held.set(milestone.payRunId, milestones);
+    }
+    return rows.map((row) => ({ row, milestones: held.get(row.id) ?? [] }));
+  };
+
+  /**
    * The Pay runs `filters` narrow to as the lists show them: the active by
    * Pay date ascending, then the historical by Pay date descending, each
    * then by id.
    */
   const listings = async (filters: PayRunFilters, viewer: Viewer) => {
     const today = todayUtc();
-    const rows = await filtered(payRunRows(db), filters, viewer)
-      .where(listedFor(viewer, listedColumns))
-      .execute();
-    const milestones = new Map<string, MilestoneRow[]>();
-    for (const milestone of await liveMilestones(
-      db,
-      rows.map(({ id }) => id),
-    )) {
-      const held = milestones.get(milestone.payRunId) ?? [];
-      held.push(milestone);
-      milestones.set(milestone.payRunId, held);
-    }
-    const listed = rows
-      .map((row) => listingOf(row, milestones.get(row.id) ?? [], today))
+    const listed = (await rowsWithMilestones(filters, viewer))
+      .map(({ row, milestones }) => listingOf(row, milestones, today))
       .filter((listing) => derivedMatch(listing, filters));
     const active = listed.filter(({ status }) => isActive(status));
     const historical = listed.filter(({ status }) => !isActive(status));
@@ -507,6 +523,19 @@ export function createTrackData(
         : listed.filter(
             ({ status }) => isActive(status) === (view === "active"),
           );
+    },
+
+    async readPayRunsProgress() {
+      const viewer = await viewerOf(db, asker);
+      const read = await rowsWithMilestones({}, viewer);
+      const accounts = await accountsOf(
+        read.map(({ row }) => row),
+        viewer,
+      );
+      return {
+        ...progressOfAll(read, todayUtc()),
+        severalAccounts: accounts.length > 1,
+      };
     },
 
     async listPayGroups({
