@@ -18,6 +18,7 @@ import type { NewTimeOff } from "./own-time-off.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { setUpDay } from "../test/set-up-day.ts";
+import { asWorkforceManager, decideAsShown } from "../../db/decide-as-shown.ts";
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -227,6 +228,17 @@ describe("adding Time off", () => {
           by: sanneUser,
           typeName: "Annual leave",
           unit: "days",
+          workerName: "Sanne Visser",
+          approval: {
+            waitsFor: [
+              "workforce_manager",
+              "hr_manager",
+              "account_owner",
+              "hr_team",
+            ],
+            passedBy: [],
+            reason: "asked",
+          },
           timeOff: {
             id: requested.id,
             workerId: sanne.id,
@@ -364,7 +376,11 @@ describe("refusing Time off", () => {
       ok: false,
       failure: "arrivalNeeded",
     });
-    expect(await data.addTimeOff(asked, today, { recording: true })).toEqual({
+    expect(
+      await data.addTimeOff(asked, today, {
+        recording: { roles: asWorkforceManager },
+      }),
+    ).toEqual({
       ok: false,
       failure: "arrivalNeeded",
     });
@@ -809,7 +825,8 @@ describe("an Approver deciding a request", () => {
       timeOff(sanne.id, annual.id, "2028-03-06", "2028-03-07"),
     );
 
-    const result = await asTom().decideTimeOff(
+    const result = await decideAsShown(
+      asTom(),
       {
         id: requested.id,
         workerId: sanne.id,
@@ -843,6 +860,7 @@ describe("an Approver deciding a request", () => {
           before: { state: "requested" },
           unit: "days",
           typeName: "Annual leave",
+          workerName: "Sanne Visser",
           timeOff: expect.objectContaining({
             id: requested.id,
             state: "approved",
@@ -859,7 +877,8 @@ describe("an Approver deciding a request", () => {
       timeOff(sanne.id, annual.id, "2028-03-13", "2028-03-13"),
     );
 
-    const result = await asTom().decideTimeOff(
+    const result = await decideAsShown(
+      asTom(),
       {
         id: requested.id,
         workerId: sanne.id,
@@ -889,7 +908,8 @@ describe("an Approver deciding a request", () => {
     const requested = await added(
       timeOff(sanne.id, annual.id, "2028-03-20", "2028-03-20"),
     );
-    await asTom().decideTimeOff(
+    await decideAsShown(
+      asTom(),
       {
         id: requested.id,
         workerId: sanne.id,
@@ -898,7 +918,8 @@ describe("an Approver deciding a request", () => {
       today,
     );
 
-    const again = await asTom().decideTimeOff(
+    const again = await decideAsShown(
+      asTom(),
       {
         id: requested.id,
         workerId: sanne.id,
@@ -917,7 +938,8 @@ describe("an Approver deciding a request", () => {
     );
 
     expect(
-      await asTom().decideTimeOff(
+      await decideAsShown(
+        asTom(),
         {
           id: recorded.id,
           workerId: another.id,
@@ -935,7 +957,8 @@ describe("an Approver deciding a request", () => {
 
     for (const id of [theirs.id, "nope"]) {
       expect(
-        await asTom().decideTimeOff(
+        await decideAsShown(
+          asTom(),
           {
             id,
             workerId: sanne.id,

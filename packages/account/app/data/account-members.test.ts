@@ -83,6 +83,29 @@ describe("an Account's members", () => {
     ]);
   });
 
+  it("gives and takes away HR manager beside the other roles, listed last", async () => {
+    const { id } = await added();
+
+    await data.addMember(id, {
+      email: "hope@novak.test",
+      roles: ["hr_manager", "workforce_manager", "payroll_manager"],
+    });
+    expect(await data.listMembers(id)).toEqual([
+      {
+        email: "hope@novak.test",
+        roles: ["payroll_manager", "workforce_manager", "hr_manager"],
+      },
+    ]);
+
+    await data.changeMemberRoles(id, {
+      email: "hope@novak.test",
+      roles: ["workforce_manager"],
+    });
+    expect(await data.listMembers(id)).toEqual([
+      { email: "hope@novak.test", roles: ["workforce_manager"] },
+    ]);
+  });
+
   it("refuses an email off the Owner's domain, matched exactly and ignoring case", async () => {
     const { id } = await added({ ownerEmail: "Mia@Novak.Test" });
 

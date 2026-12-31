@@ -1,12 +1,14 @@
+import { approversText } from "@poc/fga/approvers";
 import { Button } from "@poc/ui/components/button";
-import { Textarea } from "@poc/ui/components/textarea";
 import { cn } from "@poc/ui/lib/utils";
-import { useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { useFetcher } from "react-router";
 
+import { whyNotText } from "../lib/approval-steps";
 import type { Approving } from "../lib/approving";
 import type {
   DecisionCard,
+  RequestToDecideCard,
   RequestToDecideView,
 } from "../lib/requests-to-decide.server";
 import { shortDayText } from "../lib/days";
@@ -14,22 +16,12 @@ import { occasionLineText } from "../lib/occasion-figures";
 import { whatForHeading, whatForText } from "../lib/occasions";
 import { spanText } from "../lib/time-off";
 import { DayColumns } from "./day-columns";
+import { ReasonField } from "./field";
 import {
-  mostReasonCharacters,
+  overrideReasonHint,
   type TimeOffFormResult,
 } from "../lib/time-off-forms";
 import { typeColour } from "../lib/type-colours";
-import type { Decider } from "../lib/decider";
-
-function NotYours({ decider }: { decider: Exclude<Decider, "decide"> }) {
-  return (
-    <p className="text-xs text-muted-foreground">
-      {decider === "own"
-        ? "It’s yours, so another Approver decides it."
-        : "You can’t decide this: another Approver can."}
-    </p>
-  );
-}
 
 function Asked({ request }: { request: RequestToDecideView }) {
   const { itsFor } = request;
@@ -210,11 +202,9 @@ function RequestBody({ request }: { request: RequestToDecideView }) {
 export function RequestCard({
   request,
   workerName,
-  decider,
 }: {
-  request: RequestToDecideView;
+  request: RequestToDecideCard;
   workerName: string;
-  decider: Decider;
 }) {
   const dates = spanText({ ...request, lastDay: request.lastDay! });
   return (
@@ -223,36 +213,41 @@ export function RequestCard({
       className="flex flex-col gap-3 rounded-lg border p-4 text-sm"
     >
       <RequestBody request={request} />
-      {decider === "decide" ? (
-        <Decide
-          ids={[request.id]}
-          occasionVersion={request.itsFor?.version}
-          workerName={workerName}
-        />
-      ) : (
-        <NotYours decider={decider} />
-      )}
+      <Decide
+        requests={[request]}
+        occasionVersion={request.itsFor?.version}
+        workerName={workerName}
+      />
     </article>
   );
 }
 
 /**
  * Everything Requested for one Arrival, of any Type, on one card: each
- * as on a card of its own, and, when there are several, its own Approve and Decline beside "Approve all"
- * and "Decline all", which decide each as its own Time off. While none of
- * the Arrival's leave is Approved, it says approving accepts the Arrival
- * too.
+ * as on a card of its own, and, when there are several, its own Approve and
+ * Decline beside "Approve all" and "Decline all", which decide each the User
+ * may, as its own Time off, never overriding its step. While none of
+ * the Arrival's leave is Approved, it says when approving any of it
+ * accepts the Arrival too.
  */
 export function ArrivalRequestsCard({
   card,
   workerName,
-  decider,
 }: {
   card: Extract<DecisionCard, { kind: "arrival" }>;
   workerName: string;
-  decider: Decider;
 }) {
   const several = card.requests.length > 1;
+  const theirs = card.requests.filter(
+    ({ deciding }) => deciding.passing.may === "pass",
+  );
+  // One line for all where none is theirs, for one reason.
+  const noneWhy = new Set(
+    card.requests.map(({ deciding: { passing, waitsFor } }) =>
+      passing.may === "nothing" ? whyNotText(passing.why, waitsFor) : undefined,
+    ),
+  );
+  const together = several && noneWhy.size === 1 && !noneWhy.has(undefined);
   return (
     <article
       aria-label={`Leave for ${card.arrival}`}
@@ -271,8 +266,8 @@ export function ArrivalRequestsCard({
               className="flex flex-col gap-3 border-t pt-3"
             >
               <RequestBody request={request} />
-              {several && decider === "decide" && (
-                <Decide ids={[request.id]} workerName={workerName} />
+              {several && !together && (
+                <Decide requests={[request]} workerName={workerName} />
               )}
             </li>
           );
@@ -281,20 +276,24 @@ export function ArrivalRequestsCard({
       {card.accepts && (
         <p className="text-muted-foreground">
           None of this Arrival’s leave is Approved yet: approving{" "}
-          {several ? "any of it" : "it"} accepts the Arrival too, so check any
-          certificate first. Time doesn’t keep it.
+          {card.accepts === "some"
+            ? "some of it"
+            : several
+              ? "any of it"
+              : "it"}{" "}
+          accepts the Arrival too, so check any certificate first. Time doesn’t
+          keep it.
         </p>
       )}
-      <div className="border-t pt-3">
-        {decider === "decide" ? (
+      {(!several || together || theirs.length > 1) && (
+        <div className="border-t pt-3">
           <Decide
-            ids={card.requests.map(({ id }) => id)}
+            requests={theirs.length > 1 ? theirs : card.requests.slice(0, 1)}
+            all={theirs.length === card.requests.length}
             workerName={workerName}
           />
-        ) : (
-          <NotYours decider={decider} />
-        )}
-      </div>
+        </div>
+      )}
     </article>
   );
 }
@@ -304,7 +303,7 @@ const decideAllKey = "decide-all";
 
 /**
  * Which requests "Approve all" or "Decline all" couldn't decide, as
- * they'd been Cancelled or decided meanwhile, said where the page stays,
+ * they'd changed or been Cancelled or decided meanwhile, said where the page stays,
  * since their card may be gone.
  */
 export function UndecidedNotice() {
@@ -325,41 +324,61 @@ export function UndecidedNotice() {
 }
 
 /**
- * Approve, in one click, carrying no reason; or Decline, with an optional
- * reason the Worker reads and the History keeps: for one request, or, as
- * "Approve all" and "Decline all", for each of `ids`. One for an Occasion
- * sends the version of it shown (`occasionVersion`), so approving is stopped
- * where that has changed.
+ * What the User may do with the Approval step a request is at: Approve, in
+ * one click, carrying no reason; or Decline, with an optional reason the
+ * Worker reads and the History keeps. Where the step doesn't name them it
+ * says why they can't, and an Administrator may override it, approving or
+ * declining with a reason. It's for one request, or, as "Approve all" and
+ * "Decline all", for each of `requests`, all theirs to pass: `all` says
+ * whether they're all there are. It sends what each was shown as (`shown`),
+ * so deciding one that has changed is refused. One for an Occasion sends the
+ * version of it shown too (`occasionVersion`), so approving is stopped where
+ * that has changed.
  */
 export function Decide({
-  ids,
+  requests,
+  all = true,
   occasionVersion,
   workerName,
 }: {
-  ids: readonly string[];
+  requests: readonly Pick<RequestToDecideCard, "id" | "shown" | "deciding">[];
+  all?: boolean;
   occasionVersion?: number | undefined;
   workerName: string;
 }) {
-  const fieldId = useId();
-  const all = ids.length > 1;
+  const several = requests.length > 1;
   const fetcher = useFetcher<TimeOffFormResult>(
-    all ? { key: decideAllKey } : undefined,
+    several ? { key: decideAllKey } : undefined,
   );
-  const [declining, setDeclining] = useState(false);
+  const { step, waitsFor, passing } = requests[0]!.deciding;
+  // The form open, for the step it was opened at alone: once that's passed,
+  // the next has its own.
+  const [opened, setOpened] = useState<{
+    form: "decline" | "override";
+    step: number | undefined;
+  }>();
+  const form = opened?.step === step ? opened?.form : undefined;
+  const open = (form: "decline" | "override") => setOpened({ form, step });
+  const close = () => setOpened(undefined);
   const result = fetcher.state === "idle" ? fetcher.data : undefined;
   const error = result && "errors" in result ? result.errors.form : undefined;
   const busy = fetcher.state !== "idle";
+  const which = several ? (all ? " all" : ` ${requests.length}`) : "";
   return (
     <fetcher.Form method="post" className="flex flex-col gap-2">
-      {all ? (
+      {several ? (
         <>
           <input type="hidden" name="intent" value="decide-time-offs" />
-          <input type="hidden" name="ids" value={ids.join(",")} />
+          <input
+            type="hidden"
+            name="ids"
+            value={requests.map(({ id }) => id).join(",")}
+          />
         </>
       ) : (
         <>
           <input type="hidden" name="intent" value="decide-time-off" />
-          <input type="hidden" name="id" value={ids[0]} />
+          <input type="hidden" name="id" value={requests[0]?.id} />
           {occasionVersion !== undefined && (
             <input
               type="hidden"
@@ -369,42 +388,82 @@ export function Decide({
           )}
         </>
       )}
-      {declining ? (
-        <div className="flex flex-col gap-2 rounded-md border bg-muted/40 p-3">
-          <label htmlFor={fieldId} className="text-sm font-medium">
-            Why, for {workerName} to read
-          </label>
+      <input
+        type="hidden"
+        name="shown"
+        value={requests.map(({ shown }) => shown).join(",")}
+      />
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      {passing.may === "nothing" ? (
+        <p className="text-xs text-muted-foreground">
+          {whyNotText(passing.why, waitsFor)}
+        </p>
+      ) : passing.may === "override" && form !== "override" ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <p className="text-xs text-muted-foreground">
-            Optional. It shows in the History.
+            {whyNotText(passing.why, waitsFor)}
           </p>
-          <Textarea
-            id={fieldId}
-            name="reason"
-            rows={2}
-            maxLength={mostReasonCharacters}
-            autoFocus
-          />
-          <div className="flex gap-2">
-            <Button
-              size="sm"
-              variant="destructive"
-              type="submit"
-              name="decision"
-              value="decline"
-              disabled={busy}
-            >
-              {all ? "Decline them all" : "Decline it"}
-            </Button>
-            <Button
-              size="sm"
-              type="button"
-              variant="ghost"
-              onClick={() => setDeclining(false)}
-            >
-              Never mind
-            </Button>
-          </div>
+          <Button
+            size="sm"
+            type="button"
+            variant="outline"
+            onClick={() => open("override")}
+          >
+            Override the step…
+          </Button>
         </div>
+      ) : passing.may === "override" ? (
+        <Why
+          heading={`Override the step for ${approversText(waitsFor)}`}
+          label="Reason"
+          hint={overrideReasonHint(workerName)}
+          onClose={close}
+        >
+          <Button
+            size="sm"
+            type="submit"
+            name="decision"
+            value="approve"
+            disabled={busy}
+          >
+            Approve it
+          </Button>
+          <Button
+            size="sm"
+            variant="destructive"
+            type="submit"
+            name="decision"
+            value="decline"
+            disabled={busy}
+          >
+            Decline the request
+          </Button>
+        </Why>
+      ) : form === "decline" ? (
+        <Why
+          label={`Why, for ${workerName} to read`}
+          hint="Optional. It shows in the History."
+          onClose={close}
+        >
+          <Button
+            size="sm"
+            variant="destructive"
+            type="submit"
+            name="decision"
+            value="decline"
+            disabled={busy}
+          >
+            {several
+              ? all
+                ? "Decline them all"
+                : `Decline ${requests.length}`
+              : "Decline it"}
+          </Button>
+        </Why>
       ) : (
         <div className="flex gap-2">
           <Button
@@ -414,23 +473,46 @@ export function Decide({
             value="approve"
             disabled={busy}
           >
-            {all ? "Approve all" : "Approve"}
+            Approve{which}
           </Button>
           <Button
             size="sm"
             type="button"
             variant="outline"
-            onClick={() => setDeclining(true)}
+            onClick={() => open("decline")}
           >
-            {all ? "Decline all" : "Decline"}
+            Decline{which}
           </Button>
         </div>
       )}
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
     </fetcher.Form>
+  );
+}
+
+/** A reason to type, with the buttons that send it and "Never mind". */
+function Why({
+  heading,
+  label,
+  hint,
+  onClose,
+  children,
+}: {
+  heading?: string;
+  label: string;
+  hint: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-2 rounded-md border bg-muted/40 p-3">
+      {heading && <p className="font-medium">{heading}</p>}
+      <ReasonField label={label} hint={hint} autoFocus />
+      <div className="flex flex-wrap gap-2">
+        {children}
+        <Button size="sm" type="button" variant="ghost" onClick={onClose}>
+          Never mind
+        </Button>
+      </div>
+    </div>
   );
 }

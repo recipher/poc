@@ -134,7 +134,7 @@ test.describe(`${users.tom.name}, an Account Owner`, () => {
     await expect(row.getByText(/to decide/)).toHaveCount(0);
   });
 
-  test("records Leave for Esther, Approved as recorded", async ({ page }) => {
+  test("records Leave for Esther, which approves it", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await open(page, `${timeUrl}/team/${esther.id}`);
 
@@ -146,7 +146,9 @@ test.describe(`${users.tom.name}, an Account Owner`, () => {
     await page.getByRole("option", { name: "Annual leave" }).click();
     const counts = recording.getByRole("region", { name: "What it counts" });
     await expect(counts).toContainText("Counts 2 days");
-    await expect(counts).toContainText("Approved as recorded.");
+    await expect(
+      recording.getByText("Recording it approves it."),
+    ).toBeVisible();
     await recording.getByRole("button", { name: "Record leave" }).click();
 
     await expect(
@@ -172,6 +174,32 @@ test.describe(`${users.sanne.name}, a Worker`, () => {
     await page.goto(`${timeUrl}/workers/${ownWorker.id}`);
 
     await expect(page).toHaveURL(`${timeUrl}/my-time-off`);
+  });
+});
+
+test.describe(`${users.hana.name}, an HR manager`, () => {
+  test.use({ user: "hana" });
+
+  test("sees her Account's Workers, and may record Leave for them", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await open(page, `${timeUrl}/team/${esther.id}`);
+
+    const group = page
+      .getByRole("region", { name: "Team" })
+      .getByRole("list", { name: accountOwnerOf.name });
+    await expect(group.getByRole("link")).toHaveCount(
+      accountOwnerOf.workers - 1,
+    );
+    await page.getByRole("button", { name: "Record time off" }).click();
+    await page
+      .getByRole("form", { name: "Time off" })
+      .getByRole("combobox", { name: "Type" })
+      .click();
+    await expect(
+      page.getByRole("option", { name: "Annual leave" }),
+    ).toBeVisible();
   });
 });
 

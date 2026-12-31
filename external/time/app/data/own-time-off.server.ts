@@ -6,6 +6,12 @@ import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import {
+  type ApprovalStep,
+  type ApproverRoles,
+  recordingOf,
+  type StepsChange,
+} from "../lib/approval-steps.ts";
+import {
   type CountedIn,
   type CountedInByDate,
   dayCountField,
@@ -44,6 +50,7 @@ import {
   writeArrivalEdit,
 } from "./arrivals.server.ts";
 import { violates } from "./constraints.server.ts";
+import { type DryRunnable, RolledBack } from "./dry-run.server.ts";
 import {
   readFirstDayCountedIn,
   readDatesCountedIn,
@@ -67,7 +74,6 @@ import {
   overlapping,
   type OverlappingTimeOff,
   countsNothing,
-  type RecordingOptions,
   type TimeOff,
   type TimeOffWorker,
 } from "./time-off-core.server.ts";
@@ -76,12 +82,14 @@ import {
   type TimeOffReads,
 } from "./time-off-reads.server.ts";
 import {
+  type RewrittenTimeOff,
   type OwnTimeOffChange,
   type CancelTimeOffResult,
   createTimeOffRewrites,
 } from "./time-off-rewrites.server.ts";
+import { readStepsToFollow } from "./approval-workflows.server.ts";
 import { createTimeData, type TimeData } from "./workers.server.ts";
-import { addNewTimeOff } from "./time-off-change.server.ts";
+import { addNewTimeOff, stepPassedBy } from "./time-off-change.server.ts";
 
 export interface NewTimeOff extends TimeOffSpan, OccasionChoice {
   workerId: string;
@@ -114,6 +122,7 @@ export type AddTimeOffResult =
       | "notASpan"
       | "noWorkingDays"
       | "noDaysCounted"
+      | "reasonNeeded"
       | OccasionFailure
     >
   | { ok: false; failure: "tooFarBack"; earliest: string }
@@ -123,7 +132,7 @@ export type AddTimeOffResult =
 
 export type ChangeTimeOffResult =
   | Result<
-      TimeOff,
+      RewrittenTimeOff,
       | "notFound"
       | "notAllowed"
       | "notASpan"
@@ -132,17 +141,29 @@ export type ChangeTimeOffResult =
       | "noWorkingDays"
       | "noDaysCounted"
       | "noHalfDays"
+      | "reasonNeeded"
+      | "needsSteps"
+      | "changed"
     >
   | { ok: false; failure: "tooFarBack"; earliest: string }
   | { ok: false; failure: "overlaps"; other: OverlappingTimeOff }
   | OutsideWindowFailure
   | OutsideEmploymentFailure;
 
+/** An Approver recording Time off for a Worker, unbound by its backdating. */
+export interface RecordedBy {
+  /** What the User is to the Worker, asked of FGA afresh (`approverRolesOf`). */
+  roles: ApproverRoles;
+  /** Why, for an Administrator whom its first Approval step doesn't name. */
+  reason?: string;
+}
+
 /**
- * How Time off is added for one of Time's Tools that acts (ADR 0094), which
+ * How Time off is added: recorded by an Approver (`recording`), or for one of Time's Tools that acts (ADR 0094), which
  * first says what it would add and adds it only once the User confirms.
  */
-export interface AddingOptions extends RecordingOptions {
+export interface AddingOptions {
+  recording?: RecordedBy;
   /**
    * The Tool's call that adds it, by its key: stored with the Time off's
    * id in the same transaction, as the Author's, so a key adds Time off
@@ -167,6 +188,8 @@ export interface Adding {
   leaveYears: WorkerLeaveYears;
   offered: EffectivePolicy["types"][number];
   state: TimeOffState;
+  /** The Approval steps it's to pass, as it copies them: `null` if none. */
+  steps: readonly ApprovalStep[] | null;
   unit: Unit;
   counted: ReturnType<typeof countTimeOffIn>;
   time: TimeData;
@@ -174,13 +197,35 @@ export interface Adding {
   policies: PoliciesData;
 }
 
-/** What a dry run of a write came to, thrown to roll its transaction back. */
-class RolledBack extends Error {
-  readonly result: AddTimeOffResult;
-  constructor(result: AddTimeOffResult) {
-    super("A dry run, rolled back.");
-    this.result = result;
-  }
+/**
+ * What `by` recording Time off that needs `request`'s steps writes of them:
+ * the first passed, or overridden with their reason, if either.
+ */
+function recordedSteps(
+  by: Author,
+  request: Parameters<typeof recordingOf>[0],
+  { roles, reason: given }: RecordedBy,
+) {
+  const { first, passing, waitsAt } = recordingOf(request, roles);
+  const overrides = passing.may === "override";
+  const reason = overrides ? given?.trim() || undefined : undefined;
+  if (overrides && reason === undefined) return "reasonNeeded" as const;
+  const passes = first !== undefined && passing.may !== "nothing";
+  const change: StepsChange | undefined =
+    overrides || waitsAt
+      ? {
+          why: "recorded",
+          ...(passes && { passed: true }),
+          ...(overrides && { overrode: first?.approvers ?? [] }),
+          ...(waitsAt && { waitsFor: waitsAt.approvers }),
+        }
+      : undefined;
+  return {
+    state: waitsAt ? ("requested" as const) : ("approved" as const),
+    passes: passes ? [stepPassedBy(by, first, reason)] : [],
+    ...(change && { change }),
+    ...(reason !== undefined && { reason }),
+  };
 }
 
 export interface OwnTimeOffWrites {
@@ -190,7 +235,10 @@ export interface OwnTimeOffWrites {
    * with a row per Working day it counts, its Added Change and `Time off
    * added` in the outbox, drained once it commits. Refused as
    * `AddTimeOffResult` says. Takes the Worker's advisory lock. For a Tool,
-   * as `AddingOptions` says.
+   * as `AddingOptions` says. An Approver `recording` it for them passes the
+   * first Approval step if it names them, or overrides it as an
+   * Administrator, with a reason (`reasonNeeded`), and it's Requested while
+   * it waits for any other (`recordingOf`).
    */
   addTimeOff(
     input: NewTimeOff,
@@ -199,14 +247,18 @@ export interface OwnTimeOffWrites {
   ): Promise<AddTimeOffResult>;
   /**
    * Changes the dates of Time off the Worker changes themself, on `today`,
-   * by the User, as `workerMay` lets them: its state stays, its counted
+   * by the User, as `workerMay` lets them: its state stays, but for a
+   * request a cut leaves no Approval step (`stepsAfterEdit`), its counted
    * days are rewritten (`correctedDays`), with its Edited Change and `Time
    * off changed` in the outbox, whose `before` holds what it was. Refused
-   * as `ChangeTimeOffResult` says. Takes the Worker's advisory lock.
+   * as `ChangeTimeOffResult` says. Takes the Worker's advisory lock. A
+   * `dryRun` does all of it and rolls it back, so what it answers is what
+   * saving would do, with nothing written or announced.
    */
   changeOwnTimeOff(
     input: OwnTimeOffChange,
     today: string,
+    options?: DryRunnable,
   ): Promise<ChangeTimeOffResult>;
   cancelOwnTimeOff(
     input: { id: string; workerId: string },
@@ -226,11 +278,7 @@ export function createOwnTimeOffWrites(
     publisher,
   );
   return {
-    async addTimeOff(
-      input,
-      today,
-      { recording = false, toolKey, asShown } = {},
-    ) {
+    async addTimeOff(input, today, { recording, toolKey, asShown } = {}) {
       if (spanProblem(input)) return { ok: false, failure: "notASpan" };
       const found = await reads.workerPolicy(input.workerId);
       if (!found) return { ok: false, failure: "workerNotFound" };
@@ -407,7 +455,22 @@ export function createOwnTimeOffWrites(
         }
         const overlap = await refusedOverlap(trx);
         if (overlap) return overlap;
-        const state = startingState(offered.settings.approval, recording);
+        const steps = offered.settings.approval
+          ? await readStepsToFollow(trx, worker.id)
+          : null;
+        const recorded =
+          steps && recording
+            ? recordedSteps(
+                author,
+                { steps, typeId: input.typeId, days: counted.total },
+                recording,
+              )
+            : undefined;
+        if (recorded === "reasonNeeded") {
+          return { ok: false, failure: recorded };
+        }
+        const state =
+          recorded?.state ?? startingState(offered.settings.approval);
         if (asShown) {
           const shown = await asShown({
             worker,
@@ -415,6 +478,7 @@ export function createOwnTimeOffWrites(
             leaveYears,
             offered,
             state,
+            steps,
             unit,
             counted,
             time: createTimeData(trx),
@@ -463,8 +527,10 @@ export function createOwnTimeOffWrites(
             counted: counted.days,
             arrivalId,
             occasionId,
+            approvalSteps: steps,
+            ...(recorded && { recorded }),
           },
-          { today },
+          { today, ...(recorded?.reason && { reason: recorded.reason }) },
         );
         if (toolKey) {
           await storeKey(trx, {
@@ -505,7 +571,9 @@ export function createOwnTimeOffWrites(
           },
         );
       } catch (error) {
-        if (error instanceof RolledBack) return error.result;
+        if (error instanceof RolledBack) {
+          return error.result as AddTimeOffResult;
+        }
         // The constraint backs up the check above: name what it clashed with.
         if (!violates(error, noOverlap)) throw error;
         const overlap = await refusedOverlap(db);
@@ -514,7 +582,7 @@ export function createOwnTimeOffWrites(
       }
     },
 
-    async changeOwnTimeOff(input, today) {
+    async changeOwnTimeOff(input, today, options) {
       if (spanProblem(input)) return { ok: false, failure: "notASpan" };
       const current = await reads.ownTimeOff(input.workerId, input.id, today);
       if (!current) return { ok: false, failure: "notFound" };
@@ -541,11 +609,17 @@ export function createOwnTimeOffWrites(
       );
       if (!calendar) return { ok: false, failure: "notFound" };
 
-      return rewriteDates(input, today, was, calendar, (before) =>
-        ownChangeProblem(before, input, backdating, today) ||
-        before.lastDay === null
-          ? "notAllowed"
-          : undefined,
+      return rewriteDates(
+        input,
+        today,
+        was,
+        calendar,
+        (before) =>
+          ownChangeProblem(before, input, backdating, today) ||
+          before.lastDay === null
+            ? "notAllowed"
+            : undefined,
+        options,
       );
     },
 

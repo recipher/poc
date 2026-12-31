@@ -113,6 +113,7 @@ const approver = {
       "account_approver",
       "can_manage_time",
       "can_decide_time",
+      "can_approve_as_workforce_manager",
     ],
   } as Grants,
   policies,

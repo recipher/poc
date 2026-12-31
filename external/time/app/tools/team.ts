@@ -2,12 +2,22 @@ import { shellPath } from "@poc/frame/shell";
 import { listSize, refuse } from "@poc/tools";
 import { z } from "zod";
 
-import type { ApprovedFor, TeamLeave } from "../data/time-off-reads.server.ts";
+import type { TeamLeave } from "../data/time-off-reads.server.ts";
 import { ownedAmong } from "../lib/decider.ts";
 import type { CountedIn } from "../lib/day-counts.ts";
 import { sectionPaths } from "../lib/sections.ts";
 import { slug } from "../lib/slug.ts";
 import { standingStates } from "../lib/time-off.ts";
+import {
+  type ManagedSections,
+  type WaitingRequest,
+  waitsForUser,
+} from "../lib/waiting-requests.ts";
+import {
+  approvalFields,
+  canDecideField,
+  decidingFieldsOf,
+} from "./approval-fields.ts";
 import type { TimeToolContext } from "./context.server.ts";
 import {
   calendarDaysFields,
@@ -19,15 +29,26 @@ import {
 import { shortName } from "./lists.ts";
 
 /**
- * What every Team Tool's `note` starts with, the same whether or not anything
+ * What a Team Tool's `note` starts with, the same whether or not anything
  * was left out of the result, so that it never says a Worker has Absence or leave
  * for an Arrival.
  */
 export const leaveOnly =
   "This covers Leave only, not Absence or parental leave. Team shows everyone who's off.";
 
-export const leaveNote = (leave: Parameters<typeof calendarDaysNote>[0]) =>
-  [leaveOnly, calendarDaysNote(leave)]
+/**
+ * As {@link leaveOnly}, for the requests waiting: it names the page whose
+ * link the result gives, as a model links "Team" alone to an address it
+ * makes up.
+ */
+export const requestsLeaveOnly =
+  "This covers Leave only, not Absence or parental leave. Team's Requests lists those too.";
+
+export const leaveNote = (
+  leave: Parameters<typeof calendarDaysNote>[0],
+  covers = leaveOnly,
+) =>
+  [covers, calendarDaysNote(leave)]
     .filter((sentence) => sentence !== false)
     .join(" ");
 
@@ -44,10 +65,13 @@ export async function approvedForOf({
   asker,
   user,
 }: TimeToolContext): Promise<
-  ApprovedFor | ReturnType<typeof nobodyToApproveFor>
+  ManagedSections | ReturnType<typeof nobodyToApproveFor>
 > {
-  const { team, managed, owned } = await time.sections(asker, user.email);
-  return team ? { managed, owned } : nobodyToApproveFor();
+  const { team, managed, owned, policies } = await time.sections(
+    asker,
+    user.email,
+  );
+  return team ? { managed, owned, policies } : nobodyToApproveFor();
 }
 
 /**
@@ -60,7 +84,7 @@ export async function approvedForOf({
  */
 export async function teamLeavePage(
   { timeOff, asker }: TimeToolContext,
-  { managed, owned }: ApprovedFor,
+  { managed, owned }: ManagedSections,
   which: Parameters<TimeToolContext["timeOff"]["teamLeave"]>[1],
   page: number,
 ) {
@@ -109,6 +133,13 @@ export const teamWorkerOf = (worker: {
   name: shortName(worker.name),
   ...(worker.archived && { archived: true as const }),
   link: teamLink(worker.id),
+});
+
+/** The Shell path of Team's Requests, in their groups by who they wait for. */
+export const teamRequestsLink = shellPath(slug, {
+  path: sectionPaths.team,
+  search: "?list=requests",
+  hash: "",
 });
 
 /**
@@ -167,18 +198,35 @@ export const teamLeave = z.object({
     .describe("The Type's name, cut short, ending …, when very long."),
   state: z.enum(standingStates),
   ...leaveDays,
+  ...approvalFields,
+  ...canDecideField,
   link: z.string().describe("Opens it on the Worker's page in Team."),
 });
 
-/** `leave` as a {@link teamLeave}, linked to where the page opens it. */
-export const teamLeaveOf = (leave: TeamLeave) => ({
-  worker: teamWorkerOf({
-    id: leave.workerId,
-    name: leave.workerName,
-    archived: leave.workerArchived,
-  }),
-  type: shortName(leave.typeName),
-  state: leave.state,
-  ...leaveDaysOf(leave),
-  link: teamTimeOffLink(leave.workerId, { timeOffId: leave.id }),
-});
+/**
+ * `leave` as a {@link teamLeave}, linked to where the page opens it, with
+ * where it has got to if it's still one of those `waiting`.
+ */
+export const teamLeaveOf = (
+  leave: TeamLeave,
+  waiting: readonly WaitingRequest[],
+) => {
+  const request = waiting.find(({ id }) => id === leave.id);
+  return {
+    worker: teamWorkerOf({
+      id: leave.workerId,
+      name: leave.workerName,
+      archived: leave.workerArchived,
+    }),
+    type: shortName(leave.typeName),
+    state: leave.state,
+    ...leaveDaysOf(leave),
+    ...decidingFieldsOf(
+      request && {
+        approval: request.approval,
+        canDecide: waitsForUser(request),
+      },
+    ),
+    link: teamTimeOffLink(leave.workerId, { timeOffId: leave.id }),
+  };
+};

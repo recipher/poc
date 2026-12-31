@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { noCarryOver } from "../lib/policies.ts";
 import {
-  leaveOnly,
+  requestsLeaveOnly,
   nobodyToApproveFor,
   resultOf,
   toolFixtures,
@@ -12,6 +12,11 @@ import {
 
 const team = await toolFixtures();
 const today = "2026-06-15";
+
+const byManagerThenHr = [
+  { approvers: [{ kind: "workforce_manager" }] },
+  { approvers: [{ kind: "hr_manager" }] },
+];
 
 let annual: { id: string };
 let sickness: { id: string };
@@ -59,10 +64,11 @@ describe("find_leave_requests", () => {
     const tools = team.toolsFor([first, second], today);
 
     expect(await resultOf(tools.run("find_leave_requests", {}))).toEqual({
-      note: leaveOnly,
+      note: requestsLeaveOnly,
       total: 2,
       page: 1,
       pages: 1,
+      link: "/time/team?list=requests",
       requests: [
         {
           worker: {
@@ -123,7 +129,7 @@ describe("find_leave_requests", () => {
     const after = await tools.run("find_leave_requests", {});
     expect(JSON.stringify(after)).toBe(before);
     expect(await resultOf(Promise.resolve(after))).toMatchObject({
-      note: leaveOnly,
+      note: requestsLeaveOnly,
       total: 1,
     });
   });
@@ -131,10 +137,11 @@ describe("find_leave_requests", () => {
   it("carries the same note when nothing is waiting", async () => {
     const tools = team.toolsFor([await team.aWorker()], today);
     expect(await resultOf(tools.run("find_leave_requests", {}))).toEqual({
-      note: leaveOnly,
+      note: requestsLeaveOnly,
       total: 0,
       page: 1,
       pages: 1,
+      link: "/time/team?list=requests",
       requests: [],
     });
   });
@@ -177,24 +184,15 @@ describe("find_leave_requests", () => {
     );
     await team.emailLags(own);
 
-    for (const tools of [
-      team.toolsFor([other], today, own),
-      team.toolsForAdministrator(today, own),
-    ]) {
-      const found = await resultOf<{
-        requests: { worker: { id: string }; link: string }[];
-      }>(tools.run("find_leave_requests", {}));
-      const ids = found.requests.map(({ worker }) => worker.id);
-      expect(ids).toContain(other.id);
-      expect(ids).not.toContain(own.id);
-      expect(found.requests.map(({ link }) => link)).toContain(
-        `/time/team/${other.id}/time-off?timeoff=${theirs.id}`,
-      );
-    }
-    const approver = await resultOf<{ total: number }>(
+    const found = await resultOf<{ total: number; requests: unknown[] }>(
       team.toolsFor([other], today, own).run("find_leave_requests", {}),
     );
-    expect(approver.total).toBe(1);
+    expect(found.total).toBe(1);
+    expect(found.requests).toEqual([
+      expect.objectContaining({
+        link: `/time/team/${other.id}/time-off?timeoff=${theirs.id}`,
+      }),
+    ]);
   });
 
   it("says a request is an Archived Worker's, where one is still waiting, as Team counts it", async () => {
@@ -220,6 +218,65 @@ describe("find_leave_requests", () => {
         },
       }),
     ]);
+  });
+
+  it("lists only what the User could decide now, saying who has approved it so far", async () => {
+    const worker = await team.aWorker();
+    await team.onAccountWith(worker, byManagerThenHr);
+    const waiting = await team.added(
+      worker,
+      { typeId: annual.id, firstDay: "2026-07-06", lastDay: "2026-07-06" },
+      today,
+    );
+    const others = await team.added(
+      worker,
+      { typeId: annual.id, firstDay: "2026-07-07", lastDay: "2026-07-07" },
+      today,
+    );
+    await team.approved(worker, waiting.id, today);
+    const found = (tools: ReturnType<typeof team.toolsFor>) =>
+      resultOf<{ total: number; requests: { link: string }[] }>(
+        tools.run("find_leave_requests", {}),
+      );
+
+    // An HR manager alone, who isn't Alice.
+    const hr = await found(team.toolsAsApprover(worker, "hr_manager", today));
+    expect(hr).toMatchObject({
+      total: 1,
+      requests: [
+        {
+          approvedBy: { total: 1, items: [{ name: "Alice" }] },
+          link: expect.stringContaining(waiting.id),
+        },
+      ],
+    });
+    // As it's theirs to decide, the roles it waits for go unsaid.
+    expect(hr.requests[0]).not.toHaveProperty("waitsForText");
+    const manager = await found(team.toolsFor([worker], today));
+    expect(manager.total).toBe(1);
+    expect(manager.requests[0]!.link).toContain(others.id);
+  });
+
+  it("counts none that an Administrator could only override, and says where Team lists those nobody else can decide, with no number", async () => {
+    const worker = await team.aWorker();
+    await team.added(
+      worker,
+      { typeId: annual.id, firstDay: "2026-07-06", lastDay: "2026-07-06" },
+      today,
+    );
+
+    const found = await resultOf<{ note: string }>(
+      team.toolsForAdministrator(today).run("find_leave_requests", {}),
+    );
+
+    expect(found).toMatchObject({
+      total: 0,
+      link: "/time/team?list=requests",
+      requests: [],
+    });
+    expect(found.note).toBe(
+      `${requestsLeaveOnly} Requests that nobody else can decide aren't counted here: Team's Requests lists them for an Administrator under “Nobody else can decide”, at this result's \`link\`. Say both that they aren't counted and where they're listed, and never that nothing needs an Administrator.`,
+    );
   });
 
   it("refuses a User with nobody to approve for", async () => {

@@ -11,6 +11,7 @@ import { createTimeOffData } from "./time-off.server.ts";
 import { remindTimesheets } from "./timesheet-reminders.server.ts";
 import { createTimesheetData } from "./timesheet.server.ts";
 import { setUpDay } from "../test/set-up-day.ts";
+import { decideAsShown } from "../../db/decide-as-shown.ts";
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -217,7 +218,8 @@ describe("Reminding a Worker of their Missing days", () => {
 
     const approver = createTimeOffData(db, alice, memoryPublisher());
     for (const { id } of [older, inside]) {
-      const declined = await approver.decideTimeOff(
+      const declined = await decideAsShown(
+        approver,
         { id, workerId: oliver.id, decision: "declined" },
         "2026-06-27",
       );

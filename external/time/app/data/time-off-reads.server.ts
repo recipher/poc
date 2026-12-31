@@ -8,6 +8,7 @@ import { recordIdOfKey } from "@poc/tools/keys";
 import { sql, type Kysely, type SelectQueryBuilder } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import type { ApprovalStep, RequestSteps } from "../lib/approval-steps.ts";
 import type { StandingDay } from "../lib/balances.ts";
 import type { ArrivalUnit, OccasionUnit } from "../lib/policies.ts";
 import type { OccasionShown } from "../lib/occasions.ts";
@@ -44,6 +45,7 @@ import { createPoliciesData } from "./policies.server.ts";
 import { readRollingAdjustments } from "./rolling-adjustments.server.ts";
 import { type DaysGiven, readDaysGiven } from "./days-given.server.ts";
 import {
+  approvalColumns,
   countedOf,
   type TimeOff,
   type OverlappingTimeOff,
@@ -53,8 +55,11 @@ import {
   spansOf,
   timeOffQuery,
   timeOffOf,
+  requestStepsOf,
 } from "./time-off-core.server.ts";
-import { requestsOfOthers } from "./workers.server.ts";
+import { readStepsToFollow } from "./approval-workflows.server.ts";
+import { type OpenRequest, readOpenRequests } from "./open-requests.server.ts";
+import { requestShown } from "./request-shown.server.ts";
 import { leaveYearsBy, readClosedYears } from "./closed-years.server.ts";
 import {
   openSince,
@@ -101,6 +106,10 @@ export interface OpenSoFar {
 /** A Requested request, with the days it counts, for its card. */
 export interface RequestToDecide extends TimeOff {
   counted: CountedDay[];
+  /** What it's shown as, for a decision on it to send back (`requestShown`). */
+  shown: string;
+  /** What says which Approval steps it needs, and which it's at. */
+  approval: RequestSteps;
 }
 
 /**
@@ -287,13 +296,15 @@ export interface TimeOffReads {
    * Workers a User is an Approver of, `approvedFor` (`isTeamLeave`: never
    * Absence, never Leave for an Arrival), by first day, then the Worker's
    * name: with `between`, what is Standing and touches `from` to `to`, of
-   * those in use, as who's off is; with `toDecide`, what is Requested, of
-   * every one of them, as Team counts the requests to decide: an Archived
-   * Worker's too, though Archiving a Worker cancels theirs.
+   * those in use, as who's off is; with `requests`, those of the requests
+   * with these ids still Requested: an Archived Worker's too, though
+   * Archiving a Worker cancels theirs.
    */
   teamLeave(
     approvedFor: ApprovedFor,
-    which: { between: { from: string; to: string } } | { toDecide: true },
+    which:
+      | { between: { from: string; to: string } }
+      | { requests: readonly string[] },
     paging: { page: number; size: number },
   ): Promise<TeamLeavePage>;
   /**
@@ -318,6 +329,11 @@ export interface TimeOffReads {
    */
   toolKeyTaken(key: string): Promise<boolean>;
   /**
+   * The Approval steps Time off made for the Worker with `workerId` now is
+   * to pass, for a page to say before it's saved (`readStepsToFollow`).
+   */
+  stepsToFollow(workerId: string): Promise<readonly ApprovalStep[]>;
+  /**
    * The Worker with `workerId`'s Time off with `id`, in any state, with
    * its History newest first, or none when they have no such Time off.
    */
@@ -330,6 +346,10 @@ export interface TimeOffReads {
         timeOff: TimeOff;
         /** Its counted days, by date, each with its minutes. */
         counted: CountedDay[];
+        /** What it's shown as, for a decision on it to send back (`requestShown`). */
+        shown: string;
+        /** What says which Approval steps it needs, and which it's at. */
+        approval: RequestSteps;
         history: TimeOffHistoryChange[];
         /** For Standing Open Absence, how it stands today. */
         open?: OpenSoFar;
@@ -350,6 +370,19 @@ export interface TimeOffReads {
    * with the days it counts: the requests an Approver decides.
    */
   requestsToDecide(workerId: string): Promise<RequestToDecide[]>;
+  /**
+   * Every Requested request of the Workers `managed`, by first day, with what
+   * says who it waits for (`waitingRequestsOf`).
+   */
+  openRequests(managed: Viewable): Promise<OpenRequest[]>;
+  /**
+   * Those of the requests with `ids` still Requested, as `requestsToDecide`
+   * gives them, each with the version of the Occasion it's for, if any, for a
+   * decision to send back (ADR 0103).
+   */
+  requestsWith(
+    ids: readonly string[],
+  ): Promise<(RequestToDecide & { occasionVersion: number | undefined })[]>;
   /**
    * The Account of the Worker with `workerId`, and its other Workers in
    * use's Standing Time off counting any of `dates`, Requested included,
@@ -381,6 +414,59 @@ export function createTimeOffReads(
   ) => {
     const spans = [{ workerId, from, to }];
     return (await readTimeOffTouching(db, spans, states)).get(workerId)!;
+  };
+
+  const requestedQuery = () =>
+    timeOffQuery(db)
+      .select(approvalColumns)
+      .where("timeOff.state", "=", "requested");
+
+  /** The Requested requests `narrow` keeps, by first day, with their days. */
+  const requested = async (
+    narrow: (
+      query: ReturnType<typeof requestedQuery>,
+    ) => ReturnType<typeof requestedQuery>,
+  ): Promise<RequestToDecide[]> => {
+    const rows = await timeOffOf(
+      db,
+      await narrow(requestedQuery())
+        .orderBy("timeOff.firstDay")
+        .orderBy("timeOff.id")
+        .execute(),
+    );
+    if (rows.length === 0) return [];
+    const days = await db
+      .selectFrom("timeOffDays")
+      .select(["timeOffId", "date", "amount", "minutes"])
+      .where(
+        "timeOffId",
+        "in",
+        rows.map(({ id }) => id),
+      )
+      .orderBy("date")
+      .execute();
+    return rows.map(({ approvalSteps, stepPasses, ...row }) => {
+      const counted = days
+        .filter(({ timeOffId }) => timeOffId === row.id)
+        .map(({ date, amount, minutes }) => ({
+          date,
+          amount: Number(amount),
+          minutes,
+        }));
+      const approval = requestStepsOf(
+        { approvalSteps, stepPasses, typeId: row.typeId },
+        counted,
+      );
+      return {
+        ...row,
+        // Not the first read's: a Recount may fall between the two, and the
+        // days on the card must be those `shown` holds.
+        days: totalOf(counted),
+        counted,
+        shown: requestShown(row, counted, approval),
+        approval,
+      };
+    });
   };
 
   const reads: TimeOffReads = {
@@ -463,13 +549,17 @@ export function createTimeOffReads(
       return row && (await timeOffOf(db, [row]))[0];
     },
 
+    stepsToFollow: (workerId) => readStepsToFollow(db, workerId),
+
     async ownTimeOff(workerId, id, today) {
       if (!ulid.test(id)) return undefined;
-      const row = await timeOffQuery(db)
+      const read = await timeOffQuery(db)
+        .select(approvalColumns)
         .where("timeOff.id", "=", id)
         .where("timeOff.workerId", "=", workerId)
         .executeTakeFirst();
-      if (!row) return undefined;
+      if (!read) return undefined;
+      const { approvalSteps, stepPasses, ...row } = read;
       const { changes } = await readHistory(db, {
         record: "time-off",
         id,
@@ -477,13 +567,23 @@ export function createTimeOffReads(
       });
       const [timeOff] = (await timeOffOf(db, [row])) as [TimeOff];
       const counted = await countedOf(db, id);
+      const approval = requestStepsOf(
+        { approvalSteps, stepPasses, typeId: row.typeId },
+        counted,
+      );
       const since =
         timeOff.lastDay === null && timeOff.state === "recorded"
           ? await openSince(db, workerId, today)
           : undefined;
       return {
-        timeOff,
+        // Its days are `counted`'s, as `requestsToDecide`'s are.
+        timeOff: {
+          ...timeOff,
+          days: timeOff.lastDay === null ? null : totalOf(counted),
+        },
         counted,
+        shown: requestShown(timeOff, counted, approval),
+        approval,
         ...(since && since.open.id === id
           ? {
               open: {
@@ -505,36 +605,33 @@ export function createTimeOffReads(
       };
     },
 
-    async requestsToDecide(workerId) {
-      const rows = await timeOffOf(
-        db,
-        await timeOffQuery(db)
-          .where("timeOff.workerId", "=", workerId)
-          .where("timeOff.state", "=", "requested")
-          .orderBy("timeOff.firstDay")
-          .orderBy("timeOff.id")
-          .execute(),
+    requestsToDecide: (workerId) =>
+      requested((query) => query.where("timeOff.workerId", "=", workerId)),
+
+    openRequests: (managed) => readOpenRequests(db, managed),
+
+    async requestsWith(ids) {
+      if (ids.length === 0) return [];
+      const requests = await requested((query) =>
+        query.where("timeOff.id", "in", ids),
       );
-      if (rows.length === 0) return [];
-      const days = await db
-        .selectFrom("timeOffDays")
-        .select(["timeOffId", "date", "amount", "minutes"])
-        .where(
-          "timeOffId",
-          "in",
-          rows.map(({ id }) => id),
-        )
-        .orderBy("date")
-        .execute();
-      return rows.map((row) => ({
-        ...row,
-        counted: days
-          .filter(({ timeOffId }) => timeOffId === row.id)
-          .map(({ date, amount, minutes }) => ({
-            date,
-            amount: Number(amount),
-            minutes,
-          })),
+      const occasionIds = requests.flatMap(({ occasionId }) =>
+        occasionId === null ? [] : [occasionId],
+      );
+      const versions = new Map(
+        occasionIds.length === 0
+          ? []
+          : (
+              await db
+                .selectFrom("occasions")
+                .select(["id", "version"])
+                .where("id", "in", occasionIds)
+                .execute()
+            ).map(({ id, version }) => [id, version] as const),
+      );
+      return requests.map((request) => ({
+        ...request,
+        occasionVersion: versions.get(request.occasionId ?? ""),
       }));
     },
 
@@ -723,24 +820,26 @@ export function createTimeOffReads(
       const leave = timeOffQuery(db)
         .innerJoin("workerCopies", "workerCopies.id", "timeOff.workerId")
         .where("types.family", "=", "leave")
-        .where("timeOff.arrivalId", "is", null);
+        .where("timeOff.arrivalId", "is", null)
+        .$if(owned.length > 0, (query) =>
+          query.where(
+            "timeOff.workerId",
+            "!=",
+            sql<string>`all(${[...owned]}::text[])`,
+          ),
+        );
       const matching =
         "between" in which
           ? standingInUse(leave, managed)
-              .$if(owned.length > 0, (query) =>
-                query.where(
-                  "timeOff.workerId",
-                  "!=",
-                  sql<string>`all(${[...owned]}::text[])`,
-                ),
-              )
               .where("timeOff.firstDay", "<=", which.between.to)
               .where("timeOff.lastDay", ">=", which.between.from)
-          : among(leave, managed).where(
-              "timeOff.id",
-              "in",
-              requestsOfOthers(db, owned).select("timeOff.id"),
-            );
+          : among(leave, managed)
+              .where("timeOff.state", "=", "requested")
+              .where(
+                "timeOff.id",
+                "=",
+                sql<string>`any(${[...which.requests]}::text[])`,
+              );
       // Counted first, so a page past the end can show the last instead.
       const { total, workers } = await matching
         .clearSelect()

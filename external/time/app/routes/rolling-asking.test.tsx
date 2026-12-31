@@ -15,6 +15,7 @@ import type { RollingSetting } from "../lib/rolling-setting";
 import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
 import { setUpDay } from "../test/set-up-day.ts";
+import { decideAsShown } from "../../db/decide-as-shown.ts";
 
 // Asking for leave of a Type counted per Rolling period (ADR 0103), in the
 // form and on the request's card in Team: Carer's leave, 5 days in any 12
@@ -82,7 +83,8 @@ async function leave(firstDay: string, lastDay = firstDay, asked = false) {
   );
   if (!added.ok) throw new Error(JSON.stringify(added));
   if (!asked) {
-    const decided = await approver.decideTimeOff(
+    const decided = await decideAsShown(
+      approver,
       { id: added.value.id, workerId: oliver.id, decision: "approved" },
       today,
     );

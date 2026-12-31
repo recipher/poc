@@ -1,6 +1,7 @@
 import { testDb } from "@poc/db/testing";
 import type { TimeEvent } from "@poc/events";
 import { memoryPublisher, type Publisher } from "@poc/events/server";
+import { type ApproverKind, canApproveAs } from "@poc/fga/approvers";
 import type { Grants } from "@poc/fga/testing";
 
 import type { DB, WorkerCopies } from "../../db/types.ts";
@@ -14,13 +15,24 @@ import {
   noCarryOver,
   type TypeSettings,
 } from "../lib/policies.ts";
+import type { ApprovalStep } from "../lib/approval-steps.ts";
+import { setApprovalWorkflow } from "./approval-workflow.ts";
 import { timeToolsAs } from "./tools.ts";
 import { setUpDay } from "./set-up-day.ts";
+import { decideAsShown } from "../../db/decide-as-shown.ts";
 
 export type Worker = Pick<WorkerCopies, "id" | "name" | "email">;
 
 export const leaveOnly =
   "This covers Leave only, not Absence or parental leave. Team shows everyone who's off.";
+
+/** As {@link leaveOnly}, for the requests waiting. */
+export const requestsLeaveOnly =
+  "This covers Leave only, not Absence or parental leave. Team's Requests lists those too.";
+
+/** Who a request waits for under the default Approval workflow. */
+export const anyApprover =
+  "a Workforce manager, an HR manager, the Account Owner or the HR team";
 
 export const nobodyToApproveFor = {
   status: 200,
@@ -285,7 +297,8 @@ export async function toolFixtures() {
       const occasion = (await approver.occasions(worker.id, on)).find(
         ({ id }) => id === found?.timeOff.occasionId,
       );
-      const decided = await approver.decideTimeOff(
+      const decided = await decideAsShown(
+        approver,
         {
           id,
           workerId: worker.id,
@@ -297,8 +310,62 @@ export async function toolFixtures() {
       if (!decided.ok) throw new Error(`Refused: ${JSON.stringify(decided)}`);
     },
 
+    /** Overrides the step the request `id` of `worker` is at, as an Administrator. */
+    async overridden(worker: Worker, id: string, reason: string, on: string) {
+      const decided = await decideAsShown(
+        approver,
+        {
+          id,
+          workerId: worker.id,
+          decision: "approved",
+          reason,
+          roles: { own: false, kinds: [], overrides: true },
+        },
+        on,
+      );
+      if (!decided.ok) throw new Error(`Refused: ${JSON.stringify(decided)}`);
+    },
+
+    /** Moves `worker` to an Account of their own whose requests pass `steps`. */
+    async onAccountWith(worker: Worker, steps: readonly ApprovalStep[]) {
+      const account = {
+        id: worker.id.replace("WK", "AW"),
+        name: `${worker.name}'s Account`,
+      };
+      await owner
+        .insertInto("accountCopies")
+        .values({ ...account, country: "TO", archived: false, version: 1 })
+        .execute();
+      await owner
+        .updateTable("workerCopies")
+        .set({ accountId: account.id })
+        .where("id", "=", worker.id)
+        .execute();
+      await setApprovalWorkflow(owner, account.id, steps);
+      return account;
+    },
+
+    /** Time's Tools on `today` as someone else, who is `kind` alone to `worker`. */
+    toolsAsApprover(worker: Worker, kind: ApproverKind, today: string) {
+      return timeToolsAs(time, {
+        email: "another@example.com",
+        grants: {
+          "app:time": ["can_use_tools"],
+          [`worker:${worker.id}`]: [
+            "can_view",
+            "can_manage_time",
+            "can_decide_time",
+            canApproveAs[kind],
+          ],
+        },
+        policies,
+        timeOff: approver,
+        today,
+      });
+    },
+
     /**
-     * Time's Tools on `today` as a User who is an Approver of each of
+     * Time's Tools on `today` as a User who is a Workforce manager of each of
      * `workers`, and owns the Worker `own`, if given, whose time they
      * manage but never decide (ADR 0071).
      */
@@ -309,6 +376,7 @@ export async function toolFixtures() {
           "can_view",
           "can_manage_time",
           "can_decide_time",
+          "can_approve_as_workforce_manager",
         ];
       }
       if (own) {

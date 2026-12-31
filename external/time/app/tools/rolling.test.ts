@@ -230,7 +230,7 @@ describe("request_leave, of leave counted in any so many months", () => {
     const { summary, fingerprint } = await proposalOf(asking(worker, input));
 
     expect(summary).toBe(
-      "Asked leave, Mon 6 to Thu 9 Jul, 4 days. Goes to an Approver to approve or decline. On 6 Jul 2026, 3 days could be taken. 1 day over the 5 days given in any 12 months: 9 Jul 2026.",
+      "Asked leave, Mon 6 to Thu 9 Jul, 4 days. Needs approval from a Workforce manager, an HR manager, the Account Owner or the HR team. On 6 Jul 2026, 3 days could be taken. 1 day over the 5 days given in any 12 months: 9 Jul 2026.",
     );
     expect(
       await asking(worker, input, {
@@ -298,7 +298,7 @@ describe("request_leave, of leave counted in any so many months", () => {
     );
 
     expect(summary).toBe(
-      "Forward leave, Mon 8 Mar 2027, 1 day. Goes to an Approver to approve or decline. 1 day in the 12 months 8 Mar 2027 – 7 Mar 2028, leaving 8 days. Starts a new 12 months on 8 Mar 2027, not 14 Jun 2027.",
+      "Forward leave, Mon 8 Mar 2027, 1 day. Needs approval from a Workforce manager, an HR manager, the Account Owner or the HR team. 1 day in the 12 months 8 Mar 2027 – 7 Mar 2028, leaving 8 days. Starts a new 12 months on 8 Mar 2027, not 14 Jun 2027.",
     );
   });
 });

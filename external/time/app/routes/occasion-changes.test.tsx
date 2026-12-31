@@ -218,7 +218,7 @@ describe("the dialog", () => {
     const dialog = await dialogOf("History");
     expect(
       dialog.getByText(
-        "Some of its Time off is Approved, so only an Approver can change it.",
+        "Some of its Time off has been approved, so only an Approver can change it.",
       ),
     ).toBeVisible();
     expect(dialog.queryByRole("button", { name: "Save" })).toBeNull();
@@ -285,7 +285,7 @@ describe("who's asking", () => {
       expect(await posting(worker, own, page)).toMatchObject({
         data: {
           errors: {
-            form: "Some of its Time off is Approved, so only an Approver can change it",
+            form: "Some of its Time off has been approved, so only an Approver can change it",
           },
         },
       });
@@ -343,7 +343,7 @@ describe("approving", () => {
       // Within the card's section or the dialog: looking over the whole page
       // each time holds up the action it waits for.
       expect(await within(await place()).findByText(changed)).toBeVisible();
-      expect(await occasionOf(worker)).toMatchObject({ approved: false });
+      expect(await occasionOf(worker)).toMatchObject({ passedAStep: false });
       await waitFor(async () =>
         expect(await place()).toHaveTextContent(
           `Death of a parent · ${shortDayText("2026-07-03")}`,
@@ -351,7 +351,7 @@ describe("approving", () => {
       );
       await approve();
       await waitFor(async () =>
-        expect(await occasionOf(worker)).toMatchObject({ approved: true }),
+        expect(await occasionOf(worker)).toMatchObject({ passedAStep: true }),
       );
     },
   );

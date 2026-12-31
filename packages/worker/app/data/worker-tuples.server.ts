@@ -69,8 +69,8 @@ export const workerTuples: TupleSource<DB, WorkerOwnership> = {
   },
 
   // A Worker's own lists, and those of the Owners and Account members, its
-  // Workforce managers among them (ADR 0062), of its Account before and
-  // after, as the Account Copy knows them, are the ones it changes. Those of
+  // Workforce managers and HR managers among them (ADR 0062), of its Account
+  // before and after, as the Account Copy knows them, are the ones it changes. Those of
   // the HR team members who cover it wait for the cache to expire: only
   // Entities knows who they are (ADR 0123).
   async clearLists(db, emails, states) {

@@ -3,7 +3,7 @@ import { ExclamationTriangleIcon } from "@heroicons/react/16/solid";
 import { ShellLink } from "@poc/frame/react-router";
 import { Badge } from "@poc/ui/components/badge";
 
-import { ofAccount, workerInTeam } from "../lib/account-filter";
+import { ofAccount, requestsInTeam, workerInTeam } from "../lib/account-filter";
 import type { TimePart } from "../lib/time-part";
 import { amountText, spanText } from "../lib/time-text";
 import { BriefingPanel, PanelHeading } from "./briefing";
@@ -45,7 +45,15 @@ function Whose({
 const rowClass =
   "-mx-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md px-2 text-sm outline-none hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50";
 
-export function LeaveToDecide({ team, account, ...says }: TeamPanelProps) {
+export function LeaveToDecide({
+  team,
+  account,
+  viewAll = requestsInTeam(account),
+  ...says
+}: TeamPanelProps & {
+  /** Where Team lists them all, if not among the User's Accounts' Requests. */
+  viewAll?: string;
+}) {
   const queue = team.kind === "data" ? team.data.leaveToDecide : undefined;
   const all = team.kind === "data" ? team.data.attention.requestedLeave : 0;
   return (
@@ -56,7 +64,7 @@ export function LeaveToDecide({ team, account, ...says }: TeamPanelProps) {
       }
       link={{
         app: "time",
-        to: ofAccount("/team?decide=1", account),
+        to: viewAll,
         label: "View all in Time",
       }}
     >

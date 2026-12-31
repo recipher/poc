@@ -7,6 +7,7 @@ import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
 import { pagesOf, saysNeither } from "../test/occasion-pages";
 import { toolFixtures, type Worker } from "../test/tool-fixtures";
+import { decideAsShown } from "../../db/decide-as-shown.ts";
 
 // Asking for, recording and deciding leave for an Occasion (ADR 0103) on
 // My time off and Team, neither of which ever says "Occasion" or "Case".
@@ -145,7 +146,8 @@ describe("the form", () => {
     const first = await asked(worker, "2026-05-02");
     await team.approved(worker, first.id, today);
     const second = await asked(worker, "2026-06-03", "2026-07-07");
-    await approver.decideTimeOff(
+    await decideAsShown(
+      approver,
       {
         id: second.id,
         workerId: worker.id,

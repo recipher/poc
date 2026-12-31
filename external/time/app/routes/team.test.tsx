@@ -1,7 +1,7 @@
 import { testDb } from "@poc/db/testing";
 import { SYSTEM } from "@poc/db";
 import { memoryPublisher } from "@poc/events/server";
-import { type Grants } from "@poc/fga/testing";
+import { administratorGrants, type Grants } from "@poc/fga/testing";
 import {
   cleanup,
   fireEvent,
@@ -11,8 +11,17 @@ import {
 } from "@testing-library/react";
 import type { Insertable } from "kysely";
 import { useNudges } from "@poc/nudge/react-router";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
+import { decideAsShown } from "../../db/decide-as-shown.ts";
 import { seededAccount } from "../../db/seeded-accounts.ts";
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB, WorkerCopies } from "../../db/types.ts";
@@ -20,6 +29,8 @@ import { createEntitlementsData } from "../data/entitlements.server";
 import { createPoliciesData } from "../data/policies.server";
 import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
+import { addDays } from "../lib/days";
+import { setApprovalWorkflow } from "../test/approval-workflow.ts";
 import { dialogClosed, dialogOpened } from "../test/dialog";
 import { contextOf, location, renderAt as renderPage } from "../test/render";
 import { chooseOption } from "../test/select";
@@ -61,12 +72,13 @@ const namesOf = (id: string | null) =>
 
 const on = (ids: readonly string[], relations: readonly string[]): Grants =>
   Object.fromEntries(ids.map((id) => [`worker:${id}`, relations]));
-/** What an Account Owner or Workforce manager holds on their Account's Workers. */
+/** What a Workforce manager holds on their Account's Workers. */
 const approving = [
   "can_view",
   "account_approver",
   "can_manage_time",
   "can_decide_time",
+  "can_approve_as_workforce_manager",
 ];
 /** An Approver of the Workers with `ids`, and of nobody else. */
 const approverOf = (...ids: string[]) => ({
@@ -1048,7 +1060,7 @@ describe("a Worker's year in Team", () => {
       list.getByRole("link", { name: /Annual leave, 14 Dec 2026/ }),
     );
 
-    expect(await (await opened()).findByText("Declined")).toBeVisible();
+    expect((await (await opened()).findAllByText("Declined"))[0]).toBeVisible();
   });
 
   it("shows an Archived Worker's existing Time off", async () => {
@@ -1438,6 +1450,76 @@ describe("deciding requests", () => {
     expect(opened.getByText("“We're short that week”")).toBeVisible();
   });
 
+  it.each<[string, string, string, [string, string], string]>([
+    [
+      "approve",
+      "on its card",
+      "",
+      ["2026-07-20", "2026-07-22"],
+      "20 Jul 2026 – 22 Jul 2026",
+    ],
+    [
+      "decline",
+      "in its dialog",
+      "?timeoff=",
+      ["2026-07-27", "2026-07-29"],
+      "27 Jul 2026 – 29 Jul 2026",
+    ],
+  ])(
+    "doesn't %s a request edited since the page loaded %s, says so and shows it as it now stands",
+    async (decision, _, opening, [firstDay, lastDay], dates) => {
+      const asked = await held(paolo, annual, firstDay, addDays(lastDay, -1));
+      renderAt(
+        `/team/${paolo.id}/2026${opening && opening + asked.id}`,
+        data,
+        cobaltApprover,
+      );
+      const shownIn = async () =>
+        opening
+          ? await screen.findByRole("region", { name: "Opened time off" })
+          : (await cards())[0]!;
+      const before = within(await shownIn());
+      const approve = await before.findByRole("button", { name: "Approve" });
+      // Paolo asks for a day more while the page is open.
+      const edited = await timeOff.changeOwnTimeOff(
+        {
+          id: asked.id,
+          workerId: paolo.id,
+          firstDay,
+          lastDay,
+          startsAfternoon: false,
+          endsMorning: false,
+        },
+        "2026-06-15",
+      );
+      if (!edited.ok) throw new Error(edited.failure);
+      if (decision === "approve") fireEvent.click(approve);
+      else {
+        fireEvent.click(before.getByRole("button", { name: "Decline" }));
+        fireEvent.click(before.getByRole("button", { name: "Decline it" }));
+      }
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Its dates or days have changed since you opened it. Check it and decide again.",
+      );
+      const now = await shownIn();
+      expect(now).toHaveTextContent(dates);
+      expect(now).toHaveTextContent("3 days");
+      // Seen now, it's theirs to decide.
+      fireEvent.click(
+        within(now).getByRole("button", {
+          name: decision === "approve" ? "Approve" : "Decline it",
+        }),
+      );
+      await waitFor(async () =>
+        expect(
+          (await timeOff.ownTimeOff(paolo.id, asked.id, "2026-06-15"))?.timeOff
+            .state,
+        ).toBe(decision === "approve" ? "approved" : "declined"),
+      );
+    },
+  );
+
   it("decides a request whose dates have passed", async () => {
     await held(paolo, annual, "2026-06-22", "2026-06-22");
     renderAt(`/team/${paolo.id}/2026`, data, {
@@ -1468,7 +1550,7 @@ describe("deciding requests", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("refuses a decision from a User without can_decide_time on the Worker", async () => {
+  it("refuses a decision on their own from an Approver", async () => {
     const own = await timeOff.standingTimeOff(
       anna.id,
       "2026-10-05",
@@ -1494,6 +1576,325 @@ describe("deciding requests", () => {
       (await timeOff.ownTimeOff(anna.id, own[0]!.id, "2026-06-15"))?.timeOff
         .state,
     ).toBe("requested");
+  });
+
+  /** An Administrator, whom no step names. */
+  const administrator = {
+    email: "admin@example.com",
+    grants: {
+      ...administratorGrants(),
+      ...on(fiveOfCobalt, [
+        "can_view",
+        "can_manage_time",
+        "can_decide_time",
+        "can_override_approval",
+      ]),
+    },
+  };
+
+  it("has an Administrator override the step, with a reason its Worker reads, on its card", async () => {
+    const asked = await held(paolo, annual, "2026-08-10", "2026-08-10");
+    renderAt(`/team/${paolo.id}/2026`, data, administrator);
+
+    const card = within((await cards())[0]!);
+    expect(
+      card.getByText(
+        "Only a Workforce manager, an HR manager, the Account Owner or the HR team can decide this step.",
+      ),
+    ).toBeVisible();
+    expect(card.queryByRole("button", { name: "Approve" })).toBeNull();
+    fireEvent.click(card.getByRole("button", { name: "Override the step…" }));
+    expect(
+      card.getByText(
+        "Paolo Reyes will read it, as will everyone who sees the time off.",
+      ),
+    ).toBeVisible();
+    fireEvent.click(card.getByRole("button", { name: "Approve it" }));
+    expect(await card.findByRole("alert")).toHaveTextContent("Give a reason.");
+
+    fireEvent.change(card.getByRole("textbox", { name: "Reason" }), {
+      target: { value: "Nobody is in to decide it" },
+    });
+    fireEvent.click(card.getByRole("button", { name: "Approve it" }));
+
+    await waitFor(async () =>
+      expect(
+        (await timeOff.ownTimeOff(paolo.id, asked.id, "2026-06-15"))
+          ?.history[0],
+      ).toMatchObject({
+        after: { state: "approved" },
+        reason: "Nobody is in to decide it",
+      }),
+    );
+  });
+
+  it("overrides none of several decided at once", async () => {
+    const asked = await held(paolo, annual, "2026-08-17", "2026-08-17");
+    const { shown } = (await timeOff.ownTimeOff(
+      paolo.id,
+      asked.id,
+      "2026-06-15",
+    ))!;
+    const decided = await teamWorkerAction({
+      request: new Request(`http://time.test/team/${paolo.id}`, {
+        method: "POST",
+        body: new URLSearchParams({
+          intent: "decide-time-offs",
+          ids: asked.id,
+          shown,
+          decision: "decline",
+          reason: "Too many away",
+        }),
+      }),
+      params: { workerId: paolo.id },
+      context: contextOf(data, { policies, timeOff, ...administrator }),
+    } as unknown as Parameters<typeof teamWorkerAction>[0]);
+
+    expect(decided).toMatchObject({
+      undecided: [
+        "Annual leave, 17 Aug 2026 wasn’t decided. Only a Workforce manager, an HR manager, the Account Owner or the HR team can decide this step.",
+      ],
+    });
+  });
+
+  it("has an Administrator who is a Workforce manager too decide without a reason", async () => {
+    const asked = await held(paolo, annual, "2026-08-11", "2026-08-11");
+    renderAt(`/team/${paolo.id}/2026?timeoff=${asked.id}`, data, {
+      ...administrator,
+      grants: {
+        ...administrator.grants,
+        ...on(fiveOfCobalt, [...approving, "can_override_approval"]),
+      },
+    });
+
+    const opened = within(
+      await screen.findByRole("region", { name: "Opened time off" }),
+    );
+    expect(
+      opened.queryByRole("button", { name: "Override the step…" }),
+    ).toBeNull();
+    fireEvent.click(opened.getByRole("button", { name: "Approve" }));
+    const history = within(opened.getByRole("region", { name: "History" }));
+    expect(await history.findByText(/^Approved by Tom Owner/)).toBeVisible();
+  });
+
+  describe("of an Account with two steps", () => {
+    const cobalt = lotte.accountId!;
+    beforeAll(() =>
+      setApprovalWorkflow(owner, cobalt, [
+        { approvers: [{ kind: "workforce_manager" }] },
+        { approvers: [{ kind: "hr_manager" }] },
+      ]),
+    );
+    afterAll(() => setApprovalWorkflow(owner, cobalt, null));
+    const hrManager = {
+      email: "hr@example.com",
+      grants: on(fiveOfCobalt, [
+        "can_view",
+        "can_manage_time",
+        "can_decide_time",
+        "can_approve_as_hr_manager",
+      ]),
+    };
+
+    it("moves it on to the next step's approvers, saying whom it waits for", async () => {
+      await held(paolo, annual, "2026-08-12", "2026-08-12");
+      renderAt(`/team/${paolo.id}/2026`, data, cobaltApprover);
+
+      const card = within((await cards())[0]!);
+      fireEvent.click(card.getByRole("button", { name: "Approve" }));
+
+      expect(
+        await card.findByText("Only an HR manager can decide this step."),
+      ).toBeVisible();
+      expect(card.queryByRole("button", { name: "Approve" })).toBeNull();
+    });
+
+    /** Opens the form to record a day of Annual leave for Paolo. */
+    const recordingOn = async (label: string) => {
+      const day = await screen.findByLabelText(new RegExp(`^${label}:`));
+      fireEvent.click(day);
+      fireEvent.click(screen.getByLabelText(new RegExp(`^${label}:`)));
+      const form = within(
+        await screen.findByRole("form", { name: "Time off" }),
+      );
+      await chooseOption(form, "Type", /^Annual leave \(in /);
+      return form;
+    };
+
+    it("says what recording does before it's saved, then leaves it waiting for the next step", async () => {
+      renderAt(`/team/${paolo.id}/2026`, data, cobaltApprover);
+      const form = await recordingOn("Tuesday 18 August 2026");
+      const steps = within(form.getByRole("list", { name: "Who approves it" }));
+      expect(
+        steps.getAllByRole("listitem").map(({ textContent }) => textContent),
+      ).toEqual([
+        "1A Workforce managerYou approve it by recording it",
+        "2An HR managerWaiting",
+      ]);
+      expect(
+        form.getByText(
+          "Recording it approves step 1. It then waits for an HR manager.",
+        ),
+      ).toBeVisible();
+      expect(form.queryByRole("textbox")).toBeNull();
+      fireEvent.click(form.getByRole("button", { name: "Record leave" }));
+      await dialogClosed();
+      expect(
+        await screen.findByLabelText(
+          "Tuesday 18 August 2026: Working day, Annual leave (Requested)",
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it("says recording leaves it waiting at a first step that names others", async () => {
+      renderAt(`/team/${paolo.id}/2026`, data, hrManager);
+      const form = await recordingOn("Wednesday 19 August 2026");
+      expect(
+        form.getByText(
+          "You can’t approve the first step, so it waits for a Workforce manager.",
+        ),
+      ).toBeVisible();
+    });
+
+    it("asks an Administrator why they override the first step, recording it", async () => {
+      renderAt(`/team/${paolo.id}/2026`, data, {
+        email: "alice@example.com",
+      });
+      const form = await recordingOn("Thursday 20 August 2026");
+      expect(
+        form.getByText(
+          "Recording it overrides step 1. It then waits for an HR manager.",
+        ),
+      ).toBeVisible();
+      fireEvent.click(form.getByRole("button", { name: "Record leave" }));
+      expect(await form.findByText("Give a reason.")).toBeVisible();
+      fireEvent.change(form.getByLabelText("Why you’re overriding step 1"), {
+        target: { value: "Their manager is away" },
+      });
+      fireEvent.click(form.getByRole("button", { name: "Record leave" }));
+      await dialogClosed();
+      expect(
+        await screen.findByLabelText(
+          "Thursday 20 August 2026: Working day, Annual leave (Requested)",
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it("refuses more days of what's Approved, and offers to record them on their own", async () => {
+      const leave = await held(
+        paolo,
+        annual,
+        "2026-08-25",
+        "2026-08-26",
+        "approved",
+      );
+      // As if both steps had been passed.
+      await owner
+        .updateTable("timeOff")
+        .set({
+          approvalSteps: JSON.stringify([
+            { approvers: [{ kind: "workforce_manager" }] },
+            { approvers: [{ kind: "hr_manager" }] },
+          ]),
+        })
+        .where("id", "=", leave.id)
+        .execute();
+      renderAt(
+        `/team/${paolo.id}/2026?timeoff=${leave.id}`,
+        data,
+        cobaltApprover,
+      );
+      const opened = within(
+        await screen.findByRole("region", { name: "Opened time off" }),
+      );
+      fireEvent.click(opened.getByRole("button", { name: "Correct dates" }));
+      const correcting = within(
+        await screen.findByRole("form", { name: "Change dates" }),
+      );
+      fireEvent.click(correcting.getByLabelText("Last day"));
+      const grid = await screen.findByRole("grid");
+      fireEvent.click(within(grid).getByRole("button", { name: / 27th, / }));
+
+      expect(await correcting.findByRole("alert")).toHaveTextContent(
+        /^These days are already Approved, and more need every step again\./,
+      );
+      expect(correcting.getByRole("button", { name: "Save" })).toBeDisabled();
+      fireEvent.click(
+        correcting.getByRole("button", { name: "Record the extra days" }),
+      );
+      const form = within(
+        await screen.findByRole("form", { name: "Time off" }),
+      );
+      expect(form.getByRole("combobox", { name: "Type" })).toHaveTextContent(
+        "Annual leave",
+      );
+      expect(form.getByLabelText("First day")).toHaveTextContent("27");
+      expect(form.getByLabelText("Last day")).toHaveTextContent("27");
+      expect(
+        form.getByText(/^Recording it approves step 1\. It then waits/),
+      ).toBeVisible();
+
+      // The server says so too, whatever the page allowed.
+      expect(
+        await teamWorkerAction({
+          request: new Request(`http://time.test/team/${paolo.id}`, {
+            method: "POST",
+            body: new URLSearchParams({
+              intent: "change-time-off",
+              id: leave.id,
+              firstDay: "2026-08-25",
+              lastDay: "2026-08-27",
+            }),
+          }),
+          params: { workerId: paolo.id },
+          context: contextOf(data, { policies, timeOff, ...cobaltApprover }),
+        } as unknown as Parameters<typeof teamWorkerAction>[0]),
+      ).toMatchObject({
+        data: {
+          errors: { form: expect.stringMatching(/^These days are already/) },
+        },
+      });
+    });
+
+    it("refuses one whose step was passed since the page loaded, saying by whom, and whom it waits for", async () => {
+      const asked = await held(paolo, annual, "2026-08-13", "2026-08-13");
+      renderAt(`/team/${paolo.id}/2026?timeoff=${asked.id}`, data, {
+        ...cobaltApprover,
+      });
+      const opened = within(
+        await screen.findByRole("region", { name: "Opened time off" }),
+      );
+      const approve = opened.getByRole("button", { name: "Approve" });
+      const priya = createTimeOffData(
+        db,
+        { id: "auth0|priya", name: "Priya", email: "priya@example.com" },
+        memoryPublisher(),
+      );
+      await decideAsShown(
+        priya,
+        { id: asked.id, workerId: paolo.id, decision: "approved" },
+        "2026-06-15",
+      );
+      fireEvent.click(approve);
+
+      expect(await opened.findByRole("alert")).toHaveTextContent(
+        "Priya approved it meanwhile. It now waits for an HR manager.",
+      );
+      expect(
+        await opened.findByText("Only an HR manager can decide this step."),
+      ).toBeVisible();
+    });
+
+    it("shows an HR manager the requests at theirs, and approves none for others", async () => {
+      const asked = await held(paolo, annual, "2026-08-14", "2026-08-14");
+      renderAt(`/team/${paolo.id}/2026?timeoff=${asked.id}`, data, hrManager);
+      expect(
+        within(
+          await screen.findByRole("region", { name: "Opened time off" }),
+        ).getByText("Only a Workforce manager can decide this step."),
+      ).toBeVisible();
+    });
   });
 
   it("opens a request from its address in a dialog, with Approve and Decline", async () => {
@@ -1884,7 +2285,7 @@ describe("recording, correcting, cancelling and ending", () => {
     expect(counts).toHaveTextContent(
       `${jimmy.name} couldn’t have entered this themself: Annual leave can’t start before 15 Jun 2026.`,
     );
-    expect(counts).toHaveTextContent("Approved as recorded.");
+    expect(form.getByText("Recording it approves it.")).toBeVisible();
     fireEvent.click(form.getByRole("button", { name: "Record leave" }));
     await dialogClosed();
 
@@ -2439,6 +2840,55 @@ describe("deciding a request for an Arrival", () => {
     );
   });
 
+  it("approves the rest of an Arrival's when one was edited meanwhile, and says which", async () => {
+    const [arrival] = await timeOff.arrivals(aminata.id, "2026-06-15");
+    const paternityLeave = arrival!.types[0]!.typeId;
+    const ask = async (firstDay: string, lastDay: string) => {
+      const asked = await timeOff.addTimeOff(
+        {
+          workerId: aminata.id,
+          typeId: paternityLeave,
+          firstDay,
+          lastDay,
+          startsAfternoon: false,
+          endsMorning: false,
+          arrivalId: arrival!.id,
+        },
+        "2026-06-15",
+      );
+      if (!asked.ok) throw new Error(`Refused: ${JSON.stringify(asked)}`);
+      return asked.value.id;
+    };
+    const kept = await ask("2026-10-19", "2026-10-19");
+    const moved = await ask("2026-10-21", "2026-10-21");
+    renderAt(`/team/${aminata.id}/2026`, data, aminatasApprover);
+    const button = await screen.findByRole("button", { name: "Approve all" });
+    const edited = await timeOff.changeOwnTimeOff(
+      {
+        id: moved,
+        workerId: aminata.id,
+        firstDay: "2026-10-21",
+        lastDay: "2026-10-22",
+        startsAfternoon: false,
+        endsMorning: false,
+      },
+      "2026-06-15",
+    );
+    if (!edited.ok) throw new Error(edited.failure);
+    fireEvent.click(button);
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Paternity leave, now 21 Oct 2026 – 22 Oct 2026, wasn’t decided: its dates or days changed since you opened it. Check it and decide again.",
+    );
+    expect(
+      screen.getByRole("article", { name: "Leave for Birth, due 7 Sep 2026" }),
+    ).toHaveTextContent("Asks for 2 days, 21 Oct 2026 – 22 Oct 2026");
+    const stateOf = async (id: string) =>
+      (await timeOff.ownTimeOff(aminata.id, id, "2026-06-15"))?.timeOff.state;
+    expect(await stateOf(kept)).toBe("approved");
+    expect(await stateOf(moved)).toBe("requested");
+  });
+
   it("asks an Approver to agree to days a moved Window left outside, the page saying so only of other Time off", async () => {
     const moussa = worker("Moussa Ndiaye");
     const ask = async (
@@ -2512,7 +2962,7 @@ describe("deciding a request for an Arrival", () => {
     );
   });
 
-  it("records leave for a new Arrival, Approved as recorded, saying who will see it", async () => {
+  it("records leave for a new Arrival, passing its one step, saying who will see it", async () => {
     renderAt(`/team/${aminata.id}/2026`, data, aminatasApprover);
 
     fireEvent.click(

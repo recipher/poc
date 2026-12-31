@@ -1,8 +1,10 @@
 // @vitest-environment node
+import { testDb } from "@poc/db/testing";
 import type { TimeEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import type { DB } from "../../db/types.ts";
 import type { OccasionCase } from "../lib/cases.ts";
 import { deadlineOf, occasionFiguresOf } from "../lib/occasion-figures.ts";
 import type { OccasionRole } from "../lib/occasions.ts";
@@ -14,8 +16,10 @@ import {
 import { toolFixtures, type Worker } from "../test/tool-fixtures.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 import type { NewTimeOff } from "./own-time-off.server.ts";
+import { asWorkforceManager, decideAsShown } from "../../db/decide-as-shown.ts";
 
 const team = await toolFixtures();
+const owner = await testDb<DB>({ owner: true });
 const { db, policies, approver } = team;
 const today = "2026-06-15";
 const date = "2026-04-23";
@@ -309,11 +313,15 @@ describe("who may change it", () => {
       today,
     );
     expect((await edit(worker, id, { date: "2026-04-24" })).ok).toBe(true);
-    expect(await occasionOf(worker, id)).toMatchObject({ approved: false });
+    expect(await occasionOf(worker, id)).toMatchObject({
+      passedAStep: false,
+    });
 
     // One Approved, the other still Requested.
     await team.approved(worker, leave.id, today);
-    expect(await occasionOf(worker, id)).toMatchObject({ approved: true });
+    expect(await occasionOf(worker, id)).toMatchObject({
+      passedAStep: true,
+    });
     expect(await edit(worker, id, { date: "2026-04-25" })).toEqual(
       refused("notAllowed"),
     );
@@ -331,6 +339,51 @@ describe("who may change it", () => {
     );
     await approver.cancelTimeOff({ id: second.id, workerId: worker.id }, today);
     expect((await edit(worker, id, { date: "2026-04-26" })).ok).toBe(true);
+  });
+
+  it("is an Approver alone once any of it has passed a step, and the Worker again once it starts again", async () => {
+    const { worker, leave, id } = await withOccasion();
+    // As if their Account asked for two.
+    await owner
+      .updateTable("timeOff")
+      .set({
+        approvalSteps: JSON.stringify([
+          { approvers: [{ kind: "workforce_manager" }] },
+          { approvers: [{ kind: "hr_manager" }] },
+        ]),
+      })
+      .where("id", "=", leave.id)
+      .execute();
+    await decideAsShown(
+      approver,
+      {
+        id: leave.id,
+        workerId: worker.id,
+        decision: "approved",
+        occasionVersion: 1,
+      },
+      today,
+    );
+    expect(await occasionOf(worker, id)).toMatchObject({
+      passedAStep: true,
+      awaiting: 2,
+    });
+    expect(await edit(worker, id, { date: "2026-04-24" })).toEqual(
+      refused("notAllowed"),
+    );
+    const added = await team.timeOffOf(worker, publisher).changeOwnTimeOff(
+      {
+        id: leave.id,
+        workerId: worker.id,
+        firstDay: "2026-07-07",
+        lastDay: "2026-07-09",
+        startsAfternoon: false,
+        endsMorning: false,
+      },
+      today,
+    );
+    expect(added.ok).toBe(true);
+    expect((await edit(worker, id, { date: "2026-04-24" })).ok).toBe(true);
   });
 
   it("is always the Worker, for a Type that needs no approval", async () => {
@@ -417,7 +470,7 @@ describe("deciding Time off for an Occasion", () => {
     how:
       | { decision: "approved"; occasionVersion?: number }
       | { decision: "declined" },
-  ) => approver.decideTimeOff({ id, workerId: worker.id, ...how }, today);
+  ) => decideAsShown(approver, { id, workerId: worker.id, ...how }, today);
 
   it("is stopped, approving it, where it changed since the Approver opened it, or they never saw it", async () => {
     const { worker, leave, id } = await withOccasion();
@@ -430,13 +483,24 @@ describe("deciding Time off for an Occasion", () => {
         occasionVersion: version,
       }),
     ).toEqual(refused("occasionChanged"));
+    const [card] = await approver.requestsToDecide(worker.id);
     expect(
       await approver.decideTimeOffs(
-        [{ id: leave.id, workerId: worker.id, decision: "approved" }],
+        [
+          {
+            id: leave.id,
+            workerId: worker.id,
+            decision: "approved",
+            shown: card!.shown,
+            roles: asWorkforceManager,
+          },
+        ],
         today,
       ),
     ).toEqual([refused("occasionChanged")]);
-    expect(await occasionOf(worker, id)).toMatchObject({ approved: false });
+    expect(await occasionOf(worker, id)).toMatchObject({
+      passedAStep: false,
+    });
 
     expect(
       await decide(worker, leave.id, {

@@ -1,5 +1,5 @@
 import { askFga } from "@poc/fga/react-router.server";
-import { data, Link, type ShouldRevalidateFunctionArgs } from "react-router";
+import { data, Link } from "react-router";
 
 import {
   type PatternFormResult,
@@ -13,6 +13,7 @@ import {
 } from "../data/working-patterns.server";
 import { isIsoDate } from "../lib/days";
 import { deciderOf, timeAccessOf } from "../lib/decider";
+import { rereadUnlessPreviewed } from "../lib/previews";
 import { sectionPaths } from "../lib/sections";
 import { notPermitted, sectionsOf } from "../lib/sections.server";
 import { todayContext } from "../lib/today.server";
@@ -123,15 +124,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   return refused(result.failure);
 }
 
-/** A preview changes nothing, so the tab needn't be read again after one. */
-export function shouldRevalidate({
-  formData,
-  defaultShouldRevalidate,
-}: ShouldRevalidateFunctionArgs) {
-  const intent = formData?.get("intent");
-  if (typeof intent === "string" && intent.startsWith("preview-")) return false;
-  return defaultShouldRevalidate;
-}
+export const shouldRevalidate = rereadUnlessPreviewed;
 
 /**
  * The Worker's Working patterns, changed by an Approver who decides their

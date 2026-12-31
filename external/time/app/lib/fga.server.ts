@@ -1,4 +1,10 @@
-import { administratorCheck, fgaReader, fgaReaderLink } from "@poc/fga";
+import {
+  administratorCheck,
+  fgaReader,
+  fgaReaderLink,
+  fgaUserLister,
+  unavailableUserLister,
+} from "@poc/fga";
 import { routerFga } from "@poc/fga/react-router.server";
 import { Resource } from "sst";
 
@@ -24,6 +30,11 @@ const client = link && fgaReader(link);
  * `fgaContext`. Without `TimeFga`, every question throws `FgaUnavailable`.
  */
 export const fga = routerFga(client);
+
+/** Who holds a relation, through the same client: ListUsers only reads. */
+export const userLister = client
+  ? fgaUserLister({ client })
+  : unavailableUserLister();
 
 /**
  * Who may start an Impersonation, for `@poc/auth`'s `isAdministrator`: an

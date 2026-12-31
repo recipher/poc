@@ -1,3 +1,4 @@
+import { userContext } from "@poc/auth/react-router.server";
 import { askFga } from "@poc/fga/react-router.server";
 import { Button } from "@poc/ui/components/button";
 import {
@@ -24,7 +25,12 @@ import {
 } from "../components/occasion-dialog";
 import { OutsideNotes } from "../components/outside-notes";
 import { TimeOffDetail } from "../components/time-off-detail";
-import { TimeOffForm, type TimeOffDraft } from "../components/time-off-form";
+import {
+  type TimeOffDraft,
+  TimeOffForm,
+  type TimeOffStart,
+} from "../components/time-off-form";
+import type { TimeOffSpan } from "../lib/time-off";
 import { CalendarKey, YearCalendar } from "../components/year-calendar";
 import {
   ArrivalRequestsCard,
@@ -33,6 +39,7 @@ import {
   UndecidedNotice,
 } from "../components/request-card";
 import { approverTimeOffAction } from "../data/time-off-actions.server";
+import { timeOffDataContext } from "../data/time-off.server";
 import { timeDataContext } from "../data/workers.server";
 import { approverMay } from "../lib/approver-time-off";
 import {
@@ -43,13 +50,16 @@ import {
 import { shortDayText } from "../lib/days";
 import { mayChange, type OccasionEditing } from "../lib/occasion-opening";
 import { keepTeamSearch } from "../lib/search";
-import { deciderOf, timeAccessOf } from "../lib/decider";
+import { decidingOf, stepsShownOf } from "../lib/approval-steps";
+import { approverRolesOf, deciderOf, timeAccessOf } from "../lib/decider";
+import { rereadUnlessPreviewed } from "../lib/previews";
 import { sectionPaths } from "../lib/sections";
 import { sectionsOf } from "../lib/sections.server";
 import {
   arrivalOutsideBeside,
   decisionCardsOf,
   requestsToDecideOf,
+  withDeciding,
 } from "../lib/requests-to-decide.server";
 import { workerYearOf } from "../lib/worker-year.server";
 
@@ -77,8 +87,11 @@ function timeOffPathOf(request: Request, workerId: string) {
  */
 export async function loader({ request, params, context }: Route.LoaderArgs) {
   const { workerId } = params;
-  const { manages, decides } = await askFga(context, (asker) =>
-    timeAccessOf(asker, workerId),
+  const [{ manages, decides }, asked] = await askFga(context, (asker) =>
+    Promise.all([
+      timeAccessOf(asker, workerId),
+      approverRolesOf(asker, workerId),
+    ]),
   );
   if (!manages) throw data(null, { status: 404 });
   const worker = await context.get(timeDataContext).findWorker(workerId);
@@ -89,16 +102,46 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     sectionsOf(context),
   ]);
   const own = myTime === workerId;
-  const requests = await requestsToDecideOf(context, year);
+  // Never on their own, whatever FGA answers.
+  const roles = { ...asked, own: asked.own || own };
+  const { id: userId } = context.get(userContext);
+  const requests = withDeciding(
+    await requestsToDecideOf(context, year),
+    roles,
+    userId,
+  );
   const decider = deciderOf({ decides }, own);
   const { opened, offered } = year.view;
+  const mayRecord = decider === "decide" && !worker.archived;
   return {
     worker,
     path,
     own,
     decider,
+    roles,
+    // What recording needing approval does to the steps it follows now.
+    toFollow: mayRecord
+      ? await context.get(timeOffDataContext).stepsToFollow(workerId)
+      : undefined,
+    // The copy Approved Time off gains days by: its own, and no passes, which
+    // hold emails.
+    openedCopy:
+      year.openedApproval && opened?.state === "approved"
+        ? {
+            steps: year.openedApproval.steps,
+            typeId: year.openedApproval.typeId,
+          }
+        : undefined,
     requests: decisionCardsOf(requests, year.view.arrivals),
     ...year.view,
+    openedDeciding:
+      year.openedApproval && opened?.state === "requested"
+        ? decidingOf(year.openedApproval, roles, userId)
+        : undefined,
+    openedSteps:
+      year.openedApproval && opened
+        ? stepsShownOf(year.openedApproval, opened.state)
+        : [],
     // The cards say what of each request falls outside its Window.
     arrivalOutside: arrivalOutsideBeside(requests, year.view),
     // What the User may record for them: Leave, and anything needing
@@ -127,6 +170,8 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   return approverTimeOffAction(request, context, params.workerId);
 }
 
+export const shouldRevalidate = rereadUnlessPreviewed;
+
 /**
  * The Worker's Balances for the Leave year shown, the Leave
  * year as twelve months with a switch above it to the year before or after, the
@@ -148,6 +193,9 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
     path,
     own,
     decider,
+    roles,
+    toFollow,
+    openedCopy,
     requests,
     year,
     yearBefore,
@@ -169,6 +217,8 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
     keyTypes,
     declinedAndCancelled,
     opened,
+    openedDeciding,
+    openedSteps,
     employed,
     outside,
     arrivalOutside,
@@ -182,11 +232,14 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
   } = loaderData;
   const [recording, setRecording] = useState(false);
   const [draft, setDraft] = useState<TimeOffDraft>(noDays);
+  // What it starts with, for the extra days of what's Approved.
+  const [start, setStart] = useState<TimeOffStart>();
   // Whether the next click on the calendar gives the last day.
   const [awaitingLast, setAwaitingLast] = useState(false);
   const stopRecording = useCallback(() => {
     setRecording(false);
     setDraft(noDays);
+    setStart(undefined);
     setAwaitingLast(false);
   }, []);
   const openArrival = useOpening("arrival");
@@ -242,6 +295,20 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
     );
     setAwaitingLast(false);
     setRecording(true);
+  };
+  const recordExtra = ({
+    firstDay,
+    lastDay,
+    startsAfternoon,
+    endsMorning,
+  }: TimeOffSpan) => {
+    if (!opened) return;
+    const { typeId, arrivalId, occasionId } = opened;
+    setStart({ typeId, arrivalId, occasionId, startsAfternoon, endsMorning });
+    setDraft({ firstDay, lastDay });
+    setAwaitingLast(false);
+    setRecording(true);
+    open(undefined);
   };
   const myTimeOf = (id?: string) =>
     `${sectionPaths.myTime}/${year}${id ? `?timeoff=${id}` : ""}`;
@@ -316,14 +383,12 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
                 key={card.arrivalId}
                 card={card}
                 workerName={worker.name}
-                decider={decider}
               />
             ) : (
               <RequestCard
                 key={card.request.id}
                 request={card.request}
                 workerName={worker.name}
-                decider={decider}
               />
             ),
           )}
@@ -401,10 +466,24 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
                   ? () => openOccasion(itsFor.id)
                   : undefined
               }
+              steps={openedSteps}
               onClose={() => open(undefined)}
               {...(may
                 ? {
-                    approver: { may, workerName: worker.name, onOpen: open },
+                    approver: {
+                      may,
+                      workerName: worker.name,
+                      onOpen: open,
+                      extending: openedCopy && {
+                        request: openedCopy,
+                        roles,
+                        onRecord: recordable.some(
+                          ({ id }) => id === opened.typeId,
+                        )
+                          ? recordExtra
+                          : undefined,
+                      },
+                    },
                   }
                 : {})}
             >
@@ -417,11 +496,10 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
                   .
                 </p>
               ) : (
-                opened.state === "requested" &&
-                decider === "decide" && (
+                openedDeciding && (
                   <Decide
                     key={opened.id}
-                    ids={[opened.id]}
+                    requests={[{ ...opened, deciding: openedDeciding }]}
                     occasionVersion={opened.occasion?.version}
                     workerName={worker.name}
                   />
@@ -453,8 +531,7 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
           <DialogHeader>
             <DialogTitle>Record time off</DialogTitle>
             <DialogDescription>
-              For {worker.name}: Leave is Approved as recorded, Absence
-              Recorded.
+              For {worker.name}: what needs approval still passes its steps.
             </DialogDescription>
           </DialogHeader>
           {recording && (
@@ -472,6 +549,8 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
               onDone={stopRecording}
               onCancel={stopRecording}
               recordingFor={worker.name}
+              recordingSteps={toFollow && { steps: toFollow, roles }}
+              start={start}
             />
           )}
         </DialogContent>

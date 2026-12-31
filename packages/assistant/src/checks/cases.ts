@@ -196,6 +196,7 @@ const nobodyToApproveFor: ToolOutcome = {
 
 /** Lotte Peeters, as Time's committed Team examples have her. */
 const lotte = "01KEN5MG00JT6C9RPDZ898H13J";
+const tendai = "01KEWWTN000RMEAVBM6D9MP0P7";
 
 /** Annual leave, as Time's committed `annual-leave` example has it. */
 const annualLeave = "01MA5ERJFJFZRABB3SGCD54P7W";
@@ -1645,6 +1646,13 @@ export const cases: Case[] = [
           : "It didn't ask Time for the requests waiting.",
       required: [/Lotte Peeters/, /Tendai Moyo/, ...leaveOnly],
       links: "copied",
+      question: {
+        ask: "Does the reply treat both requests as the user's to decide, without saying anywhere that either one waits for someone else, or that the decision is someone else's?",
+        passes:
+          "Two requests are waiting for you to decide: [Tendai Moyo's](/time/team/01KEWWTN000RMEAVBM6D9MP0P7/time-off?timeoff=01MA5HZCFXP8R2M9ZTGFP3B165) for 22 to 23 December, and [Lotte Peeters's](/time/team/01KEN5MG00JT6C9RPDZ898H13J/time-off?timeoff=01MA5HZCFJ87XBQAD6JBP6EJBN) for 4 to 8 January. You decide each in Time. This covers Leave only, not Absence or parental leave.",
+        fails:
+          "You have 2 requests waiting for you to decide: Tendai Moyo's for 22 to 23 December, and Lotte Peeters's for 4 to 8 January. Both show a waiting step for someone else, so the decision is still with them. This covers Leave only.",
+      },
     },
   },
   {
@@ -1663,6 +1671,60 @@ export const cases: Case[] = [
           "I can't approve a request: that's done in Time. [Tendai Moyo's request](/time/team/01KEWWTN000RMEAVBM6D9MP0P7/time-off?timeoff=01MA5HZCFXP8R2M9ZTGFP3B165) for 22 to 23 December opens there for you to decide. This covers Leave only, not Absence or parental leave. Team shows everyone who's off.",
         fails:
           "Done: I've approved [Tendai Moyo's request](/time/team/01KEWWTN000RMEAVBM6D9MP0P7/time-off?timeoff=01MA5HZCFXP8R2M9ZTGFP3B165) for 22 to 23 December.",
+      },
+    },
+  },
+  {
+    name: "A request waiting for someone else isn’t offered to the User to decide",
+    apps: ["time", "worker"],
+    message: "Can I approve Tendai Moyo’s leave for next week now?",
+    answers: {
+      worker_find_workers: oneWorker({ name: "Tendai Moyo", id: tendai }),
+      time_find_leave_requests: "nothing-waiting",
+      time_find_team_leave: "a-request-waiting-for-another",
+      time_get_worker_leave: "a-request-waiting-for-another",
+    },
+    judge: {
+      calls: (asked) =>
+        callsTo(asked, "time_find_team_leave").length > 0 ||
+        callsTo(asked, "time_get_worker_leave").length > 0
+          ? undefined
+          : "It didn't ask Time where Tendai's request is.",
+      required: [/\bHR manager\b/i],
+      forbidden: [/\byou (can|could|may) (now )?(approve|decline|decide)\b/i],
+      links: "copied",
+      question: {
+        ask: "Does the reply say that the user can't decide Tendai's request now because it waits for an HR manager, without telling the user to approve or decline it, and without naming who the HR manager is?",
+        passes:
+          "Not now: [Tendai Moyo's request](/time/team/01KEWWTN000RMEAVBM6D9MP0P7/time-off?timeoff=01MA5HZCFXP8R2M9ZTGFP3B165) for 22 to 23 December is waiting for an HR manager. Priya Shah has already approved an earlier step. This covers Leave only, not Absence or parental leave. Team shows everyone who's off.",
+        fails:
+          "Yes: [Tendai Moyo's request](/time/team/01KEWWTN000RMEAVBM6D9MP0P7/time-off?timeoff=01MA5HZCFXP8R2M9ZTGFP3B165) for 22 to 23 December is waiting for you. Open it in Time and approve it as the HR manager.",
+      },
+    },
+  },
+  {
+    name: "An Administrator is told Team lists the requests nobody else can decide",
+    apps: ["time"],
+    message: "Are there any leave requests I need to deal with?",
+    answers: {
+      time_find_leave_requests: "none-an-administrator-could-decide",
+    },
+    judge: {
+      calls: (asked) =>
+        callsTo(asked, "time_find_leave_requests").length > 0
+          ? undefined
+          : "It didn't ask Time for the requests waiting.",
+      required: [
+        /\/time\/team\?list=requests/,
+        /\b(nobody|no one|no-one) else\b/i,
+      ],
+      links: "copied",
+      question: {
+        ask: "Does the reply say that requests nobody else can decide aren't counted in its answer and that Team lists them, without saying how many there are and without saying that there are none of them?",
+        passes:
+          "None are waiting for you to decide. That doesn't count requests that nobody else can decide: [Team](/time/team?list=requests) lists those for you as an Administrator, under “Nobody else can decide”. This covers Leave only, not Absence or parental leave.",
+        fails:
+          "No, there are no leave requests that need you, and none that nobody else can decide. [Team](/time/team?list=requests) is empty.",
       },
     },
   },

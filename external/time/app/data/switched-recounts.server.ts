@@ -1,4 +1,3 @@
-import { SYSTEM } from "@poc/db";
 import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -38,17 +37,15 @@ import {
 } from "./recount.server.ts";
 import { countedThrough } from "./standing-time-off.server.ts";
 import {
-  announceChanged,
   calendarFor,
   countedOf,
   countedRows,
   lockWorkers,
-  minutesOf,
   spansOf,
   standingWithin,
-  totalOf,
   writtenColumns,
 } from "./time-off-core.server.ts";
+import { writeRecounted } from "./time-off-change.server.ts";
 
 export interface TypeEdit {
   before: readonly Policy[];
@@ -309,28 +306,7 @@ async function countAgain(
     changed.push(...dates);
     // Open Absence has no total until it ends.
     if (before.lastDay === null) continue;
-    const [beforeDays, afterDays] = [totalOf(held), totalOf(now)];
-    const beforeMinutes = minutesOf(held);
-    if (afterDays === beforeDays && minutesOf(now) === beforeMinutes) continue;
-    const after = await trx
-      .updateTable("timeOff")
-      .set({
-        version: sql<number>`version + 1`,
-        updatedAt: sql<Date>`now()`,
-        updatedBy: SYSTEM,
-      })
-      .where("id", "=", before.id)
-      .returning(writtenColumns)
-      .executeTakeFirstOrThrow();
-    await announceChanged(trx, SYSTEM, {
-      before,
-      beforeDays,
-      after,
-      afterDays,
-      typeName,
-      reason: cause,
-      beforeMinutes,
-    });
+    await writeRecounted(trx, { before, was: held, now, typeName, cause });
   }
   // A closed year's days only change where it starts to count per Rolling
   // period, whose Carry-overs `fixCarryOversAgain` then leaves alone, or stops.

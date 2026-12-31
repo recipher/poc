@@ -52,7 +52,7 @@ export const shellClientId = "poc-e2e-shell";
  *
  * - alice, an Administrator, the suite's only one, sees every Worker, and
  *   is a Worker too (`administratorsWorker`), so has My time off, Team,
- *   Policies and Entitlements.
+ *   Approvals, Policies and Entitlements.
  * - bob has no tuples.
  * - paula is a Payroll manager of Acme Construction (`payrollManagerOf`),
  *   who may use Entities but not Worker, so not Time.
@@ -108,8 +108,15 @@ export const shellClientId = "poc-e2e-shell";
  * - femke is a Worker Unallocated in the Netherlands the suite's database
  *   setup adds (`coveredWorker`), the Owner of her own alone: she asks helen
  *   for leave in `hr-team-member.spec.ts`.
+ * - hana is an HR manager of Brightside Homes, tom's Account, so sees its
+ *   Workers alone in Team, as he does.
+ * - mei is the Owner of Evergreen Maintenance (`ownStepsAccount`), naoko an
+ *   HR manager of it, and grace a seeded Worker on it (`steppingWorker`), the
+ *   Owner of her own alone: mei gives it Approval steps of its own, and she
+ *   and naoko pass one each of grace's request, in `approvals.spec.ts`.
  *
- * tom's, sanne's, wendy's, kenji's, sara's, elena's and tyler's emails are
+ * tom's, sanne's, wendy's, kenji's, sara's, elena's, tyler's, mei's and
+ * grace's emails are
  * those Account's and Worker's seeds give them.
  */
 export const users = {
@@ -135,6 +142,10 @@ export const users = {
   bruna: { name: "Bruna Alves", email: "brunaalves@example.com" },
   helen: { name: "Helen Ward", email: "helenward@recipher.co.uk" },
   femke: { name: "Femke Bakker", email: "femkebakker@example.com" },
+  hana: { name: "Hana Sato", email: "hanasato@example.com" },
+  mei: { name: "Mei Tanaka", email: "meitanaka@recipher.co.uk" },
+  naoko: { name: "Naoko Abe", email: "naokoabe@example.com" },
+  grace: { name: "Grace Nakato", email: "gracenakato@recipher.co.uk" },
 } as const;
 
 export type UserName = keyof typeof users;
@@ -156,6 +167,21 @@ export const accountOwnerOf = {
   id: "01KHA4R700G65WGGBC6TEJW7C0",
   name: "Brightside Homes",
   workers: 6,
+};
+
+/**
+ * The seeded Account mei owns, whose Approval workflow `approvals.spec.ts`
+ * changes. No other spec touches it or its Workers.
+ */
+export const ownStepsAccount = {
+  id: "01KJ1AAP00PSEQBBXCNDT44NS0",
+  name: "Evergreen Maintenance",
+};
+
+/** The seeded Worker grace is, and owns, in Uganda on mei's Account. */
+export const steppingWorker = {
+  id: "01KHSK4H00EXBPT3C5M8ZTG74Z",
+  name: "Grace Nakato",
 };
 
 /**

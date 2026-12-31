@@ -1,4 +1,10 @@
 export {
+  type ApproverKind,
+  approverKinds,
+  canApproveAs,
+  isApproverKind,
+} from "./approvers.ts";
+export {
   administratorCheck,
   appsVisibleTo,
   type AskOptions,
@@ -11,6 +17,7 @@ export {
   timeoutMs,
   unavailableAsker,
 } from "./asker.ts";
+export { mayPassAs } from "./step-approvers.ts";
 export {
   type ClientOptions,
   clientCredentials,

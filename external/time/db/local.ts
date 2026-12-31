@@ -113,6 +113,15 @@ export const time: LocalApp = {
       "time_off.state": "TimeOffState",
       "time_off.created_by": "Author",
       "time_off.updated_by": "Author",
+      "time_off.approval_steps":
+        "ColumnType<ApprovalStep[] | null, string | null | undefined, string | null>",
+      "time_off.step_passes":
+        "ColumnType<StepPass[], string | undefined, string>",
+      "approval_reminders.reminder": "ApprovalReminder",
+      "approval_workflows.steps":
+        "ColumnType<ApprovalStep[] | null, string | null, string | null>",
+      "approval_workflows.created_by": "Author",
+      "approval_workflows.updated_by": "Author",
       "adjustments.unit": "Generated<LeaveYearUnit>",
       "adjustments.made_by": "Author",
       "timesheet_days.stretches":
@@ -126,6 +135,9 @@ export const time: LocalApp = {
     },
     imports: {
       Author: "@poc/db#Author",
+      ApprovalReminder: "@poc/events#ApprovalReminder",
+      ApprovalStep: "../app/lib/approval-steps.ts#ApprovalStep",
+      StepPass: "../app/lib/approval-steps.ts#StepPass",
       ArrivalKind: "../app/lib/arrivals.ts#ArrivalKind",
       ArrivalUnit: "../app/lib/policies.ts#ArrivalUnit",
       Unit: "../app/lib/unit-facts.ts#Unit",

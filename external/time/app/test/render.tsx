@@ -1,6 +1,6 @@
 import { userContext } from "@poc/auth/react-router.server";
 import { fgaContext } from "@poc/fga/react-router.server";
-import type { Asker } from "@poc/fga";
+import type { Asker, UserLister } from "@poc/fga";
 import { administratorGrants, fakeAsker, type Grants } from "@poc/fga/testing";
 import { render, screen } from "@testing-library/react";
 import { createRoutesStub, RouterContextProvider } from "react-router";
@@ -10,6 +10,10 @@ import {
   type EntitlementsData,
 } from "../data/entitlements.server";
 import { policiesDataContext } from "../data/policies.server";
+import {
+  type ApprovalsData,
+  approvalsDataContext,
+} from "../data/approvals.server";
 import type { PoliciesData } from "../data/policies-data";
 import { timeOffDataContext, type TimeOffData } from "../data/time-off.server";
 import {
@@ -21,6 +25,7 @@ import {
   workingPatternsDataContext,
   type WorkingPatternsData,
 } from "../data/working-patterns.server";
+import { userListerContext } from "../lib/approval-access.server";
 import { todayContext } from "../lib/today.server";
 import Home, { loader as homeLoader } from "../routes/home";
 import MyTime, {
@@ -48,6 +53,14 @@ import Entitlements, {
 import YearlyAdditionHistory, {
   loader as yearlyAdditionHistoryLoader,
 } from "../routes/yearly-addition-history";
+import Approvals, { loader as approvalsLoader } from "../routes/approvals";
+import ApprovalsAccount, {
+  action as approvalsAccountAction,
+  loader as approvalsAccountLoader,
+} from "../routes/approvals-account";
+import ApprovalsIndex, {
+  loader as approvalsIndexLoader,
+} from "../routes/approvals-index";
 import PoliciesIndex from "../routes/policies-index";
 import PoliciesList, {
   loader as policiesListLoader,
@@ -70,7 +83,10 @@ import Templates, {
   loader as templatesLoader,
   shouldRevalidate as templatesShouldRevalidate,
 } from "../routes/templates";
-import Team, { loader as teamLoader } from "../routes/team";
+import Team, {
+  action as teamAction,
+  loader as teamLoader,
+} from "../routes/team";
 import TeamIndex from "../routes/team-index";
 import TeamWorker, { loader as teamWorkerLoader } from "../routes/team-worker";
 import TeamWorkerTimeOff, {
@@ -94,6 +110,9 @@ export interface RenderOptions {
   email?: string;
   today?: string;
   policies?: PoliciesData;
+  approvals?: ApprovalsData;
+  /** Who holds a role, as Approvals asks: nobody, if not given. */
+  userLister?: UserLister;
   timeOff?: TimeOffData;
   timesheet?: TimesheetData;
   entitlements?: EntitlementsData;
@@ -128,6 +147,8 @@ export function contextOf(
     asker = fakeAsker(grants, { unavailable }),
     email = "someone@example.com",
     policies,
+    approvals,
+    userLister = { usersOf: async () => [] },
     timeOff,
     timesheet = noTimesheets,
     entitlements,
@@ -138,6 +159,8 @@ export function contextOf(
   const context = new RouterContextProvider();
   context.set(timeDataContext, data);
   if (policies) context.set(policiesDataContext, policies);
+  if (approvals) context.set(approvalsDataContext, approvals);
+  context.set(userListerContext, userLister);
   if (timeOff) context.set(timeOffDataContext, timeOff);
   context.set(timesheetDataContext, timesheet);
   if (entitlements) context.set(entitlementsDataContext, entitlements);
@@ -198,6 +221,7 @@ export function renderAt(
                 path: "team",
                 Component: Team,
                 loader: teamLoader,
+                action: teamAction,
                 children: [
                   { index: true, Component: TeamIndex },
                   {
@@ -230,6 +254,24 @@ export function renderAt(
                         action: teamWorkerTimeOffAction,
                       },
                     ],
+                  },
+                ],
+              },
+              {
+                path: "approvals",
+                Component: Approvals,
+                loader: approvalsLoader,
+                children: [
+                  {
+                    index: true,
+                    Component: ApprovalsIndex,
+                    loader: approvalsIndexLoader,
+                  },
+                  {
+                    path: ":accountId",
+                    Component: ApprovalsAccount,
+                    loader: approvalsAccountLoader,
+                    action: approvalsAccountAction,
                   },
                 ],
               },

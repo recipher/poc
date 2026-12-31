@@ -15,7 +15,7 @@ import {
   ownAttention,
   payRunAttention,
   teamAttention,
-  unallocatedAttention,
+  coveredAttention,
 } from "../lib/attention";
 import type { FilesAnswer } from "../lib/files-answer.server";
 import { filesNeeds, isFilesUnasked } from "../lib/files-needs";
@@ -186,7 +186,7 @@ function Briefed({
             ? teamAttention(team.data.attention, teamAccount)
             : []),
           ...(covering && coveredTeam.kind === "data"
-            ? unallocatedAttention(coveredTeam.data.attention)
+            ? coveredAttention(coveredTeam.data.attention)
             : []),
           ...(working && own.kind === "data"
             ? ownAttention(own.data.attention)

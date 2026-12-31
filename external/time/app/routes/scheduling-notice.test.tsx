@@ -2,7 +2,13 @@ import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import type { Grants } from "@poc/fga/testing";
 import { pickDate } from "@poc/ui/testing";
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { seededWorkers } from "../../db/seeded-workers.ts";
@@ -259,7 +265,9 @@ describe("notice in the warnings", () => {
     ).toEqual([
       "The 2 days added, 6–7 Jul, are asked for 3 weeks ahead, less than 1 month’s notice.",
     ]);
-    fireEvent.click(changing.getByRole("button", { name: "Save" }));
+    const save = changing.getByRole("button", { name: "Save" });
+    await waitFor(() => expect(save).toBeEnabled());
+    fireEvent.click(save);
     // On the card, only the days it added.
     await screen.findAllByText(/^6–7 Jul was asked/);
     cleanup();

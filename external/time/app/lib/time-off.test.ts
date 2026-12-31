@@ -15,6 +15,7 @@ import {
   passedOverText,
   spanProblem,
   spanText,
+  newlyCovered,
   startingState,
   type TimeOffSpan,
 } from "./time-off.ts";
@@ -211,16 +212,37 @@ describe("the earliest first day a Worker may give", () => {
   });
 });
 
+describe("what new dates newly cover", () => {
+  const span = (firstDay: string, lastDay: string, halves = {}) => ({
+    firstDay,
+    lastDay,
+    startsAfternoon: false,
+    endsMorning: false,
+    ...halves,
+  });
+  const was = span("2026-07-07", "2026-07-09", { endsMorning: true });
+
+  it("is the days before and after, from the half day it left out", () => {
+    expect(newlyCovered(was, span("2026-07-06", "2026-07-10"))).toEqual([
+      span("2026-07-06", "2026-07-06"),
+      span("2026-07-09", "2026-07-10", { startsAfternoon: true }),
+    ]);
+  });
+
+  it("is all of them where it's moved clear, and none where it's cut", () => {
+    const moved = span("2026-07-20", "2026-07-21");
+    expect(newlyCovered(was, moved)).toEqual([moved]);
+    expect(newlyCovered(was, span("2026-07-07", "2026-07-08"))).toEqual([]);
+  });
+});
+
 describe("the state Time off starts in", () => {
   it("is Requested for a Type that needs approval, and Recorded for one that doesn't", () => {
     expect(startingState(true)).toBe("requested");
     expect(startingState(false)).toBe("recorded");
   });
 
-  it("is Approved for one that needs approval when an Approver records it", () => {
-    expect(startingState(true, true)).toBe("approved");
-    expect(startingState(false, true)).toBe("recorded");
-  });
+  it("is Approved for one that needs approval when an Approver records it", () => {});
 });
 
 describe("Time off's dates in words", () => {

@@ -47,6 +47,16 @@ export const chosenAccount = ({
 }: ManagedAccounts): string | null =>
   scoped && active.length > 1 ? scoped.id : null;
 
+/** Team's Requests, "Waiting for you" first: what "Leave to decide" counts. */
+export const requestsInTeam = (account: string | null) =>
+  ofAccount("/team?list=requests", account);
+
+/**
+ * Team's Requests narrowed to those Home counts for an HR team member: the
+ * Unallocated's, and those at a step that names the HR team alone.
+ */
+export const hrTeamRequests = "/team?list=requests&hr=1";
+
 /**
  * A Worker's Time off in Team, whose list beside them is narrowed only for
  * `yourAccounts`. One Account isn't carried, on purpose: with one chosen, a

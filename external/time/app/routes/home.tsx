@@ -4,6 +4,7 @@ import { askFga } from "@poc/fga/react-router.server";
 import { EmptyState } from "@poc/ui/components/empty-state";
 import { redirect } from "react-router";
 
+import { hasApprovals } from "../lib/approval-access.server";
 import { sectionPaths } from "../lib/sections";
 import { sectionsOf } from "../lib/sections.server";
 
@@ -14,6 +15,7 @@ export async function loader({ context }: Route.LoaderArgs) {
   if (sections.myTime) throw redirect(sectionPaths.myTime);
   if (sections.team) throw redirect(sectionPaths.team);
   if (sections.policies) throw redirect(sectionPaths.policies);
+  if (await hasApprovals(context)) throw redirect(sectionPaths.approvals);
   return {
     hrTeamMember: await askFga(context, (asker) =>
       asker.check("app:worker", "hr_team_member"),

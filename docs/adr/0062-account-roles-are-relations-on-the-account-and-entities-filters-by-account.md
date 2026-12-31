@@ -1,6 +1,6 @@
 # Account roles are relations on the Account, and Entities filters by Account
 
-Until now only ownership gave access ([0033](./0033-fga-knows-a-user-by-email-and-answers-every-permission-as-a-relation.md)). **Account members** now hold **Account roles** on an **Account**: a **Payroll manager** sees its **Legal Entities**, **Pay groups** and **Schedules** in Entities, and a **Workforce manager** manages its **Workers**. The **Owner** implicitly holds every role. So **each role is a relation on the `account` type, written by the Account App with the Account's other tuples, and Entities decides what a User sees of a Legal Entity by asking about its Account. No Legal Entity is ever in FGA.**
+Until now only ownership gave access ([0033](./0033-fga-knows-a-user-by-email-and-answers-every-permission-as-a-relation.md)). **Account members** now hold **Account roles** on an **Account**: a **Payroll manager** sees its **Legal Entities**, **Pay groups** and **Schedules** in Entities, and a **Workforce manager** manages its **Workers**, and an **HR manager** reaches what a Workforce manager does. The **Owner** implicitly holds every role. So **each role is a relation on the `account` type, written by the Account App with the Account's other tuples, and Entities decides what a User sees of a Legal Entity by asking about its Account. No Legal Entity is ever in FGA.**
 
 ```fga
 type app
@@ -12,8 +12,9 @@ type app
     define account_member: [user]      # on app:account, written by Account
     define payroll_manager: [user]     # on app:entities and app:payroll, written by Account
     define workforce_manager: [user]   # on app:worker, written by Account
-    define creator: member from account_app or workforce_manager
-    define can_view: member or member from viewer_app or account_member or payroll_manager or workforce_manager or administrator from platform
+    define hr_manager: [user]          # on app:worker, written by Account
+    define creator: member from account_app or workforce_manager or hr_manager
+    define can_view: member or member from viewer_app or account_member or payroll_manager or workforce_manager or hr_manager or administrator from platform
     define can_create: creator or administrator from platform
 type account
   relations
@@ -21,29 +22,46 @@ type account
     define owner: [user]
     define payroll_manager: [user]
     define workforce_manager: [user]
-    define can_view: owner or payroll_manager or workforce_manager or administrator from platform
+    define hr_manager: [user]
+    define can_view: owner or payroll_manager or workforce_manager or hr_manager or administrator from platform
     define can_edit: owner or administrator from platform
     define can_manage_members: owner or administrator from platform
     define can_change_owner: administrator from platform
     define can_archive: administrator from platform
-    define can_add_worker: owner or workforce_manager or administrator from platform
-    define can_view_workers: owner or workforce_manager or administrator from platform
+    define can_add_worker: owner or workforce_manager or hr_manager or administrator from platform
+    define can_view_workers: owner or workforce_manager or hr_manager or administrator from platform
+    define can_manage_workers: owner or workforce_manager or hr_manager
+    define can_approve_worker_time: owner or workforce_manager or hr_manager   # read by worker's account_approver (0071)
     define can_view_legal_entities: owner or payroll_manager or administrator from platform
 type worker
   relations
     define platform: [platform]
     define account: [account]
     define owner: [user]
-    define can_view: owner or owner from account or workforce_manager from account or administrator from platform
+    define can_view: owner or can_manage_workers from account or administrator from platform
     define can_edit: can_view
-    define can_change_email: owner from account or workforce_manager from account or administrator from platform
+    define can_change_email: can_manage_workers from account or administrator from platform
     define can_change_account: owner from account or administrator from platform
-    define can_archive: owner from account or workforce_manager from account or administrator from platform
+    define can_archive: can_manage_workers from account or administrator from platform
 ```
 
-**The Account App writes every role tuple**, because membership is part of the Account and only its database knows it ([0034](./0034-each-app-writes-its-records-tuples-from-an-outbox-by-their-current-state.md)). The trigger also enqueues when an Account's members change. A drain writes the Account's `payroll_manager` and `workforce_manager` tuples as its row says now. For each email it touches, under the same per-email lock, it keeps `app:account#account_member`, `app:entities#payroll_manager`, `app:payroll#payroll_manager` and `app:worker#workforce_manager` while the Account App's database says that User holds the role on any Account.
+What coverage adds to these is in [0123](./0123-hr-and-account-teams-reach-records-by-country-through-coverage-objects-in-fga.md).
 
-**App membership is split by who decides it.** A member's tuples go on their own relations of `app`, never on `member`. `member` on `app:account` flows through `account_app` to the Worker App, and through `viewer_app` to Entities. A Payroll manager written there would see the Worker App and could add Workers. Worker would also be writing `app:worker#member` while Account wrote it too, and each would delete it whenever its own database said so. A new fixed tuple, `app:entities#viewer_app@app:account`, gives every Account Owner the Entities App to view: unlike `account_app`, `viewer_app` grants no `can_create`, as an Owner creates nothing in Entities. Payroll managers see Payroll, the Unmigrated Application, as Account Owners already do. Workforce managers don't.
+**HR manager is a role of its own**, added after the other two ([0126](./0126-fga-says-what-kind-of-approver-a-user-is-and-time-says-which-step-a-request-is-at.md)). It holds what a Workforce manager does, but is never written as `workforce_manager`, or an **Approval step** couldn't tell the two apart. Like a Workforce manager, its holder can't move a Worker to another Account or into a **Pay group**, sees nothing in Entities, Track or Payroll, and none of the Account's files.
+
+**To add another Account role:**
+
+1. A relation on `account`, named in the permissions it holds there. `worker` names no role: it reads `can_manage_workers` and `can_approve_worker_time` from its Account, so a role goes in those.
+2. A relation of its own on each App it opens, in `shared_view`, and in `creator` if its holders add records there. The Account App's drain keeps that tuple while the User holds the role on any Account.
+3. A migration widening the check on `account_members.roles`, and the role and its name in the Account App's `accountRoles` and `accountRoleLabels`, which its form, its list of members and its History show.
+4. A hat on Home, if its holder should see sections there.
+5. If an Approval step may name it, a `can_approve_as_…` relation on `worker` and a release of Time (0126).
+
+An External App asks the model that was current when it was last deployed, so give nobody the role on a stage until each is deployed after the platform. The Account's **Events** carry roles as plain strings, so a receiver one deploy behind takes a role it doesn't know.
+
+**The Account App writes every role tuple**, because membership is part of the Account and only its database knows it ([0034](./0034-each-app-writes-its-records-tuples-from-an-outbox-by-their-current-state.md)). The trigger also enqueues when an Account's members change. A drain writes the Account's `payroll_manager`, `workforce_manager` and `hr_manager` tuples as its row says now. For each email it touches, under the same per-email lock, it keeps `app:account#account_member`, `app:entities#payroll_manager`, `app:payroll#payroll_manager`, `app:worker#workforce_manager` and `app:worker#hr_manager` while the Account App's database says that User holds the role on any Account.
+
+**App membership is split by who decides it.** A member's tuples go on their own relations of `app`, never on `member`. `member` on `app:account` flows through `account_app` to the Worker App, and through `viewer_app` to Entities. A Payroll manager written there would see the Worker App and could add Workers. Worker would also be writing `app:worker#member` while Account wrote it too, and each would delete it whenever its own database said so. A new fixed tuple, `app:entities#viewer_app@app:account`, gives every Account Owner the Entities App to view: unlike `account_app`, `viewer_app` grants no `can_create`, as an Owner creates nothing in Entities. Payroll managers see Payroll, the Unmigrated Application, as Account Owners already do. Workforce managers and HR managers don't.
 
 **Entities filters by Account.** A Payroll manager's list of Legal Entities is filtered by the Accounts that ListObjects returns for `can_view_legal_entities` on `account`, cached as [0035](./0035-lists-filter-by-fgas-listobjects-answer-cached-per-user-in-the-apps-database.md) caches Worker's and Account's. A Legal Entity's pages check `can_view_legal_entities` on its Account. An Internal Legal Entity belongs to no Account, so only an Administrator sees it. Entities' receiver of Account **Events** clears the cache rows of the Owner and members before and after each change, so the Events carry the members. Administrators skip the filter, as everywhere.
 

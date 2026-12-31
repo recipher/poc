@@ -1,6 +1,11 @@
 import { contains } from "@poc/db";
 import { offsetOf, pagesOf, pageSize, shownPage } from "@poc/db/paging";
 import { type Asker, coveredByHr, platform, type Viewable } from "@poc/fga";
+import {
+  type ApproverKind,
+  approverKinds,
+  canApproveAs,
+} from "@poc/fga/approvers";
 import { listCache } from "@poc/fga/server";
 import { type ExpressionBuilder, type Kysely, sql } from "kysely";
 import { jsonObjectFrom } from "kysely/helpers/postgres";
@@ -25,29 +30,10 @@ export interface TeamSearch {
   /** Only the Workers of the Accounts with these ids, or `null` for the Unallocated. */
   accounts?: readonly string[] | null;
   archived?: boolean;
-  decide?: boolean;
   only?: readonly string[];
-  own?: string;
   page?: number;
   size?: number;
 }
-
-/**
- * The requests another than their Worker's own User decides: Requested
- * Time off, never of `owned`, the Workers the User owns (ADR 0071). What
- * Team counts as to decide, and what the Assistant lists the Leave of.
- */
-export const requestsOfOthers = (on: Kysely<DB>, owned: readonly string[]) =>
-  on
-    .selectFrom("timeOff")
-    .where("timeOff.state", "=", "requested")
-    .$if(owned.length > 0, (query) =>
-      query.where(
-        "timeOff.workerId",
-        "!=",
-        sql<string>`all(${[...owned]}::text[])`,
-      ),
-    );
 
 export interface NamedAccount {
   id: string;
@@ -324,12 +310,45 @@ export function createTimeData(db: Kysely<DB>) {
     },
 
     /**
+     * The Accounts whose Approval workflow FGA says the User `asker` asks
+     * for may see: their Owner's, HR managers' and Workforce managers',
+     * Archived ones too, cached as `managedWorkers` is. Every one for an
+     * Administrator. Throws `FgaUnavailable` when FGA doesn't answer and
+     * nothing is cached.
+     */
+    async approvalAccounts(asker: Asker) {
+      return asker.listViewable("account", listCache(db), {
+        relation: "can_view_approval_workflow",
+      });
+    },
+
+    /**
      * The Workers the HR teams of the User `asker` asks for cover, Archived
      * ones too (ADR 0123), cached as `managedWorkers` is. Throws
      * `FgaUnavailable` when FGA doesn't answer and nothing is cached.
      */
     async coveredWorkers(asker: Asker) {
       return asker.listHeld("worker", coveredByHr, listCache(db));
+    },
+
+    /**
+     * The Workers the User `asker` asks for is each kind of approver to
+     * (ADR 0126), never their own, cached as `managedWorkers` is: with
+     * `listHeld`, as an Administrator is none for being one. Throws
+     * `FgaUnavailable` when FGA doesn't answer and nothing is cached.
+     */
+    async approverLists(
+      asker: Asker,
+    ): Promise<Record<ApproverKind, ReadonlySet<string>>> {
+      const lists = {} as Record<ApproverKind, ReadonlySet<string>>;
+      await Promise.all(
+        approverKinds.map(async (kind) => {
+          lists[kind] = new Set(
+            await asker.listHeld("worker", canApproveAs[kind], listCache(db)),
+          );
+        }),
+      );
+      return lists;
     },
 
     /**
@@ -369,14 +388,10 @@ export function createTimeData(db: Kysely<DB>) {
     /**
      * The page `page` (the last, if past it) of `size` Workers among
      * `managed` whose name, role or Account's name contains `query`, in use
-     * or, with `archived`, only Archived, and, with `decide`, only those
-     * with a request to decide, and, with `only`, only those Workers; and
-     * how many pages there are. By Account
-     * name, then name: a Worker whose Account the Copy doesn't hold yet
-     * after those it does, and the Unallocated last. Each Worker comes with
-     * how many requests they have to decide (`toDecide`), and `waiting` is
-     * how many there are among every Worker of `managed`, whatever the
-     * search: none of them the User's `own`.
+     * or, with `archived`, only Archived, and, with `only`, only those
+     * Workers; and how many pages there are. By Account name, then name: a
+     * Worker whose Account the Copy doesn't hold yet after those it does,
+     * and the Unallocated last.
      */
     async searchTeam(
       query: string,
@@ -384,15 +399,12 @@ export function createTimeData(db: Kysely<DB>) {
         managed,
         accounts,
         archived = false,
-        decide = false,
         only,
-        own,
         page = 1,
         size = pageSize,
       }: TeamSearch,
     ) {
       const pattern = contains(query);
-      const requested = requestsOfOthers(db, own === undefined ? [] : [own]);
       const matching = db
         .selectFrom("workerCopies")
         .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
@@ -416,15 +428,6 @@ export function createTimeData(db: Kysely<DB>) {
         .$if(only !== undefined, (qb) =>
           qb.where("workerCopies.id", "=", sql<string>`any(${only}::text[])`),
         )
-        .$if(decide, (qb) =>
-          qb.where((eb) =>
-            eb.exists(
-              requested
-                .select("timeOff.id")
-                .where("timeOff.workerId", "=", eb.ref("workerCopies.id")),
-            ),
-          ),
-        )
         .$if(pattern !== undefined, (qb) =>
           qb.where((eb) =>
             eb.or([
@@ -440,44 +443,18 @@ export function createTimeData(db: Kysely<DB>) {
         .executeTakeFirstOrThrow();
       const pages = pagesOf(Number(count), size);
       const shown = shownPage(page, pages);
-      const [workers, { waiting }] = await Promise.all([
-        matching
-          .select(columns)
-          .select("accountCopies.name as accountName")
-          .select((eb) =>
-            requested
-              .select((inner) => inner.fn.countAll<string>().as("count"))
-              .where("timeOff.workerId", "=", eb.ref("workerCopies.id"))
-              .as("toDecide"),
-          )
-          .orderBy((eb) => eb("workerCopies.accountId", "is", null))
-          .orderBy("accountCopies.name", (ob) => ob.asc().nullsLast())
-          .orderBy("workerCopies.accountId")
-          .orderBy("workerCopies.name")
-          .orderBy("workerCopies.id")
-          .limit(size)
-          .offset(offsetOf(shown, size))
-          .execute(),
-        requested
-          .$if(managed !== "all", (qb) =>
-            qb.where(
-              "timeOff.workerId",
-              "=",
-              sql<string>`any(${managed}::text[])`,
-            ),
-          )
-          .select((eb) => eb.fn.countAll<string>().as("waiting"))
-          .executeTakeFirstOrThrow(),
-      ]);
-      return {
-        workers: workers.map(({ toDecide, ...worker }) => ({
-          ...worker,
-          toDecide: Number(toDecide ?? 0),
-        })),
-        waiting: Number(waiting),
-        page: shown,
-        pages,
-      };
+      const workers = await matching
+        .select(columns)
+        .select("accountCopies.name as accountName")
+        .orderBy((eb) => eb("workerCopies.accountId", "is", null))
+        .orderBy("accountCopies.name", (ob) => ob.asc().nullsLast())
+        .orderBy("workerCopies.accountId")
+        .orderBy("workerCopies.name")
+        .orderBy("workerCopies.id")
+        .limit(size)
+        .offset(offsetOf(shown, size))
+        .execute();
+      return { workers, page: shown, pages };
     },
 
     /**

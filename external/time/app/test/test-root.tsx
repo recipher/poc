@@ -1,3 +1,4 @@
+import { useRevalidateOnVisible } from "@poc/auth/react-router";
 import {
   isNotPermitted,
   NotPermitted,
@@ -11,6 +12,7 @@ import {
 
 export function TestRoot() {
   const { pathname, search } = useLocation();
+  useRevalidateOnVisible();
   return (
     <>
       <Outlet />

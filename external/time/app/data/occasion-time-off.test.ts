@@ -16,6 +16,7 @@ import type { NewTimeOff } from "./own-time-off.server.ts";
 import { recount } from "./recount.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
 import { createTimesheetData } from "./timesheet.server.ts";
+import { asWorkforceManager, decideAsShown } from "../../db/decide-as-shown.ts";
 
 const team = await toolFixtures();
 const { db, policies, approver, alice } = team;
@@ -164,7 +165,7 @@ describe("asking for leave for something new", () => {
       {
         id: added.occasionId,
         version: 1,
-        approved: false,
+        passedAStep: false,
         adjustments: [],
         typeId: bereavement.id,
         date: secret,
@@ -221,7 +222,7 @@ describe("asking for leave for something new", () => {
           newOccasion: { date },
         },
         today,
-        { recording: true },
+        { recording: { roles: asWorkforceManager } },
       );
       expect(added.ok).toBe(true);
     }
@@ -319,7 +320,8 @@ describe("an Occasion once made", () => {
       { awaiting: 2, booked: 0, taken: 0.5 },
     ]);
 
-    await approver.decideTimeOff(
+    await decideAsShown(
+      approver,
       {
         id: first.id,
         workerId: worker.id,
@@ -577,7 +579,7 @@ describe("in calendar days", () => {
         firstDay: "2026-06-01",
         lastDay: "2026-06-07",
       },
-      { recording: true },
+      { recording: { roles: asWorkforceManager } },
     );
     const patterns = createWorkingPatternsData(db, alice, publisher);
     const added = await patterns.addPattern(
@@ -853,7 +855,9 @@ describe("what leaves Time", () => {
       ),
       team: await approver.teamLeave(
         { managed, owned: [] },
-        { toDecide: true },
+        {
+          requests: (await approver.openRequests(managed)).map(({ id }) => id),
+        },
         { page: 1, size: 20 },
       ),
       rows: await createTimesheetData(db, alice, memoryPublisher()).exportRows({

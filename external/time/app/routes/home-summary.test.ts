@@ -36,6 +36,7 @@ import {
   toolFixtures,
   type Worker,
 } from "../test/tool-fixtures.ts";
+import { setApprovalWorkflow } from "../test/approval-workflow.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 import { loader } from "./home-summary";
 import { loader as toolsLoader } from "./tools";
@@ -707,6 +708,14 @@ describe("GET /home, for leave in calendar days", () => {
   });
 });
 
+/** The kinds the default's one step names. */
+const anyApprover = [
+  "workforce_manager",
+  "hr_manager",
+  "account_owner",
+  "hr_team",
+];
+
 describe("GET /home's worker: Coming up", () => {
   it("gives Time off in every Standing state, in date order, from what's on today to 60 days on", async () => {
     const worker = await fixtures.aWorker();
@@ -766,6 +775,7 @@ describe("GET /home's worker: Coming up", () => {
           id: requested,
           typeName: "Annual leave",
           state: "requested",
+          waitsFor: anyApprover,
           firstDay: "2026-07-06",
           lastDay: "2026-07-07",
           ...whole,
@@ -775,6 +785,7 @@ describe("GET /home's worker: Coming up", () => {
           id: last,
           typeName: "Carer's leave",
           state: "requested",
+          waitsFor: anyApprover,
           firstDay: "2026-08-14",
           lastDay: "2026-08-14",
           ...whole,
@@ -1098,7 +1109,7 @@ function managing(accounts: Account[], workers: Worker[]): Grants {
     ]),
     ...workers.map(({ id }) => [
       `worker:${id}`,
-      ["can_view", "can_manage_time"],
+      ["can_view", "can_manage_time", "can_approve_as_workforce_manager"],
     ]),
   ]) as Grants;
 }
@@ -1295,6 +1306,80 @@ describe("GET /home's manager: what needs attention", () => {
     expect(
       (await managerHome(managing([acme], gone), { on: "2026-08-20" })).manager,
     ).toEqual(nothingToDo);
+  });
+});
+
+const byManagerThenHr = [
+  { approvers: [{ kind: "workforce_manager" }] },
+  { approvers: [{ kind: "hr_manager" }] },
+];
+const byHrTeamAlone = [{ approvers: [{ kind: "hr_team" }] }];
+
+describe("GET /home's worker: who a request waits for", () => {
+  it("names the kinds its current step names, and none of what's Approved", async () => {
+    const acme = await anAccount();
+    await setApprovalWorkflow(owner, acme.id, byManagerThenHr);
+    const worker = await aWorkerOn(acme);
+    const first = await leave(worker, annual.id, "2026-07-06", "2026-07-06");
+    await leave(worker, annual.id, "2026-07-07", "2026-07-07");
+    await fixtures.approved(worker, first, today);
+    await setApprovalWorkflow(owner, acme.id, null);
+    await leave(worker, annual.id, "2026-07-08", "2026-07-08", {
+      approve: true,
+    });
+
+    const { items } = (await summaryOf(worker)).comingUp as {
+      items: { state: string; waitsFor?: string[] }[];
+    };
+    expect(items.map(({ state, waitsFor }) => [state, waitsFor])).toEqual([
+      ["requested", ["hr_manager"]],
+      ["requested", ["workforce_manager"]],
+      ["approved", undefined],
+    ]);
+  });
+});
+
+describe("GET /home's manager: only what they could decide now", () => {
+  it("leaves out a request that waits for others, and one whose earlier step they passed", async () => {
+    const acme = await anAccount();
+    await setApprovalWorkflow(owner, acme.id, byManagerThenHr);
+    const ada = await aWorkerOn(acme);
+    const later = await leave(ada, annual.id, "2026-07-06", "2026-07-06");
+    const now = await leave(ada, annual.id, "2026-07-07", "2026-07-07");
+    await fixtures.approved(ada, later, today);
+
+    const { manager } = await managerHome(managing([acme], [ada]));
+    expect(manager!.attention.requestedLeave).toBe(1);
+    expect(manager!.leaveToDecide).toMatchObject({
+      items: [{ id: now }],
+      hasMore: false,
+    });
+
+    // Alice, the User here, passed the other's first step.
+    const grants = managing([acme], [ada]);
+    const worker = `worker:${ada.id}` as const;
+    const both: Grants = {
+      ...grants,
+      [worker]: [...grants[worker]!, "can_approve_as_hr_manager"],
+    };
+    expect(
+      (await managerHome(both)).manager!.leaveToDecide.items.map(
+        ({ id }) => id,
+      ),
+    ).toEqual([now]);
+  });
+
+  it("counts none for an Administrator, whose override isn't a decision that waits for them", async () => {
+    const acme = await anAccount();
+    const ada = await aWorkerOn(acme);
+    await leave(ada, annual.id, "2026-07-06", "2026-07-06");
+
+    const { manager } = await managerHome({
+      "platform:poc": ["administrator"],
+    });
+
+    expect(manager!.attention.requestedLeave).toBe(0);
+    expect(manager!.leaveToDecide).toEqual({ items: [], hasMore: false });
   });
 });
 
@@ -1527,7 +1612,12 @@ const covering = (...workers: Worker[]): Grants =>
   Object.fromEntries(
     workers.map(({ id }) => [
       `worker:${id}`,
-      ["can_view", "can_manage_time", "covered_by_hr"],
+      [
+        "can_view",
+        "can_manage_time",
+        "covered_by_hr",
+        "can_approve_as_hr_team",
+      ],
     ]),
   );
 
@@ -1621,6 +1711,26 @@ describe("GET /home's covered: what it holds", () => {
     expect(workersOf(covered!.whosOff.today).sort()).toEqual(
       [allocated.id, ben.id, own.id].sort(),
     );
+  });
+
+  it("counts a request on an Account only where its step names the HR team alone", async () => {
+    const acme = await anAccount();
+    const hrAlone = await anAccount();
+    await setApprovalWorkflow(owner, hrAlone.id, byHrTeamAlone);
+    const ada = await aWorkerOn(acme);
+    const ben = await aWorkerOn(hrAlone);
+    const cal = await fixtures.aWorker();
+    for (const worker of [ada, ben, cal]) {
+      await leave(worker, annual.id, "2026-07-06", "2026-07-06");
+    }
+
+    const { covered } = await coveredHome(covering(ada, ben, cal));
+
+    expect(covered!.attention.requestedLeave).toBe(2);
+    expect(covered!.leaveToDecide.items).toEqual([
+      expect.objectContaining({ workerId: ben.id, account: hrAlone }),
+      expect.objectContaining({ workerId: cal.id, account: null }),
+    ]);
   });
 
   it("counts Missing days and unbooked Requirements of the Unallocated alone", async () => {

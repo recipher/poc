@@ -53,7 +53,12 @@ const acme = seededAccount("Acme Construction");
 
 const today = "2026-06-15";
 
-const covering = ["can_view", "can_manage_time", "can_decide_time"];
+const covering = [
+  "can_view",
+  "can_manage_time",
+  "can_decide_time",
+  "can_approve_as_hr_team",
+];
 const covers = (...workers: { id: string }[]): Grants =>
   Object.fromEntries(workers.map(({ id }) => [`worker:${id}`, covering]));
 const asHelen = {

@@ -115,6 +115,35 @@ describe("an Account's History", () => {
 });
 
 describe("an Account's members in its History", () => {
+  it("records HR manager given and taken away", async () => {
+    const result = await data.addAccount({
+      ...juniper,
+      name: "Heron Works",
+      ownerEmail: "ada@heron.test",
+    });
+    const { id } = (result as { value: Account }).value;
+    const email = "hope@heron.test";
+
+    await data.addMember(id, { email, roles: ["hr_manager"] });
+    await data.removeMember(id, email);
+
+    const members = [{ email, roles: ["hr_manager"] }];
+    expect((await history(id)).slice(0, 2)).toEqual([
+      expect.objectContaining({
+        kind: "edited",
+        by: alice,
+        before: { members },
+        after: { members: [] },
+      }),
+      expect.objectContaining({
+        kind: "edited",
+        by: alice,
+        before: { members: [] },
+        after: { members },
+      }),
+    ]);
+  });
+
   it("records each change to its members as an `edited` Change, by the User, holding the members before and after", async () => {
     const added = await data.addAccount({
       ...juniper,

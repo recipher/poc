@@ -4,7 +4,15 @@
  * Entities' in `entities.ts`.
  */
 
-import { coveredByHr, platform, type UserLister } from "@poc/fga";
+import type { RequestApproval } from "@poc/events";
+import {
+  approverKinds,
+  coveredByHr,
+  isApproverKind,
+  mayPassAs,
+  platform,
+  type UserLister,
+} from "@poc/fga";
 import { subscriberId } from "@poc/notifications/server";
 
 /**
@@ -52,4 +60,86 @@ export async function approversOf(
     if (approvers.length > 0) return approvers;
   }
   return administrators(users, less);
+}
+
+/** Whom to tell of a step, and whether they alone may pass it. */
+interface StepApprovers {
+  approvers: string[];
+  onlyAdministrators: boolean;
+}
+
+/** The Worker, and those who passed an earlier step, whom no role lets pass this one. */
+const cannotPass = (
+  less: Iterable<string>,
+  passedBy: RequestApproval["passedBy"],
+) => [...less, ...passedBy.map(({ email }) => email)];
+
+/** The kinds a step names that this Inbox knows, in order. */
+const kindsNamed = (waitsFor: string[]) =>
+  approverKinds.filter((kind) => waitsFor.includes(kind));
+
+/**
+ * Whom to remind that a request still waits at its current Approval step (ADR
+ * 0126): everyone who may pass it at once, the HR team included where the
+ * step names it, less those who passed an earlier step, or every
+ * Administrator if that's nobody, one who passed an earlier step included, as
+ * they may override this one too. Never the Worker (`less`).
+ *
+ * `onlyAdministrators` as `stepApproversOf` gives it. Throws whatever FGA
+ * throws, so the Event is retried.
+ */
+export async function everyStepApproverOf(
+  workerId: string,
+  { waitsFor, passedBy }: RequestApproval,
+  users: UserLister,
+  less: Iterable<string>,
+): Promise<StepApprovers> {
+  const cannot = cannotPass(less, passedBy);
+  const may = await mayPassAs(users, workerId, kindsNamed(waitsFor), cannot);
+  if (may.length > 0) return { approvers: may, onlyAdministrators: false };
+  return {
+    approvers: await administrators(users, new Set(less)),
+    onlyAdministrators: waitsFor.every(isApproverKind),
+  };
+}
+
+/**
+ * Whom to tell that a request reached its current Approval step (ADR 0126):
+ * those in the Account of the Worker `workerId` who may pass it; if that's
+ * nobody, the HR team members, where the step names them; and if that's
+ * nobody too, every Administrator. Only ever one of the three.
+ *
+ * `less`, the Worker, and those who passed an earlier step can't pass this
+ * one by a role, so don't count in choosing. An Administrator who passed one
+ * may still override this. The `author` can pass it, so counts, and is only
+ * then left out: nobody else is told of a step its Author alone may pass.
+ *
+ * `onlyAdministrators` when nobody else may pass it. It's false when the step
+ * names a kind this Inbox doesn't know, and so can't ask about. Throws
+ * whatever FGA throws, so the Event is retried.
+ */
+export async function stepApproversOf(
+  workerId: string,
+  { waitsFor, passedBy }: RequestApproval,
+  users: UserLister,
+  { less, author }: { less: Iterable<string>; author: string },
+): Promise<StepApprovers> {
+  const cannot = cannotPass(less, passedBy);
+  const named = kindsNamed(waitsFor);
+  const inAccount = named.filter((kind) => kind !== "hr_team");
+  const hrTeam = named.filter((kind) => kind === "hr_team");
+  for (const kinds of [inAccount, hrTeam]) {
+    const may = await mayPassAs(users, workerId, kinds, cannot);
+    if (may.length > 0) {
+      return {
+        approvers: may.filter((key) => key !== author),
+        onlyAdministrators: false,
+      };
+    }
+  }
+  const last = await administrators(users, new Set(less));
+  return {
+    approvers: last.filter((key) => key !== author),
+    onlyAdministrators: waitsFor.every(isApproverKind),
+  };
 }
