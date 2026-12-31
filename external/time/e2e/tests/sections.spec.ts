@@ -23,7 +23,7 @@ const cases = [
   {
     user: "alice",
     lands: "/my-time-off",
-    sections: ["My time off", "Team", "Approvals", "Policies", "Entitlements"],
+    sections: ["My time off", "Team", "Policies", "Entitlements", "Approvals"],
   },
 ] as const;
 

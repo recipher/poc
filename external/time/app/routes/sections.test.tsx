@@ -132,7 +132,7 @@ describe("which sections each User has, and where / lands", () => {
       "an Administrator",
       alice,
       "/team",
-      ["Team", "Approvals", "Policies", "Entitlements"],
+      ["Team", "Policies", "Entitlements", "Approvals"],
     ],
   ])("%s lands on %s", async (_, user, landing, sections) => {
     renderAt("/", data, user);
@@ -178,9 +178,9 @@ describe("which sections each User has, and where / lands", () => {
     expect(await sectionsShown()).toEqual([
       "My time off",
       "Team",
-      "Approvals",
       "Policies",
       "Entitlements",
+      "Approvals",
     ]);
   });
 
