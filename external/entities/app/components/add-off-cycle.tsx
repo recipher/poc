@@ -23,9 +23,9 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useFetcher } from "react-router";
 
-import { listInWords, unmadeReasonWords } from "../lib/schedules/generations";
 import { schedulesPath, useScheduleSearch } from "../lib/schedule-search";
 import type { UnmadeReason } from "../lib/schedules/schedule";
+import { UnmadeReasons } from "./unmade-reasons";
 import type {
   action,
   loader,
@@ -276,20 +276,6 @@ function Unmade({
   reasons: readonly UnmadeReason[];
   editing: boolean;
 }) {
-  const countryYears = [
-    ...new Set(
-      reasons
-        .filter(({ kind }) => kind === "missing-country-year")
-        .map(unmadeReasonWords),
-    ),
-  ].sort();
-  const parties = [
-    ...new Set(
-      reasons
-        .filter(({ kind }) => kind !== "missing-country-year")
-        .map(unmadeReasonWords),
-    ),
-  ];
   return (
     <div
       role="note"
@@ -301,16 +287,7 @@ function Unmade({
           ? "It can’t be generated for this pay date:"
           : "It will be added with no draft for this pay date:"}
       </p>
-      <ul className="list-disc pl-5">
-        {countryYears.length > 0 && (
-          <li>
-            Entities doesn’t hold the Holidays for {listInWords(countryYears)}
-          </li>
-        )}
-        {parties.map((party) => (
-          <li key={party}>{party}</li>
-        ))}
-      </ul>
+      <UnmadeReasons reasons={reasons} />
     </div>
   );
 }

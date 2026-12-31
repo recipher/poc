@@ -106,147 +106,156 @@ export async function generateSchedules(
   db: Kysely<DB>,
   author: Author,
   cycle: CycleKey,
+  range: { from: string; to: string },
+): Promise<GenerateSchedulesResult> {
+  return inTransaction(db, (trx) =>
+    generateSchedulesIn(trx, author, cycle, range),
+  );
+}
+
+/**
+ * Generates `cycle`'s Schedules in `trx`, its caller's transaction, taking
+ * the Pay group's row lock first. A refusal leaves `trx` usable, with
+ * nothing written.
+ */
+export async function generateSchedulesIn(
+  trx: Transaction<DB>,
+  author: Author,
+  cycle: CycleKey,
   { from, to }: { from: string; to: string },
 ): Promise<GenerateSchedulesResult> {
   const { payGroupId } = cycle;
   if (!ulid.test(payGroupId)) return { ok: false, failure: "notFound" };
-  return inTransaction(db, async (trx) => {
-    const refused = await lockPayGroupSchedules(trx, payGroupId);
-    if (refused) return { ok: false, failure: refused };
-    // Read under the lock, which every write of the cycle holds.
-    const pattern = await cyclePatternOf(trx, cycle);
-    if (!pattern) return { ok: false, failure: "notFound" };
-    if (pattern.archived) {
-      return { ok: false, failure: "supplementaryCycleArchived" };
-    }
-    const periods = schedulablePayPeriods(
-      pattern.structure,
-      todayInUtc(),
-    ).filter(({ first }) => first >= from && first <= to);
-    if (
-      periods[0]?.first !== from ||
-      periods.at(-1)?.first !== to ||
-      from > to
-    ) {
-      return { ok: false, failure: "outOfRange" };
-    }
-    const loaded = await loadScheduleInputs(trx, cycle, {
-      from,
-      to: periods.at(-1)!.last,
-    });
-    const input = loaded?.input;
-    if (!input) return { ok: false, failure: "noMilestoneSet" };
+  const refused = await lockPayGroupSchedules(trx, payGroupId);
+  if (refused) return { ok: false, failure: refused };
+  // Read under the lock, which every write of the cycle holds.
+  const pattern = await cyclePatternOf(trx, cycle);
+  if (!pattern) return { ok: false, failure: "notFound" };
+  if (pattern.archived) {
+    return { ok: false, failure: "supplementaryCycleArchived" };
+  }
+  const periods = schedulablePayPeriods(pattern.structure, todayInUtc()).filter(
+    ({ first }) => first >= from && first <= to,
+  );
+  if (periods[0]?.first !== from || periods.at(-1)?.first !== to || from > to) {
+    return { ok: false, failure: "outOfRange" };
+  }
+  const loaded = await loadScheduleInputs(trx, cycle, {
+    from,
+    to: periods.at(-1)!.last,
+  });
+  const input = loaded?.input;
+  if (!input) return { ok: false, failure: "noMilestoneSet" };
 
-    const [drafts, lives] = await Promise.all([
-      storedSchedules(trx, cycle, "draft", { from, to }),
-      storedSchedules(trx, cycle, "live", { from, to }),
-    ]);
-    const plans = periods.map((period) => {
-      const outcome = calculateSchedule(input, period);
-      const draft = drafts.get(period.first);
-      const live = lives.get(period.first);
-      if (outcome.kind === "unmade") {
-        return {
-          outcome: {
-            first: period.first,
-            kind: "skipped",
-            reasons: outcome.reasons,
-          } satisfies PeriodOutcome,
-        };
-      }
-      const { schedule } = outcome;
-      const kind =
-        live && sameSchedule(live.schedule, schedule)
-          ? "unchanged"
-          : draft && sameSchedule(draft.schedule, schedule)
-            ? "kept"
-            : "drafted";
+  const [drafts, lives] = await Promise.all([
+    storedSchedules(trx, cycle, "draft", { from, to }),
+    storedSchedules(trx, cycle, "live", { from, to }),
+  ]);
+  const plans = periods.map((period) => {
+    const outcome = calculateSchedule(input, period);
+    const draft = drafts.get(period.first);
+    const live = lives.get(period.first);
+    if (outcome.kind === "unmade") {
       return {
-        outcome: { first: period.first, kind } satisfies PeriodOutcome,
-        schedule,
-        draft,
+        outcome: {
+          first: period.first,
+          kind: "skipped",
+          reasons: outcome.reasons,
+        } satisfies PeriodOutcome,
       };
-    });
-
-    const generation = await trx
-      .insertInto("generations")
-      .values({
-        id: newId(),
-        payGroupId,
-        supplementaryCycleId: supplementaryCycleIdOf(cycle),
-        fromFirstDay: from,
-        toFirstDay: to,
-        madeBy: author,
-        outcomes: JSON.stringify(plans.map(({ outcome }) => outcome)),
-      })
-      .returning([
-        "id",
-        "payGroupId",
-        "supplementaryCycleId",
-        "fromFirstDay",
-        "toFirstDay",
-        "madeAt",
-        "madeBy",
-        "outcomes",
-      ])
-      .executeTakeFirstOrThrow();
-
-    for (const { outcome, schedule, draft } of plans) {
-      const key = cycleScheduleKeyOf(cycle, outcome.first);
-      switch (outcome.kind) {
-        case "kept":
-          await trx
-            .updateTable("schedules")
-            .set({ generationId: generation.id })
-            .where("id", "=", draft!.id)
-            .execute();
-          break;
-        case "unchanged":
-          if (draft) {
-            await discardDrafts(
-              trx,
-              author,
-              [
-                {
-                  id: draft.id,
-                  key,
-                  dates: changeDatesOf(draft.schedule),
-                },
-              ],
-              discardReasons.matchedLive,
-            );
-          }
-          break;
-        case "drafted":
-          if (draft) {
-            await trx
-              .deleteFrom("schedules")
-              .where("id", "=", draft.id)
-              .execute();
-          }
-          await insertDraft(trx, cycle, generation.id, input, schedule!);
-          await addScheduleChange(trx, {
-            key,
-            by: author,
-            kind: "generated",
-            before: draft ? changeDatesOf(draft.schedule) : null,
-            after: changeDatesOf(schedule!),
-          });
-          break;
-      }
     }
-
-    const { fromFirstDay, toFirstDay, outcomes, ...rest } = generation;
+    const { schedule } = outcome;
+    const kind =
+      live && sameSchedule(live.schedule, schedule)
+        ? "unchanged"
+        : draft && sameSchedule(draft.schedule, schedule)
+          ? "kept"
+          : "drafted";
     return {
-      ok: true,
-      value: {
-        ...rest,
-        from: fromFirstDay!,
-        to: toFirstDay!,
-        outcomes: outcomes as PeriodOutcome[],
-      },
+      outcome: { first: period.first, kind } satisfies PeriodOutcome,
+      schedule,
+      draft,
     };
   });
+
+  const generation = await trx
+    .insertInto("generations")
+    .values({
+      id: newId(),
+      payGroupId,
+      supplementaryCycleId: supplementaryCycleIdOf(cycle),
+      fromFirstDay: from,
+      toFirstDay: to,
+      madeBy: author,
+      outcomes: JSON.stringify(plans.map(({ outcome }) => outcome)),
+    })
+    .returning([
+      "id",
+      "payGroupId",
+      "supplementaryCycleId",
+      "fromFirstDay",
+      "toFirstDay",
+      "madeAt",
+      "madeBy",
+      "outcomes",
+    ])
+    .executeTakeFirstOrThrow();
+
+  for (const { outcome, schedule, draft } of plans) {
+    const key = cycleScheduleKeyOf(cycle, outcome.first);
+    switch (outcome.kind) {
+      case "kept":
+        await trx
+          .updateTable("schedules")
+          .set({ generationId: generation.id })
+          .where("id", "=", draft!.id)
+          .execute();
+        break;
+      case "unchanged":
+        if (draft) {
+          await discardDrafts(
+            trx,
+            author,
+            [
+              {
+                id: draft.id,
+                key,
+                dates: changeDatesOf(draft.schedule),
+              },
+            ],
+            discardReasons.matchedLive,
+          );
+        }
+        break;
+      case "drafted":
+        if (draft) {
+          await trx
+            .deleteFrom("schedules")
+            .where("id", "=", draft.id)
+            .execute();
+        }
+        await insertDraft(trx, cycle, generation.id, input, schedule!);
+        await addScheduleChange(trx, {
+          key,
+          by: author,
+          kind: "generated",
+          before: draft ? changeDatesOf(draft.schedule) : null,
+          after: changeDatesOf(schedule!),
+        });
+        break;
+    }
+  }
+
+  const { fromFirstDay, toFirstDay, outcomes, ...rest } = generation;
+  return {
+    ok: true,
+    value: {
+      ...rest,
+      from: fromFirstDay!,
+      to: toFirstDay!,
+      outcomes: outcomes as PeriodOutcome[],
+    },
+  };
 }
 
 export async function generateOffCycleIn(

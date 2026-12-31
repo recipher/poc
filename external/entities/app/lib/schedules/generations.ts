@@ -50,6 +50,14 @@ export function unmadeReasonWords(reason: UnmadeReason) {
   }
 }
 
+/** A skipped period's line in a list: `Jan 2028 · GB 2028, No payroll provider`. */
+export function skippedPeriodWords(
+  label: string,
+  reasons: readonly UnmadeReason[],
+) {
+  return `${label} · ${reasons.map(unmadeReasonWords).join(", ")}`;
+}
+
 const shortMonths = [
   "Jan",
   "Feb",

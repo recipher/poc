@@ -34,13 +34,14 @@ import {
   type EntitiesData,
 } from "../data/legal-entities.server";
 import type { SchedulePayGroup } from "../data/schedules.server";
+import { UnmadeReasons } from "../components/unmade-reasons";
 import {
   keepScheduleSearch,
   schedulePayGroupPageOf,
   schedulesPath,
   useScheduleSearch,
 } from "../lib/schedule-search";
-import { listInWords, unmadeReasonWords } from "../lib/schedules/generations";
+import { generateRefusalWords } from "../lib/schedules/refusals";
 import {
   payPeriodLabel,
   schedulablePayPeriods,
@@ -124,15 +125,6 @@ function rangeIn(params: URLSearchParams, periods: readonly PayPeriod[]) {
 /** The Regular cycle's value in the Cycle select, which takes no blank. */
 const regular = "regular";
 
-const refusals = {
-  outOfRange:
-    "Choose From and To from the periods offered, From no later than To. Reload to see today’s.",
-  noMilestoneSet:
-    "This cycle has no milestone set: choose one for it, or make one its default.",
-  supplementaryCycleArchived:
-    "This cycle has been archived, so its schedules can’t be generated.",
-};
-
 export async function action({ request, url, context }: Route.ActionArgs) {
   await requireAdministratorToWrite(context);
   const form = await request.formData();
@@ -165,7 +157,10 @@ export async function action({ request, url, context }: Route.ActionArgs) {
         } satisfies ArchivedMeanwhile;
       }
       default:
-        return data({ refusal: refusals[generated.failure] }, { status: 400 });
+        return data(
+          { refusal: generateRefusalWords[generated.failure] },
+          { status: 400 },
+        );
     }
   }
   return redirect(
@@ -480,21 +475,6 @@ function Skipped({
 }: {
   skipped: readonly { reasons: readonly UnmadeReason[] }[];
 }) {
-  const reasons = skipped.flatMap(({ reasons }) => reasons);
-  const countryYears = [
-    ...new Set(
-      reasons
-        .filter(({ kind }) => kind === "missing-country-year")
-        .map(unmadeReasonWords),
-    ),
-  ].sort();
-  const parties = [
-    ...new Set(
-      reasons
-        .filter(({ kind }) => kind !== "missing-country-year")
-        .map(unmadeReasonWords),
-    ),
-  ];
   return (
     <div
       role="note"
@@ -504,16 +484,7 @@ function Skipped({
       <p className="font-medium">
         {skipped.length} of these pay periods will be skipped:
       </p>
-      <ul className="list-disc pl-5">
-        {countryYears.length > 0 && (
-          <li>
-            Entities doesn’t hold the Holidays for {listInWords(countryYears)}
-          </li>
-        )}
-        {parties.map((party) => (
-          <li key={party}>{party}</li>
-        ))}
-      </ul>
+      <UnmadeReasons reasons={skipped.flatMap(({ reasons }) => reasons)} />
     </div>
   );
 }
