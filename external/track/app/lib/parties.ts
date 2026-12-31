@@ -11,7 +11,7 @@ const partyKinds: readonly PartyKind[] = [
 
 const partyKindLabels: Record<PartyKind, string> = {
   account: "Account",
-  legalEntity: "Legal entity",
+  legalEntity: "Legal Entity",
   payrollProvider: "Payroll provider",
   operationsTeam: "Operations team",
 };

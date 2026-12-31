@@ -88,7 +88,7 @@ function PayRunSearch({
 
 /**
  * Keeps Progress to the Pay runs whose next Milestone involves the Account,
- * left out when there are none.
+ * left out when there are none, unless ticked, so it can be unticked.
  */
 function AccountPartyFilter({
   checked,
@@ -100,7 +100,7 @@ function AccountPartyFilter({
   const id = useId();
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
-  if (count === 0) return null;
+  if (count === 0 && !checked) return null;
   return (
     <div className="flex items-center gap-2 text-sm md:col-span-full">
       <Checkbox
@@ -117,7 +117,7 @@ function AccountPartyFilter({
         }
       />
       <Label htmlFor={id}>
-        Account is a Party to the next milestone ({count})
+        Account is a Party to the next Milestone ({count})
       </Label>
     </div>
   );

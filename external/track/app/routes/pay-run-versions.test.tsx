@@ -153,7 +153,7 @@ describe("a version's page", () => {
         "",
         "Waiting on the client",
       ],
-      ["Pay date", "Legal entity", "29 Jan 2027", "Pending", "", ""],
+      ["Pay date", "Legal Entity", "29 Jan 2027", "Pending", "", ""],
     ]);
     expect(within(table).queryByRole("button")).toBeNull();
     expect(screen.getByRole("link", { name: "Versions" })).toHaveAttribute(
@@ -175,7 +175,7 @@ describe("a version's page", () => {
 
     expect(
       await screen.findByText(
-        "This version arrived after a later one, so Track keeps its planned dates only.",
+        "This version arrived after a later one, so Track keeps only its plan, not its progress.",
       ),
     ).toBeVisible();
     const table = screen.getByRole("table", {

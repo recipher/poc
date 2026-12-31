@@ -34,6 +34,9 @@ const parameters = {
   payDateTo: "to",
 } as const satisfies Partial<Record<keyof PayRunFilters, string>>;
 
+/** What the address gives a filter that's only on or off, while on. */
+export const switchedOn = "yes";
+
 export type ListFilters = Pick<PayRunFilters, keyof typeof parameters>;
 
 const isDay = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value);
@@ -62,7 +65,7 @@ export function filtersOf(search: string): ListFilters {
     payrollProviderId: value("payrollProviderId"),
     cycleKind: isIn(cycleKindLabels, value("cycleKind")),
     status: isIn(payRunStatusLabels, value("status")),
-    overdue: params.get(parameters.overdue) === "yes" || undefined,
+    overdue: params.get(parameters.overdue) === switchedOn || undefined,
     payDateFrom: day("payDateFrom"),
     payDateTo: day("payDateTo"),
   };
@@ -85,7 +88,7 @@ export function searchWith(search: string, filters: ListFilters) {
   for (const [key, parameter] of Object.entries(parameters)) {
     const value = filters[key as keyof ListFilters];
     if (value === undefined || value === false || value === "") continue;
-    params.set(parameter, value === true ? "yes" : value);
+    params.set(parameter, value === true ? switchedOn : value);
   }
   const query = params.toString();
   return query ? `?${query}` : "";

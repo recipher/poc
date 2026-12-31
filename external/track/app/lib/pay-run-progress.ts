@@ -50,9 +50,9 @@ export interface ProgressMilestone {
 export interface PayRunProgress {
   id: string;
   group: ProgressGroup;
-  payGroup: { id: string; name: string };
-  legalEntity: { id: string; name: string } | null;
-  account: { id: string; name: string } | null;
+  payGroup: Named;
+  legalEntity: Named | null;
+  account: Named | null;
   cycleKind: CycleKind;
   payDate: string;
   /** Its live Milestones, in order. */
@@ -146,34 +146,45 @@ export const accountIsNextParty = ({ nextMilestone }: PayRunProgress) =>
   nextMilestone?.parties?.some(({ kind }) => kind === "account") ?? false;
 
 /** How many of `payRuns` each group holds. */
-export function groupCountsOf(payRuns: readonly PayRunProgress[]) {
-  const counts: Record<ProgressGroup, number> = {
-    attention: 0,
-    "under-way": 0,
-    soon: 0,
-    completed: 0,
-  };
-  for (const { group } of payRuns) counts[group] += 1;
-  return counts;
-}
+export const groupCountsOf = (payRuns: readonly PayRunProgress[]) =>
+  Object.fromEntries(
+    progressGroups.map(({ id }) => [
+      id,
+      payRuns.filter(({ group }) => group === id).length,
+    ]),
+  ) as Record<ProgressGroup, number>;
 
 /** How many of `milestones` are Completed or Skipped. */
 export const doneOf = (milestones: readonly ProgressMilestone[]) =>
   milestones.filter(({ state }) => !isOpen(state)).length;
+
+/** The Blocked Milestone a Pay run's row names, if it has one. */
+const blockedOf = ({ milestones }: PayRunProgress) =>
+  milestones.find(({ state }) => state === "blocked");
+
+/**
+ * The Parties a Pay run's row shows: its Blocked Milestone's, even when Track
+ * doesn't know them, or else its next one's.
+ */
+export const rowPartiesOf = (payRun: PayRunProgress) =>
+  (blockedOf(payRun) ?? payRun.nextMilestone)?.parties ?? null;
 
 /**
  * What's wrong with a Pay run, or `null`: its Blocked Milestone, or else its
  * next one and how many days Overdue it is, and how many others are. It
  * never says why, nor that there's a reason.
  */
-export function troubleOf(
-  { milestones, nextMilestone }: PayRunProgress,
-  today: string,
-) {
-  const blocked = milestones.find(({ state }) => state === "blocked");
-  if (blocked) return `${blocked.name} is blocked`;
+export function troubleOf(payRun: PayRunProgress, today: string) {
+  const { milestones, nextMilestone } = payRun;
+  const othersOverdue = (named: ProgressMilestone) =>
+    milestones.filter(({ id, overdue }) => overdue && id !== named.id).length;
+  const blocked = blockedOf(payRun);
+  if (blocked) {
+    const others = othersOverdue(blocked);
+    return `${blocked.name} is blocked${others > 0 ? `, and ${others} ${others === 1 ? "other" : "others"} overdue` : ""}`;
+  }
   if (!nextMilestone?.overdue) return null;
   const days = daysBetween(nextMilestone.plannedDate, today);
-  const more = milestones.filter(({ overdue }) => overdue).length - 1;
+  const more = othersOverdue(nextMilestone);
   return `${nextMilestone.name} is ${days} ${days === 1 ? "day" : "days"} overdue${more > 0 ? `, and ${more} more` : ""}`;
 }

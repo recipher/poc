@@ -12,6 +12,7 @@ import {
   type ProgressMilestone,
   progressGroups,
   relativeDay,
+  rowPartiesOf,
   troubleOf,
 } from "../lib/pay-run-progress";
 import { searchForAccountParty, searchForList } from "../lib/pay-run-views";
@@ -147,7 +148,7 @@ function Row({
           <PartiesLine
             data-field
             className="text-sm text-muted-foreground"
-            parties={payRun.nextMilestone?.parties ?? null}
+            parties={rowPartiesOf(payRun)}
           />
         </div>
         <div className="flex flex-col text-right">

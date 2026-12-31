@@ -55,6 +55,7 @@ import ScheduledPayRun, {
   loader as scheduledPayRunLoader,
 } from "../routes/scheduled-pay-run";
 import Sections from "../routes/sections";
+import { groupCountsOf } from "../lib/pay-run-progress";
 import { todayUtc } from "../lib/pay-runs";
 import { TestRoot, TestRootError } from "./test-root";
 
@@ -73,8 +74,8 @@ const noPayRuns: TrackData = {
     held: false,
     today: todayUtc(),
     payRuns: [],
-    counts: { attention: 0, "under-way": 0, soon: 0, completed: 0 },
-    groupCounts: { attention: 0, "under-way": 0, soon: 0, completed: 0 },
+    counts: groupCountsOf([]),
+    groupCounts: groupCountsOf([]),
     accountPartyCount: 0,
     later: 0,
     nextPay: null,

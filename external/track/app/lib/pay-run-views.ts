@@ -2,7 +2,12 @@ import { searchOf } from "@poc/ui/lib/search-string";
 
 import type { PayRunView } from "../data/track.server";
 import { askedPageOf, firstPage, searchForPage } from "./list-page";
-import { filtersOf, type ListFilters, searchWith } from "./pay-run-filters";
+import {
+  filtersOf,
+  type ListFilters,
+  searchWith,
+  switchedOn,
+} from "./pay-run-filters";
 
 const viewParameter = "view";
 const accountPartyParameter = "account-party";
@@ -65,7 +70,7 @@ export type ProgressFilters = Pick<
 export function progressFiltersOf(search: string): ProgressFilters {
   const { search: text, accountId, operationsTeamId } = filtersOf(search);
   const accountIsParty =
-    new URLSearchParams(search).get(accountPartyParameter) === "yes";
+    new URLSearchParams(search).get(accountPartyParameter) === switchedOn;
   return {
     ...(text && { search: text }),
     ...(accountId && { accountId }),
@@ -77,7 +82,7 @@ export function progressFiltersOf(search: string): ProgressFilters {
 /** `search` with Progress narrowed by its own filter or not, on page one. */
 export function searchForAccountParty(search: string, narrowed: boolean) {
   const params = firstPage(new URLSearchParams(search));
-  if (narrowed) params.set(accountPartyParameter, "yes");
+  if (narrowed) params.set(accountPartyParameter, switchedOn);
   else params.delete(accountPartyParameter);
   return searchOf(params);
 }

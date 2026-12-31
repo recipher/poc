@@ -406,12 +406,39 @@ describe("a row of Progress", () => {
 
   it.each<[string, [string, string, MilestoneState?][], trouble: string]>([
     [
-      "its Blocked Milestone, before any Overdue",
+      "its Blocked Milestone",
+      [
+        ["Inputs due", "2027-01-18"],
+        ["Payroll approved", "2027-01-20", "blocked"],
+      ],
+      "Payroll approved is blocked",
+    ],
+    [
+      "its Blocked Milestone, before one Overdue",
       [
         ["Inputs due", "2027-01-12"],
         ["Payroll approved", "2027-01-20", "blocked"],
       ],
-      "Payroll approved is blocked",
+      "Payroll approved is blocked, and 1 other overdue",
+    ],
+    [
+      "its Blocked Milestone, and how many others are Overdue",
+      [
+        ["Inputs due", "2027-01-10", "completed"],
+        ["Payroll approved", "2027-01-11"],
+        ["Funds sent", "2027-01-12", "blocked"],
+        ["Payslips sent", "2027-01-13", "blocked"],
+        ["Pay date", "2027-01-15"],
+      ],
+      "Funds sent is blocked, and 2 others overdue",
+    ],
+    [
+      "its Blocked Milestone alone when only that is Overdue",
+      [
+        ["Inputs due", "2027-01-12", "blocked"],
+        ["Payroll approved", "2027-01-20"],
+      ],
+      "Inputs due is blocked",
     ],
     [
       "its Milestone a day Overdue",
@@ -519,6 +546,45 @@ describe("the Parties of Progress", () => {
       null,
     ]);
     expect(document.body).not.toHaveTextContent(/waiting on|bank/i);
+  });
+
+  it("shows a Blocked row's Blocked Milestone's, not the next one's", async () => {
+    const accountId = await anAccount();
+    await aPayRun(accountId, {
+      payDate: "2027-01-29",
+      milestones: [
+        ["Inputs due", "2027-01-12", undefined, ["account"]],
+        ["Payroll approved", "2027-01-20", "blocked", ["payrollProvider"]],
+      ],
+    });
+    progressOf(accountId);
+
+    const row = await rowOf();
+    expect(row).toContain("Payroll approved is blocked, and 1 other overdue");
+    expect(row).toContain("Parties: Payroll provider");
+    expect(screen.getAllByText(/Parties:/)).toHaveLength(1);
+  });
+
+  it("shows none on a Blocked row whose Blocked Milestone's aren't known", async () => {
+    const accountId = await anAccount();
+    const { id } = await aPayRun(accountId, {
+      payDate: "2027-01-29",
+      milestones: [
+        ["Inputs due", "2027-01-18", undefined, ["account"]],
+        ["Payroll approved", "2027-01-20", "blocked", ["payrollProvider"]],
+      ],
+    });
+    // As a Milestone Track held before it kept Parties.
+    await db
+      .updateTable("payRunMilestones")
+      .set({ parties: null })
+      .where("payRunId", "=", id)
+      .where("name", "=", "Payroll approved")
+      .execute();
+    progressOf(accountId);
+
+    expect(await rowOf()).toContain("Payroll approved is blocked");
+    expect(screen.queryByText(/Parties:/)).toBeNull();
   });
 
   it("says nothing of them where none are known", async () => {
@@ -876,7 +942,7 @@ describe("the pages of Progress", () => {
 });
 
 const accountPartyFilter = (count: number) => ({
-  name: `Account is a Party to the next milestone (${count})`,
+  name: `Account is a Party to the next Milestone (${count})`,
 });
 
 describe("the Account as a Party filter of Progress", () => {
@@ -1016,10 +1082,12 @@ describe("the Account as a Party filter of Progress", () => {
     expect(location()).toBe("/pay-runs?view=active");
   });
 
-  it("is left out when the Account is a Party to no current Pay run's next Milestone", async () => {
+  /** A current Pay run and a later one, neither with the Account counted. */
+  async function noneInvolved(operationsTeamId?: string) {
     const accountId = await anAccount();
     await aPayRun(accountId, {
       name: "Provider",
+      operationsTeamId,
       payDate: "2027-01-29",
       milestones: [
         ["Inputs due", "2027-01-20", undefined, ["payrollProvider"]],
@@ -1032,14 +1100,51 @@ describe("the Account as a Party filter of Progress", () => {
       payDate: farOff,
       milestones: [["Inputs due", farOff, undefined, ["account"]]],
     });
-    renderAt(involved, { db, grants: viewerOf(accountId) });
+    return accountId;
+  }
 
-    // An address that still asks for it says so, and how to clear it.
-    expect(await screen.findByText(/No current pay runs match/)).toBeVisible();
-    expect(await summary()).toContain("Nothing is blocked or overdue");
+  it("is left out when the Account is a Party to no current Pay run's next Milestone", async () => {
+    progressOf(await noneInvolved());
+
+    await waitFor(() => expect(titles()).toEqual(["Provider"]));
     expect(screen.queryByRole("checkbox")).toBeNull();
+  });
 
-    fireEvent.click(screen.getByRole("link", { name: "Clear filters" }));
+  it("stays while ticked with none to count, so it can be unticked with the other filters kept", async () => {
+    const team = testId("T");
+    const accountId = await noneInvolved(team);
+    const others = `account=${accountId}&operations-team=${team}&q=prov`;
+    renderAt(`${involved}&${others}`, { db, grants: viewerOf(accountId) });
+
+    const filter = await screen.findByRole("checkbox", accountPartyFilter(0));
+    expect(filter).toBeChecked();
+    expect(screen.getByText(/No current pay runs match/)).toBeVisible();
+    expect(await summary()).toContain("Nothing is blocked or overdue");
+
+    fireEvent.click(filter);
+    await waitFor(() => expect(titles()).toEqual(["Provider"]));
+    expect(location()).toBe(`/pay-runs?${others}`);
+    expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+
+  it("stays while ticked when nothing matches the search", async () => {
+    const accountId = await noneInvolved();
+    renderAt(`${involved}&q=nobody`, { db, grants: viewerOf(accountId) });
+
+    const filter = await screen.findByRole("checkbox", accountPartyFilter(0));
+    expect(filter).toBeChecked();
+
+    fireEvent.click(filter);
+    await waitFor(() => expect(screen.queryByRole("checkbox")).toBeNull());
+    expect(location()).toBe("/pay-runs?q=nobody");
+    expect(screen.getByText(/No current pay runs match/)).toBeVisible();
+  });
+
+  it("is cleared with the other filters", async () => {
+    const accountId = await noneInvolved();
+    renderAt(`${involved}&q=prov`, { db, grants: viewerOf(accountId) });
+
+    fireEvent.click(await screen.findByRole("link", { name: "Clear filters" }));
     await waitFor(() => expect(titles()).toEqual(["Provider"]));
     expect(location()).toBe("/pay-runs");
     expect(screen.queryByRole("checkbox")).toBeNull();

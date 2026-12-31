@@ -4,7 +4,6 @@ import {
   groupCountsOf,
   type PayRunProgress,
   type PayRunsProgress,
-  type ProgressGroup,
   progressGroupOf,
   progressGroups,
   type ProgressMilestone,
@@ -65,12 +64,7 @@ export function progressOfAll(
   | "nextPay"
 > {
   const active: PayRunListing[] = [];
-  const held: Record<ProgressGroup, PayRunProgress[]> = {
-    attention: [],
-    "under-way": [],
-    soon: [],
-    completed: [],
-  };
+  const current: PayRunProgress[] = [];
   let later = 0;
   for (const { row, milestones: rows } of read) {
     const listing = listingOf(row, rows, today);
@@ -88,7 +82,7 @@ export function progressOfAll(
       overdue: isOverdue(milestone, today),
       parties: partiesOf(milestone.parties, partyNames),
     }));
-    held[group].push({
+    current.push({
       id: listing.id,
       group,
       payGroup: listing.payGroup,
@@ -101,7 +95,7 @@ export function progressOfAll(
     });
   }
   const all = progressGroups.flatMap(({ id }) =>
-    held[id].sort(byPayDateThenName),
+    current.filter(({ group }) => group === id).sort(byPayDateThenName),
   );
   const involved = all.filter(accountIsNextParty);
   const payRuns = accountIsParty ? involved : all;
