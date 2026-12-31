@@ -712,13 +712,24 @@ export function createTrackData(
       const seen = await seenPayRun(id);
       if (!seen) return undefined;
       const version = await readVersion(db, id, number);
-      return (
-        version && {
-          ...version,
-          milestones: version.milestones.map((each) => withheld(each, seen)),
-          manages: seen.manages,
-        }
-      );
+      if (!version) return undefined;
+      const row = await payRunRows(db)
+        .where("payRuns.id", "=", id)
+        .executeTakeFirstOrThrow();
+      const partyNames = partyNamesOf(row);
+      return {
+        ...version,
+        milestones: version.milestones.map((each) =>
+          withheld(
+            {
+              ...each,
+              parties: partiesOf(each.parties ?? null, partyNames),
+            },
+            seen,
+          ),
+        ),
+        manages: seen.manages,
+      };
     },
 
     async readPayRunHistory(id, { page } = {}) {

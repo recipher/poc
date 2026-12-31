@@ -13,6 +13,7 @@ import {
 import { ListPager } from "../components/list-pager";
 import { NoPayRuns } from "../components/no-pay-runs";
 import { PayRunFilterBar } from "../components/pay-run-filters";
+import { PartiesLine } from "../components/parties";
 import { OverdueBadge, PayRunStatusBadge } from "../components/pay-run-badges";
 import { PayRunsProgressView } from "../components/pay-runs-progress";
 import { PayRunsViewSwitch } from "../components/pay-runs-view-switch";
@@ -215,10 +216,17 @@ function List({
                   {payRun.archived && <ArchivedBadge data-field />}
                 </span>
                 {payRun.nextMilestone && (
-                  <span data-field className="text-sm text-muted-foreground">
-                    Next: {payRun.nextMilestone.name},{" "}
-                    {formatDate(payRun.nextMilestone.plannedDate)}
-                  </span>
+                  <>
+                    <span data-field className="text-sm text-muted-foreground">
+                      Next: {payRun.nextMilestone.name},{" "}
+                      {formatDate(payRun.nextMilestone.plannedDate)}
+                    </span>
+                    <PartiesLine
+                      data-field
+                      className="text-sm text-muted-foreground"
+                      parties={payRun.nextMilestone.parties}
+                    />
+                  </>
                 )}
               </NavLink>
             </li>
