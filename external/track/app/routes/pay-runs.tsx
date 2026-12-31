@@ -177,7 +177,7 @@ function List({
             to={`/pay-groups/${payGroupId}`}
             className="text-sm text-muted-foreground underline"
           >
-            Back to {payRuns[0]?.payGroup.name ?? "the pay group"}
+            Back to {payRuns[0]?.payGroup.name ?? "the Pay group"}
           </Link>
         )}
         <PayRunsViewSwitch shown="list" />
@@ -198,7 +198,7 @@ function List({
         {total === 0 &&
           (filtered ? (
             <p className="text-sm text-muted-foreground">
-              No pay runs match.{" "}
+              No Pay runs match.{" "}
               <Link
                 to={{
                   pathname,
@@ -213,7 +213,7 @@ function List({
             <NoPayRuns />
           ) : (
             <p className="text-sm text-muted-foreground">
-              No historical pay runs yet.
+              No historical Pay runs yet.
             </p>
           ))}
         <ul
@@ -264,7 +264,7 @@ function List({
         {total > 0 && <ListPager page={page} pages={pages} />}
       </section>
       <section
-        aria-label="Selected pay run"
+        aria-label="Selected Pay run"
         className={cn("min-w-0 flex-1 py-6 md:block", !selected && "hidden")}
       >
         <Outlet />

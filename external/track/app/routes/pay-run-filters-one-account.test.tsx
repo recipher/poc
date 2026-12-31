@@ -39,7 +39,7 @@ describe("the Pay runs list's filters", () => {
     renderAt(`/pay-runs?view=active`, { db });
 
     expect(
-      await screen.findByRole("combobox", { name: "Legal entity" }),
+      await screen.findByRole("combobox", { name: "Legal Entity" }),
     ).toBeVisible();
     expect(screen.queryByRole("combobox", { name: "Account" })).toBeNull();
   });

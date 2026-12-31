@@ -45,7 +45,7 @@ export default function PayGroup({ loaderData }: Route.ComponentProps) {
         badges={payGroup.archived ? <ArchivedBadge /> : undefined}
         details={[
           {
-            label: "Legal entity",
+            label: "Legal Entity",
             value: <LegalEntityLink legalEntity={payGroup.legalEntity} />,
           },
           {

@@ -51,7 +51,7 @@ export default function PayRunNotes({
       {notes.length === 0 ? (
         <Alert role="note" className="border-0 bg-transparent px-0">
           <InformationCircleIcon aria-hidden className="size-4" />
-          <AlertTitle>No notes yet.</AlertTitle>
+          <AlertTitle>No Notes yet.</AlertTitle>
         </Alert>
       ) : (
         <ul aria-label="Notes" className="flex flex-col divide-y">

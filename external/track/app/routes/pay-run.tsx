@@ -65,7 +65,7 @@ export default function PayRun({ loaderData }: Route.ComponentProps) {
             ),
           },
           {
-            label: "Legal entity",
+            label: "Legal Entity",
             value: <LegalEntityLink legalEntity={payRun.legalEntity} />,
           },
           {

@@ -94,10 +94,10 @@ describe("the Pay runs list", () => {
     ]);
   });
 
-  it("shows a User who views no Account no pay runs to track yet", async () => {
+  it("shows a User who views no Account no Pay runs to track yet", async () => {
     renderAt("/pay-runs?view=active", { db, grants: ownerGrants });
 
-    expect(await screen.findByText("No pay runs to track yet.")).toBeVisible();
+    expect(await screen.findByText("No Pay runs to track yet.")).toBeVisible();
     expect(screen.queryByRole("list", { name: "Pay runs" })).toBeNull();
   });
 
@@ -131,7 +131,7 @@ describe("a Pay run's page", () => {
     );
     expect(details).toEqual({
       "Pay group": "Monthly staff",
-      "Legal entity": "Acme Payroll Ltd",
+      "Legal Entity": "Acme Payroll Ltd",
       Account: "Acme Construction",
       Cycle: "Regular",
       "Pay period": "1 Jan 2027 – 31 Jan 2027",

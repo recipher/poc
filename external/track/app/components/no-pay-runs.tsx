@@ -8,7 +8,7 @@ import { EmptyState } from "@poc/ui/components/empty-state";
 export function NoPayRuns() {
   return (
     <EmptyState icon={ClipboardDocumentCheckIcon}>
-      No pay runs to track yet.
+      No Pay runs to track yet.
     </EmptyState>
   );
 }

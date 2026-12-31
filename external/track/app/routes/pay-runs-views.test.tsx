@@ -77,7 +77,7 @@ const current = async (group: string) =>
   within(await screen.findByRole("group", { name: group })).getByRole("link", {
     current: "page",
   }).textContent;
-const layout = () => current("Show pay runs as");
+const layout = () => current("Show Pay runs as");
 const listView = () => current("Pay runs view");
 
 const switchTo = async (group: string, view: string) =>
@@ -183,7 +183,7 @@ describe("staying on a view of Pay runs", () => {
   it("leaves the List's own filters behind on switching to Progress", async () => {
     renderAt("/pay-runs?view=active&q=acme&status=not-started", { db });
 
-    await switchTo("Show pay runs as", "Progress");
+    await switchTo("Show Pay runs as", "Progress");
 
     await waitFor(() => expect(location()).toBe("/pay-runs?q=acme"));
     expect(await layout()).toBe("Progress");
@@ -195,7 +195,7 @@ describe("staying on a view of Pay runs", () => {
       renderAt(`/pay-runs/${acme.payRunId}?${query}`, { db });
 
       fireEvent.click(
-        await screen.findByRole("link", { name: "All pay runs" }),
+        await screen.findByRole("link", { name: "All Pay runs" }),
       );
 
       await waitFor(() => expect(location()).toBe(`/pay-runs?${query}`));
@@ -211,12 +211,12 @@ describe("a User whose Pay runs are all historical", () => {
     vi.setSystemTime(new Date("2027-06-01T09:00:00.000Z"));
     renderAt("/pay-runs", { db, grants });
 
-    expect(await screen.findByText(/No current pay runs/)).toBeVisible();
-    await switchTo("Show pay runs as", "List");
-    expect(await screen.findByText("No pay runs to track yet.")).toBeVisible();
-    await switchTo("Show pay runs as", "Progress");
-    expect(await screen.findByText(/No current pay runs/)).toBeVisible();
-    await switchTo("Show pay runs as", "List");
+    expect(await screen.findByText(/No current Pay runs/)).toBeVisible();
+    await switchTo("Show Pay runs as", "List");
+    expect(await screen.findByText("No Pay runs to track yet.")).toBeVisible();
+    await switchTo("Show Pay runs as", "Progress");
+    expect(await screen.findByText(/No current Pay runs/)).toBeVisible();
+    await switchTo("Show Pay runs as", "List");
     await switchTo("Pay runs view", "Historical");
     expect(await screen.findByText(/^Past staff/)).toBeVisible();
   });
@@ -225,7 +225,7 @@ describe("a User whose Pay runs are all historical", () => {
 it("shows a User with no Pay runs only that, on the List too", async () => {
   renderAt("/pay-runs?view=active", { db, grants: {} });
 
-  expect(await screen.findByText("No pay runs to track yet.")).toBeVisible();
+  expect(await screen.findByText("No Pay runs to track yet.")).toBeVisible();
   expect(screen.queryByRole("group")).toBeNull();
   expect(screen.queryByRole("searchbox")).toBeNull();
 });

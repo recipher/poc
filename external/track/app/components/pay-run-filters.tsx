@@ -78,8 +78,8 @@ function PayRunSearch({
 }) {
   return (
     <SearchInput
-      label="Search pay runs"
-      placeholder="Pay group or legal entity"
+      label="Search Pay runs"
+      placeholder="Pay group or Legal Entity"
       value={filters.search ?? ""}
       onSearch={(query) => change({ search: query.trim() || undefined })}
     />
@@ -186,7 +186,7 @@ export function PayRunFilterBar({
           />
         )}
         <FilterSelect
-          label="Legal entity"
+          label="Legal Entity"
           value={filters.legalEntityId}
           options={options.legalEntities}
           onChange={(legalEntityId) => change({ legalEntityId })}

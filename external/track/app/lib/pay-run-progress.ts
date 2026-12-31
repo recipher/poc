@@ -181,10 +181,10 @@ export function troubleOf(payRun: PayRunProgress, today: string) {
   const blocked = blockedOf(payRun);
   if (blocked) {
     const others = othersOverdue(blocked);
-    return `${blocked.name} is blocked${others > 0 ? `, and ${others} ${others === 1 ? "other" : "others"} overdue` : ""}`;
+    return `${blocked.name} is Blocked${others > 0 ? `, and ${others} ${others === 1 ? "other" : "others"} Overdue` : ""}`;
   }
   if (!nextMilestone?.overdue) return null;
   const days = daysBetween(nextMilestone.plannedDate, today);
   const more = othersOverdue(nextMilestone);
-  return `${nextMilestone.name} is ${days} ${days === 1 ? "day" : "days"} overdue${more > 0 ? `, and ${more} more` : ""}`;
+  return `${nextMilestone.name} is ${days} ${days === 1 ? "day" : "days"} Overdue${more > 0 ? `, and ${more} more` : ""}`;
 }

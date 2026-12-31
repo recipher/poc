@@ -31,7 +31,7 @@ describe("A Schedule's Pay run", () => {
       await screen.findByRole("heading", { name: "Pay run not found" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("Track has no pay run for this schedule yet."),
+      screen.getByText("Track has no Pay run for this Schedule yet."),
     ).toBeInTheDocument();
   });
 
