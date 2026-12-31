@@ -1,5 +1,5 @@
 import { pageOf } from "@poc/db/paging";
-import { searchOf } from "@poc/ui/lib/search-string";
+import { searchOf as encodedSearchOf } from "@poc/ui/lib/search-string";
 import { useCallback } from "react";
 import { useLocation, useNavigate } from "react-router";
 
@@ -7,6 +7,10 @@ interface PagedSearch {
   page: number;
   size: number;
 }
+
+/** Leaves commas as they are, so a list of values reads as one. */
+export const searchOf = (params: URLSearchParams) =>
+  encodedSearchOf(params).replaceAll("%2C", ",");
 
 type TabPageParam = "changes-page";
 

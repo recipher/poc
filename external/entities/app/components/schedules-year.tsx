@@ -69,6 +69,8 @@ export function SchedulesYear({
   onYear,
   clashes = new Set(),
   onPeriod,
+  hidden,
+  onHidden,
 }: {
   parties: readonly CalendarParty[];
   calendar: Calendar;
@@ -79,9 +81,11 @@ export function SchedulesYear({
   onYear: (year: number) => void;
   clashes?: ReadonlySet<string>;
   onPeriod: (key: string) => void;
+  /** The Parties whose Holidays are left out. */
+  hidden: ReadonlySet<Party>;
+  onHidden: (hidden: ReadonlySet<Party>) => void;
 }) {
   const [chosen, setChosen] = useState(today);
-  const [hidden, setHidden] = useState<ReadonlySet<Party>>(new Set());
   const shown = parties.filter(({ party }) => !hidden.has(party));
   const milestones = milestonesByDay(periods);
   const years = yearsOf(span);
@@ -89,7 +93,7 @@ export function SchedulesYear({
   function toggle(party: Party) {
     const next = new Set(hidden);
     if (!next.delete(party)) next.add(party);
-    setHidden(next);
+    onHidden(next);
   }
 
   return (

@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
+import type { Party } from "../lib/milestone-sets";
 import type { Calendar } from "../lib/schedules/schedule";
 
 import {
@@ -94,6 +95,7 @@ function renderMonth(
   const onPeriod = vi.fn();
   function Page() {
     const [month, setMonth] = useState(monthOf("2026-12-11"));
+    const [hidden, setHidden] = useState<ReadonlySet<Party>>(new Set());
     return (
       <SchedulesMonth
         parties={parties}
@@ -104,6 +106,8 @@ function renderMonth(
         month={month}
         onMonth={setMonth}
         onPeriod={onPeriod}
+        hidden={hidden}
+        onHidden={setHidden}
         {...props}
       />
     );

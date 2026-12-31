@@ -251,7 +251,8 @@ function GenerateForm({ loaderData, actionData }: Route.ComponentProps) {
   function choosePayGroup(next: string | null) {
     const params = new URLSearchParams(location.search);
     if (next === (params.get("payGroup") || null)) return;
-    for (const param of ["cycle", "from", "to"]) params.delete(param);
+    // Hidden Cycles too: they're the other Pay group's.
+    for (const param of ["cycle", "from", "to", "hide"]) params.delete(param);
     if (next === null) params.delete("payGroup");
     else params.set("payGroup", next);
     navigateForm(params);

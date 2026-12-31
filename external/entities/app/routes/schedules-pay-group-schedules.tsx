@@ -24,8 +24,14 @@ import {
 } from "../components/schedules-timeline";
 import { SchedulesYear } from "../components/schedules-year";
 import { entitiesDataContext } from "../data/legal-entities.server";
-import { payDateMilestone } from "../lib/milestone-sets";
-import { schedulePayGroupPageOf } from "../lib/schedule-search";
+import { payDateMilestone, type Party } from "../lib/milestone-sets";
+import {
+  schedulePayGroupPageOf,
+  scheduleViews,
+  useScheduleOptions,
+  type ScheduleOptions,
+  type ScheduleView,
+} from "../lib/schedule-search";
 import { calendarSpan, monthOf } from "../lib/schedules/calendar";
 import { clashesOf } from "../lib/schedules/clashes";
 import { cycleSwatchesOf } from "../lib/schedules/cycle-colours";
@@ -383,7 +389,9 @@ export default function SchedulesPayGroupSchedules({
   actionData,
 }: Route.ComponentProps) {
   const { entries, approves } = loaderData;
-  const [archived, setArchived] = useState(false);
+  // In the address, so approving, discarding and a link keep them.
+  const [options, setOptions] = useScheduleOptions();
+  const archived = options.archivedCycles;
   const drafts = entries.flatMap((entry) =>
     entry.draft && !entry.past
       ? [
@@ -400,14 +408,6 @@ export default function SchedulesPayGroupSchedules({
   );
   const refusal =
     actionData && "refusal" in actionData ? actionData : undefined;
-  // Kept as the Drafts change, so approving or discarding keeps them.
-  const [withoutSchedules, setWithoutSchedules] = useState(false);
-  const [place, setPlace] = useState<Place>(() => ({
-    view: "List",
-    month: monthOf(loaderData.today),
-    year: partsOf(loaderData.today).year,
-    hidden: new Set(),
-  }));
   // Every Draft chosen afresh whenever the Drafts change.
   return (
     <SchedulesTab
@@ -418,26 +418,20 @@ export default function SchedulesPayGroupSchedules({
       entries={loaderData.entries.filter(
         ({ cycle }) => archived || !cycle.archived,
       )}
-      archived={archived}
-      onArchived={setArchived}
+      options={options}
+      onOptions={setOptions}
+      cycleIds={loaderData.cycles.map(({ id }) => id)}
       drafts={approves ? drafts : []}
       refusal={refusal}
-      withoutSchedules={withoutSchedules}
-      onWithoutSchedules={setWithoutSchedules}
-      place={place}
-      onPlace={(changes) => setPlace((was) => ({ ...was, ...changes }))}
     />
   );
 }
 
-const views = ["List", "Month", "Year"] as const;
-
-interface Place {
-  view: (typeof views)[number];
-  month: string;
-  year: number;
-  hidden: ReadonlySet<string>;
-}
+const viewLabels = {
+  list: "List",
+  month: "Month",
+  year: "Year",
+} satisfies Record<ScheduleView, string>;
 
 function SchedulesTab({
   cycles,
@@ -449,29 +443,39 @@ function SchedulesTab({
   calendar,
   span,
   today,
-  withoutSchedules,
-  onWithoutSchedules,
-  place,
-  onPlace,
-  archived,
-  onArchived,
+  options,
+  onOptions,
+  cycleIds,
   addsOffCycles,
   payGroupId,
 }: Route.ComponentProps["loaderData"] & {
   addsOffCycles: boolean;
   drafts: Drafted[];
   refusal: Refused | undefined;
-  withoutSchedules: boolean;
-  onWithoutSchedules: (on: boolean) => void;
-  place: Place;
-  onPlace: (changes: Partial<Place>) => void;
-  archived: boolean;
-  onArchived: (on: boolean) => void;
+  options: ScheduleOptions;
+  onOptions: (changes: Partial<ScheduleOptions>) => void;
+  /** Every Cycle's, the Archived ones left out of `cycles` too. */
+  cycleIds: readonly string[];
 }) {
   const [chosen, setChosen] = useState<ReadonlySet<string>>(
     () => new Set(drafts.map(({ draft }) => draft.id)),
   );
-  const { view, hidden } = place;
+  const { view, unscheduled } = options;
+  const hidden = new Set(options.hide);
+  const hiddenParties = new Set(options.hideHolidays);
+  const todaysMonth = monthOf(today);
+  const todaysYear = partsOf(today).year;
+  // One the calendars don't reach falls back to today's.
+  const month =
+    options.month && options.month >= span.from && options.month <= span.to
+      ? options.month
+      : todaysMonth;
+  const year =
+    options.year &&
+    options.year >= partsOf(span.from).year &&
+    options.year <= partsOf(span.to).year
+      ? options.year
+      : todaysYear;
   const [focus, setFocus] = useState<string>();
   const shown = entries.filter(({ cycle }) => !hidden.has(cycle.id));
   const choosable = new Set(drafts.map(({ draft }) => draft.id));
@@ -495,8 +499,11 @@ function SchedulesTab({
     clashes: clashDays,
     onPeriod: (key: string) => {
       setFocus(key);
-      onPlace({ view: "List", hidden: new Set() });
+      onOptions({ view: "list", hide: [] });
     },
+    hidden: hiddenParties,
+    onHidden: (next: ReadonlySet<Party>) =>
+      onOptions({ hideHolidays: [...next] }),
   };
 
   return (
@@ -508,9 +515,11 @@ function SchedulesTab({
         manages={addsOffCycles}
         today={today}
         hidden={hidden}
-        onHidden={(next) => onPlace({ hidden: next })}
-        archived={archived}
-        onArchived={onArchived}
+        onHidden={(next) =>
+          onOptions({ hide: cycleIds.filter((id) => next.has(id)) })
+        }
+        archived={options.archivedCycles}
+        onArchived={(archivedCycles) => onOptions({ archivedCycles })}
       />
       <div className="flex flex-wrap items-center gap-3">
         {drafts.length > 0 && (
@@ -522,11 +531,11 @@ function SchedulesTab({
         {addsOffCycles && (
           <AddOffCycle payGroupId={payGroupId} payGroupName={payGroupName} />
         )}
-        {view === "List" && (
+        {view === "list" && (
           <label className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
             <Switch
-              checked={withoutSchedules}
-              onCheckedChange={onWithoutSchedules}
+              checked={unscheduled}
+              onCheckedChange={(on) => onOptions({ unscheduled: on })}
             />
             Periods without a schedule
           </label>
@@ -536,15 +545,15 @@ function SchedulesTab({
           aria-label="View"
           className={cn(
             "flex rounded-md border p-0.5 text-sm",
-            view !== "List" && "ml-auto",
+            view !== "list" && "ml-auto",
           )}
         >
-          {views.map((each) => (
+          {scheduleViews.map((each) => (
             <button
               key={each}
               type="button"
               aria-pressed={view === each}
-              onClick={() => onPlace({ view: each })}
+              onClick={() => onOptions({ view: each })}
               className={cn(
                 "cursor-pointer rounded px-3 py-1",
                 view === each
@@ -552,20 +561,20 @@ function SchedulesTab({
                   : "text-muted-foreground hover:bg-muted",
               )}
             >
-              {each}
+              {viewLabels[each]}
             </button>
           ))}
         </div>
       </div>
       {refusal && <Refusal payGroupId={payGroupId} {...refusal} />}
       {clashes.length > 0 && <Clashes clashes={clashes} />}
-      {view === "List" ? (
+      {view === "list" ? (
         <SchedulesTimeline
           key={focus}
           entries={shown}
           // A period focused from a calendar shows, Schedule or not.
           withoutSchedules={
-            withoutSchedules ||
+            unscheduled ||
             shown.some(
               (entry) => entry.key === focus && entry.status === "none",
             )
@@ -576,17 +585,21 @@ function SchedulesTab({
           focus={focus}
           clashes={clashDays}
         />
-      ) : view === "Month" ? (
+      ) : view === "month" ? (
         <SchedulesMonth
           {...calendarProps}
-          month={place.month}
-          onMonth={(month) => onPlace({ month })}
+          month={month}
+          onMonth={(next) =>
+            onOptions({ month: next === todaysMonth ? undefined : next })
+          }
         />
       ) : (
         <SchedulesYear
           {...calendarProps}
-          year={place.year}
-          onYear={(year) => onPlace({ year })}
+          year={year}
+          onYear={(next) =>
+            onOptions({ year: next === todaysYear ? undefined : next })
+          }
         />
       )}
     </div>
