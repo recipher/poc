@@ -161,16 +161,25 @@ export function groupCountsOf(payRuns: readonly PayRunProgress[]) {
 export const doneOf = (milestones: readonly ProgressMilestone[]) =>
   milestones.filter(({ state }) => !isOpen(state)).length;
 
+/** The Blocked Milestone a Pay run's row names, if it has one. */
+const blockedOf = ({ milestones }: PayRunProgress) =>
+  milestones.find(({ state }) => state === "blocked");
+
+/**
+ * The Parties a Pay run's row shows: its Blocked Milestone's, even when Track
+ * doesn't know them, or else its next one's.
+ */
+export const rowPartiesOf = (payRun: PayRunProgress) =>
+  (blockedOf(payRun) ?? payRun.nextMilestone)?.parties ?? null;
+
 /**
  * What's wrong with a Pay run, or `null`: its Blocked Milestone, or else its
  * next one and how many days Overdue it is, and how many others are. It
  * never says why, nor that there's a reason.
  */
-export function troubleOf(
-  { milestones, nextMilestone }: PayRunProgress,
-  today: string,
-) {
-  const blocked = milestones.find(({ state }) => state === "blocked");
+export function troubleOf(payRun: PayRunProgress, today: string) {
+  const { milestones, nextMilestone } = payRun;
+  const blocked = blockedOf(payRun);
   if (blocked) return `${blocked.name} is blocked`;
   if (!nextMilestone?.overdue) return null;
   const days = daysBetween(nextMilestone.plannedDate, today);

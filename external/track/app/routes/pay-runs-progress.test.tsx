@@ -521,6 +521,45 @@ describe("the Parties of Progress", () => {
     expect(document.body).not.toHaveTextContent(/waiting on|bank/i);
   });
 
+  it("shows a Blocked row's Blocked Milestone's, not the next one's", async () => {
+    const accountId = await anAccount();
+    await aPayRun(accountId, {
+      payDate: "2027-01-29",
+      milestones: [
+        ["Inputs due", "2027-01-12", undefined, ["account"]],
+        ["Payroll approved", "2027-01-20", "blocked", ["payrollProvider"]],
+      ],
+    });
+    progressOf(accountId);
+
+    const row = await rowOf();
+    expect(row).toContain("Payroll approved is blocked");
+    expect(row).toContain("Parties: Payroll provider");
+    expect(screen.getAllByText(/Parties:/)).toHaveLength(1);
+  });
+
+  it("shows none on a Blocked row whose Blocked Milestone's aren't known", async () => {
+    const accountId = await anAccount();
+    const { id } = await aPayRun(accountId, {
+      payDate: "2027-01-29",
+      milestones: [
+        ["Inputs due", "2027-01-18", undefined, ["account"]],
+        ["Payroll approved", "2027-01-20", "blocked", ["payrollProvider"]],
+      ],
+    });
+    // As a Milestone Track held before it kept Parties.
+    await db
+      .updateTable("payRunMilestones")
+      .set({ parties: null })
+      .where("payRunId", "=", id)
+      .where("name", "=", "Payroll approved")
+      .execute();
+    progressOf(accountId);
+
+    expect(await rowOf()).toContain("Payroll approved is blocked");
+    expect(screen.queryByText(/Parties:/)).toBeNull();
+  });
+
   it("says nothing of them where none are known", async () => {
     const accountId = await anAccount();
     const { id } = await aPayRun(accountId, {
