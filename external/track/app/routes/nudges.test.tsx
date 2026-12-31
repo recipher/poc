@@ -102,7 +102,7 @@ describe("the Pay run page", () => {
 describe("the lists", () => {
   it("the Pay runs list listens for Nudges about any Pay run", async () => {
     await payRunReceived();
-    renderAt("/pay-runs", { db });
+    renderAt("/pay-runs?view=active", { db });
 
     await screen.findByRole("group", { name: "Pay runs view" });
     expect(useNudges).toHaveBeenCalledWith({ kinds: ["pay-run"] });

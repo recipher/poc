@@ -37,6 +37,11 @@ export interface VersionMilestone {
   side: string;
   role: string | null;
   plannedDate: string;
+  /**
+   * The kinds of its Parties, `null` when Track didn't know them. Missing
+   * from a snapshot taken before Track kept them.
+   */
+  parties?: string[] | null;
   state: MilestoneState | null;
   reason: string | null;
   completedAt: string | null;

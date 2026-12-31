@@ -5,6 +5,7 @@
 import { type Kysely, sql } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import { partiesOf, type Party, type PartyNames } from "../lib/parties.ts";
 import {
   type CycleKind,
   isOpen,
@@ -51,7 +52,12 @@ export interface PayRunListing {
    * (`active` in its `app/data/pay-runs.server.ts`): change one, change the
    * other.
    */
-  nextMilestone: { name: string; plannedDate: string } | null;
+  nextMilestone: {
+    name: string;
+    plannedDate: string;
+    /** Its Parties, in order, or `null` while Track doesn't know them. */
+    parties: Party[] | null;
+  } | null;
   /**
    * Whether any of its parents, its Account, Legal Entity, Pay group,
    * Supplementary cycle or Off-cycle, is Archived, as Track's Copies say.
@@ -73,6 +79,7 @@ export const liveMilestones = (db: Kysely<DB>, ids: string[]) =>
           "side",
           "role",
           "plannedDate",
+          "parties",
           "state",
           "reason",
           "completedAt",
@@ -88,21 +95,32 @@ export const liveMilestones = (db: Kysely<DB>, ids: string[]) =>
 export type MilestoneRow = Awaited<ReturnType<typeof liveMilestones>>[number];
 
 /**
+ * The open one of a Pay run's live `milestones`, in order, planned first, and
+ * of those on a day the first in order.
+ */
+export const nextOf = <T extends Pick<MilestoneRow, "state" | "plannedDate">>(
+  milestones: readonly T[],
+) =>
+  milestones
+    .filter(({ state }) => isOpen(state))
+    .reduce<T | undefined>(
+      (first, milestone) =>
+        first && first.plannedDate <= milestone.plannedDate ? first : milestone,
+      undefined,
+    );
+
+/**
  * What a Pay run's live Milestones, in order, say of it today, `cancelled`
  * when its Off-cycle is Archived: a Cancelled one is never Overdue.
+ * `partyNames` names its next Milestone's Parties.
  */
 function progressOf(
   milestones: MilestoneRow[],
   today: string,
   cancelled: boolean,
+  partyNames: PartyNames,
 ) {
-  const next = milestones
-    .filter(({ state }) => isOpen(state))
-    .reduce<MilestoneRow | undefined>(
-      (first, milestone) =>
-        first && first.plannedDate <= milestone.plannedDate ? first : milestone,
-      undefined,
-    );
+  const next = nextOf(milestones);
   const status = payRunStatusOf(
     milestones.map(({ state }) => state),
     { cancelled },
@@ -113,7 +131,11 @@ function progressOf(
       status !== "cancelled" &&
       milestones.some((milestone) => isOverdue(milestone, today)),
     nextMilestone: next
-      ? { name: next.name, plannedDate: next.plannedDate }
+      ? {
+          name: next.name,
+          plannedDate: next.plannedDate,
+          parties: partiesOf(next.parties, partyNames),
+        }
       : null,
   };
 }
@@ -190,6 +212,14 @@ export type PayRunRow = Awaited<
   ReturnType<ReturnType<typeof payRunRows>["executeTakeFirstOrThrow"]>
 >;
 
+/** What the Pay run `row`'s Copies name each kind of Party now. */
+export const partyNamesOf = (row: PayRunRow): PartyNames => ({
+  account: row.accountName,
+  legalEntity: row.legalEntityName,
+  payrollProvider: row.payrollProviderName,
+  operationsTeam: row.operationsTeamName,
+});
+
 /** The record `id` names, by its Copy's `name` or else its id, if any. */
 export const namedOf = (
   id: string | null,
@@ -202,7 +232,12 @@ export const listingOf = (
   milestones: MilestoneRow[],
   today: string,
 ): PayRunListing => ({
-  ...progressOf(milestones, today, row.offCycleArchived === true),
+  ...progressOf(
+    milestones,
+    today,
+    row.offCycleArchived === true,
+    partyNamesOf(row),
+  ),
   id: row.id,
   cycleKind: row.cycleKind,
   payDate: row.payDate,

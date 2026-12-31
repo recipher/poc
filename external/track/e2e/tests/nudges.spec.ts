@@ -16,7 +16,7 @@ test("a Milestone moved in one session shows on the Pay run's page open in anoth
   browser,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await open(page, `${trackUrl}/pay-runs`);
+  await open(page, `${trackUrl}/pay-runs?view=active`);
   await page
     .getByRole("link", { name: new RegExp(seededPayRun.payGroupName) })
     .click();

@@ -65,7 +65,7 @@ afterEach(() => {
 
 describe("the Pay runs list", () => {
   it("lists every Pay run to an Administrator, by Pay date, with its Pay group, Legal Entity, Cycle kind and Pay date", async () => {
-    renderAt("/pay-runs", { db });
+    renderAt("/pay-runs?view=active", { db });
 
     const list = await screen.findByRole("list", { name: "Pay runs" });
     expect(
@@ -95,14 +95,14 @@ describe("the Pay runs list", () => {
   });
 
   it("shows a User who views no Account no pay runs to track yet", async () => {
-    renderAt("/pay-runs", { db, grants: ownerGrants });
+    renderAt("/pay-runs?view=active", { db, grants: ownerGrants });
 
     expect(await screen.findByText("No pay runs to track yet.")).toBeVisible();
     expect(screen.queryByRole("list", { name: "Pay runs" })).toBeNull();
   });
 
   it("opens a Pay run from the list", async () => {
-    renderAt("/pay-runs", { db });
+    renderAt("/pay-runs?view=active", { db });
 
     const list = await screen.findByRole("list", { name: "Pay runs" });
     fireEvent.click(within(list).getAllByRole("link")[0]!);
@@ -110,7 +110,7 @@ describe("the Pay runs list", () => {
     expect(
       await screen.findByRole("heading", { level: 2, name: "Monthly staff" }),
     ).toBeVisible();
-    expect(location()).toBe(`/pay-runs/${regular.id}`);
+    expect(location()).toBe(`/pay-runs/${regular.id}?view=active`);
   });
 });
 
@@ -158,9 +158,9 @@ describe("a Pay run's page", () => {
             .map((cell) => cell.textContent),
         ),
     ).toEqual([
-      ["Inputs due", "18 Jan 2027", "Pending", "", ""],
-      ["Payroll approved", "25 Jan 2027", "Pending", "", ""],
-      ["Pay date", "29 Jan 2027", "Pending", "", ""],
+      ["Inputs due", "", "18 Jan 2027", "Pending", "", ""],
+      ["Payroll approved", "", "25 Jan 2027", "Pending", "", ""],
+      ["Pay date", "Acme Payroll Ltd", "29 Jan 2027", "Pending", "", ""],
     ]);
   });
 

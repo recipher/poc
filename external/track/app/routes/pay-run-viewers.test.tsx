@@ -100,7 +100,7 @@ afterEach(() => {
 
 describe("an Account's Owner, Payroll manager or Account team member", () => {
   it("lists only their Account's Pay runs, with no Account filter for one Account", async () => {
-    renderAt("/pay-runs", { db, ...viewing(acme) });
+    renderAt("/pay-runs?view=active", { db, ...viewing(acme) });
 
     expect(await listed()).toEqual(["Acme monthly · Acme Ltd"]);
     expect(
@@ -110,7 +110,7 @@ describe("an Account's Owner, Payroll manager or Account team member", () => {
   });
 
   it("filters by Account when they see more than one", async () => {
-    renderAt("/pay-runs", { db, ...viewing(acme, cobalt) });
+    renderAt("/pay-runs?view=active", { db, ...viewing(acme, cobalt) });
 
     expect(await listed()).toEqual([
       "Acme monthly · Acme Ltd",
@@ -133,13 +133,13 @@ describe("an Account's Owner, Payroll manager or Account team member", () => {
       within(table)
         .getAllByRole("columnheader")
         .map((header) => header.textContent),
-    ).toEqual(["Milestone", "Planned", "State", "Completed"]);
+    ).toEqual(["Milestone", "Parties", "Planned", "State", "Completed"]);
     expect(within(table).queryByRole("button")).toBeNull();
     expect(
       within(table)
         .getAllByRole("row")
         .slice(1)
-        .map((row) => within(row).getAllByRole("cell")[2]!.textContent),
+        .map((row) => within(row).getAllByRole("cell")[3]!.textContent),
     ).toEqual(["Completed", "Blocked", "Pending"]);
     expect(screen.queryByText("Waiting on the bank")).toBeNull();
     expect(screen.queryByText(/by A User/)).toBeNull();
@@ -169,7 +169,7 @@ describe("an Account's Owner, Payroll manager or Account team member", () => {
       within(table)
         .getAllByRole("columnheader")
         .map((header) => header.textContent),
-    ).toEqual(["Milestone", "Planned", "State", "Completed"]);
+    ).toEqual(["Milestone", "Parties", "Planned", "State", "Completed"]);
     expect(screen.queryByText("Waiting on the bank")).toBeNull();
   });
 
@@ -214,7 +214,7 @@ describe("an Account's Owner, Payroll manager or Account team member", () => {
 
 describe("a User past the gate with no Account", () => {
   it("sees no pay runs to track yet, and no Pay groups", async () => {
-    renderAt("/pay-runs", { db, grants: {} });
+    renderAt("/pay-runs?view=active", { db, grants: {} });
     expect(await screen.findByText("No pay runs to track yet.")).toBeVisible();
     expect(screen.queryByText("Acme monthly")).toBeNull();
   });
@@ -227,7 +227,11 @@ describe("a User past the gate with no Account", () => {
 
 describe("when FGA doesn't answer", () => {
   it("refuses the list with a Retry, never an empty one", async () => {
-    renderAt("/pay-runs", { db, ...viewing(acme), unavailable: true });
+    renderAt("/pay-runs?view=active", {
+      db,
+      ...viewing(acme),
+      unavailable: true,
+    });
 
     expect(
       await screen.findByRole("heading", { name: "Error page" }),

@@ -14,6 +14,7 @@ import { formatDate } from "@poc/ui/lib/date";
 import { data } from "react-router";
 
 import { MilestoneStateMenu } from "../components/milestone-state-menu";
+import { Parties } from "../components/parties";
 import { OverdueBadge } from "../components/pay-run-badges";
 import {
   type MilestoneState,
@@ -92,6 +93,7 @@ export default function PayRunMilestones({ loaderData }: Route.ComponentProps) {
       <TableHeader>
         <TableRow>
           <TableHead>Milestone</TableHead>
+          <TableHead>Parties</TableHead>
           <TableHead>Planned</TableHead>
           <TableHead>State</TableHead>
           <TableHead>Completed</TableHead>
@@ -102,6 +104,9 @@ export default function PayRunMilestones({ loaderData }: Route.ComponentProps) {
         {milestones.map((milestone) => (
           <TableRow key={milestone.id}>
             <TableCell>{milestone.name}</TableCell>
+            <TableCell className="whitespace-normal">
+              <Parties parties={milestone.parties} />
+            </TableCell>
             <TableCell>
               <span className="flex items-center gap-2">
                 {formatDate(milestone.plannedDate)}

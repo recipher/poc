@@ -108,6 +108,7 @@ describe("the Milestone state menu", () => {
     await choose("Inputs due", "In progress");
     await expectCells("Inputs due", [
       "Inputs due",
+      "",
       "18 Jan 2027",
       "In progress",
       "",
@@ -117,6 +118,7 @@ describe("the Milestone state menu", () => {
     await choose("Inputs due", "Completed");
     await expectCells("Inputs due", [
       "Inputs due",
+      "",
       "18 Jan 2027",
       "Completed",
       "4 Jan 2027, by A User",
@@ -126,6 +128,7 @@ describe("the Milestone state menu", () => {
     await choose("Inputs due", "Pending");
     await expectCells("Inputs due", [
       "Inputs due",
+      "",
       "18 Jan 2027",
       "Pending",
       "",
@@ -150,6 +153,7 @@ describe("the Milestone state menu", () => {
 
     await expectCells("Payroll approved", [
       "Payroll approved",
+      "",
       "25 Jan 2027",
       "Blocked",
       "",
@@ -261,7 +265,7 @@ describe("a Pay run's progress", () => {
       state: "completed",
     });
     vi.setSystemTime(new Date("2027-01-26T09:00:00.000Z"));
-    renderAt("/pay-runs", { db });
+    renderAt("/pay-runs?view=active", { db });
 
     const view = await screen.findByRole("group", { name: "Pay runs view" });
     expect(

@@ -9,6 +9,7 @@ import {
 import { formatDate } from "@poc/ui/lib/date";
 import { data, isRouteErrorResponse, Link, useLocation } from "react-router";
 
+import { Parties } from "../components/parties";
 import { milestoneStateLabels } from "../lib/pay-runs";
 import { readTrack } from "../lib/track-data.server";
 
@@ -54,6 +55,7 @@ export default function PayRunVersion({
   const { version } = loaderData;
   const progress = !version.plannedOnly;
   const reasons = progress && version.manages;
+  const parties = version.milestones.some(({ parties }) => parties !== null);
   return (
     <section aria-labelledby="pay-run-version" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -77,14 +79,15 @@ export default function PayRunVersion({
       </dl>
       {!progress && (
         <p className="text-sm text-muted-foreground">
-          This version arrived after a later one, so Track keeps its planned
-          dates only.
+          This version arrived after a later one, so Track keeps only its plan,
+          not its progress.
         </p>
       )}
       <Table aria-label={`Milestones of version ${version.number}`}>
         <TableHeader>
           <TableRow>
             <TableHead>Milestone</TableHead>
+            {parties && <TableHead>Parties</TableHead>}
             <TableHead>Planned</TableHead>
             {progress && <TableHead>State</TableHead>}
             {progress && <TableHead>Completed</TableHead>}
@@ -95,6 +98,11 @@ export default function PayRunVersion({
           {version.milestones.map((milestone) => (
             <TableRow key={milestone.position}>
               <TableCell>{milestone.name}</TableCell>
+              {parties && (
+                <TableCell className="whitespace-normal">
+                  <Parties parties={milestone.parties} />
+                </TableCell>
+              )}
               <TableCell>{formatDate(milestone.plannedDate)}</TableCell>
               {progress && (
                 <TableCell>

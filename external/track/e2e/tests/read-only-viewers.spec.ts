@@ -16,7 +16,7 @@ test("an Administrator's progress shows to a Payroll manager and an Account team
   browser,
 }) => {
   // alice, an Administrator, opens the announced Pay run from the list.
-  await open(page, `${trackUrl}/pay-runs`);
+  await open(page, `${trackUrl}/pay-runs?view=active`);
   await page
     .getByRole("list", { name: "Pay runs" })
     .getByRole("link")
@@ -54,7 +54,7 @@ test("an Administrator's progress shows to a Payroll manager and an Account team
 
   for (const user of ["paula", "adam"] as const) {
     const { context, page: theirs } = await pageAs(browser, user);
-    await open(theirs, `${trackUrl}/pay-runs`);
+    await open(theirs, `${trackUrl}/pay-runs?view=active`);
     // Another Account's, which alice lists too.
     await expect(theirs.getByText(seededPayRun.payGroupName)).toHaveCount(0);
     const row = theirs
@@ -72,6 +72,7 @@ test("an Administrator's progress shows to a Payroll manager and an Account team
     await expect(seen.getByRole("button")).toHaveCount(0);
     await expect(seen.getByRole("columnheader")).toHaveText([
       "Milestone",
+      "Parties",
       "Planned",
       "State",
       "Completed",

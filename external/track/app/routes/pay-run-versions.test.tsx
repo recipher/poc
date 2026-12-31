@@ -137,15 +137,23 @@ describe("a version's page", () => {
         )
         .slice(1),
     ).toEqual([
-      ["Inputs due", "18 Jan 2027", "Completed", "4 Jan 2027, by A User", ""],
+      [
+        "Inputs due",
+        "",
+        "18 Jan 2027",
+        "Completed",
+        "4 Jan 2027, by A User",
+        "",
+      ],
       [
         "Payroll approved",
+        "",
         "25 Jan 2027",
         "Blocked",
         "",
         "Waiting on the client",
       ],
-      ["Pay date", "29 Jan 2027", "Pending", "", ""],
+      ["Pay date", "Legal Entity", "29 Jan 2027", "Pending", "", ""],
     ]);
     expect(within(table).queryByRole("button")).toBeNull();
     expect(screen.getByRole("link", { name: "Versions" })).toHaveAttribute(
@@ -167,7 +175,7 @@ describe("a version's page", () => {
 
     expect(
       await screen.findByText(
-        "This version arrived after a later one, so Track keeps its planned dates only.",
+        "This version arrived after a later one, so Track keeps only its plan, not its progress.",
       ),
     ).toBeVisible();
     const table = screen.getByRole("table", {
@@ -177,7 +185,7 @@ describe("a version's page", () => {
       within(table)
         .getAllByRole("columnheader")
         .map((header) => header.textContent),
-    ).toEqual(["Milestone", "Planned"]);
+    ).toEqual(["Milestone", "Parties", "Planned"]);
     expect(within(table).getAllByRole("row")).toHaveLength(
       milestones.length + 1,
     );

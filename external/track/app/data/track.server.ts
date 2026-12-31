@@ -16,7 +16,10 @@ import { type Kysely, sql } from "kysely";
 import { createContext } from "react-router";
 
 import type { DB } from "../../db/types.ts";
+import { pageOfList } from "../lib/list-page.ts";
 import type { PayRunFilters } from "../lib/pay-run-filters.ts";
+import type { ProgressFilters } from "../lib/pay-run-views.ts";
+import { partiesOf, type Party } from "../lib/parties.ts";
 import {
   isActive,
   isOverdue,
@@ -24,6 +27,7 @@ import {
   type PayRunStatus,
   todayUtc,
 } from "../lib/pay-runs.ts";
+import type { PayRunsProgress } from "../lib/pay-run-progress.ts";
 import { type MilestoneMove, moveMilestone } from "./milestone-moves.server.ts";
 import {
   type AddedNote,
@@ -43,6 +47,7 @@ import {
   readVersion,
   supersededBy,
 } from "./pay-run-versions.server.ts";
+import { progressOfAll } from "./pay-runs-progress.server.ts";
 import { byId, byName, byPayDate, distinct } from "./ordering.server.ts";
 import {
   listingOf,
@@ -50,6 +55,7 @@ import {
   type MilestoneRow,
   type Named,
   namedOf,
+  partyNamesOf,
   type PayRunListing,
   type PayRunRow,
   payRunRows,
@@ -150,6 +156,8 @@ export interface PayRunMilestone {
   side: string;
   role: string | null;
   plannedDate: string;
+  /** Its Parties, in order, or `null` while Track doesn't know them. */
+  parties: Party[] | null;
   state: MilestoneState;
   /** Open and planned before today's UTC date. */
   overdue: boolean;
@@ -218,6 +226,15 @@ export interface TrackData {
   listPayRuns(
     options?: { view?: PayRunView } & PayRunFilters,
   ): Promise<PayRunListing[]>;
+  /**
+   * The current Pay runs of those `listPayRuns` lists, grouped by how much
+   * they need a look, with their Milestones, a page at a time, what's said
+   * of every page and what the User can filter them by. No one gets
+   * a reason or an Author from it, whoever manages them.
+   */
+  readPayRunsProgress(
+    options?: { page?: number } & ProgressFilters,
+  ): Promise<PayRunsProgress>;
   /**
    * What the User's Pay runs list can be filtered by: the Accounts, Legal
    * Entities, effective Operations teams and effective Payroll providers of
@@ -387,26 +404,34 @@ export function createTrackData(
   };
 
   /**
+   * The Pay runs `filters` narrow to of those `viewer` may see, each with
+   * its live Milestones, which one query reads for them all.
+   */
+  const rowsWithMilestones = async (filters: PayRunFilters, viewer: Viewer) => {
+    const rows = await filtered(payRunRows(db), filters, viewer)
+      .where(listedFor(viewer, listedColumns))
+      .execute();
+    const held = new Map<string, MilestoneRow[]>();
+    for (const milestone of await liveMilestones(
+      db,
+      rows.map(({ id }) => id),
+    )) {
+      const milestones = held.get(milestone.payRunId) ?? [];
+      milestones.push(milestone);
+      held.set(milestone.payRunId, milestones);
+    }
+    return rows.map((row) => ({ row, milestones: held.get(row.id) ?? [] }));
+  };
+
+  /**
    * The Pay runs `filters` narrow to as the lists show them: the active by
    * Pay date ascending, then the historical by Pay date descending, each
    * then by id.
    */
   const listings = async (filters: PayRunFilters, viewer: Viewer) => {
     const today = todayUtc();
-    const rows = await filtered(payRunRows(db), filters, viewer)
-      .where(listedFor(viewer, listedColumns))
-      .execute();
-    const milestones = new Map<string, MilestoneRow[]>();
-    for (const milestone of await liveMilestones(
-      db,
-      rows.map(({ id }) => id),
-    )) {
-      const held = milestones.get(milestone.payRunId) ?? [];
-      held.push(milestone);
-      milestones.set(milestone.payRunId, held);
-    }
-    const listed = rows
-      .map((row) => listingOf(row, milestones.get(row.id) ?? [], today))
+    const listed = (await rowsWithMilestones(filters, viewer))
+      .map(({ row, milestones }) => listingOf(row, milestones, today))
       .filter((listing) => derivedMatch(listing, filters));
     const active = listed.filter(({ status }) => isActive(status));
     const historical = listed.filter(({ status }) => !isActive(status));
@@ -440,6 +465,38 @@ export function createTrackData(
       ...rows.map((row) => namedOf(row.accountId, row.accountName)),
       ...(await employedAccounts(db, viewer, internal)),
     ]);
+  };
+
+  /** What `viewer` can filter by: of every Pay run they may see. */
+  const filterOptionsOf = async (
+    viewer: Viewer,
+  ): Promise<PayRunFilterOptions> => {
+    const options: PayRunFilterOptions = {
+      held: false,
+      accounts: [],
+      legalEntities: [],
+      operationsTeams: [],
+      payrollProviders: [],
+    };
+    const rows = await payRunRows(db)
+      .where(listedFor(viewer, listedColumns))
+      .execute();
+    if (rows.length === 0) return options;
+    const each = (named: (row: PayRunRow) => Named | null) =>
+      distinct(rows.map(named));
+    return {
+      held: rows.length > 0,
+      accounts: await accountsOf(rows, viewer),
+      legalEntities: each((row) =>
+        namedOf(row.legalEntityId, row.legalEntityName),
+      ),
+      operationsTeams: each((row) =>
+        namedOf(row.operationsTeamId, row.operationsTeamName),
+      ),
+      payrollProviders: each((row) =>
+        namedOf(row.payrollProviderId, row.payrollProviderName),
+      ),
+    };
   };
 
   /** The Pay groups Track holds a Pay run of, with their Copies' names. */
@@ -503,6 +560,25 @@ export function createTrackData(
         : listed.filter(
             ({ status }) => isActive(status) === (view === "active"),
           );
+    },
+
+    async readPayRunsProgress({ page, accountIsParty, ...filters } = {}) {
+      const viewer = await viewerOf(db, asker);
+      const [read, { held, accounts, operationsTeams }] = await Promise.all([
+        rowsWithMilestones(filters, viewer),
+        filterOptionsOf(viewer),
+      ]);
+      const progress = progressOfAll(read, todayUtc(), accountIsParty);
+      const shown = pageOfList(progress.payRuns, page);
+      return {
+        ...progress,
+        payRuns: shown.items,
+        page: shown.page,
+        pages: shown.pages,
+        held,
+        accounts,
+        operationsTeams,
+      };
     },
 
     async listPayGroups({
@@ -580,42 +656,7 @@ export function createTrackData(
     },
 
     async listPayRunFilterOptions() {
-      const options: PayRunFilterOptions = {
-        held: false,
-        accounts: [],
-        legalEntities: [],
-        operationsTeams: [],
-        payrollProviders: [],
-      };
-      const viewer = await viewerOf(db, asker);
-      const rows = await payRunRows(db)
-        .where(listedFor(viewer, listedColumns))
-        .execute();
-      if (rows.length === 0) return options;
-      const each = (named: (row: PayRunRow) => Named | null) =>
-        [
-          ...new Map(
-            rows.flatMap((row) => {
-              const one = named(row);
-              return one ? [[one.id, one] as const] : [];
-            }),
-          ).values(),
-        ].sort(
-          (a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
-        );
-      return {
-        held: rows.length > 0,
-        accounts: await accountsOf(rows, viewer),
-        legalEntities: each((row) =>
-          namedOf(row.legalEntityId, row.legalEntityName),
-        ),
-        operationsTeams: each((row) =>
-          namedOf(row.operationsTeamId, row.operationsTeamName),
-        ),
-        payrollProviders: each((row) =>
-          namedOf(row.payrollProviderId, row.payrollProviderName),
-        ),
-      };
+      return filterOptionsOf(await viewerOf(db, asker));
     },
 
     async readPayRun(id) {
@@ -628,6 +669,7 @@ export function createTrackData(
       const today = todayUtc();
       const milestones = await liveMilestones(db, [id]);
       const listing = listingOf(row, milestones, today);
+      const partyNames = partyNamesOf(row);
       const cancelled = listing.status === "cancelled";
       return {
         ...listing,
@@ -644,6 +686,7 @@ export function createTrackData(
               side: milestone.side,
               role: milestone.role,
               plannedDate: milestone.plannedDate,
+              parties: partiesOf(milestone.parties, partyNames),
               state: milestone.state,
               overdue: !cancelled && isOverdue(milestone, today),
               completedAt: milestone.completedAt?.toISOString() ?? null,
@@ -677,13 +720,24 @@ export function createTrackData(
       const seen = await seenPayRun(id);
       if (!seen) return undefined;
       const version = await readVersion(db, id, number);
-      return (
-        version && {
-          ...version,
-          milestones: version.milestones.map((each) => withheld(each, seen)),
-          manages: seen.manages,
-        }
-      );
+      if (!version) return undefined;
+      const row = await payRunRows(db)
+        .where("payRuns.id", "=", id)
+        .executeTakeFirstOrThrow();
+      const partyNames = partyNamesOf(row);
+      return {
+        ...version,
+        milestones: version.milestones.map((each) =>
+          withheld(
+            {
+              ...each,
+              parties: partiesOf(each.parties ?? null, partyNames),
+            },
+            seen,
+          ),
+        ),
+        manages: seen.manages,
+      };
     },
 
     async readPayRunHistory(id, { page } = {}) {
