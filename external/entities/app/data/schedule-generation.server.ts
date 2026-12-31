@@ -9,6 +9,7 @@ import type {
   OffCycleOutcome,
   PeriodOutcome,
 } from "../lib/schedules/generations.ts";
+import { monthEnd } from "../lib/schedules/days.ts";
 import {
   payPeriodContaining,
   schedulablePayPeriods,
@@ -142,21 +143,28 @@ export async function generateSchedulesIn(
 /**
  * `generateSchedulesIn` for a Bulk generation, whose range was settled when
  * it started: Pay periods that have passed since are left out, `allPassed`
- * once none is left. A range the Cycle's Pay periods no longer start on, its
- * Pay frequency or Period start having changed, is `outOfRange`.
+ * once none is left. `outOfRange` when the Cycle's Pay periods have changed,
+ * by its Pay frequency or Period start, so that `from` no longer starts one,
+ * or `to` isn't the last to start by the end of `throughMonth`: the range
+ * would leave some of its months out.
  */
 export async function generateInBulkIn(
   trx: Transaction<DB>,
   author: Author,
   cycle: CycleKey,
-  { from, to }: { from: string; to: string },
+  {
+    from,
+    to,
+    throughMonth,
+  }: { from: string; to: string; throughMonth: string },
   bulkGenerationId: string,
 ): Promise<Result<Generation, GenerateRefusal | "allPassed">> {
   const locked = await lockCycle(trx, cycle);
   if (!locked.ok) return locked;
   const { structure } = locked.value;
   if (
-    [from, to].some((day) => payPeriodContaining(structure, day).first !== day)
+    payPeriodContaining(structure, from).first !== from ||
+    payPeriodContaining(structure, monthEnd(throughMonth)).first !== to
   ) {
     return { ok: false, failure: "outOfRange" };
   }
