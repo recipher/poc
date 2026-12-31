@@ -19,8 +19,14 @@ test("an Administrator, as FGA says, signs in and lands on Pay runs", async ({
   ).toBeVisible();
   const strip = page.getByRole("navigation", { name: "Sections" });
   await expect(strip.getByRole("link")).toHaveText(["Pay runs", "Pay groups"]);
+  const views = page.getByRole("group", { name: "Show pay runs as" });
+  await expect(views.getByRole("link", { name: "Progress" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
   // The suite's Pay runs: `seededPayRun`, which only an Administrator
-  // sees, and Acme Construction's.
+  // sees, and Acme Construction's, too far ahead for Progress to show.
+  await views.getByRole("link", { name: "List" }).click();
   await expect(
     page.getByRole("link", { name: new RegExp(seededPayRun.payGroupName) }),
   ).toBeVisible();
@@ -61,7 +67,7 @@ test.describe("a Payroll manager, who views Entities", () => {
   test.use({ user: "paula" });
 
   test("sees Track's Pay runs too, their Account's", async ({ page }) => {
-    await page.goto(`${trackUrl}/pay-runs`);
+    await page.goto(`${trackUrl}/pay-runs?view=active`);
 
     // Her Account's Pay run, but not the suite's other one, whose Legal
     // Entity Track doesn't hold, so only an Administrator sees it.

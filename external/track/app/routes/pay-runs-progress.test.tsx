@@ -111,7 +111,7 @@ async function aPayRun(
 }
 
 const progressOf = (accountId: string) =>
-  renderAt("/pay-runs?view=progress", { db, grants: viewerOf(accountId) });
+  renderAt("/pay-runs", { db, grants: viewerOf(accountId) });
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -206,7 +206,7 @@ describe("the groups of Progress", () => {
     ).toBeVisible();
     expect(screen.getByRole("link", { name: "See the list" })).toHaveAttribute(
       "href",
-      "/pay-runs",
+      "/pay-runs?view=active",
     );
     expect(screen.queryByRole("link", { name: "Monthly staff" })).toBeNull();
   });
@@ -398,7 +398,7 @@ describe("a row of Progress", () => {
         milestones: [["Inputs due", "2027-01-20"]],
       });
     }
-    renderAt("/pay-runs?view=progress", { db, grants: viewerOf(acme, cobalt) });
+    renderAt("/pay-runs", { db, grants: viewerOf(acme, cobalt) });
 
     expect((await rowOf("Acme staff"))[0]).toBe("Acme · Acme staff Ltd");
     expect((await rowOf("Cobalt staff"))[0]).toBe("Cobalt · Cobalt staff Ltd");
@@ -448,7 +448,7 @@ describe("a row of Progress", () => {
         ["Pay date", "2027-01-29"],
       ],
     });
-    renderAt("/pay-runs?view=progress", { db, grants: memberOf(team) });
+    renderAt("/pay-runs", { db, grants: memberOf(team) });
 
     const name = "Milestones of Monthly staff, pay date 29 Jan 2027";
     const expand = await screen.findByRole("button", { name });
@@ -555,7 +555,7 @@ describe("going to and from Progress", () => {
   it("switches from the List to Progress and back", async () => {
     const accountId = await anAccount();
     await aPayRun(accountId, near);
-    renderAt("/pay-runs", { db, grants: viewerOf(accountId) });
+    renderAt("/pay-runs?view=active", { db, grants: viewerOf(accountId) });
 
     const shown = async () =>
       within(
@@ -569,7 +569,7 @@ describe("going to and from Progress", () => {
     expect(await shown()).toBe("Progress");
     fireEvent.click(screen.getByRole("link", { name: "List" }));
     expect(await screen.findByRole("list", { name: "Pay runs" })).toBeVisible();
-    expect(location()).toBe("/pay-runs");
+    expect(location()).toBe("/pay-runs?view=active");
   });
 
   it("opens a Pay run by its title, beside the List, and comes back", async () => {
@@ -581,14 +581,14 @@ describe("going to and from Progress", () => {
     expect(
       await screen.findByRole("table", { name: "Milestones" }),
     ).toBeVisible();
-    expect(location()).toBe(`/pay-runs/${id}?view=progress`);
+    expect(location()).toBe(`/pay-runs/${id}`);
     expect(screen.getByRole("list", { name: "Pay runs" })).toBeVisible();
 
     fireEvent.click(screen.getByRole("link", { name: "Back to progress" }));
     expect(
       await screen.findByRole("region", { name: "Starting soon" }),
     ).toBeVisible();
-    expect(location()).toBe("/pay-runs?view=progress");
+    expect(location()).toBe("/pay-runs");
   });
 
   it("follows a Milestone moved elsewhere on a Nudge about any Pay run, keeping its row open", async () => {
@@ -689,20 +689,18 @@ describe("searching and filtering Progress", () => {
     ["Legal Entity", "crew ltd", "Cobalt crew"],
   ])("searches by %s", async (_, text, found) => {
     const { grants } = await twoAccounts();
-    renderAt("/pay-runs?view=progress", { db, grants });
+    renderAt("/pay-runs", { db, grants });
     await screen.findByRole("region", { name: "Under way" });
 
     searchFor(text);
 
     await waitFor(() => expect(titles()).toEqual([found]));
-    expect(location()).toBe(
-      `/pay-runs?view=progress&${new URLSearchParams({ q: text })}`,
-    );
+    expect(location()).toBe(`/pay-runs?${new URLSearchParams({ q: text })}`);
   });
 
   it("narrows it to an Account, with its summary, group counts and later count, still naming each row's Account", async () => {
     const { acme, grants } = await twoAccounts();
-    renderAt("/pay-runs?view=progress", { db, grants });
+    renderAt("/pay-runs", { db, grants });
     await screen.findByRole("region", { name: "Under way" });
     expect(headings()).toEqual(["Needs attention 2", "Under way 1"]);
 
@@ -711,7 +709,7 @@ describe("searching and filtering Progress", () => {
     await waitFor(() =>
       expect(titles()).toEqual(["Acme weekly", "Acme monthly"]),
     );
-    expect(location()).toBe(`/pay-runs?view=progress&account=${acme}`);
+    expect(location()).toBe(`/pay-runs?account=${acme}`);
     expect(headings()).toEqual(["Needs attention 1", "Under way 1"]);
     expect(await summary()).toBe(
       "1 needs attention, 1 under way. Next pay date 20 Jan 2027: Acme weekly.",
@@ -727,7 +725,7 @@ describe("searching and filtering Progress", () => {
 
   it("narrows it to a Payroll team, and keeps that when switching view", async () => {
     const { south, grants } = await twoAccounts();
-    renderAt("/pay-runs?view=progress&q=c", { db, grants });
+    renderAt("/pay-runs?q=c", { db, grants });
 
     await pick("Payroll team", "South");
 
@@ -735,7 +733,9 @@ describe("searching and filtering Progress", () => {
     fireEvent.click(screen.getByRole("link", { name: "List" }));
     const list = await screen.findByRole("list", { name: "Pay runs" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(1);
-    expect(location()).toBe(`/pay-runs?q=c&operations-team=${south}`);
+    expect(location()).toBe(
+      `/pay-runs?q=c&operations-team=${south}&view=active`,
+    );
     fireEvent.click(screen.getByRole("link", { name: "Progress" }));
     await waitFor(() => expect(titles()).toEqual(["Cobalt crew"]));
     expect(
@@ -756,7 +756,7 @@ describe("searching and filtering Progress", () => {
 
   it("says when nothing matches, and clears the filters", async () => {
     const { acme, grants } = await twoAccounts();
-    renderAt(`/pay-runs?view=progress&q=nobody&account=${acme}`, {
+    renderAt(`/pay-runs?q=nobody&account=${acme}`, {
       db,
       grants,
     });
@@ -766,7 +766,7 @@ describe("searching and filtering Progress", () => {
     fireEvent.click(screen.getByRole("link", { name: "Clear filters" }));
 
     await waitFor(() => expect(titles()).toHaveLength(3));
-    expect(location()).toBe("/pay-runs?view=progress");
+    expect(location()).toBe("/pay-runs");
     expect(screen.getByRole("searchbox")).toHaveValue("");
   });
 });
@@ -824,7 +824,7 @@ describe("the pages of Progress", () => {
     searchFor("crew");
     await waitFor(() => expect(titles()).toHaveLength(10));
     await pageShown("Page 1 of 2");
-    expect(location()).toBe("/pay-runs?view=progress&q=crew");
+    expect(location()).toBe("/pay-runs?q=crew");
 
     await turn();
     fireEvent.click(screen.getByRole("link", { name: "List" }));
@@ -838,7 +838,7 @@ describe("the pages of Progress", () => {
 
   it("are kept with the search when coming back from a Pay run, whose List has pages of its own", async () => {
     const { accountId, twelfth } = await thirteen();
-    renderAt("/pay-runs?view=progress&q=crew", {
+    renderAt("/pay-runs?q=crew", {
       db,
       grants: viewerOf(accountId),
     });
@@ -880,7 +880,7 @@ const accountPartyFilter = (count: number) => ({
 });
 
 describe("the Account as a Party filter of Progress", () => {
-  const involved = "/pay-runs?view=progress&account-party=yes";
+  const involved = "/pay-runs?account-party=yes";
 
   /**
    * Acme's 11 Overdue Pay runs, Crew 01 to 11, and Staff, starting soon,
@@ -957,7 +957,7 @@ describe("the Account as a Party filter of Progress", () => {
 
     fireEvent.click(screen.getByRole("checkbox", accountPartyFilter(12)));
     await waitFor(() => expect(headings()).toEqual(["Needs attention 12"]));
-    expect(location()).toBe("/pay-runs?view=progress");
+    expect(location()).toBe("/pay-runs");
   });
 
   it("counts what matches the search, Account and Payroll team, which keep it", async () => {
@@ -1013,7 +1013,7 @@ describe("the Account as a Party filter of Progress", () => {
 
     fireEvent.click(screen.getByRole("link", { name: "List" }));
     await screen.findByRole("list", { name: "Pay runs" });
-    expect(location()).toBe("/pay-runs");
+    expect(location()).toBe("/pay-runs?view=active");
   });
 
   it("is left out when the Account is a Party to no current Pay run's next Milestone", async () => {
@@ -1041,7 +1041,7 @@ describe("the Account as a Party filter of Progress", () => {
 
     fireEvent.click(screen.getByRole("link", { name: "Clear filters" }));
     await waitFor(() => expect(titles()).toEqual(["Provider"]));
-    expect(location()).toBe("/pay-runs?view=progress");
+    expect(location()).toBe("/pay-runs");
     expect(screen.queryByRole("checkbox")).toBeNull();
   });
 });
@@ -1080,7 +1080,7 @@ describe("who sees what in Progress", () => {
   });
 
   it("refuses with a Retry when FGA doesn't answer, never an empty page", async () => {
-    renderAt("/pay-runs?view=progress", { db, unavailable: true });
+    renderAt("/pay-runs", { db, unavailable: true });
 
     expect(
       await screen.findByRole("heading", { name: "Error page" }),

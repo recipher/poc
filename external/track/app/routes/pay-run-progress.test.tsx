@@ -265,7 +265,7 @@ describe("a Pay run's progress", () => {
       state: "completed",
     });
     vi.setSystemTime(new Date("2027-01-26T09:00:00.000Z"));
-    renderAt("/pay-runs", { db });
+    renderAt("/pay-runs?view=active", { db });
 
     const view = await screen.findByRole("group", { name: "Pay runs view" });
     expect(

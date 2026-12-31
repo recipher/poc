@@ -18,6 +18,7 @@ import type { PayRunsProgress } from "../lib/pay-run-progress";
 import {
   type ProgressFilters,
   searchForAccountParty,
+  searchWithinList,
 } from "../lib/pay-run-views";
 import { cycleKindLabels, payRunStatusLabels } from "../lib/pay-runs";
 
@@ -57,13 +58,13 @@ function FilterSelect({
 const optionsOf = (labels: Record<string, string>): Named[] =>
   Object.entries(labels).map(([id, name]) => ({ id, name }));
 
-/** Changes some of `filters` in the address, back on page one. */
-function useFilterChange(filters: ListFilters) {
+/** Changes some of `filters` in the address, by `searchFor`, on page one. */
+function useFilterChange(filters: ListFilters, searchFor: typeof searchWith) {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
   return (changed: ListFilters) =>
     navigate(
-      { pathname, search: searchWith(search, { ...filters, ...changed }) },
+      { pathname, search: searchFor(search, { ...filters, ...changed }) },
       { preventScrollReset: true },
     );
 }
@@ -134,7 +135,7 @@ export function ProgressFilterBar({
   PayRunsProgress,
   "accounts" | "operationsTeams" | "accountPartyCount"
 >) {
-  const change = useFilterChange(filters);
+  const change = useFilterChange(filters, searchWith);
   return (
     <div className="grid max-w-5xl gap-2 md:grid-cols-3">
       <PayRunSearch filters={filters} change={change} />
@@ -170,7 +171,7 @@ export function PayRunFilterBar({
   options: PayRunFilterOptions;
 }) {
   const overdueId = useId();
-  const change = useFilterChange(filters);
+  const change = useFilterChange(filters, searchWithinList);
 
   return (
     <div className="flex flex-col gap-2">

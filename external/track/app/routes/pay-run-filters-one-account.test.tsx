@@ -36,7 +36,7 @@ await receive(db, scheduleEvent(scheduleRecord({ payGroupId: payGroup.id })));
 
 describe("the Pay runs list's filters", () => {
   it("offer no Account filter to a User who sees only one Account", async () => {
-    renderAt(`/pay-runs`, { db });
+    renderAt(`/pay-runs?view=active`, { db });
 
     expect(
       await screen.findByRole("combobox", { name: "Legal entity" }),

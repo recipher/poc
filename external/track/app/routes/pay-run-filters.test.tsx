@@ -146,12 +146,14 @@ describe("the Pay runs list's filters", () => {
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Overdue only" }));
     await waitFor(() =>
-      expect(location()).toBe(`/pay-runs?from=2027-02-01&to=2027-02-28`),
+      expect(location()).toBe(
+        `/pay-runs?from=2027-02-01&to=2027-02-28&view=active`,
+      ),
     );
   });
 
   it("offer an Account filter to a User who sees more than one Account", async () => {
-    renderAt(`/pay-runs`, { db });
+    renderAt(`/pay-runs?view=active`, { db });
 
     await pick("Account", "Bolt Logistics");
 
@@ -206,14 +208,14 @@ describe("the Pay runs list's rows", () => {
         version: 2,
       }),
     );
-    renderAt(`/pay-runs?q=calder`, { db });
+    renderAt(`/pay-runs?view=active&q=calder`, { db });
 
     const list = await screen.findByRole("list", { name: "Pay runs" });
     expect(within(list).getByRole("listitem")).toHaveTextContent("Archived");
   });
 
   it("badge no Pay run Archived while its parents aren't", async () => {
-    renderAt(`/pay-runs?q=bolt`, { db });
+    renderAt(`/pay-runs?view=active&q=bolt`, { db });
 
     const list = await screen.findByRole("list", { name: "Pay runs" });
     expect(within(list).getByRole("listitem")).not.toHaveTextContent(

@@ -57,7 +57,7 @@ const pager = () => screen.getByRole("navigation", { name: "Pages" });
 
 describe("the Pay runs list, a page at a time", () => {
   it("shows the first 10 Pay runs, with a Pager to the next page", async () => {
-    renderAt("/pay-runs", { db });
+    renderAt("/pay-runs?view=active", { db });
     const names = await namesIn("Pay runs");
     expect(names).toHaveLength(10);
     expect(names[0]).toContain("Group 01");
@@ -67,11 +67,11 @@ describe("the Pay runs list, a page at a time", () => {
       within(pager())
         .getByRole("link", { name: "Next page" })
         .getAttribute("href"),
-    ).toBe("/pay-runs?page=2");
+    ).toBe("/pay-runs?view=active&page=2");
   });
 
   it("shows the page its search asks for", async () => {
-    renderAt("/pay-runs?page=2", { db });
+    renderAt("/pay-runs?view=active&page=2", { db });
     const names = await namesIn("Pay runs");
     expect(names).toHaveLength(2);
     expect(names[0]).toContain("Group 11");
@@ -79,13 +79,13 @@ describe("the Pay runs list, a page at a time", () => {
   });
 
   it("shows the last page for one past the end", async () => {
-    renderAt("/pay-runs?page=9", { db });
+    renderAt("/pay-runs?view=active&page=9", { db });
     expect(await namesIn("Pay runs")).toHaveLength(2);
     expect(within(pager()).getByText("Page 2 of 2")).toBeTruthy();
   });
 
   it("goes back to the first page when the view changes", async () => {
-    renderAt("/pay-runs?page=2", { db });
+    renderAt("/pay-runs?view=active&page=2", { db });
     await namesIn("Pay runs");
     const views = screen.getByRole("group", { name: "Pay runs view" });
     expect(
@@ -96,10 +96,10 @@ describe("the Pay runs list, a page at a time", () => {
   });
 
   it("keeps the page in each Pay run's link, so the list beside it stays put", async () => {
-    renderAt("/pay-runs?page=2", { db });
+    renderAt("/pay-runs?view=active&page=2", { db });
     const list = await screen.findByRole("list", { name: "Pay runs" });
     const [first] = within(list).getAllByRole("link");
-    expect(first?.getAttribute("href")).toMatch(/\?page=2$/);
+    expect(first?.getAttribute("href")).toMatch(/\?view=active&page=2$/);
   });
 });
 
