@@ -163,5 +163,9 @@ One of the **Live** **Schedules** one **Pay period** of a **Cycle**, or one **Of
 _Avoid_: Revision, schedule history
 
 **Generation**:
-One **Administrator**'s run making **Drafts** for one **Cycle**, over one **Pay period** or a run of them, or for one **Off-cycle**. A **Draft** belongs to the latest **Generation** that covered its **Pay period** or **Off-cycle**.
+One **Administrator**'s run making **Drafts** for one **Cycle**, over one **Pay period** or a run of them, or for one **Off-cycle**. A **Draft** belongs to the latest **Generation** that covered its **Pay period** or **Off-cycle**. One for a **Cycle** is made alone or as part of a **Bulk generation**.
 _Avoid_: Run, batch, job, build
+
+**Bulk generation**:
+One **Administrator**'s request for a **Generation** of every **Cycle**, none of them Archived, of one **Pay group**, of one **Legal Entity**'s **Pay groups** or of every **Legal Entity**'s, over the **Pay periods** that start in a run of months. Which **Cycles** it covers is fixed when it starts, and each succeeds or is skipped alone. It never covers an **Off-cycle**. One that stops partway keeps the **Generations** it made, and the rest can be generated later.
+_Avoid_: Bulk run, batch, mass generation, generate all
