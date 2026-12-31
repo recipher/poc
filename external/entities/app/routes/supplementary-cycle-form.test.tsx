@@ -96,7 +96,7 @@ async function fillQuarterly(name: string) {
 }
 
 describe("/entities/:id/pay-groups/:payGroupId/supplementary-cycles/new", () => {
-  it("opens from Add supplementary cycle, in place of the Legal Entity's page, keeping the list's search", async () => {
+  it("opens from Add Supplementary cycle, in place of the Legal Entity's page, keeping the list's search", async () => {
     const added = await addSchedulablePayGroup(owner, data, "GB");
     renderAt(
       `/entities/${added.legalEntityId}/supplementary-cycles?q=payroll`,
@@ -213,7 +213,7 @@ describe("/entities/:id/pay-groups/:payGroupId/supplementary-cycles/new", () => 
     );
   });
 
-  it("says when another of the Pay group's cycles has the name, ignoring case, Archived ones included", async () => {
+  it("says when another of the Pay group's Cycles has the name, ignoring case, Archived ones included", async () => {
     const added = await addSchedulablePayGroup(owner, data, "GB");
     const { cycleId } = await addSupplementaryCycle(owner, data, added, {
       name: "Quarterly bonus",
@@ -236,7 +236,7 @@ describe("/entities/:id/pay-groups/:payGroupId/supplementary-cycles/new", () => 
     expect(field("Name")).toHaveValue("QUARTERLY BONUS");
   });
 
-  it("comes back at the name when another cycle took it since the form opened", async () => {
+  it("comes back at the name when another Cycle took it since the form opened", async () => {
     const added = await addSchedulablePayGroup(owner, data, "GB");
     await openAdd(added);
     await fillQuarterly("Quarterly bonus");
@@ -406,7 +406,7 @@ describe("/entities/:id/pay-groups/:payGroupId/supplementary-cycles/:cycleId/edi
     document.getElementById(field(label).getAttribute("aria-describedby")!)
       ?.textContent;
 
-  it("opens from the cycle's menu's Edit, in place of the Legal Entity's page, filled in, keeping the list's search", async () => {
+  it("opens from the Cycle's menu's Edit, in place of the Legal Entity's page, filled in, keeping the list's search", async () => {
     const ids = await withSchedules("GB", false);
     renderAt(
       `/entities/${ids.legalEntityId}/supplementary-cycles?q=payroll`,
@@ -433,7 +433,7 @@ describe("/entities/:id/pay-groups/:payGroupId/supplementary-cycles/:cycleId/edi
     expect(field("Period start")).toHaveTextContent("1 Jan 2026");
   });
 
-  it("shows the Pay frequency and Period start read-only once the cycle has a Live Schedule, saying why", async () => {
+  it("shows the Pay frequency and Period start read-only once the Cycle has a Live Schedule, saying why", async () => {
     await openEdit(await withSchedules("LT", true));
 
     expect(field("Pay frequency")).toHaveValue("Quarterly");
@@ -472,7 +472,7 @@ describe("/entities/:id/pay-groups/:payGroupId/supplementary-cycles/:cycleId/edi
     ).toMatchObject({ periodStart: "2026-01-01" });
   });
 
-  it("warns that a new Pay frequency or Period start discards the cycle's Drafts, when none is Live", async () => {
+  it("warns that a new Pay frequency or Period start discards the Cycle's Drafts, when none is Live", async () => {
     await openEdit(await withSchedules("EE", false));
 
     expect(field("Pay frequency")).not.toHaveAttribute("readonly");
@@ -523,7 +523,7 @@ describe("/entities/:id/pay-groups/:payGroupId/supplementary-cycles/:cycleId/edi
     ).toHaveLength(1);
   });
 
-  it("goes to the Supplementary cycles tab of an Archived cycle, keeping the search", async () => {
+  it("goes to the Supplementary cycles tab of an Archived Cycle, keeping the search", async () => {
     const ids = await withSchedules("SI", false);
     await owner
       .updateTable("supplementaryCycles")
@@ -538,7 +538,7 @@ describe("/entities/:id/pay-groups/:payGroupId/supplementary-cycles/:cycleId/edi
     );
   });
 
-  it("goes to the Supplementary cycles tab with an error toast if the cycle was Archived meanwhile", async () => {
+  it("goes to the Supplementary cycles tab with an error toast if the Cycle was Archived meanwhile", async () => {
     const ids = await withSchedules("SK", false);
     await openEdit(ids);
     type("Name", "Quarterly bonus");
@@ -557,7 +557,7 @@ describe("/entities/:id/pay-groups/:payGroupId/supplementary-cycles/:cycleId/edi
     ).toBeVisible();
   });
 
-  it("isn't found for an unknown cycle, or another Pay group's", async () => {
+  it("isn't found for an unknown Cycle, or another Pay group's", async () => {
     const ids = await withSchedules("CZ", false);
     const other = await addSchedulablePayGroup(owner, data, "CZ");
     renderAt(editAt({ ...other, cycleId: ids.cycleId }), data);

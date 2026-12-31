@@ -138,7 +138,7 @@ function fieldsOf(change: HTMLElement) {
 }
 
 describe("/entities/:id/pay-groups/new", () => {
-  it("opens from Add pay group, at the bottom of the Pay groups tab, keeping the list's search", async () => {
+  it("opens from Add Pay group, at the bottom of the Pay groups tab, keeping the list's search", async () => {
     const id = await addLegalEntity();
     await addPayGroup(id, "Monthly");
     renderAt(`/entities/${id}?q=payroll`, data);
@@ -239,7 +239,7 @@ describe("/entities/:id/pay-groups/new", () => {
     );
   });
 
-  it("checks each field as Add a legal entity does, counting what's left to fix", async () => {
+  it("checks each field as Add a Legal Entity does, counting what's left to fix", async () => {
     const id = await addLegalEntity();
     await openAt(
       `/entities/${id}/pay-groups/new`,
@@ -556,7 +556,7 @@ describe("/entities/:id/pay-groups/:payGroupId/edit", () => {
 });
 
 describe("the Pay groups tab's links to the Pay group form", () => {
-  it("leaves out Add pay group and Edit on an Archived Legal Entity", async () => {
+  it("leaves out Add Pay group and Edit on an Archived Legal Entity", async () => {
     const id = await addLegalEntity(true);
     await addPayGroup(id, "Monthly");
     renderAt(`/entities/${id}`, data);
@@ -568,7 +568,7 @@ describe("the Pay groups tab's links to the Pay group form", () => {
     ).toBeNull();
   });
 
-  it("links the empty state, and the header's None, to Add pay group", async () => {
+  it("links the empty state, and the header's None, to Add Pay group", async () => {
     const id = await addLegalEntity();
     renderAt(`/entities/${id}?q=payroll`, data);
 
@@ -641,7 +641,7 @@ describe("the Pay group form, once the Pay group has Schedules (ADR 0060)", () =
   const keepTheirDates =
     "Live Schedules keep their dates: generate again to apply a change";
 
-  it("shows the Pay frequency read-only, saying why, and hints that Live schedules keep their dates", async () => {
+  it("shows the Pay frequency read-only, saying why, and hints that Live Schedules keep their dates", async () => {
     await openEdit(await withSchedules("LT", true));
 
     expect(field("Pay frequency")).toHaveValue("Monthly");

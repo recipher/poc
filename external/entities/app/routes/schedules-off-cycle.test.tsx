@@ -216,7 +216,7 @@ describe("an Off-cycle on the Schedules tab", () => {
     expect(await row("Jan 2027")).toHaveAttribute("data-status", "live");
   });
 
-  it("shows one saved with no Draft, Periods without a schedule off, so it can be generated again", async () => {
+  it("shows one saved with no Draft, Periods without a Schedule off, so it can be generated again", async () => {
     const { payGroupId } = await addSchedulablePayGroup(owner, data, "AL");
     await holdCountryYears(owner, "AL", { 2026: {} });
     const added = await data.addOffCycle(payGroupId, {
@@ -295,7 +295,7 @@ describe("an Off-cycle's panel", () => {
     ).toBeVisible();
   });
 
-  it("shows no move for a picked Pay date that's a working day", async () => {
+  it("shows no move for a picked Pay date that's a Working day", async () => {
     const { payGroupId, offCycleId } = await withOffCycle("LI");
     await data.editOffCycle(payGroupId, offCycleId, {
       name: "Retention payment",

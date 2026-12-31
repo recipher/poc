@@ -284,7 +284,7 @@ describe("/entities/:id, its Pay groups", () => {
     ).toEqual(structures.map(([, words]) => words));
   });
 
-  it("puts Show Archived below the list, on Add pay group's line", async () => {
+  it("puts Show Archived below the list, on Add Pay group's line", async () => {
     const id = await addLegalEntity();
     await addPayGroup(id, "Monthly");
     renderAt(`/entities/${id}`, data);
@@ -314,7 +314,7 @@ describe("/entities/:id, its Pay groups", () => {
     expect(screen.getByRole("switch", { name: "Show Archived" })).toBeChecked();
   });
 
-  it("says there's no pay group yet for a Legal Entity with none", async () => {
+  it("says there's no Pay group yet for a Legal Entity with none", async () => {
     const id = await addLegalEntity();
     renderAt(`/entities/${id}`, data);
 

@@ -337,7 +337,7 @@ describe("approving Drafts from the Schedules tab", () => {
       expect(await versionsOf(payGroupId)).toEqual([1, 0]);
     });
 
-    it("if the Pay group was archived since the page loaded", async () => {
+    it("if the Pay group was Archived since the page loaded", async () => {
       const { payGroupId } = await liveAndReplaced("ES", "PL");
       renderAt(`/schedules/${payGroupId}`, data);
       await row("Jan 2027");
@@ -353,7 +353,7 @@ describe("approving Drafts from the Schedules tab", () => {
       expect(await versionsOf(payGroupId)).toEqual([1, 0]);
     });
 
-    it("if its Legal Entity was archived since the page loaded", async () => {
+    it("if its Legal Entity was Archived since the page loaded", async () => {
       const { payGroupId, legalEntityId } = await liveAndReplaced("CZ", "GR");
       renderAt(`/schedules/${payGroupId}`, data);
       await row("Jan 2027");

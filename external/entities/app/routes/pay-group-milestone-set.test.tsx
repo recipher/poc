@@ -219,7 +219,7 @@ describe("a Pay group's Milestone set field", () => {
     });
   });
 
-  it("keeps an Archived set it names on Edit, marked (archived), when it's untouched", async () => {
+  it("keeps an Archived set it names on Edit, marked (Archived), when it's untouched", async () => {
     const set = await addMonthlySet("Kept monthly");
     const { id, monthly } = await addLegalEntity("Keeps Ltd", set);
     await data.archiveMilestoneSet(set);
@@ -299,7 +299,7 @@ describe("a Pay group's Off-cycle milestone set", () => {
   });
 });
 
-describe("Add a legal entity's First pay group's Milestone set", () => {
+describe("Add a Legal Entity's First Pay group's Milestone set", () => {
   it("offers the sets of the kind its Belongs to makes it", async () => {
     await addMonthlySet("Theirs monthly", { kind: "external" });
     renderAt("/entities/new", data);

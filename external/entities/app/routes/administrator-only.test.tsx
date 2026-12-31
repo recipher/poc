@@ -319,7 +319,7 @@ describe("the controls", () => {
     expect(await sections()).toEqual(["Legal Entities", "Schedules"]);
   });
 
-  it("hide Add legal entity from a User who isn't an Administrator", async () => {
+  it("hide Add Legal Entity from a User who isn't an Administrator", async () => {
     renderAt("/entities", data, { grants: payrollManager });
 
     await screen.findByRole("list", { name: "Legal Entities" });
@@ -328,7 +328,7 @@ describe("the controls", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("hide Edit, Archive, the Pay groups' actions, Add pay group and History on a Legal Entity from a User who isn't an Administrator", async () => {
+  it("hide Edit, Archive, the Pay groups' actions, Add Pay group and History on a Legal Entity from a User who isn't an Administrator", async () => {
     const { legalEntityId } = await drafted();
     renderAt(`/entities/${legalEntityId}`, data, { grants: payrollManager });
 
@@ -352,7 +352,7 @@ describe("the controls", () => {
     expect(screen.getByRole("link", { name: "Pay groups" })).toBeVisible();
   });
 
-  it("leave an Administrator Edit, Archive, the Pay groups' actions, Add pay group and History on a Legal Entity", async () => {
+  it("leave an Administrator Edit, Archive, the Pay groups' actions, Add Pay group and History on a Legal Entity", async () => {
     const { legalEntityId } = await drafted();
     renderAt(`/entities/${legalEntityId}`, data);
 

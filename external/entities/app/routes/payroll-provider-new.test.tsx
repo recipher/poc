@@ -81,7 +81,7 @@ async function fillIn(name: string) {
 }
 
 describe("/providers/new", () => {
-  it("opens from Add payroll provider, keeping the list's search", async () => {
+  it("opens from Add Payroll provider, keeping the list's search", async () => {
     renderAt("/providers?q=payroll&kind=external", data);
 
     const add = await screen.findByRole("link", {

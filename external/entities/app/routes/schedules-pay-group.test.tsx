@@ -356,7 +356,7 @@ describe("/schedules/:payGroupId", () => {
       expect(january).toHaveAttribute("data-status", "draft");
     });
 
-    it("leaves out the periods without a schedule until Periods without a schedule is on, then lists them by their last day, blank", async () => {
+    it("leaves out the periods without a Schedule until Periods without a Schedule is on, then lists them by their last day, blank", async () => {
       const { payGroupId } = await addSchedulablePayGroup(owner, data, "LV");
       await holdCountryYears(owner, "LV", { 2026: {}, 2027: {} });
       await data.generateSchedules(regularCycleOf(payGroupId), {
@@ -429,7 +429,7 @@ describe("/schedules/:payGroupId", () => {
       return within(strip).getByRole("button", { name });
     }
 
-    it("lists a Supplementary cycle's Schedules beside the Regular cycle's, each tagged by its cycle in its own swatch", async () => {
+    it("lists a Supplementary cycle's Schedules beside the Regular cycle's, each tagged by its Cycle in its own swatch", async () => {
       const { payGroupId } = await addWithQuarterlyBonus("MT");
 
       renderAt(`/schedules/${payGroupId}`, data);
@@ -449,7 +449,7 @@ describe("/schedules/:payGroupId", () => {
       ).toHaveClass("bg-orange-500");
     });
 
-    it("shows and hides a cycle's Schedules with its chip", async () => {
+    it("shows and hides a Cycle's Schedules with its chip", async () => {
       const { payGroupId } = await addWithQuarterlyBonus("MT");
       renderAt(`/schedules/${payGroupId}`, data);
 
@@ -471,7 +471,7 @@ describe("/schedules/:payGroupId", () => {
         name: /from more than one Cycle/,
       });
 
-    it("lists the days with dates from more than one cycle above the views, each naming its Schedules and Milestones, and marks their chips", async () => {
+    it("lists the days with dates from more than one Cycle above the views, each naming its Schedules and Milestones, and marks their chips", async () => {
       const { payGroupId } = await addWithQuarterlyBonus("MT");
       renderAt(`/schedules/${payGroupId}`, data);
       await timeline();
@@ -497,7 +497,7 @@ describe("/schedules/:payGroupId", () => {
       }
     });
 
-    it("counts only the cycles shown as clashing", async () => {
+    it("counts only the Cycles shown as clashing", async () => {
       const { payGroupId } = await addWithQuarterlyBonus("MT");
       renderAt(`/schedules/${payGroupId}`, data);
       await timeline();
@@ -510,7 +510,7 @@ describe("/schedules/:payGroupId", () => {
       expect(regular!.querySelector("[data-clash]")).toBeNull();
     });
 
-    it("shows every cycle shown on Month and Year, each Schedule by its cycle, clashes marked", async () => {
+    it("shows every Cycle shown on Month and Year, each Schedule by its Cycle, clashes marked", async () => {
       const { payGroupId } = await addWithQuarterlyBonus("MT");
       renderAt(`/schedules/${payGroupId}`, data);
       await timeline();
@@ -784,7 +784,7 @@ describe("/schedules/:payGroupId/changes", () => {
     ]);
   });
 
-  it("heads a Supplementary cycle's Changes by its cycle and period, beside the Regular cycle's", async () => {
+  it("heads a Supplementary cycle's Changes by its Cycle and period, beside the Regular cycle's", async () => {
     const added = await addSchedulablePayGroup(owner, data, "MT");
     await holdCountryYears(owner, "MT", { 2026: {}, 2027: {} });
     const { cycle } = await addSupplementaryCycle(owner, data, added, {

@@ -403,7 +403,7 @@ describe("Edit's Payroll provider", () => {
     });
   });
 
-  it("keeps an Archived one it has, shown (archived), when it's untouched, and offers no other Archived one", async () => {
+  it("keeps an Archived one it has, shown (Archived), when it's untouched, and offers no other Archived one", async () => {
     const id = await added("Behalten GmbH", liffey);
     await archivePayrollProvider("Liffey Payroll Bureau");
     await archivePayrollProvider("Northgate Payroll Services");

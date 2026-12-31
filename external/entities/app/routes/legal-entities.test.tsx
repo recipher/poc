@@ -126,13 +126,13 @@ describe("/entities", () => {
     ).toBeNull();
   });
 
-  it("asks to select a legal entity beside the list", async () => {
+  it("asks to select a Legal Entity beside the list", async () => {
     renderAt("/entities", data);
 
     expect(await screen.findByText("Select a Legal Entity")).toBeVisible();
   });
 
-  it("has Add legal entity in the App header", async () => {
+  it("has Add Legal Entity in the App header", async () => {
     renderAt("/entities", data);
 
     await list();

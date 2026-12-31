@@ -328,7 +328,7 @@ describe("/entities/:id/changes, its Changes", () => {
     expect(own).toHaveTextContent(/^Added\s*Alice/);
   });
 
-  it("lists its Pay groups' Supplementary cycles' Changes, each named by the cycle and its Pay group", async () => {
+  it("lists its Pay groups' Supplementary cycles' Changes, each named by the Cycle and its Pay group", async () => {
     const id = await add("internal", "Bonus SAS");
     const [monthly] = await data.listPayGroups(id);
     const added = await data.addSupplementaryCycle(id, monthly!.id, {

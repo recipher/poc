@@ -3,6 +3,7 @@ import { isDate } from "@poc/ui/lib/date";
 import { data, Link, useLocation } from "react-router";
 
 import { entitiesDataContext } from "../data/legal-entities.server";
+import { discardReasons } from "../data/schedule-records.server";
 import { requirePayGroupManager } from "../lib/legal-entity-access.server";
 import { tabPageOf } from "../lib/list-search";
 import {
@@ -31,12 +32,11 @@ const kindLabels: Record<string, string> = {
  * reason as `discardReasons` words it, and those stored never change.
  */
 const reasonLabels: Partial<Record<string, string>> = {
-  "Pay group archived": "Pay group Archived",
-  "Legal entity archived": "Legal Entity Archived",
-  "Supplementary cycle archived": "Supplementary cycle Archived",
-  "Off-cycle archived": "Off-cycle Archived",
-  "Pay frequency or period start changed":
-    "Pay frequency or Period start changed",
+  [discardReasons.payGroupArchived]: "Pay group Archived",
+  [discardReasons.legalEntityArchived]: "Legal Entity Archived",
+  [discardReasons.supplementaryCycleArchived]: "Supplementary cycle Archived",
+  [discardReasons.offCycleArchived]: "Off-cycle Archived",
+  [discardReasons.structureChanged]: "Pay frequency or Period start changed",
 };
 
 interface ChangeDate {

@@ -134,7 +134,7 @@ async function openEdit(id: string, search = "") {
 }
 
 describe("/milestones/new", () => {
-  it("opens from Add milestone set, keeping the list's search", async () => {
+  it("opens from Add Milestone set, keeping the list's search", async () => {
     renderAt("/milestones?q=weekly&kind=external", data);
 
     fireEvent.click(
@@ -383,7 +383,7 @@ describe("/milestones/new", () => {
     ).toBeVisible();
   });
 
-  it("holds a Quarterly set's gaps to one quarterly pay period, 92 days", async () => {
+  it("holds a Quarterly set's gaps to one quarterly Pay period, 92 days", async () => {
     await openAdd("/milestones/new?frequency=quarterly&kind=internal");
     type(field("Name"), "Quarterly bonus");
     addBefore();

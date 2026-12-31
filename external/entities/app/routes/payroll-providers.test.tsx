@@ -104,13 +104,13 @@ describe("/providers", () => {
     );
   });
 
-  it("asks to select a payroll provider beside the list", async () => {
+  it("asks to select a Payroll provider beside the list", async () => {
     renderAt("/providers", data);
 
     expect(await screen.findByText("Select a Payroll provider")).toBeVisible();
   });
 
-  it("has Add payroll provider in the App header, keeping the query", async () => {
+  it("has Add Payroll provider in the App header, keeping the query", async () => {
     renderAt("/providers?country=GB&kind=external", data);
 
     await list();
@@ -141,7 +141,7 @@ describe("/providers", () => {
     ).toBeVisible();
   });
 
-  it("offers All countries, then each Country with a Payroll provider by name", async () => {
+  it("offers All Countries, then each Country with a Payroll provider by name", async () => {
     renderAt("/providers", data);
 
     fireEvent.keyDown(
@@ -199,7 +199,7 @@ describe("/providers", () => {
     await waitFor(() => expect(location()).toBe("/providers"));
   });
 
-  it("reads a malformed country, kind, page or size as its default", async () => {
+  it("reads a malformed Country, kind, page or size as its default", async () => {
     renderAt("/providers?country=XX&kind=agency&page=x&size=y", data);
 
     expect(await shownNames()).toHaveLength(5);

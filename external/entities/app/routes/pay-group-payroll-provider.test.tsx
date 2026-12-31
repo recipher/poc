@@ -149,7 +149,7 @@ async function newestChangeFields() {
 }
 
 describe("a Pay group's Payroll provider field", () => {
-  it("comes last on Add pay group, Same as legal entity by default, offering it first, then the providers, its Legal Entity's Country's first", async () => {
+  it("comes last on Add Pay group, Same as Legal Entity by default, offering it first, then the providers, its Legal Entity's Country's first", async () => {
     const { id } = await addLegalEntity("Field Ltd");
     await openAt(
       `/entities/${id}/pay-groups/new`,
@@ -219,7 +219,7 @@ describe("a Pay group's Payroll provider field", () => {
     });
   });
 
-  it("keeps an Archived own one on Edit, shown (archived), when it's untouched", async () => {
+  it("keeps an Archived own one on Edit, shown (Archived), when it's untouched", async () => {
     const { id } = await addLegalEntity("Keep Ltd");
     const weekly = await addOverride(id, northgate);
     await archiveProvider("Northgate Payroll Services");

@@ -140,7 +140,7 @@ async function archive(name: string) {
 }
 
 describe("the Pay groups tab's actions", () => {
-  it("has a menu on each row: Edit, View schedules, Generate schedules on an open one, then Archive, or Restore on an Archived one", async () => {
+  it("has a menu on each row: Edit, View Schedules, Generate Schedules on an open one, then Archive, or Restore on an Archived one", async () => {
     const id = await addLegalEntity();
     await addPayGroup(id, "Monthly");
     await addPayGroup(id, "Weekly");

@@ -176,7 +176,7 @@ describe("/teams", () => {
     expect(uk).toHaveAttribute("href", `/teams/${ukPayrollTeam}?size=20`);
   });
 
-  it("asks to select an operations team beside the list", async () => {
+  it("asks to select an Operations team beside the list", async () => {
     renderAt("/teams", data);
 
     expect(await screen.findByText("Select an Operations team")).toBeVisible();
@@ -272,7 +272,7 @@ describe("/teams", () => {
     expect((await rows())[0]).toHaveTextContent(/Finance$/);
   });
 
-  it("reads a malformed country, kind, page or size as its default", async () => {
+  it("reads a malformed Country, kind, page or size as its default", async () => {
     renderAt("/teams?country=XX&kind=legal&page=x&size=y", data);
 
     expect(await shownNames()).toHaveLength(6);

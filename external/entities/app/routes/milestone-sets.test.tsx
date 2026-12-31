@@ -190,7 +190,7 @@ describe("/milestones", () => {
     );
   });
 
-  it("asks to select a milestone set beside the list", async () => {
+  it("asks to select a Milestone set beside the list", async () => {
     renderAt("/milestones", data);
 
     expect(await screen.findByText("Select a Milestone set")).toBeVisible();

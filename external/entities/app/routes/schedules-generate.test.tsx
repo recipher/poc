@@ -439,7 +439,7 @@ describe("/schedules/generate", () => {
     );
   });
 
-  it("generates the chosen Supplementary cycle's Drafts, landing on its Generation, headed by the cycle", async () => {
+  it("generates the chosen Supplementary cycle's Drafts, landing on its Generation, headed by the Cycle", async () => {
     const added = await addSchedulablePayGroup(owner, data, "SK");
     await holdCountryYears(owner, "SK", { 2026: {}, 2027: {} });
     await addSupplementaryCycle(owner, data, added, {

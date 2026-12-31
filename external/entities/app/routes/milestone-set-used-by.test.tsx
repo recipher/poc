@@ -249,7 +249,7 @@ describe("/milestones/:id, its Used by tab", () => {
 
   it("lists the open Off-cycles that use it, each with its Pay group and Legal Entity, linking to its Schedules tab", async () => {
     const set = await addMilestoneSet(owner, {
-      name: "Bonus Off-cycle",
+      name: "Bonus off-cycle",
       frequency: null,
     });
     const { payGroup } = await addLegalEntity("Off-cycle Pays Ltd");

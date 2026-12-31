@@ -115,7 +115,7 @@ describe("/entities/:id/supplementary-cycles", () => {
     expect(tabs[1]).toHaveAttribute("aria-current", "page");
   });
 
-  it("lists each Pay group with its open cycles under it, by name: each one's pattern and Milestone set", async () => {
+  it("lists each Pay group with its open Cycles under it, by name: each one's pattern and Milestone set", async () => {
     const { legalEntityId } = await addWithCycles();
     renderAt(`/entities/${legalEntityId}/supplementary-cycles`, data);
 
@@ -129,7 +129,7 @@ describe("/entities/:id/supplementary-cycles", () => {
     ]);
   });
 
-  it("gives each Pay group and cycle the id links to it go to", async () => {
+  it("gives each Pay group and Cycle the id links to it go to", async () => {
     const { legalEntityId, payGroupId, quarterly } = await addWithCycles();
     renderAt(`/entities/${legalEntityId}/supplementary-cycles`, data);
 
@@ -142,7 +142,7 @@ describe("/entities/:id/supplementary-cycles", () => {
     ).toHaveTextContent(/^Quarterly bonus/);
   });
 
-  it("gives an Administrator Add supplementary cycle on each open Pay group", async () => {
+  it("gives an Administrator Add Supplementary cycle on each open Pay group", async () => {
     const { legalEntityId, payGroupId, weeklyId } = await addWithCycles();
     await data.archivePayGroup(legalEntityId, weeklyId);
     renderAt(`/entities/${legalEntityId}/supplementary-cycles?q=acme`, data);
@@ -158,7 +158,7 @@ describe("/entities/:id/supplementary-cycles", () => {
     );
   });
 
-  it("shows whoever sees the Pay groups the cycles, with no Add", async () => {
+  it("shows whoever sees the Pay groups the Cycles, with no Add", async () => {
     const { legalEntityId } = await addWithCycles();
     renderAt(`/entities/${legalEntityId}/supplementary-cycles`, data, {
       grants: payrollManager,
@@ -170,7 +170,7 @@ describe("/entities/:id/supplementary-cycles", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("shows an Archived Legal Entity's cycles with no Add", async () => {
+  it("shows an Archived Legal Entity's Cycles with no Add", async () => {
     const { legalEntityId } = await addWithCycles();
     await data.archiveLegalEntity(legalEntityId);
     renderAt(`/entities/${legalEntityId}/supplementary-cycles`, data);
@@ -209,7 +209,7 @@ async function showArchived() {
 }
 
 describe("Show Archived", () => {
-  it("shows the Archived cycles, marked Archived, hidden at first", async () => {
+  it("shows the Archived Cycles, marked Archived, hidden at first", async () => {
     const { legalEntityId } = await addWithCycles();
     renderAt(`/entities/${legalEntityId}/supplementary-cycles`, data);
     expect((await groups())[0]).toHaveLength(3);
@@ -232,7 +232,7 @@ describe("Show Archived", () => {
 });
 
 describe("Show Archived, on the last Add line", () => {
-  it("sits on the same line as the last Pay group's Add supplementary cycle", async () => {
+  it("sits on the same line as the last Pay group's Add Supplementary cycle", async () => {
     const { legalEntityId, weeklyId } = await addWithCycles();
     renderAt(`/entities/${legalEntityId}/supplementary-cycles`, data);
 
@@ -258,7 +258,7 @@ describe("Show Archived, on the last Add line", () => {
     ).toBeInTheDocument();
   });
 
-  it("is on at first when the link that opened the tab goes to an Archived cycle", async () => {
+  it("is on at first when the link that opened the tab goes to an Archived Cycle", async () => {
     const { legalEntityId, payGroupId } = await addWithCycles();
     const old = await owner
       .selectFrom("supplementaryCycles")
@@ -286,8 +286,8 @@ async function menuOf(name: string) {
   return within(await screen.findByRole("menu")).getAllByRole("menuitem");
 }
 
-describe("a cycle's actions menu", () => {
-  it("holds Edit, View schedules and Generate schedules on an open cycle, then Archive, with no other button on the row", async () => {
+describe("a Cycle's actions menu", () => {
+  it("holds Edit, View Schedules and Generate Schedules on an open Cycle, then Archive, with no other button on the row", async () => {
     const { legalEntityId, payGroupId, quarterly } = await addWithCycles();
     renderAt(`/entities/${legalEntityId}/supplementary-cycles?q=acme`, data);
 
@@ -312,7 +312,7 @@ describe("a cycle's actions menu", () => {
     );
   });
 
-  it("holds View schedules, then Restore, on an Archived cycle", async () => {
+  it("holds View Schedules, then Restore, on an Archived Cycle", async () => {
     const { legalEntityId } = await addWithCycles();
     renderAt(`/entities/${legalEntityId}/supplementary-cycles`, data);
     await showArchived();
@@ -325,7 +325,7 @@ describe("a cycle's actions menu", () => {
   });
 });
 
-describe("archiving and restoring a cycle", () => {
+describe("archiving and restoring a Cycle", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-11T12:00:00Z"));
@@ -377,7 +377,7 @@ describe("archiving and restoring a cycle", () => {
     ).toBeInTheDocument();
   });
 
-  it("says nothing of Drafts when the cycle has none", async () => {
+  it("says nothing of Drafts when the Cycle has none", async () => {
     const { legalEntityId, payGroupId } = await withDrafts("EE");
     await addSupplementaryCycle(
       owner,

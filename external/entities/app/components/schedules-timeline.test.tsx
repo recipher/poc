@@ -170,7 +170,7 @@ describe("TimelineRow", () => {
     ]);
   });
 
-  it("is greyed with no Pay date, no chain and no checkbox for a period without a schedule", () => {
+  it("is greyed with no Pay date, no chain and no checkbox for a period without a Schedule", () => {
     const [row] = renderRow({
       key: "2027-01-01",
       cycle: regular,

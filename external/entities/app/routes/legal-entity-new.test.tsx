@@ -155,7 +155,7 @@ async function optionsOf(label: string) {
 }
 
 describe("/entities/new", () => {
-  it("opens from Add legal entity, keeping the list's search", async () => {
+  it("opens from Add Legal Entity, keeping the list's search", async () => {
     renderAt("/entities?q=acme&belongs-to=internal", data);
 
     const add = await screen.findByRole("link", { name: "Add Legal Entity" });
@@ -292,7 +292,7 @@ describe("/entities/new", () => {
     expect(changes[1]).toHaveTextContent(/^Added\s*Alice/);
   });
 
-  it("asks for the first Pay group's name, Pay frequency and Pay date rule, and a period start only for a counted frequency", async () => {
+  it("asks for the first Pay group's name, Pay frequency and Pay date rule, and a Period start only for a counted frequency", async () => {
     await openAdd();
 
     expect(firstPayGroup().getByLabelText("Name")).toHaveValue("");
@@ -838,7 +838,7 @@ describe("/entities/new's Operations team", () => {
   });
 });
 
-describe("/entities/new's First pay group's Payroll provider", () => {
+describe("/entities/new's First Pay group's Payroll provider", () => {
   const payGroupPayrollProvider = () =>
     firstPayGroup().getByLabelText("Payroll provider");
 
@@ -853,7 +853,7 @@ describe("/entities/new's First pay group's Payroll provider", () => {
     );
   }
 
-  it("is Same as legal entity by default, offering it first, then the providers, the Legal Entity's Country's first", async () => {
+  it("is Same as Legal Entity by default, offering it first, then the providers, the Legal Entity's Country's first", async () => {
     await openAdd();
     await choose("Country", "Ireland");
 
