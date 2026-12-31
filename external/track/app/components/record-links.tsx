@@ -20,8 +20,16 @@ export function LegalEntityLink({
   );
 }
 
-export function AccountLink({ account }: { account: Named | null }) {
+/** Unlinked for a Payroll team member who may not open it (ADR 0127). */
+export function AccountLink({
+  account,
+  linked,
+}: {
+  account: Named | null;
+  linked: boolean;
+}) {
   if (!account) return <>None</>;
+  if (!linked) return <>{account.name}</>;
   return (
     <ShellLink {...accountPage(account.id)} className="underline">
       {account.name}

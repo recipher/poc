@@ -32,7 +32,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   if (!payRun) throw data(null, { status: 404 });
   return {
     milestones: payRun.milestones,
-    administrator: payRun.administrator,
+    manages: payRun.manages,
     locked: payRun.locked,
   };
 }
@@ -86,7 +86,7 @@ function completion(milestone: {
 }
 
 export default function PayRunMilestones({ loaderData }: Route.ComponentProps) {
-  const { milestones, administrator, locked } = loaderData;
+  const { milestones, manages, locked } = loaderData;
   return (
     <Table aria-label="Milestones">
       <TableHeader>
@@ -95,7 +95,7 @@ export default function PayRunMilestones({ loaderData }: Route.ComponentProps) {
           <TableHead>Planned</TableHead>
           <TableHead>State</TableHead>
           <TableHead>Completed</TableHead>
-          {administrator && <TableHead>Reason</TableHead>}
+          {manages && <TableHead>Reason</TableHead>}
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -109,14 +109,14 @@ export default function PayRunMilestones({ loaderData }: Route.ComponentProps) {
               </span>
             </TableCell>
             <TableCell>
-              {administrator ? (
+              {manages ? (
                 <MilestoneStateMenu milestone={milestone} disabled={locked} />
               ) : (
                 milestoneStateLabels[milestone.state]
               )}
             </TableCell>
             <TableCell>{completion(milestone)}</TableCell>
-            {administrator && (
+            {manages && (
               <TableCell className="whitespace-normal">
                 {milestone.reason ?? ""}
               </TableCell>

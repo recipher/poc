@@ -9,21 +9,27 @@
 //   Archived ones included, and those of an Internal Legal Entity's Pay
 //   group while Track's Copy of Workers holds a Worker of one of those
 //   Accounts there, not Archived: their Employer of record's.
+// - A Payroll team's member manages, and so sees, those of the Legal
+//   Entities their teams operate now, by Track's Copy, past ones included
+//   (ADR 0127). Someone who is several of these sees what any lets them.
 //
-// Lists take the Accounts from ListObjects, cached per User in Track's
-// `list_cache` for 5 minutes and cleared by Account's Events. A Pay run's
-// or Pay group's page asks live: a Check of its Account, or, on an
-// Internal Legal Entity, of each Account employing a Worker there. So
+// Lists take the Accounts and teams from ListObjects, cached per User in
+// Track's `list_cache` for 5 minutes and cleared by Account's and Operations
+// team's Events. A Pay run's or Pay group's page asks live: a Check of the
+// team operating it and of its Account, or, on an Internal Legal Entity, of
+// each Account employing a Worker there. So
 // access ends at the next request once FGA or the Copy says so. Each throws
 // `FgaUnavailable` when FGA doesn't answer and nothing is cached, never a
 // "no".
 //
-// What a User sees of a Pay run they may see is split by `administrator`:
-// only an Administrator sees Notes, Blocked and Skipped reasons, Authors
-// and History (`withheld`).
+// What a User sees of a Pay run they may see is split by whether they manage
+// its Legal Entity (`mayManageAs`), decided for each Pay run: only then do
+// they see Notes, Blocked and Skipped reasons, Authors and History
+// (`withheld`), move Milestones and add Notes.
 import {
   type AskOptions,
   type Asker,
+  canManageLegalEntities,
   canViewLegalEntities,
   platform,
 } from "@poc/fga";
@@ -35,16 +41,23 @@ import type { DB } from "../../db/types.ts";
 /**
  * Whom a list is for: an Administrator, who sees every Pay run, or anyone
  * else, who sees the Pay runs of `accounts`' Legal Entities and of their
- * EOR workers' Pay groups.
+ * EOR workers' Pay groups, and those of the Legal Entities the Payroll teams
+ * `operationsTeams` operate, which they manage.
  */
 export type Viewer =
   | { administrator: true }
-  | { administrator: false; accounts: readonly string[] };
+  | {
+      administrator: false;
+      accounts: readonly string[];
+      operationsTeams: readonly string[];
+    };
 
 /** How a User sees a Pay run or Pay group they may see. */
 export interface Seen {
-  /** Whether they're an Administrator, who alone sees what's withheld. */
-  administrator: boolean;
+  /** Whether they manage its Legal Entity, so nothing of it is withheld. */
+  manages: boolean;
+  /** Whether they may open its Account, if it has one, in the Account App. */
+  accountViewable: boolean;
 }
 
 /**
@@ -55,19 +68,43 @@ export const isAdministratorAs = (asker: Asker, options?: AskOptions) =>
   asker.check(platform, "administrator", options);
 
 /**
+ * Whether `asker`'s User may manage the Legal Entity `legalEntity`, as
+ * Track's Copies hold it (`undefined` while they don't), and so its Pay runs
+ * (ADR 0127): an Administrator, or whoever holds `can_manage_legal_entities`
+ * on the Payroll team operating it now. One with no team is an
+ * Administrator's alone. Pass `{ mutation: true }` before a write.
+ */
+export async function mayManageAs(
+  asker: Asker,
+  legalEntity: { operationsTeamId: string | null } | undefined,
+  options?: AskOptions,
+): Promise<boolean> {
+  if (await isAdministratorAs(asker, options)) return true;
+  const team = legalEntity?.operationsTeamId;
+  return team
+    ? asker.check(`operations_team:${team}`, canManageLegalEntities, options)
+    : false;
+}
+
+/**
  * Whom `asker`'s User's lists are for: an Administrator, from one Check, or
- * else the Accounts ListObjects gives for `can_view_legal_entities`,
+ * else the Accounts ListObjects gives for `can_view_legal_entities` and the
+ * Payroll teams it gives for `can_manage_legal_entities`, each
  * cached in `db`'s `list_cache` (ADR 0035). Throws `FgaUnavailable` when
  * FGA doesn't answer and nothing is cached.
  */
 export async function viewerOf(db: Kysely<DB>, asker: Asker): Promise<Viewer> {
   if (await isAdministratorAs(asker)) return { administrator: true };
-  const accounts = await asker.listViewable("account", listCache(db), {
-    relation: canViewLegalEntities,
-  });
-  return accounts === "all"
+  const cache = listCache(db);
+  const [accounts, operationsTeams] = await Promise.all([
+    asker.listViewable("account", cache, { relation: canViewLegalEntities }),
+    asker.listViewable("operations_team", cache, {
+      relation: canManageLegalEntities,
+    }),
+  ]);
+  return accounts === "all" || operationsTeams === "all"
     ? { administrator: true }
-    : { administrator: false, accounts };
+    : { administrator: false, accounts, operationsTeams };
 }
 
 /** The columns, by reference, `listedFor` reads of the outer query. */
@@ -78,14 +115,26 @@ export interface ListedColumns {
   legalEntityId: string;
   /** Its Legal Entity's Account, from its Copy: null when Internal. */
   accountId: string;
+  /** The team operating its Legal Entity, from its Copy: null for none. */
+  operationsTeamId: string;
+}
+
+/** Whether a team of `viewer`'s operates the outer query's Legal Entity. */
+function managedBy(
+  viewer: Viewer & { administrator: false },
+  columns: ListedColumns,
+): RawBuilder<boolean> {
+  return sql<boolean>`coalesce(${sql.ref(columns.operationsTeamId)} = any(${[
+    ...viewer.operationsTeams,
+  ]}::text[]), false)`;
 }
 
 /**
  * Whether the outer query's row is a Pay group, or a Pay run of one, that
  * `viewer` sees in a list: every one for an Administrator; else one whose
  * Legal Entity belongs to one of their Accounts, or is Internal with a
- * Worker of one of them, not Archived, in the Pay group, as Track's Copies
- * hold them now. A Pay group whose Legal Entity Track's Copies don't hold
+ * Worker of one of them, not Archived, in the Pay group, or is operated by
+ * one of their Payroll teams, as Track's Copies hold them now. A Pay group whose Legal Entity Track's Copies don't hold
  * yet is an Administrator's alone.
  */
 export function listedFor(
@@ -95,7 +144,7 @@ export function listedFor(
   if (viewer.administrator) return sql<boolean>`true`;
   const accounts = [...viewer.accounts];
   const accountId = sql.ref(columns.accountId);
-  return sql<boolean>`(${accountId} = any(${accounts}::text[]) or (${sql.ref(
+  return sql<boolean>`(${managedBy(viewer, columns)} or ${accountId} = any(${accounts}::text[]) or (${sql.ref(
     columns.legalEntityId,
   )} is not null and ${accountId} is null and exists (
     select 1 from worker_copies
@@ -109,31 +158,47 @@ export function listedFor(
  * Whether the outer query's row is one the Account filter of `viewer`'s
  * lists finds for the Account `accountId`: what `listedFor` lists for that
  * Account alone, so its Employer of record's Pay groups too, as Home counts
- * them (ADR 0108). Nothing for an Account that isn't one of theirs, or the
- * filter would tell them whose Workers an Employer of record they share
- * pays.
+ * them (ADR 0108). For an Account that isn't one of theirs, only of what
+ * they manage, or the filter would tell them whose Workers an Employer of
+ * record they share pays.
  */
 export function ofAccount(
   viewer: Viewer,
   accountId: string,
   columns: ListedColumns,
 ): RawBuilder<boolean> {
+  const its = listedFor(
+    { administrator: false, accounts: [accountId], operationsTeams: [] },
+    columns,
+  );
   return viewer.administrator || viewer.accounts.includes(accountId)
-    ? listedFor({ administrator: false, accounts: [accountId] }, columns)
-    : sql<boolean>`false`;
+    ? its
+    : sql<boolean>`(${managedBy(viewer, columns)} and ${its})`;
 }
 
 /**
  * The Accounts, of those `viewer` sees, with a Worker, not Archived, in one
- * of the Pay groups `payGroupIds`, as Track's Copies hold them now: whose
- * Employer of record those of an Internal Legal Entity's are.
+ * of the Pay groups `payGroups`, as Track's Copies hold them now: whose
+ * Employer of record those of an Internal Legal Entity's are. Every one, in
+ * a Pay group they manage.
  */
 export async function employedAccounts(
   db: Kysely<DB>,
   viewer: Viewer,
-  payGroupIds: readonly string[],
+  payGroups: readonly {
+    payGroupId: string;
+    operationsTeamId: string | null;
+  }[],
 ): Promise<{ id: string; name: string }[]> {
-  const accounts = viewer.administrator ? undefined : [...viewer.accounts];
+  const ids = (of: typeof payGroups) => of.map(({ payGroupId }) => payGroupId);
+  const managed = viewer.administrator
+    ? payGroups
+    : payGroups.filter(
+        ({ operationsTeamId }) =>
+          operationsTeamId !== null &&
+          viewer.operationsTeams.includes(operationsTeamId),
+      );
+  const accounts = viewer.administrator ? [] : [...viewer.accounts];
   const rows = await db
     .selectFrom("workerCopies")
     .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
@@ -143,14 +208,21 @@ export async function employedAccounts(
     .where(
       "workerCopies.payGroupId",
       "=",
-      sql<string>`any(${[...payGroupIds]}::text[])`,
+      sql<string>`any(${ids(payGroups)}::text[])`,
     )
-    .$if(accounts !== undefined, (q) =>
-      q.where(
-        "workerCopies.accountId",
-        "=",
-        sql<string>`any(${accounts}::text[])`,
-      ),
+    .where((eb) =>
+      eb.or([
+        eb(
+          "workerCopies.payGroupId",
+          "=",
+          sql<string>`any(${ids(managed)}::text[])`,
+        ),
+        eb(
+          "workerCopies.accountId",
+          "=",
+          sql<string>`any(${accounts}::text[])`,
+        ),
+      ]),
     )
     .execute();
   return rows.flatMap(({ accountId, name }) =>
@@ -161,8 +233,8 @@ export async function employedAccounts(
 /**
  * How `asker`'s User sees the Pay group `payGroupId`, of the Legal Entity
  * `legalEntity` as Track's Copies hold it (`undefined` while they don't),
- * and its Pay runs, or `undefined` if they may not, asked live: an
- * Administrator sees every one; anyone else, one of an Account they hold
+ * and its Pay runs, or `undefined` if they may not, asked live: whoever
+ * manages it (`mayManageAs`) sees it; anyone else, one of an Account they hold
  * `can_view_legal_entities` on, by a Check; on an Internal Legal Entity,
  * one with a Worker, not Archived, of one of the Accounts their cached list
  * names, each of those confirmed by a Check, as Entities'
@@ -172,25 +244,37 @@ export async function payGroupSeenBy(
   db: Kysely<DB>,
   asker: Asker,
   payGroupId: string,
-  legalEntity: { accountId: string | null } | undefined,
+  legalEntity:
+    { accountId: string | null; operationsTeamId: string | null } | undefined,
 ): Promise<Seen | undefined> {
-  if (await isAdministratorAs(asker)) return { administrator: true };
+  const accountId = legalEntity?.accountId ?? null;
+  if (await mayManageAs(asker, legalEntity)) {
+    return {
+      manages: true,
+      accountViewable:
+        accountId === null ||
+        (await isAdministratorAs(asker)) ||
+        (await asker.check(`account:${accountId}`, "can_view")),
+    };
+  }
   if (!legalEntity) return undefined;
-  const { accountId } = legalEntity;
+  // Whoever views an Account's Legal Entities may view the Account.
+  const viewing = { manages: false, accountViewable: true };
   if (accountId !== null) {
     return (await asker.check(`account:${accountId}`, canViewLegalEntities))
-      ? { administrator: false }
+      ? viewing
       : undefined;
   }
   const viewable = await asker.listViewable("account", listCache(db), {
     relation: canViewLegalEntities,
   });
-  if (viewable === "all") return { administrator: true };
+  // Only an Administrator sees every Account, and they've been let in.
+  if (viewable === "all") return undefined;
   const employing = await employingAccounts(db, payGroupId, viewable);
   const confirmed = await Promise.all(
     employing.map((id) => asker.check(`account:${id}`, canViewLegalEntities)),
   );
-  return confirmed.includes(true) ? { administrator: false } : undefined;
+  return confirmed.includes(true) ? viewing : undefined;
 }
 
 /**
@@ -202,7 +286,28 @@ export async function payRunSeenBy(
   asker: Asker,
   id: string,
 ): Promise<Seen | undefined> {
-  const row = await db
+  const row = await payRunParents(db, id);
+  return row && payGroupSeenBy(db, asker, row.payGroupId, legalEntityOf(row));
+}
+
+/**
+ * Whether `asker`'s User may manage the Pay run `id`, as `mayManageAs` says
+ * of its Legal Entity: always, for an Administrator, even while Track holds
+ * no such Pay run.
+ */
+export async function mayManagePayRunAs(
+  db: Kysely<DB>,
+  asker: Asker,
+  id: string,
+  options?: AskOptions,
+): Promise<boolean> {
+  const row = await payRunParents(db, id);
+  return mayManageAs(asker, row && legalEntityOf(row), options);
+}
+
+/** The Pay group, Account and team of the Pay run `id`, by Track's Copies. */
+const payRunParents = (db: Kysely<DB>, id: string) =>
+  db
     .selectFrom("payRuns")
     .leftJoin("payGroupCopies", "payGroupCopies.id", "payRuns.payGroupId")
     .leftJoin(
@@ -214,11 +319,10 @@ export async function payRunSeenBy(
       "payRuns.payGroupId",
       "legalEntityCopies.id as legalEntityId",
       "legalEntityCopies.accountId",
+      "legalEntityCopies.operationsTeamId",
     ])
     .where("payRuns.id", "=", id)
     .executeTakeFirst();
-  return row && payGroupSeenBy(db, asker, row.payGroupId, legalEntityOf(row));
-}
 
 /**
  * The Legal Entity a row names, as `payGroupSeenBy` asks of it, or
@@ -227,7 +331,11 @@ export async function payRunSeenBy(
 export const legalEntityOf = (row: {
   legalEntityId: string | null;
   accountId: string | null;
-}) => (row.legalEntityId === null ? undefined : { accountId: row.accountId });
+  operationsTeamId: string | null;
+}) =>
+  row.legalEntityId === null
+    ? undefined
+    : { accountId: row.accountId, operationsTeamId: row.operationsTeamId };
 
 /**
  * Of the Accounts `accountIds`, those with a Worker, not Archived, in the
@@ -250,19 +358,19 @@ async function employingAccounts(
   return rows.flatMap(({ accountId }) => (accountId ? [accountId] : []));
 }
 
-/** What only an Administrator sees of a Milestone, live or as it stood. */
+/** What only whoever manages it sees of a Milestone, live or as it stood. */
 interface Withholdable {
   reason: string | null;
   completedBy: unknown;
 }
 
 /**
- * `milestone` as `seen` may see it: whole for an Administrator, and for
- * anyone else with its reason and the Author who Completed it withheld.
+ * `milestone` as `seen` may see it: whole if they manage its Pay run, and
+ * otherwise with its reason and the Author who Completed it withheld.
  * Its name, planned date, state and completed-at stay.
  */
 export function withheld<M extends Withholdable>(milestone: M, seen: Seen): M {
-  return seen.administrator
+  return seen.manages
     ? milestone
     : { ...milestone, reason: null, completedBy: null };
 }
