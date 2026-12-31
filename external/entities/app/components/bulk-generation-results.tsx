@@ -7,14 +7,26 @@ import type {
   ShownResult,
 } from "../lib/schedules/bulk-generation-results";
 
-/** What became of each Cycle a Bulk generation covers, problems first. */
+/**
+ * What became of each Cycle a Bulk generation covers, problems first, below
+ * the Countries and years whose Holidays are missing.
+ */
 export function BulkGenerationResults({
-  results: { problems, others, notReached },
+  results: { missingHolidays, problems, others, notReached },
 }: {
   results: BulkGenerationResultsShown;
 }) {
   return (
     <>
+      {missingHolidays.length > 0 && (
+        <ul className="list-disc pl-5 text-sm">
+          {missingHolidays.map(({ countryYear, cycles }) => (
+            <li key={countryYear}>
+              {`Entities doesn’t hold the Holidays for ${countryYear} · ${cycles} ${cycles === 1 ? "Cycle" : "Cycles"}`}
+            </li>
+          ))}
+        </ul>
+      )}
       <Results
         heading={
           problems.length === 1

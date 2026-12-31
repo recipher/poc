@@ -1,6 +1,7 @@
 import {
   isCountedInMonths,
   periodMonths,
+  takesDayOfMonth,
   type PayDateStructure,
   type PayFrequency,
 } from "../pay-groups";
@@ -118,15 +119,44 @@ export function payPeriodLabel(
 ): string {
   const start = partsOf(first);
   const end = partsOf(last);
-  const monthOf = ({ month }: { month: number }) => monthNames[month - 1]!;
   if (frequency === "monthly") return `${monthOf(start)} ${start.year}`;
   if (isCountedInMonths(frequency)) {
-    if (start.year !== end.year) {
-      return `${monthOf(start)} ${start.year} – ${monthOf(end)} ${end.year}`;
-    }
-    if (start.month === 1 && end.month === 12) return `${start.year}`;
-    return `${monthOf(start)} – ${monthOf(end)} ${end.year}`;
+    return start.year === end.year && start.month === 1 && end.month === 12
+      ? `${start.year}`
+      : monthSpan(first, last);
   }
+  return daySpan(first, last);
+}
+
+/**
+ * Back-to-back Pay periods from `from` to `to`, by the first's start and the
+ * last's end: `Jan – Dec 2027`, `4–24 Jan 2027`. One alone is labelled as
+ * itself.
+ */
+export function payPeriodRunLabel(
+  from: PayPeriod,
+  to: PayPeriod,
+  frequency: PayFrequency,
+): string {
+  if (from.first === to.first) return payPeriodLabel(from, frequency);
+  return takesDayOfMonth(frequency)
+    ? monthSpan(from.first, to.last)
+    : daySpan(from.first, to.last);
+}
+
+const monthOf = ({ month }: { month: number }) => monthNames[month - 1]!;
+
+function monthSpan(first: string, last: string) {
+  const start = partsOf(first);
+  const end = partsOf(last);
+  return start.year === end.year
+    ? `${monthOf(start)} – ${monthOf(end)} ${end.year}`
+    : `${monthOf(start)} ${start.year} – ${monthOf(end)} ${end.year}`;
+}
+
+function daySpan(first: string, last: string) {
+  const start = partsOf(first);
+  const end = partsOf(last);
   if (start.year !== end.year) {
     return `${start.day} ${monthOf(start)} ${start.year} – ${end.day} ${monthOf(end)} ${end.year}`;
   }
