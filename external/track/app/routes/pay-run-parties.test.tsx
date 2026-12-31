@@ -40,7 +40,7 @@ const withParties = (...parties: string[][]) =>
 
 /**
  * A Pay run whose Pay group's own Payroll provider runs its payroll, not
- * its Legal Entity's, and whose Copies are all held but for `missing`.
+ * its Legal Entity's, with a Copy of each of its Parties unless `missing`.
  */
 async function aPayRun(
   scheduled = withParties(
@@ -64,9 +64,9 @@ async function aPayRun(
     legalEntityId: legalEntity.id,
     payrollProviderId: provider.id,
   });
-  await receive(db, legalEntityEvent("Legal Entity added", legalEntity));
   await receive(db, payGroupEvent("Pay group added", payGroup));
   if (!missing) {
+    await receive(db, legalEntityEvent("Legal Entity added", legalEntity));
     await receive(db, accountEvent("Account added", account));
     await receive(db, operationsTeamEvent("Operations team added", team));
     for (const each of [provider, otherProvider]) {
@@ -156,7 +156,7 @@ describe("a Pay run's Milestones table", () => {
 
     expect((await partiesShown())[0]).toEqual([
       "Inputs due",
-      "Account, Acme Ltd, Payroll provider, Operations team",
+      "Account, Legal entity, Payroll provider, Operations team",
     ]);
   });
 
