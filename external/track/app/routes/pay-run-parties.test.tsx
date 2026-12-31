@@ -160,7 +160,7 @@ describe("a Pay run's Milestones table", () => {
 
     expect((await partiesShown())[0]).toEqual([
       "Inputs due",
-      "Account, Legal entity, Payroll provider, Operations team",
+      "Account, Legal Entity, Payroll provider, Operations team",
     ]);
   });
 
@@ -257,7 +257,7 @@ describe("the List", () => {
     renderAt(listOf(payRun), { db });
 
     expect((await nextShown(payRun.id))[1]).toBe(
-      "Parties: Account, Legal entity, Payroll provider, Operations team",
+      "Parties: Account, Legal Entity, Payroll provider, Operations team",
     );
   });
 

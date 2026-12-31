@@ -117,7 +117,7 @@ function AccountPartyFilter({
         }
       />
       <Label htmlFor={id}>
-        Account is a Party to the next milestone ({count})
+        Account is a Party to the next Milestone ({count})
       </Label>
     </div>
   );

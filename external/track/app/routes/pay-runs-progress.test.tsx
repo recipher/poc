@@ -942,7 +942,7 @@ describe("the pages of Progress", () => {
 });
 
 const accountPartyFilter = (count: number) => ({
-  name: `Account is a Party to the next milestone (${count})`,
+  name: `Account is a Party to the next Milestone (${count})`,
 });
 
 describe("the Account as a Party filter of Progress", () => {

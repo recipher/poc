@@ -79,8 +79,8 @@ export default function PayRunVersion({
       </dl>
       {!progress && (
         <p className="text-sm text-muted-foreground">
-          This version arrived after a later one, so Track keeps its planned
-          dates only.
+          This version arrived after a later one, so Track keeps only its plan,
+          not its progress.
         </p>
       )}
       <Table aria-label={`Milestones of version ${version.number}`}>
