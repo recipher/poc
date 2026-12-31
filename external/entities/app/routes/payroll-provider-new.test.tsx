@@ -106,10 +106,10 @@ describe("/providers/new", () => {
     ]);
     expect(radio("Internal")).not.toBeChecked();
     expect(radio("External")).not.toBeChecked();
-    expect(field("Country")).toHaveTextContent("Choose a country");
+    expect(field("Country")).toHaveTextContent("Choose a Country");
     expect(field("Region (optional)")).toBeDisabled();
     expect(field("Region (optional)")).toHaveAccessibleDescription(
-      "Choose a country first",
+      "Choose a Country first",
     );
   });
 
