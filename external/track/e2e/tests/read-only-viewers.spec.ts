@@ -72,6 +72,7 @@ test("an Administrator's progress shows to a Payroll manager and an Account team
     await expect(seen.getByRole("button")).toHaveCount(0);
     await expect(seen.getByRole("columnheader")).toHaveText([
       "Milestone",
+      "Parties",
       "Planned",
       "State",
       "Completed",
