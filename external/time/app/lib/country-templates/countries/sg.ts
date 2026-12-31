@@ -4,7 +4,7 @@ const checked = "2026-12-28";
 
 export const singapore: CountryTemplate = {
   country: "SG",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -127,10 +127,16 @@ export const singapore: CountryTemplate = {
       checked,
     },
     {
+      url: "https://sso.agc.gov.sg/Act/EmA1968?ProvIds=P110-#pr88A-",
+      what: "Employment Act 1968: s.88A, annual leave and proportionate share",
+      kind: "statute",
+      checked: "2026-12-31",
+    },
+    {
       url: "https://sso.agc.gov.sg/Act/EmA1968?ProvIds=P110-#pr89-",
       what: "Employment Act 1968: s.89, sick leave",
       kind: "statute",
-      checked: "2026-12-31",
+      checked,
     },
     {
       url: "https://www.mom.gov.sg/employment-practices/leave/sick-leave/special-situations",

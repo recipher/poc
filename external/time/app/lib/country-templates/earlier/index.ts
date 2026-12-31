@@ -234,6 +234,7 @@ import { austria as austria1 } from "./at-1.ts";
 import { ireland as ireland2 } from "./ie-2.ts";
 import { russia as russia2 } from "./ru-2.ts";
 import { ukraine as ukraine2 } from "./ua-2.ts";
+import { singapore as singapore2 } from "./sg-2.ts";
 
 export const earlierTemplates: readonly CountryTemplate[] = [
   unitedArabEmirates1,
@@ -465,4 +466,5 @@ export const earlierTemplates: readonly CountryTemplate[] = [
   ireland2,
   russia2,
   ukraine2,
+  singapore2,
 ];

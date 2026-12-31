@@ -28,8 +28,9 @@ import {
  */
 const shareIsTheLaws: Partial<Record<TemplateTypeKey, readonly string[]>> = {
   annual: [
-    // By the part of the year worked, or its months or weeks.
-    "AR", // Ley de Contrato de Trabajo 20.744, art. 156
+    // By the part of the year worked, or its months or weeks. In Argentina,
+    // by art. 156, whoever has worked half the year too.
+    "AR",
     "AT", // Urlaubsgesetz, § 10(1)
     "BG", // Labour Code, art. 224(1)
     "BN", // Employment Order 2009, s. 71(2)
