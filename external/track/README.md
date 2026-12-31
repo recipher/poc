@@ -8,7 +8,7 @@ What every External App shares — setup, running it, database, outbox, checks a
 
 Routes live in `app/routes.ts` (pinned to `@poc/chrome`’s record pages by `app/routes.test.ts`, [ADR 0095](../../docs/adr/0095-the-record-pages-apps-link-to-in-each-other-are-listed-in-poc-chrome-beside-apps.md)), filters in `app/lib/pay-run-filters.ts`, and every loader reads through `createTrackData` (`app/data/track.server.ts`).
 
-- **Which view opens** (`app/lib/pay-run-views.ts`): `/track/pay-runs`, and Track’s root, open **Progress**, for every role. The **List** opens when the address names one of its views (`view=active`, `historical` or `all`), or, on Active, when it has a filter only the List offers: Legal Entity, Pay group, Payroll provider, Cycle kind, Pay run status, Overdue or Pay dates. A search, Account or Payroll team alone opens Progress, as both views offer those, and so does its own Account-as-Party filter. So Home’s Blocked and Overdue links open the List, and its plain and Account links Progress. A Pay run’s page keeps the address’s query, and shows beside the List whichever view it was opened from; its way back follows the same rule.
+- **Which view opens** (`app/lib/pay-run-views.ts`): an address that names no view opens Progress, for every role, as does Track’s root, unless it has a filter only the List offers: then it opens the List, on its Active view. So Home’s Blocked and Overdue links open the List, and its plain and Account links Progress. A Pay run’s page shows beside the List whichever view it was opened from, and its way back returns to that view.
 - **Status and Overdue are derived, never stored** (`app/lib/pay-runs.ts`), Overdue by today’s UTC date. Each Pay run’s effective Operations team and Payroll provider are also read live from Copies, so a reassignment in Entities shows at once.
 - **Cancelled and Archived parents**: a Pay run whose Off-cycle is Archived in Entities, and which isn’t Completed, is **Cancelled** — historical, never Overdue, and every Milestone move refused until the Off-cycle is Restored, when it resumes as it was (its Notes stay open). An already-Completed Pay run stays Completed, badged Archived and locked. Under any other Archived parent a Pay run stays active and updatable with an Archived badge. Neither cancelling, resuming nor a badge writes a Change.
 - **Notes** are append-only, never edited or removed, write no Change, and need a live check (`HIGHER_CONSISTENCY`) that the User may manage the Pay run’s Legal Entity.
@@ -59,7 +59,7 @@ On `qa` and production, create `poc-track-deploy` and the `track` FGA client and
 
 ### One-off: fill in Parties
 
-Pay runs Track took in before it stored Milestones’ Parties show none. Once per stage, after deploying Track with the `pay_run_milestones.parties` column, an operator runs Entities’ `npm run announce` from `external/entities/` ([Running a script against a stage](../../docs/external-apps.md#running-a-script-against-a-stage)). It fills in only what’s missing, so running it again is safe. Superseded snapshots taken before then stay without Parties.
+Pay runs Track took in before it stored Milestones’ Parties show none. Once per stage, after deploying a Track that stores them, an operator runs Entities’ `npm run announce` from `external/entities/` ([Running a script against a stage](../../docs/external-apps.md#running-a-script-against-a-stage)). It fills in only what’s missing, so running it again is safe. Superseded snapshots taken before then stay without Parties.
 
 ## The database
 
