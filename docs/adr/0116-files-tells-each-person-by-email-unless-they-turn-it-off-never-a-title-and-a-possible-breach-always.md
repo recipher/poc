@@ -59,6 +59,8 @@ A File request's two reminders are each sent once for each due date, so moving t
 
 Administrators are also reminded 30 and 7 days before a Payroll provider's **Overseas basis** is due for review ([0118](./0118-files-go-to-a-payroll-provider-outside-the-uk-only-while-its-overseas-basis-is-in-force.md)).
 
+The Administrator who started a **Bulk generation** is told each time it finishes or stops itself, and nobody else is.
+
 Of the three about membership, the first two come from Entities' own Events for the team or provider, which carry its members before and after. The third is an Event of its own, one for each provider, saying how many end and when ([0074](./0074-a-reminder-is-an-event-the-owning-apps-job-announces-once-marking-the-record-it-reminded.md)).
 
 Someone whose membership ends isn't told by us.

@@ -479,6 +479,31 @@ export const overseasBasisReviewDueDetail = z.object({
   overseasBasis,
 });
 
+/**
+ * How a Bulk generation ended: with every Cycle done, or stopped by itself
+ * with some left. A new outcome can't be added to a receiver one deploy
+ * behind, so it's a new `detail-type`.
+ */
+export const bulkGenerationOutcomes = ["finished", "stopped"] as const;
+
+/**
+ * A `Bulk generation ended` Event's `detail`: its own id, as one Bulk
+ * generation may stop and later finish, the User who started it, the Bulk
+ * generation's id, its outcome, and how many Cycles it covers, has done and
+ * had problems with. Not a record Event: nothing keeps a Copy of one.
+ */
+export const bulkGenerationEndedDetail = z.object({
+  id: ulid,
+  by: author,
+  bulkGenerationId: ulid,
+  outcome: z.enum(bulkGenerationOutcomes),
+  cycles: z.object({
+    total: z.int().nonnegative(),
+    done: z.int().nonnegative(),
+    problems: z.int().nonnegative(),
+  }),
+});
+
 export const supplementaryCycleDetail = z.object({
   id: ulid,
   by: author,
@@ -1271,6 +1296,9 @@ export type PayrollProviderMembershipsEndingDetail = z.infer<
 export type OverseasBasisReviewDueDetail = z.infer<
   typeof overseasBasisReviewDueDetail
 >;
+export type BulkGenerationEndedDetail = z.infer<
+  typeof bulkGenerationEndedDetail
+>;
 export type SupplementaryCycleRecord = z.infer<typeof supplementaryCycleRecord>;
 export type SupplementaryCycleDetail = z.infer<typeof supplementaryCycleDetail>;
 export type OffCycleRecord = z.infer<typeof offCycleRecord>;
@@ -1502,6 +1530,12 @@ export const payrollProviderMembershipsEndingDetailType =
  * (ADRs 0074, 0118), for the Inbox to tell Administrators.
  */
 export const overseasBasisReviewDueDetailType = "Overseas basis review due";
+
+/**
+ * A Bulk generation finished or stopped itself, once each time it does, for
+ * the Inbox to tell whoever started it. Never for one that was cut off.
+ */
+export const bulkGenerationEndedDetailType = "Bulk generation ended";
 
 export const supplementaryCycleDetailTypes = {
   added: "Supplementary cycle added",
@@ -1855,6 +1889,13 @@ export type OverseasBasisReviewDueEvent = {
   source: typeof entitiesSource;
   detailType: typeof overseasBasisReviewDueDetailType;
   detail: OverseasBasisReviewDueDetail;
+};
+
+/** The Event Entities announces when a Bulk generation finishes or stops itself. */
+export type BulkGenerationEndedEvent = {
+  source: typeof entitiesSource;
+  detailType: typeof bulkGenerationEndedDetailType;
+  detail: BulkGenerationEndedDetail;
 };
 
 export type SupplementaryCycleEvent = {
@@ -2246,6 +2287,7 @@ export type EntitiesEvent =
   | PayrollProviderAnnouncedEvent
   | PayrollProviderMembershipsEndingEvent
   | OverseasBasisReviewDueEvent
+  | BulkGenerationEndedEvent
   | SupplementaryCycleEvent
   | SupplementaryCycleAnnouncedEvent
   | OffCycleEvent
@@ -2270,6 +2312,7 @@ export type BusEvent =
   | PayrollProviderAnnouncedEvent
   | PayrollProviderMembershipsEndingEvent
   | OverseasBasisReviewDueEvent
+  | BulkGenerationEndedEvent
   | SupplementaryCycleEvent
   | SupplementaryCycleAnnouncedEvent
   | OffCycleEvent
@@ -2551,6 +2594,10 @@ export const detailSchemas = {
     source: entitiesSource,
     schema: overseasBasisReviewDueDetail,
   },
+  [bulkGenerationEndedDetailType]: {
+    source: entitiesSource,
+    schema: bulkGenerationEndedDetail,
+  },
   ...forEach(
     supplementaryCycleDetailTypes,
     entitiesSource,
@@ -2724,6 +2771,11 @@ export const detailSchemas = {
   [T in typeof overseasBasisReviewDueDetailType]: {
     source: typeof entitiesSource;
     schema: typeof overseasBasisReviewDueDetail;
+  };
+} & {
+  [T in typeof bulkGenerationEndedDetailType]: {
+    source: typeof entitiesSource;
+    schema: typeof bulkGenerationEndedDetail;
   };
 } & {
   [
