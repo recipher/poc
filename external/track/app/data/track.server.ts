@@ -483,16 +483,7 @@ export function createTrackData(
       .execute();
     if (rows.length === 0) return options;
     const each = (named: (row: PayRunRow) => Named | null) =>
-      [
-        ...new Map(
-          rows.flatMap((row) => {
-            const one = named(row);
-            return one ? [[one.id, one] as const] : [];
-          }),
-        ).values(),
-      ].sort(
-        (a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
-      );
+      distinct(rows.map(named));
     return {
       held: rows.length > 0,
       accounts: await accountsOf(rows, viewer),

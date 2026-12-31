@@ -50,9 +50,9 @@ export interface ProgressMilestone {
 export interface PayRunProgress {
   id: string;
   group: ProgressGroup;
-  payGroup: { id: string; name: string };
-  legalEntity: { id: string; name: string } | null;
-  account: { id: string; name: string } | null;
+  payGroup: Named;
+  legalEntity: Named | null;
+  account: Named | null;
   cycleKind: CycleKind;
   payDate: string;
   /** Its live Milestones, in order. */
@@ -146,16 +146,13 @@ export const accountIsNextParty = ({ nextMilestone }: PayRunProgress) =>
   nextMilestone?.parties?.some(({ kind }) => kind === "account") ?? false;
 
 /** How many of `payRuns` each group holds. */
-export function groupCountsOf(payRuns: readonly PayRunProgress[]) {
-  const counts: Record<ProgressGroup, number> = {
-    attention: 0,
-    "under-way": 0,
-    soon: 0,
-    completed: 0,
-  };
-  for (const { group } of payRuns) counts[group] += 1;
-  return counts;
-}
+export const groupCountsOf = (payRuns: readonly PayRunProgress[]) =>
+  Object.fromEntries(
+    progressGroups.map(({ id }) => [
+      id,
+      payRuns.filter(({ group }) => group === id).length,
+    ]),
+  ) as Record<ProgressGroup, number>;
 
 /** How many of `milestones` are Completed or Skipped. */
 export const doneOf = (milestones: readonly ProgressMilestone[]) =>
