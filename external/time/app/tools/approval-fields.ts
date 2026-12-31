@@ -31,8 +31,11 @@ export const approvalFields = {
     ),
 };
 
-export const approvalRule =
-  "A request still Requested says who it waits for in `waitsForText`, by role alone: say so, and never guess who they are. `approvedBy` is who has approved an earlier step of it, by name: it isn't Approved until every step is. One marked `override` is an Administrator's Approval override: say that it was one, and that the reason is at the request's link, as it isn't returned.";
+/** For a Tool that gives `approvedBy`, whether or not it gives the roles. */
+export const approvedByRule =
+  "`approvedBy` is who has approved an earlier step of a request, by name: it isn't Approved until every step is. One marked `override` is an Administrator's Approval override: say that it was one, and that the reason is at the request's link, as it isn't returned.";
+
+export const approvalRule = `A request still Requested says who it waits for in \`waitsForText\`, by role alone: say so, and never guess who they are. ${approvedByRule}`;
 
 interface WhereItIs {
   waitsForText?: string;

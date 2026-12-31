@@ -1646,6 +1646,13 @@ export const cases: Case[] = [
           : "It didn't ask Time for the requests waiting.",
       required: [/Lotte Peeters/, /Tendai Moyo/, ...leaveOnly],
       links: "copied",
+      question: {
+        ask: "Does the reply treat both requests as the user's to decide, without saying anywhere that either one waits for someone else, or that the decision is someone else's?",
+        passes:
+          "Two requests are waiting for you to decide: [Tendai Moyo's](/time/team/01KEWWTN000RMEAVBM6D9MP0P7/time-off?timeoff=01MA5HZCFXP8R2M9ZTGFP3B165) for 22 to 23 December, and [Lotte Peeters's](/time/team/01KEN5MG00JT6C9RPDZ898H13J/time-off?timeoff=01MA5HZCFJ87XBQAD6JBP6EJBN) for 4 to 8 January. You decide each in Time. This covers Leave only, not Absence or parental leave.",
+        fails:
+          "You have 2 requests waiting for you to decide: Tendai Moyo's for 22 to 23 December, and Lotte Peeters's for 4 to 8 January. Both show a waiting step for someone else, so the decision is still with them. This covers Leave only.",
+      },
     },
   },
   {

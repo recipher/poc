@@ -4,7 +4,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { noCarryOver } from "../lib/policies.ts";
 import {
-  anyApprover,
   leaveOnly,
   nobodyToApproveFor,
   resultOf,
@@ -82,7 +81,6 @@ describe("find_leave_requests", () => {
           lastDay: "2026-07-06",
           endsMorning: true,
           days: 0.5,
-          waitsForText: anyApprover,
           link: `/time/team/${second.id}/time-off?timeoff=${sooner.id}`,
         },
         {
@@ -95,7 +93,6 @@ describe("find_leave_requests", () => {
           firstDay: "2026-08-03",
           lastDay: "2026-08-07",
           days: 5,
-          waitsForText: anyApprover,
           link: `/time/team/${first.id}/time-off?timeoff=${later.id}`,
         },
       ],
@@ -248,12 +245,13 @@ describe("find_leave_requests", () => {
       total: 1,
       requests: [
         {
-          waitsForText: "an HR manager",
           approvedBy: { total: 1, items: [{ name: "Alice" }] },
           link: expect.stringContaining(waiting.id),
         },
       ],
     });
+    // As it's theirs to decide, the roles it waits for go unsaid.
+    expect(hr.requests[0]).not.toHaveProperty("waitsForText");
     const manager = await found(team.toolsFor([worker], today));
     expect(manager.total).toBe(1);
     expect(manager.requests[0]!.link).toContain(others.id);

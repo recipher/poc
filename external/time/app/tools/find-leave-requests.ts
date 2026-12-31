@@ -2,7 +2,7 @@ import { defineTool, listSize, note, ToolRefusal } from "@poc/tools";
 import { z } from "zod";
 
 import { waitingAmong, waitsForUser } from "../lib/waiting-requests.ts";
-import { approvalRule } from "./approval-fields.ts";
+import { approvedByRule } from "./approval-fields.ts";
 import type { TimeToolContext } from "./context.server.ts";
 import { fittedApprovals } from "./fitted.ts";
 import { pageAsked } from "./lists.ts";
@@ -37,8 +37,8 @@ export const findLeaveRequests = defineTool({
     "The requests for Leave waiting for the User to decide, from the Workers they are an Approver of, by first day.",
     "Use it for what's waiting for them. You can't approve or decline a request: deciding is done in Time, so give the request's `link`, which opens it there.",
     "To point to all that waits, give this result's own `link` on the words \"Team's Requests\". It's the only link to Team itself: never write its address as the words, and never link to Team at any other address.",
-    "It holds only what they could decide now, not what waits for someone else, or for a later step than one they approved: find_team_leave and get_worker_leave give those, with who they wait for.",
-    approvalRule,
+    "Every request in it is theirs to decide now, so never say that one waits for someone else. It leaves out what waits for someone else, or for a later step than one they approved: find_team_leave and get_worker_leave give those, with who they wait for.",
+    approvedByRule,
     leaveOnlyRule,
     `\`total\` is the exact number waiting, however many rows are returned: at most ${listSize} a page.`,
     "It never includes the User's own requests, which another decides, and refuses a User who is nobody's Approver.",
@@ -53,8 +53,11 @@ export const findLeaveRequests = defineTool({
     page: z.number(),
     pages: z.number(),
     link: z.string().describe("All that waits, in Team's Requests."),
-    // Each is Requested, and theirs to decide.
-    requests: z.array(teamLeave.omit({ state: true, canDecide: true })),
+    // Each is Requested, and theirs to decide: beside that, the roles it
+    // waits for read as someone else's.
+    requests: z.array(
+      teamLeave.omit({ state: true, canDecide: true, waitsForText: true }),
+    ),
   }),
   async run({ page = 1 }, context: TimeToolContext) {
     const approvedFor = await approvedForOf(context);

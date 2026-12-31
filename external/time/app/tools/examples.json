@@ -1688,7 +1688,6 @@
           "lastDay": "2026-12-23",
           "startsAfternoon": true,
           "days": 1.5,
-          "waitsForText": "a Workforce manager, an HR manager, the Account Owner or the HR team",
           "link": "/time/team/01KEWWTN000RMEAVBM6D9MP0P7/time-off?timeoff=01MA5HZCFXP8R2M9ZTGFP3B165"
         },
         {
@@ -1701,7 +1700,6 @@
           "firstDay": "2027-01-04",
           "lastDay": "2027-01-08",
           "days": 5,
-          "waitsForText": "a Workforce manager, an HR manager, the Account Owner or the HR team",
           "link": "/time/team/01KEN5MG00JT6C9RPDZ898H13J/time-off?timeoff=01MA5HZCFJ87XBQAD6JBP6EJBN"
         }
       ]
