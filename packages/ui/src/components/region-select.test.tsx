@@ -50,6 +50,7 @@ describe("RegionSelect", () => {
     render(field(undefined));
 
     expect(trigger()).toBeDisabled();
+    expect(trigger()).toHaveTextContent(/^No Region$/);
     expect(submitted()).toBe("");
   });
 
@@ -57,6 +58,7 @@ describe("RegionSelect", () => {
     render(field("AQ"));
 
     expect(trigger()).toBeDisabled();
+    expect(trigger()).toHaveTextContent(/^No Region$/);
   });
 
   it("clears its choice when the country changes", () => {
@@ -84,7 +86,7 @@ describe("regionField", () => {
   it("asks for a country first", () => {
     expect(regionField(undefined)).toEqual({
       label: "Region (optional)",
-      hint: "Choose a country first",
+      hint: "Choose a Country first",
     });
   });
 

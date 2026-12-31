@@ -44,7 +44,7 @@ describe("CountrySelect", () => {
   it("starts with no country, submitting nothing", () => {
     renderInForm();
 
-    expect(trigger()).toHaveTextContent(/^Choose a country$/);
+    expect(trigger()).toHaveTextContent(/^Choose a Country$/);
     expect(submitted("country")).toBe("");
   });
 

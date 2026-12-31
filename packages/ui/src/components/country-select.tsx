@@ -50,7 +50,7 @@ export function CountrySelect({
     <Combobox
       {...props}
       options={options.filter(({ value }) => !leaveOut.includes(value))}
-      placeholder="Choose a country"
+      placeholder="Choose a Country"
       iconOf={flagOf}
       searchPlaceholder="Search by name or code"
       aria-required={required}

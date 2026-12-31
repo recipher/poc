@@ -177,7 +177,7 @@ describe("/entities/new", () => {
     expect(field("Belongs to")).toHaveTextContent("Choose who it belongs to");
     expect(field("Legal name")).toHaveValue("");
     expect(form().getByText("As registered")).toBeVisible();
-    expect(field("Country")).toHaveTextContent("Choose a country");
+    expect(field("Country")).toHaveTextContent("Choose a Country");
     expect(field("Registration number (optional)")).toHaveValue("");
     expect(form().getByText("Unique within its Country")).toBeVisible();
   });

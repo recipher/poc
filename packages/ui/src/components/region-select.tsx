@@ -19,7 +19,7 @@ export function RegionSelect({
   defaultValue,
   ...props
 }: RegionSelectProps) {
-  const noun = regionNoun(country).toLowerCase();
+  const noun = regionNoun(country);
   const regions = country ? regionsOf(country) : [];
   return (
     <Combobox
@@ -27,7 +27,8 @@ export function RegionSelect({
       key={country}
       {...props}
       options={regions.map(({ code, name }) => ({ value: code, label: name }))}
-      none={`No ${noun}`}
+      // The glossary's Region keeps its capital; a Country's own word doesn't.
+      none={`No ${noun === "Region" ? noun : noun.toLowerCase()}`}
       searchPlaceholder="Search by name"
       defaultValue={defaultValue ?? ""}
       disabled={regions.length === 0}
@@ -40,7 +41,7 @@ export function regionField(country: Country | undefined): {
   hint?: string;
 } {
   const label = `${regionNoun(country)} (optional)`;
-  if (!country) return { label, hint: "Choose a country first" };
+  if (!country) return { label, hint: "Choose a Country first" };
   if (regionsOf(country).length === 0) {
     return { label, hint: `${countryName(country)} has none to choose` };
   }

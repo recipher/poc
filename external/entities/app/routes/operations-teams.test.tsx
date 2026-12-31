@@ -395,7 +395,7 @@ describe("/teams/new", () => {
     expect(field("Name")).toHaveValue("");
     expect(form().getByText("Unique across every team")).toBeVisible();
     expect(field("Team kind")).toHaveTextContent("Choose a Team kind");
-    expect(field("Country")).toHaveTextContent("Choose a country");
+    expect(field("Country")).toHaveTextContent("Choose a Country");
     expect(field("Region (optional)")).toBeDisabled();
     expectNoSuggestions(field("Name"));
   });
