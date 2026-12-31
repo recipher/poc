@@ -104,7 +104,7 @@ describe("an Account's Owner, Payroll manager or Account team member", () => {
 
     expect(await listed()).toEqual(["Acme monthly · Acme Ltd"]);
     expect(
-      screen.getByRole("combobox", { name: "Legal entity" }),
+      screen.getByRole("combobox", { name: "Legal Entity" }),
     ).toBeVisible();
     expect(screen.queryByRole("combobox", { name: "Account" })).toBeNull();
   });
@@ -213,15 +213,15 @@ describe("an Account's Owner, Payroll manager or Account team member", () => {
 });
 
 describe("a User past the gate with no Account", () => {
-  it("sees no pay runs to track yet, and no Pay groups", async () => {
+  it("sees no Pay runs to track yet, and no Pay groups", async () => {
     renderAt("/pay-runs?view=active", { db, grants: {} });
-    expect(await screen.findByText("No pay runs to track yet.")).toBeVisible();
+    expect(await screen.findByText("No Pay runs to track yet.")).toBeVisible();
     expect(screen.queryByText("Acme monthly")).toBeNull();
   });
 
   it("sees no Pay groups", async () => {
     renderAt("/pay-groups", { db, grants: {} });
-    expect(await screen.findByText("No pay runs to track yet.")).toBeVisible();
+    expect(await screen.findByText("No Pay runs to track yet.")).toBeVisible();
   });
 });
 
@@ -236,6 +236,6 @@ describe("when FGA doesn't answer", () => {
     expect(
       await screen.findByRole("heading", { name: "Error page" }),
     ).toBeVisible();
-    expect(screen.queryByText("No pay runs to track yet.")).toBeNull();
+    expect(screen.queryByText("No Pay runs to track yet.")).toBeNull();
   });
 });

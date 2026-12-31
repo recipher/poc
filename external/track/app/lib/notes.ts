@@ -3,8 +3,8 @@ import type { FieldErrors } from "@poc/ui/hooks/use-inline-checks";
 export const mostNoteCharacters = 2_000;
 
 export const noteMessages = {
-  text: "Enter a note",
-  shorterText: `Keep the note to ${mostNoteCharacters.toLocaleString("en-GB")} characters or fewer`,
+  text: "Enter a Note",
+  shorterText: `Keep the Note to ${mostNoteCharacters.toLocaleString("en-GB")} characters or fewer`,
 } as const;
 
 export const noteFields = ["text"] as const;

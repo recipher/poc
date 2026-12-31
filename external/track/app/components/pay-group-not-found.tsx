@@ -6,7 +6,7 @@ export function BackToPayGroups() {
   return (
     <Link
       to={{ pathname: "/pay-groups", search }}
-      aria-label="All pay groups"
+      aria-label="All Pay groups"
       className="-ml-2 inline-flex size-9 shrink-0 items-center justify-center self-start rounded-md hover:bg-muted md:hidden"
     >
       <ArrowLeftIcon aria-hidden className="size-5" />
@@ -31,7 +31,7 @@ export function PayGroupNotFound({ error }: { error: unknown }) {
         </h2>
       </div>
       <p className="text-sm text-muted-foreground">
-        Pick a pay group from the list.
+        Pick a Pay group from the list.
       </p>
     </section>
   );

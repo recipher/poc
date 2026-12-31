@@ -24,10 +24,10 @@ async function aPayRun() {
 }
 
 async function addNote(text: string) {
-  fireEvent.change(await screen.findByLabelText("Add a note"), {
+  fireEvent.change(await screen.findByLabelText("Add a Note"), {
     target: { value: text },
   });
-  fireEvent.click(screen.getByRole("button", { name: "Add note" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add Note" }));
 }
 
 function posting(text: string, id: string) {
@@ -55,7 +55,7 @@ describe("a Pay run's Notes tab", () => {
     expect(
       within(tabs).getByRole("link", { current: "page" }),
     ).toHaveTextContent("Notes");
-    expect(await screen.findByText("No notes yet.")).toBeVisible();
+    expect(await screen.findByText("No Notes yet.")).toBeVisible();
   });
 
   it("reads back a Note an Administrator adds, first, with its Author and time", async () => {
@@ -77,7 +77,7 @@ describe("a Pay run's Notes tab", () => {
     expect(within(first).getByRole("time")).toHaveAttribute("dateTime");
     expect(second).toHaveTextContent("Waiting on the bank");
     await waitFor(() =>
-      expect(screen.getByLabelText("Add a note")).toHaveValue(""),
+      expect(screen.getByLabelText("Add a Note")).toHaveValue(""),
     );
     expect((await trackDataOf(db).listPayRunNotes(id))?.[0].text).toBe(
       "Bank confirmed\nfunds sent",
@@ -100,7 +100,7 @@ describe("a Pay run's Notes tab", () => {
 
     await addNote("   ");
 
-    expect(await screen.findByText("Enter a note")).toBeVisible();
+    expect(await screen.findByText("Enter a Note")).toBeVisible();
     expect(await trackDataOf(db).listPayRunNotes(id)).toEqual([]);
   });
 
@@ -121,12 +121,12 @@ describe("a Pay run's Notes tab", () => {
 
     expect(blank).toMatchObject({
       init: { status: 400 },
-      data: { errors: { text: "Enter a note" }, values: { text: " " } },
+      data: { errors: { text: "Enter a Note" }, values: { text: " " } },
     });
     expect(long).toMatchObject({
       init: { status: 400 },
       data: {
-        errors: { text: "Keep the note to 2,000 characters or fewer" },
+        errors: { text: "Keep the Note to 2,000 characters or fewer" },
       },
     });
     expect(await trackDataOf(db).listPayRunNotes(id)).toEqual([]);

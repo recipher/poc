@@ -146,7 +146,7 @@ describe("the Pay groups list", () => {
       ["Weekly crew", "Globex UK Ltd", "Weekly", "Not started"],
     ]);
     expect(
-      screen.getByRole("searchbox", { name: "Search pay groups" }),
+      screen.getByRole("searchbox", { name: "Search Pay groups" }),
     ).toHaveValue("globex");
   });
 
@@ -170,7 +170,7 @@ describe("the Pay groups list", () => {
       "Monthly staff",
     ]);
     expect(
-      screen.getByRole("combobox", { name: "Legal entity" }),
+      screen.getByRole("combobox", { name: "Legal Entity" }),
     ).toBeVisible();
     expect(screen.queryByRole("combobox", { name: "Account" })).toBeNull();
   });
@@ -179,22 +179,22 @@ describe("the Pay groups list", () => {
     renderAt(`/pay-groups?legal-entity=${globexLtd.id}`, { db });
     expect((await listedRows()).map(([name]) => name)).toEqual(["Weekly crew"]);
     expect(
-      screen.getByRole("combobox", { name: "Legal entity" }),
+      screen.getByRole("combobox", { name: "Legal Entity" }),
     ).toHaveTextContent("Globex UK Ltd");
   });
 
   it("says when nothing matches", async () => {
     renderAt("/pay-groups?q=nothing", { db });
 
-    expect(await screen.findByText(/No pay groups match/)).toHaveTextContent(
-      "No pay groups match nothing.",
+    expect(await screen.findByText(/No Pay groups match/)).toHaveTextContent(
+      "No Pay groups match nothing.",
     );
   });
 
-  it("shows anyone but an Administrator no pay runs to track yet", async () => {
+  it("shows anyone but an Administrator no Pay runs to track yet", async () => {
     renderAt("/pay-groups", { db, grants: ownerGrants });
 
-    expect(await screen.findByText("No pay runs to track yet.")).toBeVisible();
+    expect(await screen.findByText("No Pay runs to track yet.")).toBeVisible();
     expect(screen.queryByRole("list", { name: "Pay groups" })).toBeNull();
   });
 });

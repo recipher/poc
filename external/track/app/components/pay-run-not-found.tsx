@@ -21,7 +21,7 @@ export function BackToList() {
         pathname: "/pay-runs",
         search: progress ? searchBackToProgress(search) : search,
       }}
-      aria-label={progress ? "Back to progress" : "All pay runs"}
+      aria-label={progress ? "Back to progress" : "All Pay runs"}
       className={cn(
         "-ml-2 inline-flex size-9 shrink-0 items-center justify-center self-start rounded-md hover:bg-muted",
         !progress && "md:hidden",
@@ -36,7 +36,7 @@ export function PayRunNotFound({ error }: { error: unknown }) {
   return (
     <NotFound error={error}>
       <p className="text-sm text-muted-foreground">
-        Pick a pay run from the list.
+        Pick a Pay run from the list.
       </p>
     </NotFound>
   );
@@ -46,13 +46,13 @@ export function ScheduledPayRunNotFound({ error }: { error: unknown }) {
   return (
     <NotFound error={error}>
       <p className="text-sm text-muted-foreground">
-        Track has no pay run for this schedule yet.
+        Track has no Pay run for this Schedule yet.
       </p>
       <Link
         to={{ pathname: "/pay-runs", search: searchForList("") }}
         className="self-start text-sm underline"
       >
-        All pay runs
+        All Pay runs
       </Link>
     </NotFound>
   );

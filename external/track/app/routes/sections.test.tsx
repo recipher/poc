@@ -13,7 +13,7 @@ describe("Track", () => {
   it("opens at Pay runs, keeping any search", async () => {
     renderAt("/?status=blocked");
 
-    expect(await screen.findByText("No pay runs to track yet.")).toBeVisible();
+    expect(await screen.findByText("No Pay runs to track yet.")).toBeVisible();
     expect(location()).toBe("/pay-runs?status=blocked");
   });
 
@@ -55,12 +55,12 @@ describe("Track", () => {
   });
 
   it.each(["/pay-runs", "/pay-groups"])(
-    "says at %s that there are no pay runs to track yet",
+    "says at %s that there are no Pay runs to track yet",
     async (path) => {
       renderAt(path);
 
       expect(
-        await screen.findByText("No pay runs to track yet."),
+        await screen.findByText("No Pay runs to track yet."),
       ).toBeVisible();
     },
   );

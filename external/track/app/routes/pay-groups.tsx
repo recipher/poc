@@ -82,8 +82,8 @@ export default function PayGroups({ loaderData }: Route.ComponentProps) {
         )}
       >
         <SearchInput
-          label="Search pay groups"
-          placeholder="Pay group or legal entity name"
+          label="Search Pay groups"
+          placeholder="Pay group or Legal Entity name"
           value={search.query}
           onSearch={(changed) => searchWith({ query: changed })}
         />
@@ -113,11 +113,11 @@ export default function PayGroups({ loaderData }: Route.ComponentProps) {
             searchWith({ legalEntityId: picked === all ? undefined : picked })
           }
         >
-          <SelectTrigger aria-label="Legal entity" className="w-full">
+          <SelectTrigger aria-label="Legal Entity" className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={all}>All legal entities</SelectItem>
+            <SelectItem value={all}>All Legal Entities</SelectItem>
             {legalEntities.map((legalEntity) => (
               <SelectItem key={legalEntity.id} value={legalEntity.id}>
                 {legalEntity.name}
@@ -136,14 +136,14 @@ export default function PayGroups({ loaderData }: Route.ComponentProps) {
           <p className="text-sm text-muted-foreground">
             {search.query.trim() ? (
               <>
-                No pay groups match{" "}
+                No Pay groups match{" "}
                 <strong className="font-semibold text-foreground">
                   {search.query.trim()}
                 </strong>
                 .
               </>
             ) : (
-              "No pay groups."
+              "No Pay groups."
             )}
           </p>
         ) : (
@@ -164,7 +164,7 @@ export default function PayGroups({ loaderData }: Route.ComponentProps) {
                   </span>
                   <span className="flex gap-3 text-sm text-muted-foreground">
                     <span data-field className="truncate">
-                      {payGroup.legalEntity?.name ?? "Unknown legal entity"}
+                      {payGroup.legalEntity?.name ?? "Unknown Legal Entity"}
                     </span>
                     <span data-field>
                       {payFrequencyName(payGroup.frequency)}
@@ -185,7 +185,7 @@ export default function PayGroups({ loaderData }: Route.ComponentProps) {
         {total > 0 && <ListPager page={page} pages={pages} />}
       </section>
       <section
-        aria-label="Selected pay group"
+        aria-label="Selected Pay group"
         className={cn("min-w-0 flex-1 py-6 md:block", !selected && "hidden")}
       >
         <Outlet />

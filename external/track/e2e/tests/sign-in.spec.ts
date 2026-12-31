@@ -19,7 +19,7 @@ test("an Administrator, as FGA says, signs in and lands on Pay runs", async ({
   ).toBeVisible();
   const strip = page.getByRole("navigation", { name: "Sections" });
   await expect(strip.getByRole("link")).toHaveText(["Pay runs", "Pay groups"]);
-  const views = page.getByRole("group", { name: "Show pay runs as" });
+  const views = page.getByRole("group", { name: "Show Pay runs as" });
   await expect(views.getByRole("link", { name: "Progress" })).toHaveAttribute(
     "aria-current",
     "page",
@@ -92,6 +92,6 @@ test.describe("a Worker, who views neither Entities nor Track", () => {
     await expect(
       page.getByText("You don’t have access to this in Track."),
     ).toBeVisible();
-    await expect(page.getByText("No pay runs to track yet.")).toHaveCount(0);
+    await expect(page.getByText("No Pay runs to track yet.")).toHaveCount(0);
   });
 });

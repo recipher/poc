@@ -8,7 +8,7 @@ export function PayRunsViewSwitch({ shown }: { shown: "progress" | "list" }) {
   const { search } = useLocation();
   return (
     <ViewSwitch
-      label="Show pay runs as"
+      label="Show Pay runs as"
       current={shown}
       views={[
         {

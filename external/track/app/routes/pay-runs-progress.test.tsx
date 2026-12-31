@@ -200,9 +200,9 @@ describe("the groups of Progress", () => {
     });
     progressOf(accountId);
 
-    expect(await screen.findByText(/No current pay runs/)).toBeVisible();
+    expect(await screen.findByText(/No current Pay runs/)).toBeVisible();
     expect(
-      screen.getByText(/1 pay run is planned further ahead/),
+      screen.getByText(/1 Pay run is planned further ahead/),
     ).toBeVisible();
     expect(screen.getByRole("link", { name: "See the list" })).toHaveAttribute(
       "href",
@@ -219,7 +219,7 @@ describe("the groups of Progress", () => {
     });
     progressOf(accountId);
 
-    expect(await screen.findByText(/No current pay runs/)).toBeVisible();
+    expect(await screen.findByText(/No current Pay runs/)).toBeVisible();
     expect(screen.queryByText(/further ahead/)).toBeNull();
     expect(screen.queryByRole("link", { name: "Monthly staff" })).toBeNull();
   });
@@ -248,7 +248,7 @@ describe("the groups of Progress", () => {
     );
     progressOf(accountId);
 
-    expect(await screen.findByText(/No current pay runs/)).toBeVisible();
+    expect(await screen.findByText(/No current Pay runs/)).toBeVisible();
     expect(screen.queryByText(/further ahead/)).toBeNull();
   });
 
@@ -323,7 +323,7 @@ describe("the summary of Progress", () => {
     progressOf(accountId);
 
     expect(await summary()).toBe(
-      "2 need attention, 1 under way. Next pay date 26 Mar 2027: Quarterly.",
+      "2 need attention, 1 under way. Next Pay date 26 Mar 2027: Quarterly.",
     );
   });
 
@@ -339,7 +339,7 @@ describe("the summary of Progress", () => {
     progressOf(accountId);
 
     expect(await summary()).toBe(
-      "Nothing is blocked or overdue, none under way. Next pay date 15 Jan 2027: 2 pay groups.",
+      "Nothing is Blocked or Overdue, none under way. Next Pay date 15 Jan 2027: 2 Pay groups.",
     );
   });
 });
@@ -361,7 +361,7 @@ describe("a row of Progress", () => {
     expect(await rowOf()).toEqual([
       "Monthly staff Ltd",
       "Next: Payroll approved, in 3 days",
-      "2 of 4 milestones done",
+      "2 of 4 Milestones done",
       "29 Jan 2027",
       "Pay date in 14 days",
     ]);
@@ -379,7 +379,7 @@ describe("a row of Progress", () => {
     expect(await rowOf()).toEqual([
       "Monthly staff Ltd · Off-cycle",
       "Now: Inputs due, today",
-      "0 of 1 milestones done",
+      "0 of 1 Milestones done",
       "16 Jan 2027",
       "Pay date tomorrow",
     ]);
@@ -411,7 +411,7 @@ describe("a row of Progress", () => {
         ["Inputs due", "2027-01-18"],
         ["Payroll approved", "2027-01-20", "blocked"],
       ],
-      "Payroll approved is blocked",
+      "Payroll approved is Blocked",
     ],
     [
       "its Blocked Milestone, before one Overdue",
@@ -419,7 +419,7 @@ describe("a row of Progress", () => {
         ["Inputs due", "2027-01-12"],
         ["Payroll approved", "2027-01-20", "blocked"],
       ],
-      "Payroll approved is blocked, and 1 other overdue",
+      "Payroll approved is Blocked, and 1 other Overdue",
     ],
     [
       "its Blocked Milestone, and how many others are Overdue",
@@ -430,7 +430,7 @@ describe("a row of Progress", () => {
         ["Payslips sent", "2027-01-13", "blocked"],
         ["Pay date", "2027-01-15"],
       ],
-      "Funds sent is blocked, and 2 others overdue",
+      "Funds sent is Blocked, and 2 others Overdue",
     ],
     [
       "its Blocked Milestone alone when only that is Overdue",
@@ -438,12 +438,12 @@ describe("a row of Progress", () => {
         ["Inputs due", "2027-01-12", "blocked"],
         ["Payroll approved", "2027-01-20"],
       ],
-      "Inputs due is blocked",
+      "Inputs due is Blocked",
     ],
     [
       "its Milestone a day Overdue",
       [["Inputs due", "2027-01-14", "in-progress"]],
-      "Inputs due is 1 day overdue",
+      "Inputs due is 1 day Overdue",
     ],
     [
       "its first Overdue Milestone and how many more are",
@@ -453,7 +453,7 @@ describe("a row of Progress", () => {
         ["Funds sent", "2027-01-14"],
         ["Pay date", "2027-01-15"],
       ],
-      "Inputs due is 5 days overdue, and 2 more",
+      "Inputs due is 5 days Overdue, and 2 more",
     ],
   ])("in trouble, names %s", async (_, milestones, trouble) => {
     const accountId = await anAccount();
@@ -477,7 +477,7 @@ describe("a row of Progress", () => {
     });
     renderAt("/pay-runs", { db, grants: memberOf(team) });
 
-    const name = "Milestones of Monthly staff, pay date 29 Jan 2027";
+    const name = "Milestones of Monthly staff, Pay date 29 Jan 2027";
     const expand = await screen.findByRole("button", { name });
     expect(expand).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("list", { name })).toBeNull();
@@ -493,7 +493,7 @@ describe("a row of Progress", () => {
           ),
         ),
     ).toEqual([
-      ["Inputs due", "12 Jan 2027", "Pending, overdue"],
+      ["Inputs due", "12 Jan 2027", "Pending, Overdue"],
       ["Payroll approved", "20 Jan 2027", "Blocked"],
       ["Pay date", "29 Jan 2027", "Pending"],
     ]);
@@ -560,7 +560,7 @@ describe("the Parties of Progress", () => {
     progressOf(accountId);
 
     const row = await rowOf();
-    expect(row).toContain("Payroll approved is blocked, and 1 other overdue");
+    expect(row).toContain("Payroll approved is Blocked, and 1 other Overdue");
     expect(row).toContain("Parties: Payroll provider");
     expect(screen.getAllByText(/Parties:/)).toHaveLength(1);
   });
@@ -583,7 +583,7 @@ describe("the Parties of Progress", () => {
       .execute();
     progressOf(accountId);
 
-    expect(await rowOf()).toContain("Payroll approved is blocked");
+    expect(await rowOf()).toContain("Payroll approved is Blocked");
     expect(screen.queryByText(/Parties:/)).toBeNull();
   });
 
@@ -625,7 +625,7 @@ describe("going to and from Progress", () => {
 
     const shown = async () =>
       within(
-        await screen.findByRole("group", { name: "Show pay runs as" }),
+        await screen.findByRole("group", { name: "Show Pay runs as" }),
       ).getByRole("link", { current: "page" }).textContent;
     expect(await shown()).toBe("List");
     fireEvent.click(screen.getByRole("link", { name: "Progress" }));
@@ -702,7 +702,7 @@ async function pick(filter: string, option: string) {
 }
 
 function searchFor(text: string) {
-  const box = screen.getByRole("searchbox", { name: "Search pay runs" });
+  const box = screen.getByRole("searchbox", { name: "Search Pay runs" });
   fireEvent.change(box, { target: { value: text } });
   fireEvent.submit(screen.getByRole("search"));
 }
@@ -778,10 +778,10 @@ describe("searching and filtering Progress", () => {
     expect(location()).toBe(`/pay-runs?account=${acme}`);
     expect(headings()).toEqual(["Needs attention 1", "Under way 1"]);
     expect(await summary()).toBe(
-      "1 needs attention, 1 under way. Next pay date 20 Jan 2027: Acme weekly.",
+      "1 needs attention, 1 under way. Next Pay date 20 Jan 2027: Acme weekly.",
     );
     expect(
-      screen.getByText(/1 pay run is planned further ahead/),
+      screen.getByText(/1 Pay run is planned further ahead/),
     ).toBeVisible();
     expect((await rowOf("Acme weekly"))[0]).toBe("Acme · Acme weekly Ltd");
 
@@ -805,7 +805,7 @@ describe("searching and filtering Progress", () => {
     fireEvent.click(screen.getByRole("link", { name: "Progress" }));
     await waitFor(() => expect(titles()).toEqual(["Cobalt crew"]));
     expect(
-      screen.getByRole("searchbox", { name: "Search pay runs" }),
+      screen.getByRole("searchbox", { name: "Search Pay runs" }),
     ).toHaveValue("c");
     expect(
       screen.getByRole("combobox", { name: "Payroll team" }),
@@ -827,7 +827,7 @@ describe("searching and filtering Progress", () => {
       grants,
     });
 
-    expect(await screen.findByText(/No current pay runs match/)).toBeVisible();
+    expect(await screen.findByText(/No current Pay runs match/)).toBeVisible();
     expect(screen.queryByText(/further ahead/)).toBeNull();
     fireEvent.click(screen.getByRole("link", { name: "Clear filters" }));
 
@@ -1118,8 +1118,8 @@ describe("the Account as a Party filter of Progress", () => {
 
     const filter = await screen.findByRole("checkbox", accountPartyFilter(0));
     expect(filter).toBeChecked();
-    expect(screen.getByText(/No current pay runs match/)).toBeVisible();
-    expect(await summary()).toContain("Nothing is blocked or overdue");
+    expect(screen.getByText(/No current Pay runs match/)).toBeVisible();
+    expect(await summary()).toContain("Nothing is Blocked or Overdue");
 
     fireEvent.click(filter);
     await waitFor(() => expect(titles()).toEqual(["Provider"]));
@@ -1137,7 +1137,7 @@ describe("the Account as a Party filter of Progress", () => {
     fireEvent.click(filter);
     await waitFor(() => expect(screen.queryByRole("checkbox")).toBeNull());
     expect(location()).toBe("/pay-runs?q=nobody");
-    expect(screen.getByText(/No current pay runs match/)).toBeVisible();
+    expect(screen.getByText(/No current Pay runs match/)).toBeVisible();
   });
 
   it("is cleared with the other filters", async () => {
@@ -1152,14 +1152,14 @@ describe("the Account as a Party filter of Progress", () => {
 });
 
 describe("who sees what in Progress", () => {
-  it("shows a User who sees no Pay run no pay runs to track yet", async () => {
+  it("shows a User who sees no Pay run no Pay runs to track yet", async () => {
     await aPayRun(await anAccount("Someone else"), {
       payDate: "2027-01-29",
       milestones: [["Inputs due", "2027-01-20"]],
     });
     progressOf(await anAccount());
 
-    expect(await screen.findByText("No pay runs to track yet.")).toBeVisible();
+    expect(await screen.findByText("No Pay runs to track yet.")).toBeVisible();
     expect(screen.queryByText(/further ahead/)).toBeNull();
   });
 
@@ -1190,6 +1190,6 @@ describe("who sees what in Progress", () => {
     expect(
       await screen.findByRole("heading", { name: "Error page" }),
     ).toBeVisible();
-    expect(screen.queryByText("No pay runs to track yet.")).toBeNull();
+    expect(screen.queryByText("No Pay runs to track yet.")).toBeNull();
   });
 });

@@ -29,7 +29,7 @@ function fillOf({ state, overdue }: ProgressMilestone) {
 }
 
 function nextStep({ nextMilestone }: PayRunProgress, today: string) {
-  if (!nextMilestone) return "All milestones done";
+  if (!nextMilestone) return "All Milestones done";
   const { name, state, plannedDate } = nextMilestone;
   return `${state === "in-progress" ? "Now" : "Next"}: ${name}, ${relativeDay(today, plannedDate)}`;
 }
@@ -68,7 +68,7 @@ function Milestones({
           >
             {milestoneStateLabels[milestone.state]}
             {milestone.overdue && (
-              <span className="text-destructive">, overdue</span>
+              <span className="text-destructive">, Overdue</span>
             )}
           </span>
           <PartiesLine
@@ -103,7 +103,7 @@ function Row({
     payRun.legalEntity?.name,
     payRun.cycleKind !== "regular" && cycleKindLabels[payRun.cycleKind],
   ].filter(Boolean);
-  const milestonesLabel = `Milestones of ${payRun.payGroup.name}, pay date ${formatDate(payRun.payDate)}`;
+  const milestonesLabel = `Milestones of ${payRun.payGroup.name}, Pay date ${formatDate(payRun.payDate)}`;
   return (
     <li className="border-b last:border-b-0">
       <div className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-3 px-2 py-4 hover:bg-muted/50 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_11rem_1.25rem]">
@@ -142,7 +142,7 @@ function Row({
               className="shrink-0 text-muted-foreground tabular-nums"
             >
               {doneOf(payRun.milestones)} of {payRun.milestones.length}
-              <span className="sr-only"> milestones</span> done
+              <span className="sr-only"> Milestones</span> done
             </span>
           </div>
           <PartiesLine
@@ -197,14 +197,14 @@ function Summary({ counts, nextPay }: PayRunsProgress) {
           attention
         </span>
       ) : (
-        "Nothing is blocked or overdue"
+        "Nothing is Blocked or Overdue"
       )}
       , {counts["under-way"] || "none"} under way.
       {nextPay && (
         <span className="text-muted-foreground">
           {" "}
-          Next pay date {formatDate(nextPay.payDate)}:{" "}
-          {nextPay.payGroupName ?? `${nextPay.payGroups} pay groups`}.
+          Next Pay date {formatDate(nextPay.payDate)}:{" "}
+          {nextPay.payGroupName ?? `${nextPay.payGroups} Pay groups`}.
         </span>
       )}
     </p>
@@ -215,7 +215,7 @@ function Later({ later }: { later: number }) {
   const { search } = useLocation();
   return (
     <p className="text-sm text-muted-foreground">
-      {later} pay {later === 1 ? "run is" : "runs are"} planned further ahead.{" "}
+      {later} Pay {later === 1 ? "run is" : "runs are"} planned further ahead.{" "}
       <Link
         to={{ pathname: "/pay-runs", search: searchForList(search) }}
         className="text-foreground underline underline-offset-4"
@@ -228,10 +228,10 @@ function Later({ later }: { later: number }) {
 
 function NoneCurrent({ filtered }: { filtered: boolean }) {
   const { pathname, search } = useLocation();
-  if (!filtered) return <p className="text-xl">No current pay runs.</p>;
+  if (!filtered) return <p className="text-xl">No current Pay runs.</p>;
   return (
     <p className="text-xl">
-      No current pay runs match.{" "}
+      No current Pay runs match.{" "}
       <Link
         to={{
           pathname,

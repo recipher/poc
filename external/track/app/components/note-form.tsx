@@ -31,7 +31,7 @@ export function NoteForm({ invalid }: { invalid?: NoteFormErrors }) {
     <Form method="post" className="flex flex-col gap-2" {...checks.form}>
       <FormField
         {...checks.field("text")}
-        label="Add a note"
+        label="Add a Note"
         hint={`Plain text, up to ${mostNoteCharacters.toLocaleString("en-GB")} characters`}
       >
         {(control) => (
@@ -44,7 +44,7 @@ export function NoteForm({ invalid }: { invalid?: NoteFormErrors }) {
         )}
       </FormField>
       <Button type="submit" size="sm" className="self-start" disabled={adding}>
-        Add note
+        Add Note
       </Button>
     </Form>
   );

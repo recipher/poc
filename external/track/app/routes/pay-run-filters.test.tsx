@@ -103,7 +103,7 @@ describe("the Pay runs list's filters", () => {
       expect(await listedNames()).toEqual(["Bolt staff · Bolt GmbH"]),
     );
     expect(
-      screen.getByRole("searchbox", { name: "Search pay runs" }),
+      screen.getByRole("searchbox", { name: "Search Pay runs" }),
     ).toHaveValue("bolt");
     expect(screen.getByRole("combobox", { name: "Cycle" })).toHaveTextContent(
       "Off-cycle",
@@ -164,27 +164,27 @@ describe("the Pay runs list's filters", () => {
 });
 
 describe("the Pay runs list's empty states", () => {
-  it("says No pay runs match when the filters match nothing, with a link that clears them", async () => {
+  it("says No Pay runs match when the filters match nothing, with a link that clears them", async () => {
     renderAt(`/pay-runs?view=historical&q=nothing-like-it`, { db });
 
-    expect(await screen.findByText("No pay runs match.")).toBeVisible();
-    expect(screen.queryByText("No historical pay runs yet.")).toBeNull();
+    expect(await screen.findByText("No Pay runs match.")).toBeVisible();
+    expect(screen.queryByText("No historical Pay runs yet.")).toBeNull();
     expect(screen.queryAllByRole("listitem")).toEqual([]);
 
     fireEvent.click(screen.getByRole("link", { name: "Clear filters" }));
 
     await waitFor(() => expect(location()).toBe("/pay-runs?view=historical"));
     expect(
-      await screen.findByText("No historical pay runs yet."),
+      await screen.findByText("No historical Pay runs yet."),
     ).toBeVisible();
   });
 
-  it("says no pay runs to track yet, with no filters, when there's nothing to track, however filtered", async () => {
+  it("says no Pay runs to track yet, with no filters, when there's nothing to track, however filtered", async () => {
     renderAt(`/pay-runs?q=bolt&view=historical`);
 
-    expect(await screen.findByText("No pay runs to track yet.")).toBeVisible();
+    expect(await screen.findByText("No Pay runs to track yet.")).toBeVisible();
     expect(
-      screen.queryByRole("searchbox", { name: "Search pay runs" }),
+      screen.queryByRole("searchbox", { name: "Search Pay runs" }),
     ).toBeNull();
   });
 });
