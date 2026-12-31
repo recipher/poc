@@ -169,7 +169,7 @@ describe("an Account's Owner, Payroll manager or Account team member", () => {
       within(table)
         .getAllByRole("columnheader")
         .map((header) => header.textContent),
-    ).toEqual(["Milestone", "Planned", "State", "Completed"]);
+    ).toEqual(["Milestone", "Parties", "Planned", "State", "Completed"]);
     expect(screen.queryByText("Waiting on the bank")).toBeNull();
   });
 

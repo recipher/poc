@@ -4,6 +4,7 @@
 import type { Kysely, Selectable } from "kysely";
 
 import type { DB, PayRunVersions } from "../../db/types.ts";
+import type { Party } from "../lib/parties.ts";
 import type { VersionMilestone } from "../lib/pay-runs.ts";
 import { supersessionReason } from "./pay-run-history.server.ts";
 
@@ -21,12 +22,21 @@ export interface PayRunVersionListing {
   recordedAt: Date;
 }
 
+/** One Milestone of a Superseded snapshot, as its page shows it. */
+export interface PayRunVersionMilestone extends Omit<
+  VersionMilestone,
+  "parties"
+> {
+  /** Its Parties, in order, or `null` when the snapshot doesn't say. */
+  parties: Party[] | null;
+}
+
 /** A Superseded snapshot of a Pay run, read-only, as its page shows it. */
 export interface PayRunVersion extends PayRunVersionListing {
   periodFirstDay: string | null;
   periodLastDay: string | null;
   /** Its Milestones in order, as they stood when it was superseded. */
-  milestones: VersionMilestone[];
+  milestones: PayRunVersionMilestone[];
   /** Whether the User manages it, so sees reasons and Authors. */
   manages: boolean;
 }
@@ -77,12 +87,20 @@ export async function listVersions(
   return rows.map(toVersionListing);
 }
 
-/** The Pay run `id`'s Superseded snapshot at Schedule version `number`. */
+/**
+ * The Pay run `id`'s Superseded snapshot at Schedule version `number`, its
+ * Milestones as it holds them.
+ */
 export async function readVersion(
   db: Kysely<DB>,
   id: string,
   number: number,
-): Promise<Omit<PayRunVersion, "manages"> | undefined> {
+): Promise<
+  | (Omit<PayRunVersion, "manages" | "milestones"> & {
+      milestones: VersionMilestone[];
+    })
+  | undefined
+> {
   const row = await db
     .selectFrom("payRunVersions")
     .select([
