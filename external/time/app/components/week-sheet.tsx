@@ -13,6 +13,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@poc/ui/components/tooltip";
+import { ViewSwitch } from "@poc/ui/components/view-switch";
 import { cn } from "@poc/ui/lib/utils";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Link, useFetcher } from "react-router";
@@ -177,29 +178,18 @@ export function WeekSheet({
               <ChevronRightIcon className="size-5" />
             </Link>
           </Button>
-          <nav
-            aria-label="Week or month"
-            className="flex rounded-md border p-0.5"
-          >
-            {(["week", "month"] as const).map((view) => (
-              <Link
-                key={view}
-                to={
-                  view === unit
-                    ? periodHref(period)
-                    : periodHref(periodSwitched(period))
-                }
-                aria-current={view === unit ? "page" : undefined}
-                preventScrollReset
-                className={cn(
-                  "rounded-sm px-3 py-1 text-sm",
-                  view === unit && "bg-accent font-medium",
-                )}
-              >
-                {view === "week" ? "Week" : "Month"}
-              </Link>
-            ))}
-          </nav>
+          <ViewSwitch
+            label="Week or month"
+            current={unit}
+            views={(["week", "month"] as const).map((view) => ({
+              value: view,
+              label: view === "week" ? "Week" : "Month",
+              href: periodHref(view === unit ? period : periodSwitched(period)),
+            }))}
+            renderLink={({ href, ...link }) => (
+              <Link to={href} preventScrollReset {...link} />
+            )}
+          />
           {writable && period.view === "week" && (
             <CopyLastWeek monday={period.monday} today={todayHere} />
           )}
