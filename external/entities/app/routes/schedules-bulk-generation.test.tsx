@@ -3,7 +3,6 @@ import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import { withFga } from "@poc/fga/react-router.testing";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { RouterContextProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -371,7 +370,7 @@ describe("/schedules/bulk-generations/:id", () => {
     expect(await page()).toHaveTextContent("Stopped");
     expect(await page()).toHaveTextContent("It stopped with 2 cycles left.");
 
-    await userEvent.click(button);
+    fireEvent.click(button);
 
     expect(
       await screen.findByText("Started generating the rest of the schedules"),
@@ -413,7 +412,7 @@ describe("/schedules/bulk-generations/:id", () => {
     if (!other.ok) throw new Error(other.failure);
     renderAt(`${path}?q=payroll`, data);
 
-    await userEvent.click(await screen.findByRole("button", generateTheRest));
+    fireEvent.click(await screen.findByRole("button", generateTheRest));
 
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("You have another bulk generation running");
@@ -431,7 +430,7 @@ describe("/schedules/bulk-generations/:id", () => {
     const button = await screen.findByRole("button", generateTheRest);
     await data.generateRest(id);
 
-    await userEvent.click(button);
+    fireEvent.click(button);
 
     await waitFor(async () =>
       expect(await page()).toHaveTextContent("Running"),
