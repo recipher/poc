@@ -9,11 +9,11 @@ import { sql } from "kysely";
 import { RouterContextProvider } from "react-router";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import type { LayerAddress } from "../lib/effective-policy.ts";
 import { noCarryOver, type TypeSettings } from "../lib/policies.ts";
 import { todayContext } from "../lib/today.server.ts";
+import { worker } from "../test/worker.ts";
 import { makeCarryOvers } from "./carry-overs.server.ts";
 import { readCarryOvers } from "./held-carry-overs.server.ts";
 import { createPoliciesData, policiesDataContext } from "./policies.server.ts";
@@ -25,8 +25,8 @@ const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const policies = createPoliciesData(db, alice, memoryPublisher());
-const luka = seededWorkers.find(({ name }) => name === "Luka Kovačević")!;
-const sanne = seededWorkers.find(({ name }) => name === "Sanne Visser")!;
+const luka = worker("Luka Kovačević");
+const sanne = worker("Sanne Visser");
 
 function contextOn(today: string, grants = administratorGrants()) {
   const context = new RouterContextProvider();

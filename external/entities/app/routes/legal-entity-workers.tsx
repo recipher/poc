@@ -110,7 +110,7 @@ export default function LegalEntityWorkers({
       {workers.length === 0 ? (
         <Alert role="note" className="border-0 bg-transparent px-0">
           <InformationCircleIcon aria-hidden className="size-4" />
-          <AlertTitle>No workers.</AlertTitle>
+          <AlertTitle>No Workers.</AlertTitle>
         </Alert>
       ) : (
         <ul aria-label="Workers" className="flex flex-col gap-1">

@@ -114,7 +114,7 @@ export interface RequestToDecide extends TimeOff {
 
 /**
  * The Account a Worker is on, for the clash their request makes: its name
- * ("Unknown account" when the Copy doesn't hold it), how many Workers in
+ * ("Unknown Account" when the Copy doesn't hold it), how many Workers in
  * use it has, them included, and its other Workers' Standing Time off.
  */
 export interface AccountClashes {
@@ -651,7 +651,7 @@ export function createTimeOffReads(
         .where("accountId", "=", accountId)
         .where("archived", "=", false)
         .executeTakeFirstOrThrow();
-      const account = worker.name ?? "Unknown account";
+      const account = worker.name ?? "Unknown Account";
       const sorted = [...dates].sort();
       const [from, to] = [sorted[0], sorted.at(-1)];
       if (from === undefined || to === undefined) {

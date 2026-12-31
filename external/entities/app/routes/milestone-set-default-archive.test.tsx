@@ -287,7 +287,7 @@ describe("archiving a Milestone set", () => {
       name: "Archive Spare?",
     });
     expect(dialog).toHaveTextContent(
-      "Pay groups that name it keep it, but it can’t be newly chosen. You can restore it from Show archived.",
+      "Pay groups that name it keep it, but it can’t be newly chosen. You can restore it from Show Archived.",
     );
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await waitFor(() =>

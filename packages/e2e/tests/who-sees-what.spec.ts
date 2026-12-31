@@ -216,7 +216,7 @@ test.describe("an Account Owner", () => {
     ).toBeVisible();
     await expect(app.getByRole("region", { name: "Accounts" })).toHaveCount(0);
     await expect(app.getByRole("searchbox")).toHaveCount(0);
-    await expect(app.getByRole("link", { name: "All accounts" })).toHaveCount(
+    await expect(app.getByRole("link", { name: "All Accounts" })).toHaveCount(
       0,
     );
 
@@ -265,10 +265,10 @@ test.describe("an Account Owner", () => {
 
     await expect(pane.getByRole("link", { name: "Edit" })).toBeVisible();
     await expect(pane.getByRole("button", { name: "Archive" })).toHaveCount(0);
-    // The App header's Add account; the Workers tab's "Add worker" is his
+    // The App header's Add Account; the Workers tab's "Add Worker" is his
     // to use.
     await expect(
-      appIn(page).getByRole("link", { name: "Add account", exact: true }),
+      appIn(page).getByRole("link", { name: "Add Account", exact: true }),
     ).toHaveCount(0);
   });
 
@@ -284,7 +284,7 @@ test.describe("an Account Owner", () => {
     page,
   }) => {
     await page.goto(`${urls.shell}/worker/workers/${lukaWorkerId}`);
-    const pane = appIn(page).getByRole("region", { name: "Selected worker" });
+    const pane = appIn(page).getByRole("region", { name: "Selected Worker" });
     await expect(
       pane.getByRole("heading", { name: "Luka Kovačević" }),
     ).toBeVisible();
@@ -293,7 +293,7 @@ test.describe("an Account Owner", () => {
     await pane.getByRole("link", { name: "Edit" }).click();
     await pane.getByRole("combobox", { name: "Account" }).click();
     await expect(appIn(page).getByRole("option")).toHaveText([
-      "Choose an account",
+      "Choose an Account",
       "Brightside Homes",
     ]);
   });
@@ -311,7 +311,7 @@ test.describe("an Account Owner", () => {
     await page.goto(`${urls.shell}/account/accounts/${brightsideId}`);
     const app = appIn(page);
 
-    await app.getByRole("link", { name: "Add worker" }).click();
+    await app.getByRole("link", { name: "Add Worker" }).click();
 
     await expect(page).toHaveURL(
       `${urls.shell}/worker/workers/new?account=${brightsideId}`,
@@ -330,7 +330,7 @@ test.describe("an Account Owner", () => {
 
     await expect(
       app
-        .getByRole("region", { name: "Selected worker" })
+        .getByRole("region", { name: "Selected Worker" })
         .getByRole("heading", { name }),
     ).toBeVisible();
     await expect(page).toHaveURL(
@@ -398,7 +398,7 @@ test.describe("a Worker", () => {
     await expect(app.getByRole("region", { name: "Workers" })).toHaveCount(0);
     await expect(app.getByRole("searchbox")).toHaveCount(0);
     await expect(app.getByRole("link", { name: "Add" })).toHaveCount(0);
-    await expect(app.getByRole("link", { name: "All workers" })).toHaveCount(0);
+    await expect(app.getByRole("link", { name: "All Workers" })).toHaveCount(0);
   });
 
   // Home's own work section (ADR 0108): with no Accounts beside it, it has no
@@ -546,7 +546,7 @@ test.describe("an Account team member", () => {
       .getByRole("link");
     await expect(accounts).toHaveText([/Acme Construction/, /Granite & Co/]);
     await expect(
-      app.getByRole("link", { name: "Add account", exact: true }),
+      app.getByRole("link", { name: "Add Account", exact: true }),
     ).toHaveCount(0);
 
     await accounts.first().click();
@@ -563,7 +563,7 @@ test.describe("an Account team member", () => {
       "Account members",
       "Changes",
     ]);
-    const pane = app.getByRole("region", { name: "Selected account" });
+    const pane = app.getByRole("region", { name: "Selected Account" });
     await expect(pane.getByRole("link", { name: "Edit" })).toBeVisible();
     await expect(pane.getByRole("button", { name: "Archive" })).toHaveCount(0);
   });
@@ -719,7 +719,7 @@ test.describe("an HR team member", () => {
       .getByRole("link");
 
     await expect(rows).toHaveText(theirs.map((name) => new RegExp(name)));
-    await expect(app.getByRole("link", { name: "Add worker" })).toHaveCount(0);
+    await expect(app.getByRole("link", { name: "Add Worker" })).toHaveCount(0);
 
     await expectNotInWorker(page, "/worker/workers/new");
   });
@@ -730,7 +730,7 @@ test.describe("an HR team member", () => {
     await page.goto(`${urls.shell}/worker?size=100`);
     const app = appIn(page);
     await app.getByRole("link", { name: /Emily Carter/ }).click();
-    const pane = app.getByRole("region", { name: "Selected worker" });
+    const pane = app.getByRole("region", { name: "Selected Worker" });
     await expect(pane.getByText("Cobalt Facilities")).toBeVisible();
     await expect(
       pane.getByRole("link", { name: "Cobalt Facilities" }),
@@ -996,7 +996,7 @@ test.describe("a User who owns nothing", () => {
       page.getByRole("heading", { name: "Not permitted" }),
     ).toBeVisible();
     await expect(
-      page.getByText("There are no workers here for you to see."),
+      page.getByText("There are no Workers here for you to see."),
     ).toBeVisible();
     expect(await apps(page).getByRole("link").allTextContents()).toEqual([
       "Home",

@@ -150,7 +150,7 @@ function renderAt(url: string, grants: Grants = administratorGrants()) {
 }
 
 const pane = () =>
-  within(screen.getByRole("region", { name: "Selected account" }));
+  within(screen.getByRole("region", { name: "Selected Account" }));
 
 /** The tab's list, once it has loaded. */
 const list = () => screen.findByRole("list", { name: "Legal entities" });
@@ -309,7 +309,7 @@ describe("an Account's Legal Entities tab", () => {
     renderAt(`/accounts/${cobalt.id}/legal-entities`);
 
     expect(await screen.findByRole("note")).toHaveTextContent(
-      "No legal entities for this account.",
+      "No Legal Entities for this Account.",
     );
     expect(
       pane().queryByRole("list", { name: "Legal entities" }),
@@ -326,7 +326,7 @@ describe("an Account's Legal Entities tab", () => {
     renderAt(`/accounts/${cobalt.id}/legal-entities`, accountOwner(acme.id));
 
     expect(await screen.findByRole("note")).toHaveTextContent(
-      "No legal entities for this account.",
+      "No Legal Entities for this Account.",
     );
     expect(
       pane().queryByRole("link", { name: "Add legal entity" }),

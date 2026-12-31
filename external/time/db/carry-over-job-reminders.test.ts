@@ -19,13 +19,13 @@ import {
   vi,
 } from "vitest";
 
+import { worker } from "../app/test/worker.ts";
 import { asWorkforceManager } from "./decide-as-shown.ts";
 import { createPoliciesData } from "../app/data/policies.server.ts";
 import { createTimeOffData } from "../app/data/time-off.server.ts";
 import { doesNotCount } from "../app/lib/policies.ts";
 import { publisher } from "../app/lib/publisher.server.ts";
 import { carryOverJob } from "./carry-over-job.ts";
-import { seededWorkers } from "./seeded-workers.ts";
 import type { DB } from "./types.ts";
 import { setUpDay } from "../app/test/set-up-day.ts";
 
@@ -46,7 +46,7 @@ const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
-const luka = seededWorkers.find(({ name }) => name === "Luka Kovačević")!;
+const luka = worker("Luka Kovačević");
 
 /** Each PutEvents entry the fake EventBridge endpoint was given. */
 let entries: Record<string, string>[] = [];

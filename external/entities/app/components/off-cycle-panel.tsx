@@ -166,7 +166,7 @@ export function OffCyclePanel({
             <DialogTitle>Archive {offCycle.name}?</DialogTitle>
             <DialogDescription>
               It calls the off-cycle off. Its live schedule, if it has one,
-              stays live, read-only, under Show archived. You can restore it
+              stays live, read-only, under Show Archived. You can restore it
               there.
               {offCycle.drafted &&
                 " It discards its draft schedule, which restoring won’t bring back."}

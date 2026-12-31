@@ -138,24 +138,24 @@ describe("ShellLink", () => {
   it("links to the Shell URL on the root loader's Shell origin", async () => {
     renderInRoot(
       <ShellLink app="worker" to="/">
-        Active workers
+        Active Workers
       </ShellLink>,
       "https://shell.example",
     );
 
     expect(
-      await screen.findByRole("link", { name: "Active workers" }),
+      await screen.findByRole("link", { name: "Active Workers" }),
     ).toHaveAttribute("href", "https://shell.example/worker");
   });
 
   it("is disabled without a Shell origin", async () => {
     renderInRoot(
       <ShellLink app="worker" to="/">
-        Active workers
+        Active Workers
       </ShellLink>,
     );
 
-    const link = await screen.findByRole("link", { name: "Active workers" });
+    const link = await screen.findByRole("link", { name: "Active Workers" });
     expect(link).not.toHaveAttribute("href");
     expect(link).toHaveAttribute("aria-disabled", "true");
   });

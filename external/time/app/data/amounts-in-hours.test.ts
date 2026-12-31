@@ -5,12 +5,12 @@ import { memoryPublisher } from "@poc/events/server";
 import type { Country } from "@poc/ui/lib/countries";
 import { describe, expect, it } from "vitest";
 
-import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { noCarryOver, type TypeSettings } from "../lib/policies.ts";
 import { workerYearOf } from "../lib/worker-year.server.ts";
 import { contextOf } from "../test/render.tsx";
 import { setUpDay } from "../test/set-up-day.ts";
+import { worker } from "../test/worker.ts";
 import { createEntitlementsData } from "./entitlements.server.ts";
 import { policyPageData } from "./policy-page.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
@@ -26,9 +26,6 @@ const timeOff = createTimeOffData(db, alice, publisher);
 const entitlements = createEntitlementsData(db, alice, publisher);
 const patterns = createWorkingPatternsData(db, alice, publisher);
 const today = "2026-06-15";
-
-const worker = (name: string) =>
-  seededWorkers.find((worker) => worker.name === name)!;
 
 async function addedPolicy(country: Country) {
   const result = await policies.addPolicy({

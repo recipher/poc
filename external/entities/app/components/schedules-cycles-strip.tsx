@@ -97,7 +97,7 @@ export function CyclesStrip({
       </ul>
       <label className="flex items-center gap-2 text-xs text-muted-foreground">
         <Switch checked={archived} onCheckedChange={onArchived} />
-        Show archived
+        Show Archived
       </label>
     </div>
   );

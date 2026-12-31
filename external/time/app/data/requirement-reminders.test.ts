@@ -4,10 +4,10 @@ import { requirementNotYetBookedDetail } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { noCarryOver } from "../lib/policies.ts";
 import type { SchedulingRule } from "../lib/scheduling.ts";
+import { worker } from "../test/worker.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { remindRequirements } from "./requirement-reminders.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
@@ -18,15 +18,15 @@ const owner = await testDb<DB>({ owner: true });
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 
-const worker = (name: string) => {
-  const found = seededWorkers.find((worker) => worker.name === name)!;
+const withUser = (name: string) => {
+  const found = worker(name);
   return {
     ...found,
     user: { id: `auth0|${found.email}`, name: found.name, email: found.email },
   };
 };
-const joao = worker("João Ferreira");
-const ines = worker("Inês Carvalho");
+const joao = withUser("João Ferreira");
+const ines = withUser("Inês Carvalho");
 
 const twoWeeksInSummer: SchedulingRule = {
   kind: "requirement",

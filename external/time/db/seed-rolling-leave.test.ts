@@ -15,9 +15,9 @@ import {
 import { countedText } from "../app/lib/units.ts";
 import { workerYearOf } from "../app/lib/worker-year.server.ts";
 import { contextOf } from "../app/test/render.tsx";
+import { worker } from "../app/test/worker.ts";
 import { seededAccount } from "./seeded-accounts.ts";
 import { seededOn } from "./seeded-on.ts";
-import { seededWorkers } from "./seeded-workers.ts";
 import { localSeedOn } from "./seed.ts";
 
 // Leave in a Rolling period (ADR 0103), seeded on an empty database after
@@ -38,7 +38,7 @@ async function cardOf(name: string, type: string) {
     contextOf(createTimeData(owner), { policies, timeOff, today }),
     new Request("http://time.test/my-time-off/2026"),
     {
-      workerId: seededWorkers.find((worker) => worker.name === name)!.id,
+      workerId: worker(name).id,
       year: "2026",
       path: "/my-time-off",
     },

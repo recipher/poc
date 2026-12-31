@@ -120,7 +120,7 @@ describe("the Pay groups list", () => {
     ]);
   });
 
-  it("shows Archived Pay groups too once Show archived is on", async () => {
+  it("shows Archived Pay groups too once Show Archived is on", async () => {
     renderAt("/pay-groups?archived", { db });
 
     expect(await listedRows()).toEqual([
@@ -134,7 +134,7 @@ describe("the Pay groups list", () => {
       ],
       ["Weekly crew", "Globex UK Ltd", "Weekly", "Not started"],
     ]);
-    fireEvent.click(screen.getByRole("switch", { name: "Show archived" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Show Archived" }));
     await waitFor(() => expect(location()).toBe("/pay-groups"));
     expect(screen.queryByText("Old contractors")).toBeNull();
   });

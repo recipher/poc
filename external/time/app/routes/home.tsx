@@ -34,8 +34,8 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       <main className="flex flex-1 flex-col p-6">
         <EmptyState icon={UsersIcon}>
           {loaderData.hrTeamMember
-            ? "Your HR teams cover no workers yet."
-            : "No workers on your accounts yet."}
+            ? "Your HR teams cover no Workers yet."
+            : "No Workers on your Accounts yet."}
         </EmptyState>
       </main>
     </div>

@@ -310,8 +310,8 @@ export function WorkerForm({
                     {...control}
                     name="accountId"
                     options={accounts}
-                    none={accountRequired ? "Choose an account" : "No account"}
-                    searchPlaceholder="Search accounts"
+                    none={accountRequired ? "Choose an Account" : "No Account"}
+                    searchPlaceholder="Search Accounts"
                     defaultValue={accountId}
                     onValueChange={setAccountId}
                     className="w-full"
@@ -329,7 +329,7 @@ export function WorkerForm({
                       {...control}
                       value={
                         accounts.find((account) => account.value === accountId)
-                          ?.label ?? "No account"
+                          ?.label ?? "No Account"
                       }
                       readOnly
                     />

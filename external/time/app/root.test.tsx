@@ -201,7 +201,7 @@ describe("the root route", () => {
       await screen.findByRole("heading", { name: "Not permitted" }),
     ).toBeVisible();
     expect(
-      screen.getByText("There are no workers here for you to see."),
+      screen.getByText("There are no Workers here for you to see."),
     ).toBeVisible();
     expect(screen.queryByRole("heading", { name: "Workers" })).toBeNull();
     expect(ran).not.toHaveBeenCalled();

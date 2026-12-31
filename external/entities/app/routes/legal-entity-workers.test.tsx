@@ -69,7 +69,7 @@ describe("/entities/:id/workers, for an Administrator", () => {
     await addPayGroup(id, "Monthly");
     renderAt(`/entities/${id}/workers`, data);
 
-    expect(await screen.findByText("No workers.")).toBeVisible();
+    expect(await screen.findByText("No Workers.")).toBeVisible();
     expect(screen.queryByRole("list", { name: "Workers" })).toBeNull();
     const options = await openPayGroupFilter();
     expect(options.map((option) => option.textContent)).toEqual(["All"]);

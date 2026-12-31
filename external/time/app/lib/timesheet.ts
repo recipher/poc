@@ -243,8 +243,8 @@ export const saveDayMessages = {
   overlaps: "Two stretches overlap. Change one so they don’t.",
   stale: "This day changed while you were editing it. Look again and redo it.",
   reasonNeeded: "Say why you’re changing this day.",
-  beforeStartDate: "This day is before the worker’s start date.",
-  afterLeavingDate: "This day is after the worker’s leaving date.",
+  beforeStartDate: "This day is before the Worker’s Start date.",
+  afterLeavingDate: "This day is after the Worker’s Leaving date.",
 } as const satisfies Record<SaveDayRefusal, string>;
 
 /** Why Same as <day> was refused, as the Week sheet says it. */

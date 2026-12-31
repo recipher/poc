@@ -95,7 +95,7 @@ describe("Home's figures", () => {
   });
 });
 
-describe("Active workers, after Worker's Events", () => {
+describe("Active Workers, after Worker's Events", () => {
   it("counts an added Active Worker", async () => {
     await receive(db, workerEvent({ status: "Active", version: 1 }));
 
@@ -123,7 +123,7 @@ describe("Active workers, after Worker's Events", () => {
   });
 });
 
-describe("Open accounts, after Account's Events", () => {
+describe("Open Accounts, after Account's Events", () => {
   it("counts an added Trial Account", async () => {
     await receive(db, accountEvent({ status: "Trial", version: 1 }));
 

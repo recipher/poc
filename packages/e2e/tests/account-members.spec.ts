@@ -40,7 +40,7 @@ async function expectReadOnly(
   await expect(profile.getByRole("link", { name: "Edit" })).toHaveCount(0);
   await expect(profile.getByRole("button", { name: "Archive" })).toHaveCount(0);
   await expect(
-    app.getByRole("link", { name: "Add account", exact: true }),
+    app.getByRole("link", { name: "Add Account", exact: true }),
   ).toHaveCount(0);
 
   await page.goto(`${accountUrl}/notes`);
@@ -104,7 +104,7 @@ test.describe("an Account member", () => {
     });
 
     // Archived, he still sees it by its address.
-    const pane = appIn(page).getByRole("region", { name: "Selected account" });
+    const pane = appIn(page).getByRole("region", { name: "Selected Account" });
     await page.goto(accountUrl);
     await pane.getByRole("button", { name: "Archive" }).click();
     await appIn(page)

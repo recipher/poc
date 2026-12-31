@@ -29,7 +29,7 @@ function Root({
       to="/accounts/7?tab=notes#top"
       className="card"
     >
-      Open accounts
+      Open Accounts
     </ShellLink>
   );
 }
@@ -64,7 +64,7 @@ function renderFramed(onOpen?: () => unknown) {
 }
 
 function link() {
-  return screen.getByRole("link", { name: "Open accounts" });
+  return screen.getByRole("link", { name: "Open Accounts" });
 }
 
 const navigationRequest = {
@@ -188,7 +188,7 @@ describe("ShellLink", () => {
 
     expect(link()).not.toHaveAttribute("href");
     expect(link()).toHaveAttribute("aria-disabled", "true");
-    expect(link()).toHaveTextContent("Open accounts");
+    expect(link()).toHaveTextContent("Open Accounts");
     expect(link()).toHaveClass("card");
   });
 

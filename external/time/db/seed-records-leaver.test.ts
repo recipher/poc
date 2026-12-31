@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
+import { worker } from "../app/test/worker.ts";
 import { seededOn } from "./seeded-on.ts";
-import { seededWorkers } from "./seeded-workers.ts";
 
 // Seeded once a seeded Worker has left: Kenji Watanabe's Leaving date is
 // 31 March 2027, the last day of his Leave year, so from 1 April the days
@@ -10,7 +10,7 @@ import { seededWorkers } from "./seeded-workers.ts";
 
 const today = "2027-04-01";
 const { owner, warned } = await seededOn(today);
-const kenji = seededWorkers.find(({ name }) => name === "Kenji Watanabe")!;
+const kenji = worker("Kenji Watanabe");
 
 describe("Time's seed, on 1 April 2027", () => {
   it("leaves nothing out", () => {

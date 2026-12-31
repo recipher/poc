@@ -10,10 +10,10 @@ import { createTimeData } from "../app/data/workers.server.ts";
 import { allowanceInFullText, serviceLineOf } from "../app/lib/steps-text.ts";
 import { workerYearOf } from "../app/lib/worker-year.server.ts";
 import { contextOf } from "../app/test/render.tsx";
+import { worker } from "../app/test/worker.ts";
 import { seedSteps } from "./seed-steps.ts";
 import { seededAccount } from "./seeded-accounts.ts";
 import { seededOn } from "./seeded-on.ts";
-import { seededWorkers } from "./seeded-workers.ts";
 import { localSeedOn } from "./seed.ts";
 
 // Steps (ADR 0105), seeded on an empty database after every other part, as
@@ -35,7 +35,7 @@ async function serviceOf(name: string) {
     contextOf(createTimeData(owner), { policies, timeOff, today }),
     new Request("http://time.test/my-time-off/2026"),
     {
-      workerId: seededWorkers.find((worker) => worker.name === name)!.id,
+      workerId: worker(name).id,
       year: "2026",
       path: "/my-time-off",
     },

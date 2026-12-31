@@ -140,7 +140,7 @@ function renderAt(url: string) {
 }
 
 const pane = () =>
-  within(screen.getByRole("region", { name: "Selected worker" }));
+  within(screen.getByRole("region", { name: "Selected Worker" }));
 const tab = (name: string) =>
   within(pane().getByRole("navigation", { name: "Worker" })).getByRole("link", {
     name,
@@ -508,7 +508,7 @@ describe("how a Worker's Change shows its fields", () => {
     );
   });
 
-  it("shows an Account Worker's Copy doesn't know as “Unknown account”, still linked", async () => {
+  it("shows an Account Worker's Copy doesn't know as “Unknown Account”, still linked", async () => {
     const id = await add({
       ...ines,
       name: "Oskar Lind",
@@ -518,9 +518,9 @@ describe("how a Worker's Change shows its fields", () => {
     renderAt(`/workers/${id}/changes`);
 
     const [edited] = await changes();
-    expect(fields(edited)).toEqual([["Account", "None → Unknown account"]]);
+    expect(fields(edited)).toEqual([["Account", "None → Unknown Account"]]);
     expect(
-      within(edited).getByRole("link", { name: "Unknown account" }),
+      within(edited).getByRole("link", { name: "Unknown Account" }),
     ).toHaveAttribute(
       "href",
       `https://shell.example/account/accounts/${unknownId}`,
@@ -604,7 +604,7 @@ describe("the Changes tab's pages", () => {
       "href",
       `/workers/${paoloId}?q=paolo&size=5`,
     );
-    expect(pane().getByRole("link", { name: "All workers" })).toHaveAttribute(
+    expect(pane().getByRole("link", { name: "All Workers" })).toHaveAttribute(
       "href",
       "/?q=paolo&size=5",
     );

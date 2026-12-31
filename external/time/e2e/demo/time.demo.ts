@@ -272,7 +272,7 @@ test("Time, a walkthrough", async ({ page, context }) => {
     .getByRole("link", { name: /Kenji Watanabe/ });
   await click(page, kenji, 1200);
   await page.waitForLoadState("networkidle");
-  const selected = page.getByRole("region", { name: "Selected worker" });
+  const selected = page.getByRole("region", { name: "Selected Worker" });
   const request = selected
     .getByRole("region", { name: "To decide" })
     .getByRole("article");

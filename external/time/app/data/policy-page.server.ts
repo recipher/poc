@@ -190,7 +190,7 @@ export async function policyPageData(
           )
           .map((entry) => ({
             id: entry.id,
-            name: entry.accountName ?? "Unknown account",
+            name: entry.accountName ?? "Unknown Account",
             href: policyHref(entry),
           }))
       : [];

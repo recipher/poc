@@ -19,6 +19,7 @@ import { pickDate } from "@poc/ui/testing";
 import { press } from "../test/press";
 import { chooseOption } from "../test/select";
 import { setUpDay } from "../test/set-up-day.ts";
+import { worker } from "../test/worker.ts";
 
 // A Type counted per Leave year in calendar days (ADR 0119), wherever it's
 // set, asked for and read.
@@ -101,7 +102,7 @@ describe("in a Policy", async () => {
   it("says how many Workers a switch affects, and whose Balance would fall below nothing, before it's saved", async () => {
     const { id } = await offered("Congés convertis");
     const on = "2026-06-15";
-    const worker = seededWorkers.find(({ name }) => name === "Oliver Bennett")!;
+    const oliver = worker("Oliver Bennett");
     // Friday 7 to Monday 10 August 2026: 2 Working days, 4 calendar days.
     const booked = await createTimeOffData(
       db,
@@ -109,7 +110,7 @@ describe("in a Policy", async () => {
       memoryPublisher(),
     ).addTimeOff(
       {
-        workerId: worker.id,
+        workerId: oliver.id,
         typeId: id,
         firstDay: "2026-08-07",
         lastDay: "2026-08-10",
@@ -466,7 +467,7 @@ describe("in a Policy", async () => {
 
 describe("for a Worker", () => {
   const timeOff = createTimeOffData(db, alice, memoryPublisher());
-  const oliver = seededWorkers.find(({ name }) => name === "Oliver Bennett")!;
+  const oliver = worker("Oliver Bennett");
   const today = "2026-06-15";
 
   beforeAll(async () => {

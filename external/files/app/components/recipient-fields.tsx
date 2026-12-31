@@ -19,13 +19,13 @@ const wordsFor = {
   send: {
     team: "Choose which team is sending",
     teamHint: "Its members will see this transfer.",
-    without: "Send to a worker or account with no legal entity",
+    without: "Send to a Worker or Account with no Legal Entity",
     who: "Who to",
   },
   ask: {
     team: "Choose which team is asking",
     teamHint: "Its members will see this file request.",
-    without: "Ask a worker or account with no legal entity",
+    without: "Ask a Worker or Account with no Legal Entity",
     who: "Who from",
   },
 } as const;
@@ -125,7 +125,7 @@ export function RecipientFields({
             onChoose={onCounterparty}
             nobody={
               without
-                ? "Every worker and account has a legal entity."
+                ? "Every Worker and Account has a Legal Entity."
                 : "Nobody is connected to this legal entity."
             }
           />

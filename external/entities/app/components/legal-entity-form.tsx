@@ -158,7 +158,7 @@ export function LegalEntityForm({
                 {...control}
                 name="belongsTo"
                 none="Choose who it belongs to"
-                searchPlaceholder="Search accounts"
+                searchPlaceholder="Search Accounts"
                 options={[
                   { value: "internal", label: "Internal" },
                   ...accounts.map(({ id, name }) => ({

@@ -112,7 +112,7 @@ function renderAt(url: string, server?: () => never) {
   render(<Stub initialEntries={[url]} />);
 }
 
-const pane = () => screen.getByRole("region", { name: "Selected worker" });
+const pane = () => screen.getByRole("region", { name: "Selected Worker" });
 const field = (label: string) => within(pane()).getByLabelText(label);
 
 function type(label: string, value: string) {
@@ -168,15 +168,15 @@ function saveUnchecked() {
 }
 
 describe("adding a Worker", () => {
-  it("opens a blank form beside the list from Add worker, keeping the search", async () => {
+  it("opens a blank form beside the list from Add Worker, keeping the search", async () => {
     renderAt("/?q=e");
 
-    const add = await screen.findByRole("link", { name: "Add worker" });
+    const add = await screen.findByRole("link", { name: "Add Worker" });
     expect(add).toHaveAttribute("href", "/workers/new?q=e");
     fireEvent.click(add);
 
     expect(
-      await screen.findByRole("heading", { name: "New worker" }),
+      await screen.findByRole("heading", { name: "New Worker" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Workers" })).toBeVisible();
     for (const label of ["Name", "Role", "Location", "Email"]) {
@@ -196,7 +196,7 @@ describe("adding a Worker", () => {
 
   it("saves a valid Worker, showing it and listing it, keeping the search, with a toast", async () => {
     renderAt("/workers/new?q=mia");
-    await screen.findByRole("heading", { name: "New worker" });
+    await screen.findByRole("heading", { name: "New Worker" });
 
     type("Name", "Mia Novak");
     type("Role", "Painter");
@@ -225,7 +225,7 @@ describe("adding a Worker", () => {
 
   it("asks for a Region once a country is chosen, in its word, and clears it for a new country", async () => {
     renderAt("/workers/new");
-    await screen.findByRole("heading", { name: "New worker" });
+    await screen.findByRole("heading", { name: "New Worker" });
 
     const region = (label: string) =>
       within(pane()).getByRole("combobox", { name: label });
@@ -246,7 +246,7 @@ describe("adding a Worker", () => {
 
   it("saves a Region with the country, showing them together", async () => {
     renderAt("/workers/new");
-    await screen.findByRole("heading", { name: "New worker" });
+    await screen.findByRole("heading", { name: "New Worker" });
 
     type("Name", "Mia Novak Wales");
     type("Role", "Painter");
@@ -275,7 +275,7 @@ describe("adding a Worker", () => {
 
   it("shows each invalid field's error, keeping what was typed, without a toast", async () => {
     renderAt("/workers/new");
-    await screen.findByRole("heading", { name: "New worker" });
+    await screen.findByRole("heading", { name: "New Worker" });
 
     type("Role", "Painter");
     type("Email", "mia@");
@@ -305,7 +305,7 @@ describe("adding a Worker", () => {
 describe("the form's inline errors", () => {
   it("shows a field's error in place of its hint once the User leaves it wrong", async () => {
     renderAt("/workers/new");
-    await screen.findByRole("heading", { name: "New worker" });
+    await screen.findByRole("heading", { name: "New Worker" });
 
     expect(field("Name")).toHaveAccessibleDescription(
       "As it appears on their contract",
@@ -328,7 +328,7 @@ describe("the form's inline errors", () => {
 
   it("gives no field an id or autocomplete a browser would fill with the User's own details", async () => {
     renderAt("/workers/new");
-    await screen.findByRole("heading", { name: "New worker" });
+    await screen.findByRole("heading", { name: "New Worker" });
 
     for (const [label, id] of [
       ["Name", "worker-name"],
@@ -354,7 +354,7 @@ describe("the form's inline errors", () => {
 
   it("doesn't count opening a list as leaving its field", async () => {
     renderAt("/workers/new");
-    await screen.findByRole("heading", { name: "New worker" });
+    await screen.findByRole("heading", { name: "New Worker" });
     const status = within(pane()).getByRole("combobox", { name: "Status" });
 
     status.focus();
@@ -368,7 +368,7 @@ describe("the form's inline errors", () => {
 
   it("doesn't send a Save with errors, but shows them all, counts them on Save and goes to the first", async () => {
     renderAt("/workers/new");
-    await screen.findByRole("heading", { name: "New worker" });
+    await screen.findByRole("heading", { name: "New Worker" });
 
     type("Name", "Mia Novak");
     type("Email", "mia@");
@@ -386,7 +386,7 @@ describe("the form's inline errors", () => {
 
   it("rechecks as the User types or chooses once they've tried to Save", async () => {
     renderAt("/workers/new");
-    await screen.findByRole("heading", { name: "New worker" });
+    await screen.findByRole("heading", { name: "New Worker" });
 
     save();
     type("Location", "York");
@@ -409,7 +409,7 @@ describe("the form's inline errors", () => {
 describe("a Worker's Leaving date on the form", () => {
   it("is offered, optional, last of the dates, with its hint", async () => {
     renderAt("/workers/new");
-    await screen.findByRole("heading", { name: "New worker" });
+    await screen.findByRole("heading", { name: "New Worker" });
 
     expect(field("Leaving date")).toHaveTextContent("Pick a date");
     expect(field("Start date")).toHaveAccessibleDescription(
@@ -430,7 +430,7 @@ describe("a Worker's Leaving date on the form", () => {
 
   it("is saved with a new Worker, and shown beside the Start date", async () => {
     renderAt("/workers/new");
-    await screen.findByRole("heading", { name: "New worker" });
+    await screen.findByRole("heading", { name: "New Worker" });
 
     type("Name", "Mia Leaving");
     type("Role", "Painter");
@@ -472,7 +472,7 @@ describe("a Worker's Leaving date on the form", () => {
 describe("a Worker's Service date on the form", () => {
   it("is offered, optional, with how to work it out from credited years", async () => {
     renderAt("/workers/new");
-    await screen.findByRole("heading", { name: "New worker" });
+    await screen.findByRole("heading", { name: "New Worker" });
 
     expect(field("Service date")).toHaveTextContent("Pick a date");
     expect(field("Service date")).toHaveAccessibleDescription(
@@ -561,7 +561,7 @@ describe("editing a Worker", () => {
     expect(within(pane()).getByText("Site manager")).toBeInTheDocument();
     expect(within(pane()).getByText("Inactive")).toBeInTheDocument();
     expect(
-      within(pane()).getByRole("link", { name: "All workers" }),
+      within(pane()).getByRole("link", { name: "All Workers" }),
     ).toHaveAttribute("href", "/?q=sanne");
     expect(
       await owner
@@ -597,10 +597,10 @@ describe("editing a Worker", () => {
     save();
 
     expect(
-      await within(pane()).findByText("Another worker has this email"),
+      await within(pane()).findByText("Another Worker has this email"),
     ).toBeInTheDocument();
     expect(field("Email")).toHaveAccessibleDescription(
-      "Another worker has this email",
+      "Another Worker has this email",
     );
     expect(field("Email")).toHaveValue("LUKAKovacevic@recipher.co.uk");
     expect(field("Location")).toHaveValue("Ghent");
@@ -609,7 +609,7 @@ describe("editing a Worker", () => {
     // It stays while the User changes other fields, and goes once they change the email.
     type("Location", "Bruges");
     expect(field("Email")).toHaveAccessibleDescription(
-      "Another worker has this email",
+      "Another Worker has this email",
     );
     type("Email", "lotte.peeters@example.org");
     expect(field("Email")).toHaveAccessibleDescription(
@@ -648,7 +648,7 @@ describe("a save that fails unexpectedly", () => {
     renderAt("/workers/new", () => {
       throw data(null, { status: 502 });
     });
-    await screen.findByRole("heading", { name: "New worker" });
+    await screen.findByRole("heading", { name: "New Worker" });
 
     type("Name", "Mia Novak");
     type("Role", "Painter");
@@ -662,7 +662,7 @@ describe("a save that fails unexpectedly", () => {
     expect(await findToast("alert")).toHaveTextContent(
       "Couldn't save Mia Novak: something went wrong. Try again.",
     );
-    expect(screen.getByRole("heading", { name: "New worker" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "New Worker" })).toBeVisible();
     expect(field("Name")).toHaveValue("Mia Novak");
     expect(field("Email")).toHaveValue("mia.novak@example.com");
     expect(
@@ -751,7 +751,7 @@ describe("the new and edit actions", () => {
     expect(await add(fields)).toMatchObject({
       init: { status: 400 },
       data: {
-        errors: { email: "Another worker has this email" },
+        errors: { email: "Another Worker has this email" },
         values: fields,
       },
     });
