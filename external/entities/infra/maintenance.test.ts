@@ -9,9 +9,8 @@ import { describe, expect, it } from "vitest";
 // instead: Entities' server, sweep, daily job and subscriber each read the platform's
 // Maintenance switch (ADR 0048), so each spreads `platformMaintenance()`'s
 // environment and grants, as the platform's `infra/maintenance.test.ts`
-// holds its own to `maintenanceServer`. `EntitiesBulkGeneration` doesn't: a
-// Bulk generation already running finishes, and the maintenance page stops
-// new ones.
+// holds its own to `maintenanceServer`. `EntitiesBulkGeneration` doesn't,
+// as the ADR decides.
 
 const root = join(import.meta.dirname, "..");
 
