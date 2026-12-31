@@ -91,7 +91,7 @@ export function FilesField({
       )}
       {extra > 0 && (
         <p role="alert" className="text-sm text-destructive">
-          A transfer holds up to {maxFiles} files. Remove {extra}.
+          A Transfer holds up to {maxFiles} files. Remove {extra}.
         </p>
       )}
       {first && rest.length === files.length - 1 && (

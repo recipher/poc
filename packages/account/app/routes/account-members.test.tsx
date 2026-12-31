@@ -237,7 +237,7 @@ describe("an Account's Account members tab", () => {
 
     expect(
       await screen.findByText(
-        "Enter an email on the owner’s domain, novak.test",
+        "Enter an email on the Owner’s domain, novak.test",
       ),
     ).toBeInTheDocument();
     expect(emailField()).toHaveValue("pam@elsewhere.test");

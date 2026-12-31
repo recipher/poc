@@ -248,11 +248,11 @@ describe("a Worker's page", () => {
     expect(await shownPayGroup()).toHaveTextContent(/^None$/);
   });
 
-  it("says Unknown pay group when the Copy doesn't know it yet", async () => {
+  it("says Unknown Pay group when the Copy doesn't know it yet", async () => {
     await putIn(sanne.id, "01KH00000000000000000000ZZ");
     renderAt(`/workers/${sanne.id}`);
 
-    expect(await shownPayGroup()).toHaveTextContent(/^Unknown pay group$/);
+    expect(await shownPayGroup()).toHaveTextContent(/^Unknown Pay group$/);
   });
 
   it("warns an Administrator that a Worker whose Pay group is Archived is Misassigned", async () => {
@@ -644,18 +644,18 @@ describe("the Pay group picker", () => {
     expect(pane()).toHaveTextContent("Site manager");
   });
 
-  it("keeps a Pay group the Copy doesn't know yet chosen, as Unknown pay group", async () => {
+  it("keeps a Pay group the Copy doesn't know yet chosen, as Unknown Pay group", async () => {
     const unknown = "01KH00000000000000000000ZZ";
     await putIn(catalina.id, unknown);
     await editCatalina();
 
-    expect(picker()).toHaveTextContent("Unknown pay group");
+    expect(picker()).toHaveTextContent("Unknown Pay group");
     save();
 
     await waitFor(() =>
       expect(screen.queryByRole("heading", { name: /^Edit/ })).toBeNull(),
     );
-    expect(await shownPayGroup()).toHaveTextContent(/^Unknown pay group$/);
+    expect(await shownPayGroup()).toHaveTextContent(/^Unknown Pay group$/);
   });
 
   it("keeps a Worker's Pay group chosen once their Country changes, marked as not fitting", async () => {
@@ -764,7 +764,7 @@ describe("the new and edit actions", () => {
     expect(await edit({ payGroupId: recipherBv.id })).toMatchObject({
       init: { status: 400 },
       data: {
-        errors: { payGroupId: "That pay group isn't available for them" },
+        errors: { payGroupId: "That Pay group isn't available for them" },
       },
     });
     expect(await payGroupIdOf(catalina.id)).toBeNull();
@@ -840,7 +840,7 @@ describe("the new and edit actions", () => {
 
     expect(
       await within(pane()).findByText(
-        "That pay group isn't available for them",
+        "That Pay group isn't available for them",
       ),
     ).toBeInTheDocument();
     await expectNoToast();

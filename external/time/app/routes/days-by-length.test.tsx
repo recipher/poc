@@ -235,7 +235,7 @@ describe("the Time off dialog", () => {
   const opened = async (id: string) => {
     renderAt(`/my-time-off/2026?timeoff=${id}`, data, asOliver);
     return within(
-      await screen.findByRole("region", { name: "Opened time off" }),
+      await screen.findByRole("region", { name: "Opened Time off" }),
     );
   };
 
@@ -290,7 +290,7 @@ describe("the request form", () => {
     fireEvent.click(dayCell(last));
     return within(
       within(
-        await screen.findByRole("dialog", { name: "Request time off" }),
+        await screen.findByRole("dialog", { name: "Request Time off" }),
       ).getByRole("form", { name: "Time off" }),
     );
   }

@@ -472,9 +472,9 @@ describe("a Worker's page in Team", () => {
     const legalEntity = async () => {
       const header = await page();
       expect(
-        await header.findByText("Legal entity", { selector: "dt" }),
+        await header.findByText("Legal Entity", { selector: "dt" }),
       ).toBeVisible();
-      return within(detail(header, "Legal entity") as HTMLElement);
+      return within(detail(header, "Legal Entity") as HTMLElement);
     };
 
     it("after Started, linked into Entities for an Administrator", () =>
@@ -482,10 +482,10 @@ describe("a Worker's page in Team", () => {
         renderAt(`/team/${sanne.id}`, data, { shellOrigin });
 
         const header = await page();
-        await header.findByText("Legal entity", { selector: "dt" });
+        await header.findByText("Legal Entity", { selector: "dt" });
         expect(
           header.getAllByRole("term").map((term) => term.textContent),
-        ).toEqual(["Country", "Started", "Legal entity"]);
+        ).toEqual(["Country", "Started", "Legal Entity"]);
         const link = (await legalEntity()).getByRole("link", {
           name: "Acme Construction Ltd",
         });
@@ -729,7 +729,7 @@ describe("a Worker's year in Team", () => {
     within(
       within(await screen.findByRole("dialog", { name: "Time off" })).getByRole(
         "region",
-        { name: "Opened time off" },
+        { name: "Opened Time off" },
       ),
     );
 
@@ -1049,7 +1049,7 @@ describe("a Worker's year in Team", () => {
       await (
         await year()
       ).findByRole("region", {
-        name: "Declined and cancelled",
+        name: "Declined and Cancelled",
       }),
     );
     expect(
@@ -1436,14 +1436,14 @@ describe("deciding requests", () => {
     const list = within(
       await (
         await page()
-      ).findByRole("region", { name: "Declined and cancelled" }),
+      ).findByRole("region", { name: "Declined and Cancelled" }),
     );
     fireEvent.click(
       await list.findByRole("link", { name: /Annual leave, 13 Jul 2026/ }),
     );
     await dialogOpened();
     const opened = within(
-      await screen.findByRole("region", { name: "Opened time off" }),
+      await screen.findByRole("region", { name: "Opened Time off" }),
     );
     expect(opened.getByText(/^Declined by Tom Owner/)).toBeVisible();
     expect(opened.getByText("“We're short that week”")).toBeVisible();
@@ -1475,7 +1475,7 @@ describe("deciding requests", () => {
       );
       const shownIn = async () =>
         opening
-          ? await screen.findByRole("region", { name: "Opened time off" })
+          ? await screen.findByRole("region", { name: "Opened Time off" })
           : (await cards())[0]!;
       const before = within(await shownIn());
       const approve = await before.findByRole("button", { name: "Approve" });
@@ -1605,7 +1605,7 @@ describe("deciding requests", () => {
     fireEvent.click(card.getByRole("button", { name: "Override the step…" }));
     expect(
       card.getByText(
-        "Paolo Reyes will read it, as will everyone who sees the time off.",
+        "Paolo Reyes will read it, as will everyone who sees the Time off.",
       ),
     ).toBeVisible();
     fireEvent.click(card.getByRole("button", { name: "Approve it" }));
@@ -1667,7 +1667,7 @@ describe("deciding requests", () => {
     });
 
     const opened = within(
-      await screen.findByRole("region", { name: "Opened time off" }),
+      await screen.findByRole("region", { name: "Opened Time off" }),
     );
     expect(
       opened.queryByRole("button", { name: "Override the step…" }),
@@ -1737,7 +1737,7 @@ describe("deciding requests", () => {
         ),
       ).toBeVisible();
       expect(form.queryByRole("textbox")).toBeNull();
-      fireEvent.click(form.getByRole("button", { name: "Record leave" }));
+      fireEvent.click(form.getByRole("button", { name: "Record Leave" }));
       await dialogClosed();
       expect(
         await screen.findByLabelText(
@@ -1766,12 +1766,12 @@ describe("deciding requests", () => {
           "Recording it overrides step 1. It then waits for an HR manager.",
         ),
       ).toBeVisible();
-      fireEvent.click(form.getByRole("button", { name: "Record leave" }));
+      fireEvent.click(form.getByRole("button", { name: "Record Leave" }));
       expect(await form.findByText("Give a reason.")).toBeVisible();
       fireEvent.change(form.getByLabelText("Why you’re overriding step 1"), {
         target: { value: "Their manager is away" },
       });
-      fireEvent.click(form.getByRole("button", { name: "Record leave" }));
+      fireEvent.click(form.getByRole("button", { name: "Record Leave" }));
       await dialogClosed();
       expect(
         await screen.findByLabelText(
@@ -1805,7 +1805,7 @@ describe("deciding requests", () => {
         cobaltApprover,
       );
       const opened = within(
-        await screen.findByRole("region", { name: "Opened time off" }),
+        await screen.findByRole("region", { name: "Opened Time off" }),
       );
       fireEvent.click(opened.getByRole("button", { name: "Correct dates" }));
       const correcting = within(
@@ -1862,7 +1862,7 @@ describe("deciding requests", () => {
         ...cobaltApprover,
       });
       const opened = within(
-        await screen.findByRole("region", { name: "Opened time off" }),
+        await screen.findByRole("region", { name: "Opened Time off" }),
       );
       const approve = opened.getByRole("button", { name: "Approve" });
       const priya = createTimeOffData(
@@ -1890,7 +1890,7 @@ describe("deciding requests", () => {
       renderAt(`/team/${paolo.id}/2026?timeoff=${asked.id}`, data, hrManager);
       expect(
         within(
-          await screen.findByRole("region", { name: "Opened time off" }),
+          await screen.findByRole("region", { name: "Opened Time off" }),
         ).getByText("Only a Workforce manager can decide this step."),
       ).toBeVisible();
     });
@@ -1905,7 +1905,7 @@ describe("deciding requests", () => {
 
     const dialog = await screen.findByRole("dialog", { name: "Time off" });
     const opened = within(
-      within(dialog).getByRole("region", { name: "Opened time off" }),
+      within(dialog).getByRole("region", { name: "Opened Time off" }),
     );
     expect(opened.getByRole("button", { name: "Approve" })).toBeVisible();
     expect(opened.getByRole("button", { name: "Decline" })).toBeVisible();
@@ -2089,7 +2089,7 @@ describe("who's off", () => {
     within(
       within(
         await screen.findByRole("region", { name: "Selected Worker" }),
-      ).getByRole("region", { name: "Upcoming time off" }),
+      ).getByRole("region", { name: "Upcoming Time off" }),
     );
   /** The Workers off on the day headed `day`, by their links' names. */
   const offOn = async (day: string) => {
@@ -2200,7 +2200,7 @@ describe("who's off", () => {
     renderAt("/team", data, tom);
 
     const folded = await screen.findByRole("group", {
-      name: "Upcoming time off · 3 off",
+      name: "Upcoming Time off · 3 off",
     });
     expect(folded).not.toHaveAttribute("open");
     expect(folded).toHaveClass("md:hidden");
@@ -2218,10 +2218,10 @@ describe("who's off", () => {
       await screen.findByRole("heading", { level: 2, name: kenji.name }),
     ).toBeVisible();
     expect(
-      screen.queryByRole("group", { name: /^Upcoming time off/ }),
+      screen.queryByRole("group", { name: /^Upcoming Time off/ }),
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByRole("region", { name: "Upcoming time off" }),
+      screen.queryByRole("region", { name: "Upcoming Time off" }),
     ).not.toBeInTheDocument();
   });
 });
@@ -2250,7 +2250,7 @@ describe("recording, correcting, cancelling and ending", () => {
     within(
       within(await screen.findByRole("dialog", { name: "Time off" })).getByRole(
         "region",
-        { name: "Opened time off" },
+        { name: "Opened Time off" },
       ),
     );
   /** Posts `values` to the Worker's page's action, as `as`. */
@@ -2285,7 +2285,7 @@ describe("recording, correcting, cancelling and ending", () => {
       `${jimmy.name} couldn’t have entered this themself: Annual leave can’t start before 15 Jun 2026.`,
     );
     expect(form.getByText("Recording it approves it.")).toBeVisible();
-    fireEvent.click(form.getByRole("button", { name: "Record leave" }));
+    fireEvent.click(form.getByRole("button", { name: "Record Leave" }));
     await dialogClosed();
 
     expect(
@@ -2300,7 +2300,7 @@ describe("recording, correcting, cancelling and ending", () => {
     await page();
 
     fireEvent.click(
-      screen.getByText("Record time off", { selector: "button" }),
+      screen.getByText("Record Time off", { selector: "button" }),
     );
     const form = await recording();
     expect(form.getByLabelText("First day")).toBeInTheDocument();
@@ -2332,7 +2332,7 @@ describe("recording, correcting, cancelling and ending", () => {
     fireEvent.click(
       form.getByLabelText("They don’t know when they’ll be back"),
     );
-    fireEvent.click(form.getByRole("button", { name: "Record absence" }));
+    fireEvent.click(form.getByRole("button", { name: "Record Absence" }));
     await dialogClosed();
 
     expect(
@@ -2391,7 +2391,7 @@ describe("recording, correcting, cancelling and ending", () => {
     );
 
     const shown = await opened();
-    fireEvent.click(shown.getByRole("button", { name: "Cancel time off" }));
+    fireEvent.click(shown.getByRole("button", { name: "Cancel Time off" }));
     fireEvent.change(
       shown.getByRole("textbox", { name: `Why, for ${hector.name} to read` }),
       { target: { value: "Booked in error" } },
@@ -2431,7 +2431,7 @@ describe("recording, correcting, cancelling and ending", () => {
     ).toBeVisible();
     fireEvent.click(shown.getByRole("button", { name: "End it" }));
     const ending = within(
-      await screen.findByRole("form", { name: "End absence" }),
+      await screen.findByRole("form", { name: "End Absence" }),
     );
     fireEvent.click(ending.getByRole("button", { name: "Save" }));
     expect(await ending.findByText(/cancel or cut that first/)).toBeVisible();
@@ -2461,11 +2461,11 @@ describe("recording, correcting, cancelling and ending", () => {
 
     const shown = await opened();
     expect(
-      shown.getByRole("button", { name: "Cancel time off" }),
+      shown.getByRole("button", { name: "Cancel Time off" }),
     ).toBeVisible();
     expect(shown.getByRole("button", { name: "Correct dates" })).toBeVisible();
     expect(
-      screen.queryByText("Record time off", { selector: "button" }),
+      screen.queryByText("Record Time off", { selector: "button" }),
     ).not.toBeInTheDocument();
     expect(
       await post(
@@ -2532,7 +2532,7 @@ describe("recording, correcting, cancelling and ending", () => {
     await page();
 
     expect(
-      screen.queryByText("Record time off", { selector: "button" }),
+      screen.queryByText("Record Time off", { selector: "button" }),
     ).not.toBeInTheDocument();
   });
 
@@ -2674,7 +2674,7 @@ describe("deciding a request for an Arrival", () => {
     expect(card).not.toHaveTextContent("doesn’t count");
     expect(card).toHaveAccessibleName("Leave for Birth, due 7 Sep 2026");
     expect(card).toHaveTextContent(
-      "None of this Arrival’s leave is Approved yet: approving it accepts the Arrival too, so check any certificate first. Time doesn’t keep it.",
+      "None of this Arrival’s Leave is Approved yet: approving it accepts the Arrival too, so check any certificate first. Time doesn’t keep it.",
     );
     expect(
       within(card).queryByRole("button", { name: "Approve all" }),
@@ -2739,7 +2739,7 @@ describe("deciding a request for an Arrival", () => {
     const arrivalCard = within(cards[0]!);
     expect(cards[0]).toHaveAccessibleName("Leave for Birth, due 7 Sep 2026");
     expect(cards[0]).toHaveTextContent(
-      "Aminata Diop asks for leave: Birth, due 7 Sep 2026",
+      "Aminata Diop asks for Leave: Birth, due 7 Sep 2026",
     );
     // Some of it's Approved already.
     expect(cards[0]).not.toHaveTextContent("accepts the Arrival");
@@ -2965,7 +2965,7 @@ describe("deciding a request for an Arrival", () => {
     renderAt(`/team/${aminata.id}/2026`, data, aminatasApprover);
 
     fireEvent.click(
-      await (await page()).findByRole("button", { name: "Record time off" }),
+      await (await page()).findByRole("button", { name: "Record Time off" }),
     );
     const form = within(await screen.findByRole("form", { name: "Time off" }));
     await chooseOption(form, "Type", /^Paternity leave \(in /);
@@ -3193,7 +3193,7 @@ describe("putting an Arrival right as an Approver", () => {
         within(archivedCard).queryByRole("button", { name: "Edit Arrival" }),
       ).not.toBeInTheDocument();
       fireEvent.click(
-        within(archivedCard).getByRole("button", { name: "Arrival history" }),
+        within(archivedCard).getByRole("button", { name: "Arrival History" }),
       );
       const dialog = await screen.findByRole("dialog", { name: "Arrival" });
       expect(dialog).toHaveTextContent(

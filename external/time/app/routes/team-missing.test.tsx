@@ -84,8 +84,8 @@ describe("Missing days on Team's list", () => {
   it("says how many each Worker has in the last 4 weeks, and how many in all", async () => {
     renderAt("/team", data, approver);
 
-    expect(within(await row(inigo.name)).getByText("5 missing")).toBeVisible();
-    expect(within(await row(kenji.name)).getByText("5 missing")).toBeVisible();
+    expect(within(await row(inigo.name)).getByText("5 Missing")).toBeVisible();
+    expect(within(await row(kenji.name)).getByText("5 Missing")).toBeVisible();
     expect(
       within(await row(sanne.name)).queryByText(/missing/),
     ).not.toBeInTheDocument();
@@ -174,7 +174,7 @@ describe("Missing days on Team's list", () => {
 
     renderAt("/team", data, approver);
 
-    expect(within(await row(inigo.name)).getByText("4 missing")).toBeVisible();
+    expect(within(await row(inigo.name)).getByText("4 Missing")).toBeVisible();
     expect(
       (await shown()).getByRole("checkbox", {
         name: "Only with Missing days (9)",

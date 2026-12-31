@@ -319,7 +319,7 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
         <p className="rounded-md border bg-muted/40 p-3 text-sm">
           This is you. Your requests aren’t yours to decide, and your Leave
           isn’t yours to record: another Approver does that. Ask for your own
-          time off on{" "}
+          Time off on{" "}
           <Link to={myTimeOf()} className="font-medium underline">
             My time off
           </Link>
@@ -337,7 +337,7 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
               setRecording(true);
             }}
           >
-            Record time off
+            Record Time off
           </Button>
         )}
       </div>
@@ -444,7 +444,7 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
           <DialogHeader>
             <DialogTitle>Time off</DialogTitle>
             <DialogDescription>
-              {worker.name}’s time off: what it is and what happened to it.
+              {worker.name}’s Time off: what it is and what happened to it.
             </DialogDescription>
           </DialogHeader>
           {opened && (
@@ -529,7 +529,7 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
       >
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Record time off</DialogTitle>
+            <DialogTitle>Record Time off</DialogTitle>
             <DialogDescription>
               For {worker.name}: what needs approval still passes its steps.
             </DialogDescription>

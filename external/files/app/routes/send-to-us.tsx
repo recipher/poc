@@ -38,7 +38,7 @@ export default function SendToUs({ loaderData }: Route.ComponentProps) {
   if (loaderData.request === null) {
     return (
       <p className="text-sm text-muted-foreground">
-        This file request is closed, or isn’t yours to answer. You can still{" "}
+        This File request is closed, or isn’t yours to answer. You can still{" "}
         <Link to={sendToUsPath} className="underline">
           send files without one
         </Link>
@@ -50,7 +50,7 @@ export default function SendToUs({ loaderData }: Route.ComponentProps) {
   if (choices.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
-        You don’t exchange files with our operations teams.
+        You don’t exchange files with our Operations teams.
       </p>
     );
   }

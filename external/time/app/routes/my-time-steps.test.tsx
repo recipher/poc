@@ -111,7 +111,7 @@ const steps = (within_: ReturnType<typeof within>, name = "Who approves it") =>
     .map((item) => item.textContent);
 
 const opened = async () =>
-  within(await screen.findByRole("region", { name: "Opened time off" }));
+  within(await screen.findByRole("region", { name: "Opened Time off" }));
 
 /** The opened request's dates, being changed to end on `last`. */
 async function changingTo(last: string, button = "Change dates") {
@@ -126,7 +126,7 @@ async function changingTo(last: string, button = "Change dates") {
 it("lists the steps a request will need before it's sent, by its Type and days", async () => {
   open("/my-time-off/2026");
   fireEvent.click(
-    await screen.findByRole("button", { name: "Request time off" }),
+    await screen.findByRole("button", { name: "Request Time off" }),
   );
   const form = within(await screen.findByRole("form", { name: "Time off" }));
   const list = () => form.queryByRole("list", { name: "Who approves it" });
@@ -170,7 +170,7 @@ it("judges a request's length by Holidays past the years the page loaded, new or
     .execute();
   open("/my-time-off/2026");
   fireEvent.click(
-    await screen.findByRole("button", { name: "Request time off" }),
+    await screen.findByRole("button", { name: "Request Time off" }),
   );
   const form = within(await screen.findByRole("form", { name: "Time off" }));
   await pickDate(form.getByLabelText("First day"), "2029-01-08");

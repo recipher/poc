@@ -69,10 +69,10 @@ export const isReportable = (status: TransferStatus): boolean =>
 
 export const mistakeRefusals = {
   notPermitted: "You can’t do this.",
-  finished: "This transfer has already ended.",
+  finished: "This Transfer has already ended.",
   alreadyReported: "Someone on your side has already said this.",
   notReported: "This has already been answered.",
-  alreadyMistake: "This has already been marked as a misdelivery.",
+  alreadyMistake: "This has already been marked as a Misdelivery.",
   alreadyConfirmed: "You’ve already told us you deleted your copies.",
   alreadySettled: "These copies have already been confirmed or settled.",
 } as const;

@@ -66,7 +66,7 @@ const tabUrl = `${urls.shell}/account/accounts/${brightside}/legal-entities`;
 
 const rowOf = (app: FrameLocator, legalName: string) =>
   app
-    .getByRole("list", { name: "Legal entities" })
+    .getByRole("list", { name: "Legal Entities" })
     .getByRole("listitem")
     .filter({ hasText: legalName });
 
@@ -116,7 +116,7 @@ test.describe("An Account's Legal Entities tab", () => {
       `${urls.shell}/entities/entities/${legalEntity.id}?belongs-to=${brightside}`,
     );
     await expect(
-      app.getByRole("link", { name: "Add legal entity" }),
+      app.getByRole("link", { name: "Add Legal Entity" }),
     ).toHaveAttribute(
       "href",
       `${urls.shell}/entities/entities/new?belongs-to=${brightside}`,
@@ -153,7 +153,7 @@ test.describe("An Account Owner who isn't an Administrator", () => {
       `${urls.shell}/entities/entities/${legalEntity.id}?belongs-to=${brightside}`,
     );
     await expect(
-      app.getByRole("link", { name: "Add legal entity" }),
+      app.getByRole("link", { name: "Add Legal Entity" }),
     ).toHaveCount(0);
   });
 });

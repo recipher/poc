@@ -233,14 +233,14 @@ export type SaveDayRefusal =
 
 /** Each refusal, as the open row says it. */
 export const saveDayMessages = {
-  workerNotFound: "This timesheet can’t be found.",
-  readOnly: "This timesheet is read-only.",
+  workerNotFound: "This Timesheet can’t be found.",
+  readOnly: "This Timesheet is read-only.",
   notADate: "That isn’t a day.",
   notYet: "This day hasn’t happened yet.",
   notATime: "Give each start and end as a time, HH:MM.",
-  stretchesAndNotWorked: "A day not worked has no stretches.",
-  tooLong: "A stretch must be shorter than 24 hours.",
-  overlaps: "Two stretches overlap. Change one so they don’t.",
+  stretchesAndNotWorked: "A day Not worked has no Stretches.",
+  tooLong: "A Stretch must be shorter than 24 hours.",
+  overlaps: "Two Stretches overlap. Change one so they don’t.",
   stale: "This day changed while you were editing it. Look again and redo it.",
   reasonNeeded: "Say why you’re changing this day.",
   beforeStartDate: "This day is before the Worker’s Start date.",

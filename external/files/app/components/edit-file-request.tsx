@@ -31,9 +31,9 @@ export function EditFileRequest({ fileRequest }: { fileRequest: FileRequest }) {
       </DialogTrigger>
       <DialogContent className="max-h-[90svh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Edit file request</DialogTitle>
+          <DialogTitle>Edit File request</DialogTitle>
           <DialogDescription>
-            Who you asked, and the legal entity it’s about, can’t change. To
+            Who you asked, and the Legal Entity it’s about, can’t change. To
             change those, cancel it and ask again.
           </DialogDescription>
         </DialogHeader>
@@ -65,7 +65,7 @@ function EditForm({
   }, [saved, onDone]);
   return (
     <form
-      aria-label="Edit file request"
+      aria-label="Edit File request"
       className="flex flex-col gap-6"
       onSubmit={(event) => {
         event.preventDefault();

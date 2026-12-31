@@ -18,13 +18,13 @@ export interface RecipientChoices {
 const wordsFor = {
   send: {
     team: "Choose which team is sending",
-    teamHint: "Its members will see this transfer.",
+    teamHint: "Its members will see this Transfer.",
     without: "Send to a Worker or Account with no Legal Entity",
     who: "Who to",
   },
   ask: {
     team: "Choose which team is asking",
-    teamHint: "Its members will see this file request.",
+    teamHint: "Its members will see this File request.",
     without: "Ask a Worker or Account with no Legal Entity",
     who: "Who from",
   },
@@ -59,7 +59,7 @@ export function RecipientFields({
           <FormField
             name="operations-team"
             id={`${id}-operations-team`}
-            label="Your operations team"
+            label="Your Operations team"
             hint={words.teamHint}
           >
             {(control) => (
@@ -82,7 +82,7 @@ export function RecipientFields({
           <FormField
             name="legal-entity"
             id={`${id}-legal-entity`}
-            label="Legal entity"
+            label="Legal Entity"
           >
             {(control) => (
               <Combobox
@@ -94,7 +94,7 @@ export function RecipientFields({
                   label: name,
                 }))}
                 placeholder="Choose which one the files are about"
-                searchPlaceholder="Search legal entities"
+                searchPlaceholder="Search Legal Entities"
                 defaultValue={legalEntityId}
                 onValueChange={onLegalEntity}
               />
@@ -107,12 +107,12 @@ export function RecipientFields({
           className="h-auto self-start p-0 underline"
           onClick={() => onLegalEntity(without ? undefined : null)}
         >
-          {without ? "Choose a legal entity instead" : words.without}
+          {without ? "Choose a Legal Entity instead" : words.without}
         </Button>
       </div>
       {legalEntityId === undefined ? (
         <p className="text-sm text-muted-foreground">
-          Choose a legal entity first, to see who’s connected to it.
+          Choose a Legal Entity first, to see who’s Connected to it.
         </p>
       ) : (
         counterparties && (
@@ -126,7 +126,7 @@ export function RecipientFields({
             nobody={
               without
                 ? "Every Worker and Account has a Legal Entity."
-                : "Nobody is connected to this legal entity."
+                : "Nobody is Connected to this Legal Entity."
             }
           />
         )

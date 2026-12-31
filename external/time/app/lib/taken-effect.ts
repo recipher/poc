@@ -67,12 +67,12 @@ export function takenEffectLines(
     return [
       ...(stops.length > 0
         ? [
-            `${name}: ${changing(stops)}. This Leave year’s leave stops being usable in it, and can be taken from the next.`,
+            `${name}: ${changing(stops)}. This Leave year’s Leave stops being usable in it, and can be taken from the next.`,
           ]
         : []),
       ...(starts.length > 0
         ? [
-            `${name}: ${changing(starts)}. This Leave year’s leave starts being usable in it, not only from the next.`,
+            `${name}: ${changing(starts)}. This Leave year’s Leave starts being usable in it, not only from the next.`,
           ]
         : []),
     ];

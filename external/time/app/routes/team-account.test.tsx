@@ -78,7 +78,7 @@ describe("Team's list filtered to one Account", () => {
 
     fireEvent.click(filter.getByRole("button", { name: "Export" }));
     const dialog = within(
-      await screen.findByRole("dialog", { name: "Export timesheet" }),
+      await screen.findByRole("dialog", { name: "Export Timesheet" }),
     );
     const form = dialog.getByLabelText("From").closest("form")!;
     expect(form.getAttribute("action")).toBe("/timesheet-export");

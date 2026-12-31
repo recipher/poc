@@ -30,7 +30,7 @@ test("downloads one Worker's CSV, with its Stretch, Not worked, Missing and Chan
   await expect(missing).toContainText("3 days need a record.");
 
   await page.getByRole("button", { name: "Export" }).click();
-  const dialog = page.getByRole("dialog", { name: "Export timesheet" });
+  const dialog = page.getByRole("dialog", { name: "Export Timesheet" });
   // The previous calendar month, To no later than today.
   await expect(dialog.getByLabel("From")).toHaveValue("2026-05-01");
   await expect(dialog.getByLabel("To")).toHaveValue("2026-05-31");
@@ -108,7 +108,7 @@ test.describe(`${users.tom.name}, the Owner of ${accountOwnerOf.name}`, () => {
     const filter = list.getByRole("group", { name: "Account" });
     await expect(filter).toContainText(accountOwnerOf.name);
     await filter.getByRole("button", { name: "Export" }).click();
-    const dialog = page.getByRole("dialog", { name: "Export timesheet" });
+    const dialog = page.getByRole("dialog", { name: "Export Timesheet" });
     // Last week, Monday to Sunday.
     await dialog.getByLabel("From").fill("2026-06-08");
     await dialog.getByLabel("To").fill("2026-06-14");

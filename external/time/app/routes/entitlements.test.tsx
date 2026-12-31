@@ -872,7 +872,7 @@ describe("Carry-overs in the Entitlements Section", () => {
     open("/entitlements?q=aigerim");
     fireEvent.click(await cell("Aigerim Seitkali"));
     expect((await madeUp())[1]).toMatch(
-      /None: the Leave year before ended on 31 Dec 2025, before carry-over began on \d+ \w+ \d{4}\./,
+      /None: the Leave year before ended on 31 Dec 2025, before Carry-over began on \d+ \w+ \d{4}\./,
     );
   });
 
@@ -2112,14 +2112,14 @@ describe("Adjustments to an Arrival", () => {
     );
     const dialog = within(await screen.findByRole("dialog"));
     expect(
-      dialog.getByText("2 Holidays fall inside this leave."),
+      dialog.getByText("2 Holidays fall inside this Leave."),
     ).toBeVisible();
     fireEvent.click(dialog.getByRole("button", { name: "Give them back" }));
 
     const amount = within(dialog.getByRole("group", { name: "Amount" }));
     expect(amount.getByRole("spinbutton", { name: "Days" })).toHaveValue(2);
     expect(dialog.getByRole("textbox", { name: "Reason" })).toHaveValue(
-      "2 Holidays fall inside this leave",
+      "2 Holidays fall inside this Leave",
     );
   });
 

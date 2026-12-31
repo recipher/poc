@@ -247,7 +247,7 @@ describe("the form", () => {
       "Taken in 2 Blocks: usually up to 1.",
     );
     saysNeither();
-    fireEvent.click(form.getByRole("button", { name: "Request leave" }));
+    fireEvent.click(form.getByRole("button", { name: "Request Leave" }));
 
     await expect
       .poll(async () =>

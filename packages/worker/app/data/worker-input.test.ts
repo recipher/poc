@@ -43,14 +43,14 @@ describe("a Worker's input", () => {
 
   it("refuses a Region that isn't the country's, saying so with the other fields' errors", () => {
     expect(errorsFor({ ...valid, region: "US-TX", role: "" })).toEqual({
-      region: "Choose one of the country’s regions",
+      region: "Choose one of the Country’s Regions",
       role: "Enter a role",
     });
   });
 
   it("says nothing of the Region while the country is wrong", () => {
     expect(errorsFor({ ...valid, country: "XX", region: "US-TX" })).toEqual({
-      country: "Choose a country",
+      country: "Choose a Country",
     });
   });
 
@@ -80,11 +80,11 @@ describe("a Worker's input", () => {
   it("requires a status and country from their lists", () => {
     expect(errorsFor({ ...valid, status: "Retired", country: "XX" })).toEqual({
       status: "Choose a status",
-      country: "Choose a country",
+      country: "Choose a Country",
     });
     expect(errorsFor({ ...valid, status: undefined, country: "" })).toEqual({
       status: "Choose a status",
-      country: "Choose a country",
+      country: "Choose a Country",
     });
   });
 

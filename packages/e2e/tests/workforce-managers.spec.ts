@@ -88,8 +88,8 @@ test.describe("a Workforce manager", () => {
     await expect(pane.getByRole("heading", { name: renamed })).toBeVisible();
 
     const note = `Managed by wendy ${tag}`;
-    await app.getByRole("textbox", { name: "Add a note" }).fill(note);
-    await app.getByRole("button", { name: "Add note" }).click();
+    await app.getByRole("textbox", { name: "Add a Note" }).fill(note);
+    await app.getByRole("button", { name: "Add Note" }).click();
     await expect(app.getByText(note)).toBeVisible();
 
     await pane.getByRole("button", { name: "Archive" }).click();

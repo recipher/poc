@@ -177,7 +177,7 @@ export const occasionKeptText = ({
   archived
     ? `${role === "worker" ? "You’re" : "They’re"} Archived, so nobody can change it`
     : role === "worker"
-      ? "Some of its Time off has been approved, so only an Approver can change it"
+      ? "Some of its Time off has been Approved, so only an Approver can change it"
       : "Only an Approver who can decide their Time off can change it";
 
 /** That an Occasion's Case can't be changed, before why. */

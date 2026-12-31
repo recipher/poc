@@ -462,7 +462,7 @@ describe("a read-only Timesheet tab", () => {
     });
 
     const note = await screen.findByText(
-      /This is you\. Your timesheet isn’t yours to keep here/,
+      /This is you\. Your Timesheet isn’t yours to keep here/,
     );
     expect(note).toBeVisible();
     expect(

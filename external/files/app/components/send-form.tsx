@@ -162,7 +162,7 @@ export function SendForm({
           about={
             legalEntity
               ? `About ${legalEntity.name}`
-              : `About no legal entity, from ${team?.name}`
+              : `About no Legal Entity, from ${team?.name}`
           }
         />
       )}

@@ -58,7 +58,7 @@ describe("an Arrival's Window", () => {
 
   it("is said as an example in dates for a child due 10 March 2027", () => {
     expect(windowExampleText(closes(1, "years", 11))).toBe(
-      "For a child due 10 Mar 2027, leave may be taken from 23 Dec 2026 to 9 Mar 2028.",
+      "For a child due 10 Mar 2027, Leave may be taken from 23 Dec 2026 to 9 Mar 2028.",
     );
   });
 });
@@ -663,7 +663,7 @@ describe("an Arrival's cards in a Leave year", () => {
               adjustment({
                 id: "j1",
                 amount: 8,
-                reason: "8 Holidays fall inside this leave",
+                reason: "8 Holidays fall inside this Leave",
               }),
               adjustment({ id: "j2", extension: 42 }),
               adjustment({
@@ -690,7 +690,7 @@ describe("an Arrival's cards in a Leave year", () => {
       window: { first: "2026-12-23", last: "2028-04-13" },
       when: "Birth, due 10 Mar 2027 · take it by 13 Apr 2028",
       adjusted: [
-        "Added 1 week 1 day: “8 Holidays fall inside this leave”.",
+        "Added 1 week 1 day: “8 Holidays fall inside this Leave”.",
         "Extended by 6 weeks: “Born at 30 weeks”.",
         "Took away 2 days and shortened by 1 week: “Two days were given twice”.",
       ],
@@ -772,7 +772,7 @@ describe("a Worker's Arrivals in Entitlements", () => {
     ...over,
   });
 
-  it("lists each Type an Arrival still shown fixed, ended or not, with the Policy's close, the extension and the Holidays inside its leave", () => {
+  it("lists each Type an Arrival still shown fixed, ended or not, with the Policy's close, the extension and the Holidays inside its Leave", () => {
     const listed = arrivalEntitlementsOf(
       [
         arrival("a1", [

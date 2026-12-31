@@ -31,7 +31,7 @@ async function requestLeave(page: Page, on: string) {
   await open(page, `${timeUrl}/my-time-off`);
   await chooseDay(page, on);
   await chooseType(page, "Annual leave");
-  await page.getByRole("button", { name: "Request leave" }).click();
+  await page.getByRole("button", { name: "Request Leave" }).click();
   await expect(
     page.getByRole("button", {
       name: `${on}: Working day, Annual leave (Requested)`,
@@ -121,7 +121,7 @@ test("decides, records and corrects for a Worker they cover, but never decides t
 
   await chooseDay(selected, "Monday 13 July 2026");
   await chooseType(page, "Annual leave");
-  await page.getByRole("button", { name: "Record leave" }).click();
+  await page.getByRole("button", { name: "Record Leave" }).click();
   await expect(
     selected.getByRole("button", {
       name: "Monday 13 July 2026: Working day, Annual leave (Approved)",
@@ -129,7 +129,7 @@ test("decides, records and corrects for a Worker they cover, but never decides t
   ).toBeVisible();
   await chooseDay(selected, "Wednesday 3 June 2026");
   await chooseType(page, "Sickness");
-  await page.getByRole("button", { name: "Record absence" }).click();
+  await page.getByRole("button", { name: "Record Absence" }).click();
   await expect(
     selected.getByRole("button", {
       name: /^Wednesday 3 June 2026: Working day, Sickness/,

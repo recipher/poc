@@ -371,7 +371,7 @@ describe("the timeline", () => {
 
   const happened = (file: string, note: (text: string) => string | null) => [
     [`Sent by ${oliviaText}`, null],
-    ["Became available", null],
+    ["Became Available", null],
     [`${oliverText} downloaded ${file}, for Oliver Bennett`, null],
     [`${oliviaText} downloaded ${file}, for UK Payroll Team`, null],
     [`Reported as not for them by ${oliverText}`, note("Secret: Hannah’s")],
@@ -413,18 +413,18 @@ describe("the timeline", () => {
       ]),
     ).toEqual([
       // The scanner's stand-in in these tests lists nobody.
-      ["When it became available", [], []],
+      ["When it became Available", [], []],
       [
-        "When it was reported",
+        "When it was Reported",
         [olga.email, oliverHimself.email],
         [testUser.email],
       ],
       [
-        "When it was reported",
+        "When it was Reported",
         [olga.email, oliverHimself.email],
         [testUser.email],
       ],
-      ["When it was recalled", [oliverHimself.email], [testUser.email]],
+      ["When it was Recalled", [oliverHimself.email], [testUser.email]],
     ]);
   });
 
@@ -471,16 +471,16 @@ describe("the timeline", () => {
     const { moments, openers } = await read(id);
     expect(moments.map(({ text, note }) => [text, note])).toEqual([
       [`Sent by ${oliviaText}`, null],
-      ["Became available", null],
+      ["Became Available", null],
       ["Expired", null],
       [
-        `Marked as a misdelivery by ${oliviaText}: Wrong recipient`,
+        `Marked as a Misdelivery by ${oliviaText}: Wrong recipient`,
         "Found later",
       ],
     ]);
     expect(openers.map(({ when }) => when)).toEqual([
-      "When it became available",
-      "When it was marked as a misdelivery",
+      "When it became Available",
+      "When it was marked as a Misdelivery",
     ]);
   });
 
@@ -496,7 +496,7 @@ describe("the timeline", () => {
       "Title: Secret title",
       "From: UK Payroll Team",
       "To: Oliver Bennett, Worker",
-      "Legal entity: Acme Construction Ltd",
+      "Legal Entity: Acme Construction Ltd",
       "What was wrong: Wrong file",
       "    Note: Secret: sent it on",
       `${olgaText}: Settled outside Files`,

@@ -202,7 +202,7 @@ describe("notice tied to a Requirement", () => {
     const second = given("2026-07-20", "2026-07-24", "2026-05-04", "approved");
 
     expect(lines([first, second])).toEqual([
-      "20–24 Jul was asked for 2 months and 16 days ahead, less than 3 months’ notice for the 3 weeks between 1 May and 30 Sep, agreed when it was approved",
+      "20–24 Jul was asked for 2 months and 16 days ahead, less than 3 months’ notice for the 3 weeks between 1 May and 30 Sep, agreed when it was Approved",
     ]);
   });
 

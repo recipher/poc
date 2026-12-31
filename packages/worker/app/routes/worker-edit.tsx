@@ -153,7 +153,7 @@ export async function clientAction({
   const saved = await toastSubmission(serverAction, request);
   if (saved && "archived" in saved) {
     return leaveUnsaved(
-      `Couldn't save ${saved.archived}: it was archived by someone else`,
+      `Couldn't save ${saved.archived}: it was Archived by someone else`,
       workerPath(request, params.id),
     );
   }

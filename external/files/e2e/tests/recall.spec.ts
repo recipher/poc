@@ -14,7 +14,7 @@ async function recall(
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("radio", { name: reason }).check();
   await dialog.getByLabel("Note (optional)").fill("Between us");
-  await dialog.getByRole("button", { name: "Recall transfer" }).click();
+  await dialog.getByRole("button", { name: "Recall Transfer" }).click();
   await expect(dialog).toHaveCount(0);
 }
 
@@ -49,7 +49,7 @@ test("one the team recalls while it's Checking is never seen, and one recalled l
     .getByRole("button", { name: "Download hours.txt" })
     .click();
   await expect(transfer(paula, seen)).toContainText(
-    "This Transfer is no longer available.",
+    "This Transfer is no longer Available.",
   );
   const page = await paula.reload();
   const recalled = paula
@@ -85,7 +85,7 @@ test("a Worker recalls what they sent, and the team no longer sees what it was",
 
   const page = await olivia.reload();
   await expect(olivia.getByRole("alert")).toContainText(
-    `${recipient.name} recalled this transfer`,
+    `${recipient.name} recalled this Transfer`,
   );
   const served = await page!.text();
   for (const hidden of [title, "hours.txt", "Between us", "wrong_file"]) {

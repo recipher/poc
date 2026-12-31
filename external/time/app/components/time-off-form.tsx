@@ -405,7 +405,7 @@ export function TimeOffForm({
     return (
       <p className="text-sm text-muted-foreground">
         {recordingFor === undefined ? "Your" : "Their"} Policy offers no Types
-        of time off yet.
+        of Time off yet.
       </p>
     );
   }
@@ -756,13 +756,13 @@ export function TimeOffForm({
         >
           {recordingFor !== undefined
             ? type?.family === "absence"
-              ? "Record absence"
-              : "Record leave"
+              ? "Record Absence"
+              : "Record Leave"
             : type?.approval === false
               ? type.family === "leave"
-                ? "Record leave"
-                : "Report absence"
-              : "Request leave"}
+                ? "Record Leave"
+                : "Report Absence"
+              : "Request Leave"}
         </Button>
       </div>
     </fetcher.Form>

@@ -122,8 +122,8 @@ describe("shortest Block", () => {
         calendar,
       }).map(({ line }) => line),
     ).toEqual([
-      "9–13 Nov is 4 days in one Block, less than 1 week, agreed when it was approved",
-      "23 Nov is 0.5 days in one Block, less than 1 week, agreed when it was approved",
+      "9–13 Nov is 4 days in one Block, less than 1 week, agreed when it was Approved",
+      "23 Nov is 0.5 days in one Block, less than 1 week, agreed when it was Approved",
     ]);
   });
 
@@ -232,7 +232,7 @@ describe("a broken Limit", () => {
     expect(agreed).toEqual([
       expect.objectContaining({
         agreed: true,
-        line: "3–31 Aug is 4 weeks and 1 day in one Block, more than 4 weeks, agreed when it was approved",
+        line: "3–31 Aug is 4 weeks and 1 day in one Block, more than 4 weeks, agreed when it was Approved",
       }),
     ]);
     // A later Requested piece growing it shows it broken until approved.
@@ -471,7 +471,7 @@ describe("notice", () => {
     };
 
     expect(lines([aMonthsNotice], [changed])).toEqual([
-      "22–23 Jun was asked for 4 days ahead, less than 1 month’s notice, agreed when it was approved",
+      "22–23 Jun was asked for 4 days ahead, less than 1 month’s notice, agreed when it was Approved",
     ]);
   });
 
@@ -494,7 +494,7 @@ describe("notice", () => {
         [given("2026-06-01", "2026-06-05", "2026-05-25", "approved")],
       ),
     ).toEqual([
-      "1–5 Jun was asked for 1 week ahead, less than 1 month’s notice, agreed when it was approved",
+      "1–5 Jun was asked for 1 week ahead, less than 1 month’s notice, agreed when it was Approved",
     ]);
   });
 

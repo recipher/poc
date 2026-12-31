@@ -283,7 +283,7 @@ async function momentsOf(
       const as =
         side === "counterparty"
           ? counterparty.name
-          : (operationsTeam?.name ?? "the operations team");
+          : (operationsTeam?.name ?? "the Operations team");
       const file =
         name ?? `a file whose name is erased (${fileKindLabel(kind)})`;
       return {
@@ -332,7 +332,7 @@ function momentOf(
   }
   switch (after.status as TransferStatus | undefined) {
     case "available":
-      return { at: availableAt ?? at, text: "Became available", note: null };
+      return { at: availableAt ?? at, text: "Became Available", note: null };
     case "recalled":
       return {
         at,
@@ -348,7 +348,7 @@ function momentOf(
   return after.misdelivery
     ? {
         at,
-        text: `Marked as a misdelivery by ${who}: ${recallReasons[misdelivery!.reason]}`,
+        text: `Marked as a Misdelivery by ${who}: ${recallReasons[misdelivery!.reason]}`,
         note: misdelivery!.note,
       }
     : undefined;
@@ -382,8 +382,8 @@ async function openersOf(
 
 /** Which of the moments who could open it is kept at a Change is, if any. */
 function keptWhen(after: TransferChange["after"]): string | undefined {
-  if (after.status === "available") return "When it became available";
-  if (after.status === "recalled") return "When it was recalled";
-  if (after.misdelivery) return "When it was marked as a misdelivery";
-  return after.reported ? "When it was reported" : undefined;
+  if (after.status === "available") return "When it became Available";
+  if (after.status === "recalled") return "When it was Recalled";
+  if (after.misdelivery) return "When it was marked as a Misdelivery";
+  return after.reported ? "When it was Reported" : undefined;
 }

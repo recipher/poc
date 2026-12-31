@@ -518,7 +518,7 @@ export default function Team({ loaderData }: Route.ComponentProps) {
                               )}
                               {worker.missing > 0 && (
                                 <span className="shrink-0 rounded-full bg-rose-600 px-1.5 text-xs text-white">
-                                  {worker.missing} missing
+                                  {worker.missing} Missing
                                 </span>
                               )}
                             </span>

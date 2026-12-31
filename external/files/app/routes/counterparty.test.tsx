@@ -59,7 +59,7 @@ it.each([
     await screen.findByRole("radio", { name: /^Oliver Bennett/ }),
   ).toBeChecked();
   expect(
-    screen.getByRole("combobox", { name: "Legal entity" }),
+    screen.getByRole("combobox", { name: "Legal Entity" }),
   ).toHaveTextContent("Acme Construction Ltd");
   expect(location()).toContain(form);
 });

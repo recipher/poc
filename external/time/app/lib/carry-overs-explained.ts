@@ -529,7 +529,7 @@ export function noCarryOverText(
   }
   const lastDay = addDays(bounds.start, -1);
   if (lastDay < goLive) {
-    return `None: the Leave year before ended on ${shortDayText(lastDay)}, before carry-over began on ${shortDayText(goLive)}.`;
+    return `None: the Leave year before ended on ${shortDayText(lastDay)}, before Carry-over began on ${shortDayText(goLive)}.`;
   }
   return "None yet: the System makes one the day after the Leave year before ends.";
 }

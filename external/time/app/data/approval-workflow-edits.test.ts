@@ -201,7 +201,7 @@ describe("a save that’s refused", () => {
       [byManager, { ...byHr, typeIds: ["01KH0000000000000000000000"] }],
     ],
     [
-      "names a kind of approver there isn’t",
+      "names a kind of Approver there isn’t",
       [byManager, { approvers: [{ kind: "payroll_manager" }] }],
     ],
   ])("is one that %s", async (_, steps) => {

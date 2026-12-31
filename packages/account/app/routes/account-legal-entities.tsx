@@ -83,7 +83,7 @@ export default function AccountLegalEntities({
 
   return (
     <div className="flex flex-col gap-4">
-      <ul aria-label="Legal entities" className="flex flex-col gap-1">
+      <ul aria-label="Legal Entities" className="flex flex-col gap-1">
         {legalEntities.map((legalEntity) => (
           <li key={legalEntity.id}>
             {canOpen ? (
@@ -103,7 +103,7 @@ export default function AccountLegalEntities({
       </ul>
       {/* Previous and Next keep the list's search, so it doesn't reset. */}
       <Pager
-        label="Legal entities pages"
+        label="Legal Entities pages"
         page={page}
         pages={pages}
         href={(to) =>
@@ -155,7 +155,7 @@ function AddLegalEntity({ accountId }: { accountId: string }) {
       <Button size="sm" asChild>
         <ShellLink {...newLegalEntityPage({ belongsTo: accountId })}>
           <PlusIcon aria-hidden className="size-4" />
-          Add legal entity
+          Add Legal Entity
         </ShellLink>
       </Button>
     </div>

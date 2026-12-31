@@ -29,7 +29,7 @@ export function CancelButton({
         type="submit"
         disabled={fetcher.state !== "idle"}
       >
-        {how === "withdraw" ? "Withdraw" : "Cancel time off"}
+        {how === "withdraw" ? "Withdraw" : "Cancel Time off"}
       </Button>
       {error && (
         <p role="alert" className="w-full text-sm text-destructive">
@@ -55,7 +55,7 @@ export function CancelWithReason({
   if (!asking) {
     return (
       <Button size="sm" variant="destructive" onClick={() => setAsking(true)}>
-        Cancel time off
+        Cancel Time off
       </Button>
     );
   }

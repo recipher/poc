@@ -114,7 +114,7 @@ describe("a Transfer's page", () => {
     return within(button.closest("li")!).getByRole("status");
   }
 
-  const started = "Your download should have started. If it hasn’t, try again.";
+  const started = "Your Download should have started. If it hasn’t, try again.";
 
   it("opens the link in a hidden frame, never showing it, and lists the Download", async () => {
     serve();
@@ -157,7 +157,7 @@ describe("a Transfer's page", () => {
     [
       "the Transfer is over",
       async () => Response.json({ ok: false, failure: "unavailable" }),
-      "This Transfer is no longer available.",
+      "This Transfer is no longer Available.",
     ],
     [
       "their access has ended",
@@ -173,7 +173,7 @@ describe("a Transfer's page", () => {
       "they're signed out",
       // As a browser gives a redirect that isn't followed.
       async () => ({ type: "opaqueredirect", status: 0 }) as Response,
-      "Your session has ended. Sign in again to download this.",
+      "Your Session has ended. Sign in again to download this.",
     ],
     [
       "the Download couldn't be kept",
@@ -223,8 +223,8 @@ describe("a Transfer's page", () => {
     const row = async () =>
       (await screen.findByText("payslip.pdf")).closest("li")!;
     renderAt(`/transfers/${sent.id}`, { db, storage });
-    expect(await row()).toHaveTextContent("Not collected");
-    expect(screen.getByText("No downloads yet.")).toBeVisible();
+    expect(await row()).toHaveTextContent("Not Collected");
+    expect(screen.getByText("No Downloads yet.")).toBeVisible();
 
     await act(async () => {
       await db

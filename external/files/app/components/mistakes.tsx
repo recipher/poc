@@ -87,7 +87,7 @@ function Ask({
  */
 const noteHint = (readers: string, erased: boolean) =>
   erased
-    ? `${readers} This transfer was erased, and what you write now can’t be. Leave out personal details, such as someone’s name.`
+    ? `${readers} This Transfer was Erased, and what you write now can’t be. Leave out personal details, such as someone’s name.`
     : readers;
 
 function NoteForm({
@@ -222,7 +222,7 @@ export function AnswerReport({
         submit={
           mistake
             ? {
-                label: ended ? "Mark as a misdelivery" : "Recall transfer",
+                label: ended ? "Mark as a Misdelivery" : "Recall Transfer",
                 destructive: true,
               }
             : { label: ended ? "Say it’s right" : "Open it again" }
@@ -267,16 +267,16 @@ export function MarkMisdelivery({
     <Ask
       button="It was a mistake"
       variant="outline"
-      title="Mark as a misdelivery?"
+      title="Mark as a Misdelivery?"
       description={`Its title and file names are hidden from ${to}, and anyone who downloaded it is asked to delete their copies. You can’t undo it.`}
     >
       <NoteForm
-        name="Mark as a misdelivery"
+        name="Mark as a Misdelivery"
         note={{
           label: "Note (optional)",
           hint: noteHint(recallNoteReaders[side], erased),
         }}
-        submit={{ label: "Mark as a misdelivery", destructive: true }}
+        submit={{ label: "Mark as a Misdelivery", destructive: true }}
         ready={reason !== undefined}
         saying={saying}
         onSay={(note) =>

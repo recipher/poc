@@ -12,7 +12,7 @@ const whatFor = "Death of a spouse, partner, parent or sibling";
 test.describe(`${users.lea.name}, after a death`, () => {
   test.use({ user: "lea" });
 
-  test("asks for leave for something new, sara approves it, and the Bus hears nothing of what it was for", async ({
+  test("asks for Leave for something new, sara approves it, and the Bus hears nothing of what it was for", async ({
     page,
     browser,
   }) => {
@@ -38,7 +38,7 @@ test.describe(`${users.lea.name}, after a death`, () => {
     await expect(
       asking.getByRole("region", { name: "What it counts" }),
     ).toContainText("Leaves 0 days of 3 days.");
-    await asking.getByRole("button", { name: "Request leave" }).click();
+    await asking.getByRole("button", { name: "Request Leave" }).click();
 
     const row = page
       .getByRole("region", { name: "Balances" })

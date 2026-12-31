@@ -14,9 +14,9 @@ export const eraseRequestSchema = z.object({
 
 export const eraseRefusals = {
   notPermitted: "Only an Administrator can erase this.",
-  alreadyErased: "This has already been erased.",
+  alreadyErased: "This has already been Erased.",
   stillOpen:
-    "This file request is still open. Complete or cancel it, then erase its title.",
+    "This File request is still Open. Complete or cancel it, then erase its title.",
 } as const;
 
 export type EraseRefusal = keyof typeof eraseRefusals;

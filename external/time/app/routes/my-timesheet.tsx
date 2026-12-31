@@ -54,7 +54,7 @@ export default function MyTimesheet({ loaderData }: Route.ComponentProps) {
           <p className="text-sm text-muted-foreground">
             {writable
               ? `${timesheet}. Click a day to record when you worked.`
-              : "Your timesheet is read-only."}
+              : "Your Timesheet is read-only."}
           </p>
           <TimesheetExport of={{ worker: workerId }} today={today} />
         </div>

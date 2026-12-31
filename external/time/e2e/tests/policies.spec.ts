@@ -132,7 +132,7 @@ test("adds a Policy for Portugal, sets a Type per Arrival and Annual leave's Pro
   await setting.getByRole("spinbutton", { name: "Window opens" }).fill("6");
   await expect(
     setting.getByText(
-      "For a child due 10 Mar 2027, leave may be taken from 27 Jan 2027 to 9 Mar 2028.",
+      "For a child due 10 Mar 2027, Leave may be taken from 27 Jan 2027 to 9 Mar 2028.",
       { exact: false },
     ),
   ).toBeVisible();

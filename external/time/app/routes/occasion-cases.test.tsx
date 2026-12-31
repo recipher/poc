@@ -105,7 +105,7 @@ async function dated(form: Form) {
   fireEvent.click(within(grid).getByRole("button", { name: / 15th, / }));
 }
 const request = (form: Form) =>
-  fireEvent.click(form.getByRole("button", { name: "Request leave" }));
+  fireEvent.click(form.getByRole("button", { name: "Request Leave" }));
 const occasionsOf = (worker: Worker) => approver.occasions(worker.id, today);
 const same = "There’s already one with the same date. Is this another?";
 

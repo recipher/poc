@@ -16,9 +16,9 @@ describe("takenEffectLines", () => {
         nameOf,
       ),
     ).toEqual([
-      "Annual leave: the Balances of Ada Berg and Bo Ek change. This Leave year’s leave stops being usable in it, and can be taken from the next.",
-      "Annual leave: the Balance of Cy Dahl changes. This Leave year’s leave starts being usable in it, not only from the next.",
-      "Study leave: the Balances of Ada Berg and Bo Ek change. This Leave year’s leave starts being usable in it, not only from the next.",
+      "Annual leave: the Balances of Ada Berg and Bo Ek change. This Leave year’s Leave stops being usable in it, and can be taken from the next.",
+      "Annual leave: the Balance of Cy Dahl changes. This Leave year’s Leave starts being usable in it, not only from the next.",
+      "Study leave: the Balances of Ada Berg and Bo Ek change. This Leave year’s Leave starts being usable in it, not only from the next.",
       "Leave years that have ended stay as they are.",
     ]);
   });

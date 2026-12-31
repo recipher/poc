@@ -168,7 +168,7 @@ export async function clientAction({
     }
   }, said.failed);
   if (result && typeof result === "object" && "archived" in result) {
-    toastError(`${said.failed}: it was archived by someone else`);
+    toastError(`${said.failed}: it was Archived by someone else`);
   }
   return result;
 }

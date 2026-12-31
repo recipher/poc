@@ -116,7 +116,7 @@ export default function Everything({
       <WordsSearch
         words={words}
         onSearch={(typed) => setSearch({ words: typed.trim(), page: 1, at })}
-        placeholder="Search by title, person or legal entity"
+        placeholder="Search by title, person or Legal Entity"
         maxLength={maxWordsLength}
       />
       <p role="status" className="text-sm text-muted-foreground empty:hidden">

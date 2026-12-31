@@ -130,7 +130,7 @@ it("opens one to its people and timeline, and settles one who has left", async (
   );
   expect(
     screen.getByRole("region", { name: "Who could have opened it" }),
-  ).toHaveTextContent("When it was recalled");
+  ).toHaveTextContent("When it was Recalled");
   expect(
     screen.getByRole("link", { name: "Download timeline" }),
   ).toHaveAttribute("href", `/misdeliveries/${id}/timeline`);

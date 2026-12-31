@@ -11,7 +11,7 @@ export function WorkerLegalEntity({
   linked: boolean;
 }) {
   if (!payGroupId) return <>None</>;
-  if (!legalEntity) return <>Unknown legal entity</>;
+  if (!legalEntity) return <>Unknown Legal Entity</>;
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
       {linked ? (

@@ -92,7 +92,7 @@ export default function FileRequest({ loaderData }: Route.ComponentProps) {
         <div className="flex min-w-0 flex-col gap-6">
           {fileRequest.title === null && (
             <Alert>
-              <AlertTitle>This file request’s title was erased</AlertTitle>
+              <AlertTitle>This File request’s title was erased</AlertTitle>
               <AlertDescription>
                 <p className="break-words whitespace-pre-wrap">
                   {fileRequest.eraseReason}
@@ -131,7 +131,7 @@ export default function FileRequest({ loaderData }: Route.ComponentProps) {
           <Fact label="Due">
             {fileRequest.dueOn ? formatDate(fileRequest.dueOn) : "No date"}
           </Fact>
-          <Fact label="Legal entity">
+          <Fact label="Legal Entity">
             <LegalEntityName legalEntity={legalEntity} />
           </Fact>
           <Fact label="Operations team">

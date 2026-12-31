@@ -10,4 +10,4 @@ export const listParams = { out: "for-you", in: "you-sent" } as const;
 export const requestsParam = "we-need";
 
 export const ourName = (operationsTeam: string | null) =>
-  operationsTeam ?? "our operations team";
+  operationsTeam ?? "our Operations team";

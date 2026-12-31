@@ -221,7 +221,7 @@ describe("recalling", () => {
 
     fireEvent.click(await recallButton());
     const dialog = within(await screen.findByRole("dialog"));
-    const submit = dialog.getByRole("button", { name: "Recall transfer" });
+    const submit = dialog.getByRole("button", { name: "Recall Transfer" });
     expect(submit).toBeDisabled();
     for (const radio of dialog.getAllByRole("radio")) {
       expect(radio).not.toBeChecked();
@@ -233,7 +233,7 @@ describe("recalling", () => {
     fireEvent.click(submit);
 
     const notice = await screen.findByRole("alert");
-    expect(notice).toHaveTextContent("This transfer was recalled");
+    expect(notice).toHaveTextContent("This Transfer was Recalled");
     expect(notice).toHaveTextContent("Wrong recipient");
     expect(notice).toHaveTextContent("Meant for Hannah");
     expect(notice).toHaveTextContent("Oliver Bennett can see that it was");
@@ -249,7 +249,7 @@ describe("recalling", () => {
     fireEvent.click(await recallButton());
     fireEvent.click(await screen.findByRole("radio", { name: "Wrong file" }));
     await end(id, "THREATS_FOUND", "payslip.pdf");
-    fireEvent.click(screen.getByRole("button", { name: "Recall transfer" }));
+    fireEvent.click(screen.getByRole("button", { name: "Recall Transfer" }));
 
     expect(
       await screen.findByText("These files weren’t accepted"),
@@ -287,7 +287,7 @@ describe("recalling", () => {
       await screen.findByRole("heading", { name: "1 payslip" }),
     ).toBeVisible();
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Oliver Bennett recalled this transfer",
+      "Oliver Bennett recalled this Transfer",
     );
     expect(screen.getByText("File name hidden")).toBeVisible();
     expect(document.body).not.toHaveTextContent(/secret|wrong file/i);
@@ -311,7 +311,7 @@ describe("a Payroll provider with no Overseas basis in force", () => {
       .where("id", "=", id)
       .execute();
     const says = "Recipher Payroll NL can’t download these files for now";
-    const record = { name: "Record an overseas basis" };
+    const record = { name: "Record an Overseas basis" };
     renderAt(`/transfers/${id}`, { db, storage });
     expect(await screen.findByText(says)).toBeVisible();
     expect(screen.queryByRole("link", record)).toBeNull();
@@ -335,7 +335,7 @@ describe("erasing", () => {
     grants: administratorGrants(),
   };
 
-  it("warns of a misdelivery's report, needs a reason, and leaves nothing to see", async () => {
+  it("warns of a Misdelivery's report, needs a reason, and leaves nothing to see", async () => {
     const { id } = await available(db, storage, {
       title: "Secret title",
       message: "Secret message",
@@ -360,7 +360,7 @@ describe("erasing", () => {
       await screen.findByRole("heading", { name: "1 payslip" }),
     ).toBeVisible();
     const notice = screen.getByRole("alert");
-    expect(notice).toHaveTextContent("This transfer was erased");
+    expect(notice).toHaveTextContent("This Transfer was Erased");
     expect(notice).toHaveTextContent("The Account asked");
     expect(screen.getByText("File name erased")).toBeVisible();
     expect(screen.getByText("Erased by Alice")).toBeVisible();
@@ -374,7 +374,7 @@ describe("erasing", () => {
     expect(
       await screen.findByLabelText("Note (optional)"),
     ).toHaveAccessibleDescription(
-      /This transfer was erased, and what you write now can’t be/,
+      /This Transfer was Erased, and what you write now can’t be/,
     );
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(document.body).not.toHaveTextContent(/secret/i);
@@ -395,7 +395,7 @@ describe("erasing", () => {
       grants: ownGrants("Oliver Bennett"),
     });
     const theirs = (
-      await screen.findByText("This transfer was erased")
+      await screen.findByText("This Transfer was Erased")
     ).closest("article");
     expect(theirs).toHaveTextContent("1 payslip");
     expect(theirs).not.toHaveTextContent(/secret|The Account asked|Alice/i);
@@ -477,11 +477,11 @@ describe("a possible mistake", () => {
     fireEvent.click(
       dialog.getByRole("radio", { name: "No, it went to the wrong recipient" }),
     );
-    fireEvent.click(dialog.getByRole("button", { name: "Recall transfer" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Recall Transfer" }));
 
     expect(await screen.findByText("Misdelivery")).toBeVisible();
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "This transfer was recalledWrong recipient",
+      "This Transfer was recalledWrong recipient",
     );
     expect(
       screen.getByRole("region", { name: "Copies to be deleted" }),
@@ -506,7 +506,7 @@ describe("a possible mistake", () => {
     const dialog = within(await screen.findByRole("dialog"));
     fireEvent.click(dialog.getByRole("radio", { name: "Wrong file" }));
     fireEvent.click(
-      dialog.getByRole("button", { name: "Mark as a misdelivery" }),
+      dialog.getByRole("button", { name: "Mark as a Misdelivery" }),
     );
 
     expect(await screen.findByText("Misdelivery")).toBeVisible();
@@ -515,7 +515,7 @@ describe("a possible mistake", () => {
     );
     expect(screen.getByText("Expired", { selector: "span" })).toBeVisible();
     expect(happened()).toHaveTextContent(
-      `Marked as a misdelivery by ${testUser.name}`,
+      `Marked as a Misdelivery by ${testUser.name}`,
     );
   });
 

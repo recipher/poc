@@ -32,7 +32,7 @@ export function WhichArrival({
       arrivalText(arrival),
       arrival.shown
         ? undefined
-        : "All its leave was declined or cancelled. Choosing it shows it again.",
+        : "All its Leave was Declined or Cancelled. Choosing it shows it again.",
     ]),
     [newArrivalChoice, "A new one"],
   ];

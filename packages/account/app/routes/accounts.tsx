@@ -210,7 +210,7 @@ function AccountsList({
         >
           <SearchInput
             label="Search Accounts"
-            placeholder="Name or owner email"
+            placeholder="Name or Owner email"
             value={query}
             onSearch={onSearch}
           />

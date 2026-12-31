@@ -147,7 +147,7 @@ function TimesheetForm({
           name="timesheetFrom"
           id={`${id}-from`}
           label="Applies from"
-          hint="Days before it are never missing. It may be in the future."
+          hint="Days before it are never Missing. It may be in the future."
           error={errors.timesheetFrom}
         >
           {(control) => (

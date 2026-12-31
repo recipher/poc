@@ -344,7 +344,7 @@ describe("an edit to a Worker Archived since its form opened", () => {
     // Long enough for a wrong "Saved" toast to have replaced it.
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Couldn't save Andrés Paredes: it was archived by someone else",
+      "Couldn't save Andrés Paredes: it was Archived by someone else",
     );
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(await data.findWorker(andres.id)).toMatchObject({

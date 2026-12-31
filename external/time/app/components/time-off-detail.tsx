@@ -205,7 +205,7 @@ export function TimeOffDetail({
       : [];
   return (
     <section
-      aria-label="Opened time off"
+      aria-label="Opened Time off"
       className="flex flex-col gap-3 text-sm"
     >
       <div className="flex items-center justify-between gap-2">

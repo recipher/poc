@@ -231,7 +231,7 @@ describe("adding a Worker", () => {
       within(pane()).getByRole("combobox", { name: label });
     expect(region("Region (optional)")).toBeDisabled();
     expect(region("Region (optional)")).toHaveAccessibleDescription(
-      "Choose a country first",
+      "Choose a Country first",
     );
 
     await choose("Country", "United Kingdom");
@@ -287,7 +287,7 @@ describe("adding a Worker", () => {
     expect(field("Location")).toHaveAccessibleDescription("Enter a location");
     for (const [label, error] of [
       ["Status", "Choose a status"],
-      ["Country", "Choose a country"],
+      ["Country", "Choose a Country"],
     ]) {
       expect(
         within(pane()).getByRole("combobox", { name: label }),
@@ -461,7 +461,7 @@ describe("a Worker's Leaving date on the form", () => {
     save();
 
     expect(field("Start date")).toHaveAccessibleDescription(
-      "Choose a date on or before their leaving date",
+      "Choose a date on or before their Leaving date",
     );
     expect(field("Leaving date")).toHaveAccessibleDescription(
       "Optional: their last working day",
@@ -476,7 +476,7 @@ describe("a Worker's Service date on the form", () => {
 
     expect(field("Service date")).toHaveTextContent("Pick a date");
     expect(field("Service date")).toHaveAccessibleDescription(
-      "Optional: the day their service counts from, if it’s before their start date. Some countries’ laws count earlier employers or education too. For credited years, count back from the start date: 1 Mar 2026 with 5 years credited is 1 Mar 2021. Work it out again if the start date is corrected.",
+      "Optional: the day their service counts from, if it’s before their Start date. Some Countries’ laws count earlier employers or education too. For credited years, count back from the Start date: 1 Mar 2026 with 5 years credited is 1 Mar 2021. Work it out again if the Start date is corrected.",
     );
   });
 
@@ -511,7 +511,7 @@ describe("a Worker's Service date on the form", () => {
     save();
 
     expect(field("Service date")).toHaveAccessibleDescription(
-      "Choose a date before their start date",
+      "Choose a date before their Start date",
     );
   });
 });
@@ -725,7 +725,7 @@ describe("the new and edit actions", () => {
       data: {
         errors: {
           status: "Choose a status",
-          country: "Choose a country",
+          country: "Choose a Country",
           startDate: "Choose a date",
         },
         values: fields,
@@ -739,7 +739,7 @@ describe("the new and edit actions", () => {
     expect(await add(fields)).toMatchObject({
       init: { status: 400 },
       data: {
-        errors: { region: "Choose one of the country’s regions" },
+        errors: { region: "Choose one of the Country’s Regions" },
         values: fields,
       },
     });
@@ -776,7 +776,7 @@ describe("the new and edit actions", () => {
     expect(await add(fields)).toMatchObject({
       init: { status: 400 },
       data: {
-        errors: { leavingDate: "Choose a date on or after their start date" },
+        errors: { leavingDate: "Choose a date on or after their Start date" },
         values: fields,
       },
     });
@@ -799,7 +799,7 @@ describe("the new and edit actions", () => {
     expect(await edit(id, fields)).toMatchObject({
       init: { status: 400 },
       data: {
-        errors: { startDate: "Choose a date on or before their leaving date" },
+        errors: { startDate: "Choose a date on or before their Leaving date" },
         values: fields,
       },
     });
@@ -814,7 +814,7 @@ describe("the new and edit actions", () => {
     expect(await add(fields)).toMatchObject({
       init: { status: 400 },
       data: {
-        errors: { serviceDate: "Choose a date before their start date" },
+        errors: { serviceDate: "Choose a date before their Start date" },
         values: fields,
       },
     });
@@ -826,7 +826,7 @@ describe("the new and edit actions", () => {
       {
         init: { status: 400 },
         data: {
-          errors: { startDate: "Choose a date after their service date" },
+          errors: { startDate: "Choose a date after their Service date" },
         },
       },
     );

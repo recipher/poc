@@ -213,7 +213,7 @@ describe("steps that can’t be saved", () => {
     tick(second, "It’s one of these Types");
     save();
 
-    expect(second).toHaveTextContent("Choose at least one kind of approver.");
+    expect(second).toHaveTextContent("Choose at least one kind of Approver.");
     expect(second).toHaveTextContent("Say how many days, from 1 to 366.");
     expect(second).toHaveTextContent("Choose at least one Type.");
     expect(await kept()).toEqual([managers]);

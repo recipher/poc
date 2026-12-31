@@ -36,7 +36,7 @@ export const accountUnavailable: WorkerErrors = {
 };
 
 export const payGroupUnavailable: WorkerErrors = {
-  payGroupId: "That pay group isn't available for them",
+  payGroupId: "That Pay group isn't available for them",
 };
 
 export function payGroupMismatch({

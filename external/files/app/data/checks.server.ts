@@ -29,7 +29,7 @@ export interface Checks {
 }
 
 const checkSource = "files";
-const checkDetailType = "Check transfer";
+const checkDetailType = "Check Transfer";
 
 /** The message a delayed check is, shaped as the scanner's own are. */
 export const checkMessage = (transferId: string) => ({

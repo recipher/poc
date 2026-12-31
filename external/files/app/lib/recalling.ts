@@ -35,8 +35,8 @@ export const isRecallable = (status: TransferStatus): boolean =>
   status === "checking" || status === "available";
 
 export const recallRefusals = {
-  notPermitted: "You can’t recall this transfer.",
-  finished: "This transfer has already ended, so it can’t be recalled.",
+  notPermitted: "You can’t recall this Transfer.",
+  finished: "This Transfer has already ended, so it can’t be recalled.",
   // Recalling it as no longer needed would leave what they said unanswered.
   reported:
     "They’ve said this isn’t for them. Say whether it was a mistake instead.",

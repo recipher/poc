@@ -254,7 +254,7 @@ export function ArrivalRequestsCard({
       className="flex flex-col gap-3 rounded-lg border p-4 text-sm"
     >
       <p className="text-base font-medium">
-        {workerName} asks for leave: {card.arrival}
+        {workerName} asks for Leave: {card.arrival}
       </p>
       <ul className="flex flex-col gap-3">
         {card.requests.map((request) => {
@@ -275,7 +275,7 @@ export function ArrivalRequestsCard({
       </ul>
       {card.accepts && (
         <p className="text-muted-foreground">
-          None of this Arrival’s leave is Approved yet: approving{" "}
+          None of this Arrival’s Leave is Approved yet: approving{" "}
           {card.accepts === "some"
             ? "some of it"
             : several

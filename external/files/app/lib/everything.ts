@@ -69,7 +69,7 @@ export type FilteredColumn = keyof Filters;
 export const columnNames = {
   types: "Type",
   who: "Who",
-  legalEntities: "Legal entity",
+  legalEntities: "Legal Entity",
   statuses: "Status",
 } as const satisfies Record<FilteredColumn, string>;
 

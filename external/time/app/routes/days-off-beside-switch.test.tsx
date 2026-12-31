@@ -91,7 +91,7 @@ describe("days off beside leave that crosses a switch", () => {
 
       renderAt("/my-time-off/2027", team.time, asOwner(worker));
       fireEvent.click(
-        await screen.findByRole("button", { name: "Request time off" }),
+        await screen.findByRole("button", { name: "Request Time off" }),
       );
       const form = within(
         await screen.findByRole("form", { name: "Time off" }),
@@ -109,7 +109,7 @@ describe("days off beside leave that crosses a switch", () => {
       );
       renderAt(`/my-time-off/2026?timeoff=${id}`, team.time, asOwner(worker));
       const opened = within(
-        await screen.findByRole("region", { name: "Opened time off" }),
+        await screen.findByRole("region", { name: "Opened Time off" }),
       );
       expect(notes(opened)).toEqual(stops("you", crossing));
       fireEvent.click(opened.getByRole("button", { name: "Change dates" }));

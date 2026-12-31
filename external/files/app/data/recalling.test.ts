@@ -201,7 +201,7 @@ describe("who may recall", () => {
 });
 
 describe("a recall", () => {
-  it("deletes the files and message at once, and stops downloads", async () => {
+  it("deletes the files and message at once, and stops Downloads", async () => {
     const { id, files } = await available(db, storage, secret);
     expect(await held(id)).toEqual(["secret.pdf", "secret-too.csv"]);
     vi.spyOn(console, "info").mockImplementation(() => {});

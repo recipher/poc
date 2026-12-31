@@ -195,7 +195,7 @@ function ArrivalAdjustmentForm({
       : addDays(arrival.policyLast, arrival.extension + extension);
   const holidays =
     allowance !== null && !inHours && arrival.holidays > 0
-      ? `${arrival.holidays} ${arrival.holidays === 1 ? "Holiday falls" : "Holidays fall"} inside this leave`
+      ? `${arrival.holidays} ${arrival.holidays === 1 ? "Holiday falls" : "Holidays fall"} inside this Leave`
       : undefined;
 
   return (

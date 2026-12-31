@@ -218,7 +218,7 @@ describe("the dialog", () => {
     const dialog = await dialogOf("History");
     expect(
       dialog.getByText(
-        "Some of its Time off has been approved, so only an Approver can change it.",
+        "Some of its Time off has been Approved, so only an Approver can change it.",
       ),
     ).toBeVisible();
     expect(dialog.queryByRole("button", { name: "Save" })).toBeNull();
@@ -285,7 +285,7 @@ describe("who's asking", () => {
       expect(await posting(worker, own, page)).toMatchObject({
         data: {
           errors: {
-            form: "Some of its Time off has been approved, so only an Approver can change it",
+            form: "Some of its Time off has been Approved, so only an Approver can change it",
           },
         },
       });

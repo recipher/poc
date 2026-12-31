@@ -19,12 +19,12 @@ import {
 const ways = {
   completed: {
     label: "Complete",
-    title: "Complete this file request?",
+    title: "Complete this File request?",
     variant: "default",
   },
   cancelled: {
     label: "Cancel request",
-    title: "Cancel this file request?",
+    title: "Cancel this File request?",
     variant: "ghost",
   },
 } as const;

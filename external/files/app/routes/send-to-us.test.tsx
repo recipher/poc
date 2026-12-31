@@ -105,7 +105,7 @@ describe("sending to us", () => {
     await waitFor(() => expect(screen.queryByText("Checking…")).toBeNull());
     expect(send()).toBeDisabled();
 
-    await pick("Legal entity", "Harbour Property Group Ltda.");
+    await pick("Legal Entity", "Harbour Property Group Ltda.");
     expect(screen.getByText("Portugal Payroll Team")).toBeVisible();
     await pressSend();
 
@@ -125,13 +125,13 @@ describe("sending to us", () => {
 
     await pick("Who are you sending for?", "Lohnwerk GmbH (Payroll provider)");
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "You’re not connected to a legal entity",
+      "You’re not Connected to a Legal Entity",
     );
     expect(send()).toBeDisabled();
 
     // Connected to none, so it waits for an Administrator.
     await pick("Who are you sending for?", "Hannah Price (Worker)");
-    expect(screen.getByText("our operations team")).toBeVisible();
+    expect(screen.getByText("our Operations team")).toBeVisible();
     await fill("My contract");
     await pressSend();
     await screen.findByRole("article", { name: "My contract" });
@@ -148,7 +148,7 @@ describe("sending to us", () => {
     await pressSend();
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Your record here is archived",
+      "Your record here is Archived",
     );
     expect(location()).toBe("/your-files/send");
   });
@@ -158,7 +158,7 @@ describe("sending to us", () => {
 
     expect(
       await screen.findByText(
-        "You don’t exchange files with our operations teams.",
+        "You don’t exchange files with our Operations teams.",
       ),
     ).toBeVisible();
     expect(screen.queryByRole("form")).toBeNull();

@@ -33,7 +33,7 @@ export default function YourFiles({ loaderData }: Route.ComponentProps) {
   if (counterparties.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
-        You don’t exchange files with our operations teams.
+        You don’t exchange files with our Operations teams.
       </p>
     );
   }

@@ -56,7 +56,7 @@ test.describe(`${users.rhys.name}, expecting a child`, () => {
     const counts = asking.getByRole("region", { name: "What it counts" });
     await expect(counts).toContainText("Counts 2 weeks");
     await expect(counts).toContainText("to take by 20 Jun 2027");
-    await asking.getByRole("button", { name: "Request leave" }).click();
+    await asking.getByRole("button", { name: "Request Leave" }).click();
 
     const due = card(page, "Paternity leave, Birth, due 22 Jun 2026");
     await expect(due).toContainText(
@@ -81,10 +81,10 @@ test.describe(`${users.rhys.name}, expecting a child`, () => {
         name: "Leave for Birth, due 22 Jun 2026",
       });
       await expect(leave).toContainText(
-        `${expectingWorker.name} asks for leave: Birth, due 22 Jun 2026`,
+        `${expectingWorker.name} asks for Leave: Birth, due 22 Jun 2026`,
       );
       await expect(leave).toContainText(
-        "None of this Arrival’s leave is Approved yet",
+        "None of this Arrival’s Leave is Approved yet",
       );
       await expect(
         leave.getByRole("listitem", { name: /^Paternity leave, / }),
@@ -181,7 +181,7 @@ test.describe(`${users.sara.name}, Cobalt Facilities' Owner`, () => {
       name: "Leave for Placement, expected 27 Jul 2026",
     });
     await expect(leave).toContainText(
-      `${placingWorker.name} asks for leave: Placement, expected 27 Jul 2026`,
+      `${placingWorker.name} asks for Leave: Placement, expected 27 Jul 2026`,
     );
     await expect(
       leave.getByRole("listitem", {

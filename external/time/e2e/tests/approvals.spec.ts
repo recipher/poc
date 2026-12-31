@@ -84,7 +84,7 @@ test("takes a request through an Account’s own two steps, with two people", as
     /A Workforce manager/,
     /An HR manager/,
   ]);
-  await grace.page.getByRole("button", { name: "Request leave" }).click();
+  await grace.page.getByRole("button", { name: "Request Leave" }).click();
   await expect(
     grace.page.getByRole("button", {
       name: "Monday 6 July 2026: Working day, Annual leave (Requested)",

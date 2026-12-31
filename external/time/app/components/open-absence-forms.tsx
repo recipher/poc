@@ -134,7 +134,7 @@ export function EndAbsence({
     <fetcher.Form
       method="post"
       noValidate
-      aria-label="End absence"
+      aria-label="End Absence"
       className="flex flex-col gap-3 rounded-md border bg-muted/40 p-3"
     >
       <input type="hidden" name="intent" value="end-time-off" />

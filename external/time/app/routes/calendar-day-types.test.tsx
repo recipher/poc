@@ -509,7 +509,7 @@ describe("for a Worker", () => {
     fireEvent.click(screen.getByLabelText(/^Monday 31 August 2026:/));
     const form = within(
       within(
-        await screen.findByRole("dialog", { name: "Request time off" }),
+        await screen.findByRole("dialog", { name: "Request Time off" }),
       ).getByRole("form", { name: "Time off" }),
     );
     expect(form.getAllByText(/\b4 calendar days\b/)[0]).toBeVisible();
@@ -551,7 +551,7 @@ describe("for a Worker", () => {
     fireEvent.click(screen.getByLabelText(/^Monday 31 August 2026:/));
     const form = within(
       within(
-        await screen.findByRole("dialog", { name: "Request time off" }),
+        await screen.findByRole("dialog", { name: "Request Time off" }),
       ).getByRole("form", { name: "Time off" }),
     );
     fireEvent.keyDown(form.getByLabelText("Type"), { key: "Enter" });
@@ -631,7 +631,7 @@ describe("for a Worker", () => {
 
     fireEvent.click(screen.getByLabelText(/^Friday 22 May 2026:/));
     const opened = within(
-      await screen.findByRole("region", { name: "Opened time off" }),
+      await screen.findByRole("region", { name: "Opened Time off" }),
     );
     expect(opened.getByText(/3 calendar days/)).toBeVisible();
     expect(opened.getByText(notCounted)).toBeVisible();
@@ -683,7 +683,7 @@ describe("for a Worker", () => {
     fireEvent.click(screen.getByLabelText(/^Tuesday 4 August 2026:/));
     const form = within(
       within(
-        await screen.findByRole("dialog", { name: "Request time off" }),
+        await screen.findByRole("dialog", { name: "Request Time off" }),
       ).getByRole("form", { name: "Time off" }),
     );
     fireEvent.keyDown(form.getByLabelText("Type"), { key: "Enter" });
@@ -747,7 +747,7 @@ describe("for a Worker", () => {
       fireEvent.click(screen.getByLabelText(/^Monday 31 August 2026:/));
       const form = within(
         within(
-          await screen.findByRole("dialog", { name: "Request time off" }),
+          await screen.findByRole("dialog", { name: "Request Time off" }),
         ).getByRole("form", { name: "Time off" }),
       );
       fireEvent.keyDown(form.getByLabelText("Type"), { key: "Enter" });

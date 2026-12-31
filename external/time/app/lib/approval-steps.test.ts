@@ -109,7 +109,7 @@ describe("the current step", () => {
     expect(currentOf(request(steps, { days: 0 }))).toBe(1);
   });
 
-  it("leaves out a kind of approver it doesn't know", () => {
+  it("leaves out a kind of Approver it doesn't know", () => {
     const steps = [
       { approvers: [{ kind: "line_manager" }, { kind: "hr_team" }] },
     ];

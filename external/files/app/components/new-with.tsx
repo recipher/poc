@@ -43,7 +43,7 @@ export function NewWith({
       <DropdownMenuContent align="end" className="w-auto">
         <DropdownMenuLabel>
           {only.recipient.legalEntityId
-            ? "Which legal entity is it about?"
+            ? "Which Legal Entity is it about?"
             : "Which of your teams is it from?"}
         </DropdownMenuLabel>
         {newWith.map(({ name, recipient }) => (

@@ -35,19 +35,19 @@ export function EraseTransfer({
   return (
     <Erase
       label="Erase"
-      title="Erase this transfer?"
+      title="Erase this Transfer?"
       to={eraseTransferPath(id)}
     >
       <p>
-        Its files, message, title and file names go for good, from its history
-        too. Both sides will see that it was erased. Who sent and downloaded
+        Its files, message, title and file names go for good, from its History
+        too. Both sides will see that it was Erased. Who sent and downloaded
         what kinds of file, and when, stays. A copy already downloaded can’t be
         taken back.
       </p>
       {misdelivery ? (
         <>
           <p>
-            <strong>This is a misdelivery.</strong> A report of the breach may
+            <strong>This is a Misdelivery.</strong> A report of the breach may
             need its title, file names and what anyone wrote, so download its
             timeline first.
           </p>
@@ -59,13 +59,13 @@ export function EraseTransfer({
         <p>
           <strong>Did it go to the wrong person?</strong> A report of the breach
           may need its title and file names. Have it recalled or marked as a
-          misdelivery first, which stops downloads straight away, then download
+          Misdelivery first, which stops Downloads straight away, then download
           its timeline.
         </p>
       )}
       {answers && (
         <p>
-          It answers a file request, whose title stays. Erase that from the
+          It answers a File request, whose title stays. Erase that from the
           request’s own page once it’s closed.
         </p>
       )}
@@ -77,11 +77,11 @@ export function EraseFileRequestTitle({ id }: { id: string }) {
   return (
     <Erase
       label="Erase title"
-      title="Erase this file request’s title?"
+      title="Erase this File request’s title?"
       to={eraseFileRequestTitlePath(id)}
     >
       <p>
-        Its title, and any it had before, go for good, from its history too.
+        Its title, and any it had before, go for good, from its History too.
         Everything else about it stays.
       </p>
       <p>

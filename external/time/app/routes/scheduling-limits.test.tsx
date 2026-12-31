@@ -165,7 +165,7 @@ describe("a broken Limit", () => {
     cleanup();
     renderAt(`/my-time-off/2026`, data, ownerOf);
     expect(
-      await screen.findByText(`${line}, agreed when it was approved`),
+      await screen.findByText(`${line}, agreed when it was Approved`),
     ).toHaveClass("text-muted-foreground");
   });
 });

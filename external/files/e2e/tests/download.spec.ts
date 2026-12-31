@@ -24,7 +24,7 @@ test("a file is saved under its own name, and its Download listed", async ({
   page,
 }) => {
   await sendHours(page, "Hours to download");
-  await expect(page.getByText("No downloads yet.")).toBeVisible();
+  await expect(page.getByText("No Downloads yet.")).toBeVisible();
 
   const saved = page.waitForEvent("download");
   await press(page);
@@ -34,14 +34,14 @@ test("a file is saved under its own name, and its Download listed", async ({
   expect(await readFile(await download.path(), "utf8")).toBe(contents);
   await expect(
     page.getByText(
-      "Your download should have started. If it hasn’t, try again.",
+      "Your Download should have started. If it hasn’t, try again.",
     ),
   ).toBeVisible();
   await expect(page.getByRole("region", { name: "Downloads" })).toContainText(
     "Olivia Marsh downloaded hours.txt",
   );
   // The sender's own doesn't count.
-  await expect(page.getByText("Not collected")).toBeVisible();
+  await expect(page.getByText("Not Collected")).toBeVisible();
 });
 
 test("storage's error never replaces Files, which says to try again", async ({
@@ -79,7 +79,7 @@ test("someone whose Session has ended is told to sign in again", async ({
   await press(page);
 
   await expect(
-    page.getByText("Your session has ended. Sign in again to download this."),
+    page.getByText("Your Session has ended. Sign in again to download this."),
   ).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Hours after signing out" }),

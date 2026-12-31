@@ -407,7 +407,7 @@ describe("how a Worker's Change shows its fields", () => {
       })
       .execute();
 
-  it("shows status, country, Region and start date as the header does", async () => {
+  it("shows status, country, Region and Start date as the header does", async () => {
     const kofi = {
       ...ines,
       name: "Kofi Mensah",

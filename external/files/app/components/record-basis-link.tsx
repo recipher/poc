@@ -11,7 +11,7 @@ export function RecordBasisLink({
       {...payrollProviderOverseasBasisPage(payrollProviderId)}
       className="w-fit underline underline-offset-4"
     >
-      Record an overseas basis
+      Record an Overseas basis
     </ShellLink>
   );
 }
