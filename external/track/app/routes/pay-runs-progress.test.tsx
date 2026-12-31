@@ -1055,10 +1055,12 @@ describe("the Account as a Party filter of Progress", () => {
     expect(location()).toBe("/pay-runs?view=active");
   });
 
-  it("is left out when the Account is a Party to no current Pay run's next Milestone", async () => {
+  /** A current Pay run and a later one, neither with the Account counted. */
+  async function noneInvolved(operationsTeamId?: string) {
     const accountId = await anAccount();
     await aPayRun(accountId, {
       name: "Provider",
+      operationsTeamId,
       payDate: "2027-01-29",
       milestones: [
         ["Inputs due", "2027-01-20", undefined, ["payrollProvider"]],
@@ -1071,14 +1073,51 @@ describe("the Account as a Party filter of Progress", () => {
       payDate: farOff,
       milestones: [["Inputs due", farOff, undefined, ["account"]]],
     });
-    renderAt(involved, { db, grants: viewerOf(accountId) });
+    return accountId;
+  }
 
-    // An address that still asks for it says so, and how to clear it.
-    expect(await screen.findByText(/No current pay runs match/)).toBeVisible();
-    expect(await summary()).toContain("Nothing is blocked or overdue");
+  it("is left out when the Account is a Party to no current Pay run's next Milestone", async () => {
+    progressOf(await noneInvolved());
+
+    await waitFor(() => expect(titles()).toEqual(["Provider"]));
     expect(screen.queryByRole("checkbox")).toBeNull();
+  });
 
-    fireEvent.click(screen.getByRole("link", { name: "Clear filters" }));
+  it("stays while ticked with none to count, so it can be unticked with the other filters kept", async () => {
+    const team = testId("T");
+    const accountId = await noneInvolved(team);
+    const others = `account=${accountId}&operations-team=${team}&q=prov`;
+    renderAt(`${involved}&${others}`, { db, grants: viewerOf(accountId) });
+
+    const filter = await screen.findByRole("checkbox", accountPartyFilter(0));
+    expect(filter).toBeChecked();
+    expect(screen.getByText(/No current pay runs match/)).toBeVisible();
+    expect(await summary()).toContain("Nothing is blocked or overdue");
+
+    fireEvent.click(filter);
+    await waitFor(() => expect(titles()).toEqual(["Provider"]));
+    expect(location()).toBe(`/pay-runs?${others}`);
+    expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+
+  it("stays while ticked when nothing matches the search", async () => {
+    const accountId = await noneInvolved();
+    renderAt(`${involved}&q=nobody`, { db, grants: viewerOf(accountId) });
+
+    const filter = await screen.findByRole("checkbox", accountPartyFilter(0));
+    expect(filter).toBeChecked();
+
+    fireEvent.click(filter);
+    await waitFor(() => expect(screen.queryByRole("checkbox")).toBeNull());
+    expect(location()).toBe("/pay-runs?q=nobody");
+    expect(screen.getByText(/No current pay runs match/)).toBeVisible();
+  });
+
+  it("is cleared with the other filters", async () => {
+    const accountId = await noneInvolved();
+    renderAt(`${involved}&q=prov`, { db, grants: viewerOf(accountId) });
+
+    fireEvent.click(await screen.findByRole("link", { name: "Clear filters" }));
     await waitFor(() => expect(titles()).toEqual(["Provider"]));
     expect(location()).toBe("/pay-runs");
     expect(screen.queryByRole("checkbox")).toBeNull();
