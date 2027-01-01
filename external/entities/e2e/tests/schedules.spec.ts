@@ -410,6 +410,7 @@ test("an Administrator Archives a Supplementary cycle with Drafts, finds it read
   await expect(strip.getByRole("listitem")).toHaveText(["Regular"]);
   await page.getByRole("switch", { name: "Show Archived" }).click();
   await expect(strip.getByRole("listitem")).toHaveText([
+    "Regular",
     /Monthly commission\s*Archived/,
   ]);
   await expect(page.getByRole("checkbox")).toHaveCount(0);
@@ -736,6 +737,7 @@ test("an Administrator calls off a Live Off-cycle by Archiving it, and finds its
   await expect(rowOf(page, "Spot bonus")).toHaveCount(0);
   await page.getByRole("switch", { name: "Show Archived" }).click();
   await expect(strip.getByRole("listitem")).toHaveText([
+    "Regular",
     /Spot bonus\s*Archived/,
   ]);
   const offCycle = rowOf(page, "Spot bonus");
