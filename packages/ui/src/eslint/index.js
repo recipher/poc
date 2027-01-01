@@ -16,6 +16,7 @@ import { noFramework } from "./framework.js";
 import { nameIconButton } from "./icon-button.js";
 import { noWrappedImport } from "./imports.js";
 import { typographicQuotes } from "./quotes.js";
+import { noMatchText } from "./wording.js";
 
 /** An exception to one of these gives its reason. */
 const designSystem = {
@@ -28,6 +29,7 @@ const designSystem = {
   "no-raw-radio": noRawRadio,
   "no-date-format": noDateFormat,
   "name-icon-button": nameIconButton,
+  "no-match-text": noMatchText,
 };
 
 export const poc = {
