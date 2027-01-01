@@ -60,15 +60,11 @@ export function WorkerPayGroup({
 }
 
 /**
- * Marks a Worker as an EOR worker (ADR 0064): an amber "EOR" beside their
+ * Marks a Worker as an EOR worker (ADR 0064): "EOR" beside their
  * Pay group, whose Internal Legal Entity, named there, employs them.
  */
 function EorBadge() {
-  return (
-    <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200">
-      EOR
-    </Badge>
-  );
+  return <Badge variant="outline">EOR</Badge>;
 }
 
 export function WorkerMisassigned({
@@ -85,8 +81,11 @@ export function WorkerMisassigned({
     account: "Legal Entity belongs to another Account",
   };
   return (
-    <span className="inline-flex items-center gap-1 text-destructive">
-      <ExclamationTriangleIcon aria-hidden className="size-4 shrink-0" />
+    <span className="inline-flex items-center gap-1 text-warning-text">
+      <ExclamationTriangleIcon
+        aria-hidden
+        className="size-4 shrink-0 text-warning-mark"
+      />
       Misassigned: {reasons.map((reason) => said[reason]).join(", ")}
     </span>
   );

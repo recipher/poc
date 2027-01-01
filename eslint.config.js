@@ -59,7 +59,7 @@ const emails = [
  * last use.
  */
 const designSystemOff = {
-  "no-palette": ["packages/{account,home,service,worker}/**"],
+  "no-palette": ["packages/{account,home,service}/**"],
   "no-type-size": ["packages/{assistant,home}/**"],
   "no-wrapped-import": ["packages/ui/**"],
   "no-raw-table": ["packages/ui/**"],

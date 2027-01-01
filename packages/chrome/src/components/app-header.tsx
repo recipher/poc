@@ -40,8 +40,8 @@ export function sectionsAt<Entry extends SectionEntry>(
 
 /**
  * From `md`, the heading and action match a list column's box (`md:w-list-column`,
- * `md:pr-6`, transparent `md:border-r`) so the action aligns with the search box
- * below and Sections start directly above the second column. Heading type and
+ * `md:pr-6`, transparent `md:border-r`) so the action ends where the column's
+ * Filter button does, below it, and Sections start directly above the second column. Heading type and
  * row padding come from `status-page.ts` to match loading and error pages.
  */
 export function AppHeader({

@@ -358,12 +358,16 @@ describe("a User who may not view the Worker", () => {
   });
 
   it("is pointed at no list when they see one Worker, or none", async () => {
-    for (const asking of [asWorker, { grants: ownerOf([]) }]) {
+    const causes =
+      "Worker not foundThe link may be wrong, or you may not have access.";
+    for (const [asking, text] of [
+      [asWorker, causes],
+      // With no Workers yet, it's a full page, so it has a way back.
+      [{ grants: ownerOf([]) }, `Back to Workers${causes}`],
+    ] as const) {
       const { unmount } = renderAt(`/workers/${luka.id}`, asking);
       await notFound();
-      expect(screen.getByRole("main")).toHaveTextContent(
-        /^Worker not foundThe link may be wrong, or you may not have access\.$/,
-      );
+      expect(screen.getByRole("main").textContent).toBe(text);
       unmount();
     }
   });
@@ -630,7 +634,7 @@ describe("a Worker's dates", () => {
     expect(field("Start date")).toHaveValue("15 Mar 2021");
     expect(field("Start date")).toHaveAccessibleDescription(notYours);
     expect(field("Leaving date")).toHaveAttribute("readonly");
-    expect(field("Leaving date")).toHaveValue("None");
+    expect(field("Leaving date")).toHaveValue("None yet");
     expect(field("Leaving date")).toHaveAccessibleDescription(notYours);
     expect(within(pane()).queryByLabelText("Service date")).toBeNull();
 

@@ -18,7 +18,8 @@ import { formatDate } from "@poc/ui/lib/date";
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
 import { useOwnerChange } from "@poc/ui/patterns/owner-change-dialog";
 import { useState, type FormEvent, type ReactNode } from "react";
-import { Form, Link, useNavigation, type To } from "react-router";
+import { useSubmission } from "@poc/ui/react-router";
+import { Form, Link, type To } from "react-router";
 
 import { workerStatuses } from "../../db/values.ts";
 import type { FoundWorker } from "../data/workers.server";
@@ -77,7 +78,7 @@ const notYours = "Only their Account’s Owner or an Administrator can change it
 const onlyAdministrators = "Only an Administrator can change it";
 
 function payGroupLabel({ payGroupId, payGroup }: FoundWorker) {
-  if (!payGroupId) return "None";
+  if (!payGroupId) return "None yet";
   if (!payGroup) return unknownCopy.payGroup;
   return `${payGroup.name}, ${payGroup.legalEntity?.legalName ?? unknownCopy.legalEntity}`;
 }
@@ -131,7 +132,7 @@ export function WorkerForm({
     current: worker?.email,
     field: "email",
   });
-  const saving = useNavigation().state === "submitting";
+  const { running: saving } = useSubmission({});
   const checks = useInlineChecks({
     fields: workerFields,
     check: (values) =>
@@ -198,7 +199,7 @@ export function WorkerForm({
           <input type="hidden" name={field} value={saved} />
           <Input
             {...control}
-            value={saved ? formatDate(saved) : "None"}
+            value={saved ? formatDate(saved) : "None yet"}
             readOnly
           />
         </>

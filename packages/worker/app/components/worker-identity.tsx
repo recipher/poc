@@ -66,7 +66,9 @@ export function workerIdentity(
         : []),
       {
         label: "Pay group",
-        value: (
+        value: !worker.payGroupId ? (
+          "None yet"
+        ) : (
           <div className="flex flex-col gap-1">
             <WorkerPayGroup
               payGroupId={worker.payGroupId}

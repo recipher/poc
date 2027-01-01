@@ -26,6 +26,7 @@ import {
   useRevalidator,
 } from "react-router";
 
+import { BackToWorkers } from "../components/back-to-workers";
 import { workerDataContext } from "../data/workers.server";
 import { unknownCopy } from "../lib/copies";
 import { notPermittedReason } from "../lib/not-permitted";
@@ -195,12 +196,13 @@ function NoWorkers({
   hrTeamMember: boolean;
 }) {
   const { pathname } = useLocation();
-  if (pathname === "/" && !canCreate && !hrTeamMember) {
+  const permitted = canCreate || hrTeamMember;
+  if (pathname === "/" && !permitted) {
     return <NotPermitted app="Worker" reason={notPermittedReason} />;
   }
   return (
     <WorkerPage canCreate={canCreate}>
-      <main className="flex flex-1 flex-col p-6">
+      <main className="flex flex-1 flex-col gap-4 p-6">
         {pathname === "/" ? (
           <NothingYet
             icon={UsersIcon}
@@ -210,7 +212,10 @@ function NoWorkers({
               : { line: "Workers appear here once your HR teams cover them." })}
           />
         ) : (
-          <Outlet />
+          <>
+            {permitted && <BackToWorkers />}
+            <Outlet />
+          </>
         )}
       </main>
     </WorkerPage>

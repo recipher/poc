@@ -1,7 +1,8 @@
 import { mayCreate } from "@poc/fga/react-router.server";
-import { invalidIn, toastSubmission } from "@poc/ui/react-router";
+import { invalidIn, toastSubmission, useOneRecord } from "@poc/ui/react-router";
 import { data } from "react-router";
 
+import { BackToWorkers } from "../components/back-to-workers";
 import { WorkerForm } from "../components/worker-form";
 import { workerDataContext } from "../data/workers.server";
 import { isAdministrator } from "../lib/worker-actions.server";
@@ -69,8 +70,9 @@ export default function WorkerNew({
   actionData,
 }: Route.ComponentProps) {
   const search = useListSearch();
+  const oneWorker = useOneRecord();
 
-  return (
+  const form = (
     <WorkerForm
       title="New Worker"
       accounts={loaderData.accounts}
@@ -80,5 +82,14 @@ export default function WorkerNew({
       invalid={invalidIn(actionData)}
       cancelTo={{ pathname: "/", search }}
     />
+  );
+  // The page of a User who sees one Worker draws its own `<main>`.
+  return oneWorker ? (
+    <main className="flex flex-col gap-4 p-6">
+      <BackToWorkers />
+      {form}
+    </main>
+  ) : (
+    form
   );
 }

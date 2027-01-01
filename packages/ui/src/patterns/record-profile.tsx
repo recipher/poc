@@ -1,3 +1,4 @@
+import { DetailList } from "../components/detail-list";
 import type { RecordIdentity } from "./record-header";
 
 /**
@@ -25,14 +26,7 @@ function RecordProfile({
           </div>
         )}
       </div>
-      <dl className="flex flex-col gap-2 text-sm">
-        {details.map((detail) => (
-          <div key={detail.label} className="flex flex-col">
-            <dt className="text-muted-foreground">{detail.label}</dt>
-            <dd>{detail.value}</dd>
-          </div>
-        ))}
-      </dl>
+      <DetailList details={details} />
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
   );

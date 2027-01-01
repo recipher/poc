@@ -3,7 +3,7 @@ import { cn } from "cn";
 
 /**
  * Rows compared column by column. It scrolls sideways by itself when it's too
- * wide. Use a list for records the User picks one of, and a `<dl>` for one
+ * wide. Use a list for records the User picks one of, and a `DetailList` for one
  * record's labels and values. Give every column a `TableHead`, and show moments
  * exactly, not as how long ago.
  */

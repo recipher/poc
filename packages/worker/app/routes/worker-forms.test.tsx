@@ -580,6 +580,24 @@ describe("editing a Worker", () => {
     });
   });
 
+  it("can't be saved twice: Save is disabled until the saved Worker shows, keeping its label", async () => {
+    renderAt(`/workers/${lotte.id}/edit`);
+    await screen.findByRole("heading", { name: `Edit ${lotte.name}` });
+    const button = within(pane()).getByRole("button", { name: "Save" });
+
+    save();
+
+    // Each state it passes through on the way, its redirect's loading included.
+    const seen: string[] = [];
+    while (button.isConnected) {
+      seen.push(
+        `${button.textContent}${button.hasAttribute("disabled") ? ", disabled" : ""}`,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    expect([...new Set(seen.slice(1))]).toEqual(["Save, disabled"]);
+  });
+
   it("saves with a toast from the edit form's address with a trailing slash", async () => {
     renderAt(`/workers/${lotte.id}/edit/`);
     await screen.findByRole("heading", { name: "Edit Lotte Peeters" });

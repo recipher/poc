@@ -4,6 +4,7 @@ import {
   ownerChangeField,
   toOwnerChange,
 } from "@poc/ui/patterns/owner-change-dialog";
+import { BackLink } from "@poc/ui/patterns/back-link";
 import { ProfileSplit } from "@poc/ui/components/profile-split";
 import { RecordProfile } from "@poc/ui/patterns/record-profile";
 import {
@@ -18,7 +19,7 @@ import {
   useLeaveUnsaved,
   useOneRecord,
 } from "@poc/ui/react-router";
-import { data, useLocation } from "react-router";
+import { data, Link, useLocation } from "react-router";
 
 import { WorkerForm } from "../components/worker-form";
 import { workerIdentity } from "../components/worker-identity";
@@ -192,6 +193,7 @@ export default function WorkerEdit({
   const oneWorker = useOneRecord();
   useLeaveUnsaved();
 
+  const record = { pathname: `/workers/${worker.id}`, search };
   const form = (
     <WorkerForm
       title={`Edit ${worker.name}`}
@@ -204,7 +206,7 @@ export default function WorkerEdit({
       accountRequired={accountRequired}
       payGroups={payGroups}
       invalid={invalidIn(actionData)}
-      cancelTo={{ pathname: `/workers/${worker.id}`, search }}
+      cancelTo={record}
     />
   );
   return oneWorker ? (
@@ -220,6 +222,11 @@ export default function WorkerEdit({
         />
       }
     >
+      {/* With no list to go back to, it's back to the record. */}
+      <BackLink
+        place={worker.name}
+        renderLink={(props) => <Link to={record} {...props} />}
+      />
       {form}
     </ProfileSplit>
   ) : (
