@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { createMemoryRouter, Link, Outlet, RouterProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 
@@ -86,8 +86,7 @@ describe("useSections", () => {
     expect(marked()).toEqual(["Policies"]);
     expect(screen.getByText("In Team")).toBeInTheDocument();
     expect(dimmed()).toBe(false);
-    await wait(250);
-    expect(dimmed()).toBe(true);
+    await waitFor(() => expect(dimmed()).toBe(true));
 
     await app.load();
     expect(screen.getByText("In Policies")).toBeInTheDocument();
