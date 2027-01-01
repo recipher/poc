@@ -14,7 +14,7 @@ import {
 } from "@poc/ui/components/select";
 import { countries, type Country } from "@poc/ui/lib/countries";
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
-import { useOwnerChange } from "@poc/ui/components/owner-change-dialog";
+import { useOwnerChange } from "@poc/ui/patterns/owner-change-dialog";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Form, Link, useNavigation, type To } from "react-router";
 

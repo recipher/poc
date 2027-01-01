@@ -6,7 +6,7 @@ import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
 import { Flag } from "@poc/ui/components/flag";
 import { Pager } from "@poc/ui/components/pager";
-import { WorkerStatusBadge } from "@poc/ui/components/worker-status-badge";
+import { WorkerStatusBadge } from "@poc/ui/patterns/worker-status-badge";
 import { isCountry } from "@poc/ui/lib/countries";
 import { recordActions } from "@poc/fga/react-router.server";
 import { Link, redirect, useLocation, useParams } from "react-router";

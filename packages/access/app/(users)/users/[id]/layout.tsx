@@ -1,6 +1,6 @@
 "use client";
 
-import { RecordHeader } from "@poc/ui/components/record-header";
+import { RecordHeader } from "@poc/ui/patterns/record-header";
 import { TabBar } from "@poc/ui/components/tab-bar";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";

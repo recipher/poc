@@ -2,7 +2,7 @@ import { CheckIcon } from "@heroicons/react/16/solid";
 import { BellIcon, BellSlashIcon } from "@heroicons/react/20/solid";
 import { isPlainClick } from "@poc/frame/click";
 import { Button } from "@poc/ui/components/button";
-import { EmptyState } from "@poc/ui/components/empty-state";
+import { EmptyState } from "@poc/ui/patterns/empty-state";
 import {
   Sheet,
   SheetContent,

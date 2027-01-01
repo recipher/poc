@@ -1,6 +1,6 @@
 import { countryName, type Country } from "../lib/countries";
 import { isRegionOf, regionName } from "../lib/regions";
-import { rawValue } from "./changes-tab";
+import { rawValue } from "../patterns/changes-tab";
 import { Flag } from "./flag";
 
 export function CountryAndRegion({
