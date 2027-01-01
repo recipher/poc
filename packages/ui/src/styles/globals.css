@@ -318,3 +318,23 @@
   text-decoration-thickness: 2px;
   text-underline-offset: 2px;
 }
+
+/*
+  The mark on the highlighted item of a menu or list, beside its pale fill,
+  which is too faint to be the only sign: `focus:highlight-mark`. It looks like
+  the one on the open row of `ListAndDetail`, but shorter, to clear the item's
+  rounded corners. It's the colour of the item's text, so it can be seen on any fill
+  whose text can be read, and takes no room, so nothing moves. The item needs
+  `relative`. A border and not a background, which forced colours would hide.
+*/
+@utility highlight-mark {
+  &::before {
+    content: "";
+    position: absolute;
+    inset-block: calc(var(--spacing) * 1.5);
+    inset-inline-start: 0;
+    border-inline-start: 2px solid currentColor;
+    border-radius: 1px;
+    pointer-events: none;
+  }
+}
