@@ -16,6 +16,7 @@ import type { TransferSide } from "../lib/transfers";
 import { useSave } from "../lib/use-save";
 import { AnswerDialog } from "./answer-dialog";
 import { NoteField } from "./note-field";
+import { Problem } from "./problem";
 import { Reasons } from "./reasons";
 import { SaveForm } from "./save-form";
 
@@ -219,68 +220,68 @@ export function DeleteCopies({
     );
   }
   return (
-    <Alert tone="critical" role="note">
-      <AlertTitle>
-        {answer
-          ? "You’ve told us you can’t confirm this"
-          : "These files weren’t meant for you"}
-      </AlertTitle>
-      <AlertDescription>
-        {children}
-        {answer ? (
-          <>
-            <p className="break-words whitespace-pre-wrap">{answer.note}</p>
+    <div className="flex flex-col gap-3">
+      <Alert tone="critical" role="note">
+        <AlertTitle>
+          {answer
+            ? "You’ve told us you can’t confirm this"
+            : "These files weren’t meant for you"}
+        </AlertTitle>
+        <AlertDescription>
+          {children}
+          {answer ? (
+            <>
+              <p className="break-words whitespace-pre-wrap">{answer.note}</p>
+              <p>
+                An Administrator can read this, and may contact you. Once you’ve
+                deleted every copy, tell us here.
+              </p>
+            </>
+          ) : (
             <p>
-              An Administrator can read this, and may contact you. Once you’ve
-              deleted every copy, tell us here.
+              You downloaded them before they were taken back. Please delete
+              every copy you have, and don’t pass any on.
             </p>
-          </>
-        ) : (
-          <p>
-            You downloaded them before they were taken back. Please delete every
-            copy you have, and don’t pass any on.
-          </p>
-        )}
-        <div className="mt-2 flex flex-wrap gap-2 text-foreground">
-          <Button
-            size="sm"
-            className="h-auto min-h-8 shrink py-1.5 text-left whitespace-normal"
-            disabled={deleted.save.running}
-            onClick={() => deleted.say({ act: "deleted", side })}
-          >
-            I’ve deleted my copies and not passed them on
-          </Button>
-          {!answer && (
-            <AnswerDialog
-              button="I can’t confirm this"
-              title="Tell us what happened"
-              description="For example, you passed a copy on, or can’t delete one. You can still confirm it later."
-              submit={{ label: "Tell the Administrators" }}
-              save={unable.save}
-              fields={["note"]}
-              check={({ note }) =>
-                note?.trim() ? {} : { note: "Say what happened" }
-              }
-              onSave={({ note = "" }) =>
-                unable.say({ act: "cannotConfirm", side, note })
-              }
-            >
-              {(field) => (
-                <NoteField
-                  field={field("note")}
-                  label="What happened to the copies?"
-                  hint={noteHint("Only Administrators will read it.", erased)}
-                  required
-                />
-              )}
-            </AnswerDialog>
           )}
-        </div>
-        <p role="status" className="text-critical-text">
-          {deleted.save.error}
-        </p>
-      </AlertDescription>
-    </Alert>
+          <div className="mt-2 flex flex-wrap gap-2 text-foreground">
+            <Button
+              size="sm"
+              className="h-auto min-h-8 shrink py-1.5 text-left whitespace-normal"
+              disabled={deleted.save.running}
+              onClick={() => deleted.say({ act: "deleted", side })}
+            >
+              I’ve deleted my copies and not passed them on
+            </Button>
+            {!answer && (
+              <AnswerDialog
+                button="I can’t confirm this"
+                title="Tell us what happened"
+                description="For example, you passed a copy on, or can’t delete one. You can still confirm it later."
+                submit={{ label: "Tell the Administrators" }}
+                save={unable.save}
+                fields={["note"]}
+                check={({ note }) =>
+                  note?.trim() ? {} : { note: "Say what happened" }
+                }
+                onSave={({ note = "" }) =>
+                  unable.say({ act: "cannotConfirm", side, note })
+                }
+              >
+                {(field) => (
+                  <NoteField
+                    field={field("note")}
+                    label="What happened to the copies?"
+                    hint={noteHint("Only Administrators will read it.", erased)}
+                    required
+                  />
+                )}
+              </AnswerDialog>
+            )}
+          </div>
+        </AlertDescription>
+      </Alert>
+      <Problem title="Not confirmed">{deleted.save.error}</Problem>
+    </div>
   );
 }
 
