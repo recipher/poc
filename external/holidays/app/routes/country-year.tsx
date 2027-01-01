@@ -52,7 +52,6 @@ import {
   listSearchOf,
   listSearchOfRequest,
   searchFor,
-  useListSearch,
   useYearSearch,
 } from "../lib/search";
 import { syncSearch } from "../lib/sync";
@@ -129,14 +128,23 @@ export default function CountryYear({ loaderData }: Route.ComponentProps) {
     workingDays,
     lastSynced,
   } = loaderData;
-  const { pathname } = useLocation();
+  const { pathname, search: current } = useLocation();
   const { id } = useParams();
-  const search = useListSearch();
   const navigate = useNavigate();
   const outlet = useOutlet();
-  const base = countryYearPath(country, year);
-  const { view, removed } = listSearchOf(search);
-  const { asked, change } = useYearSearch(base);
+  const { view, removed } = listSearchOf(current);
+  const {
+    asked,
+    year: askedYear,
+    path,
+    loading,
+    viewHref,
+    filter,
+  } = useYearSearch({
+    country,
+    year,
+  });
+  const search = searchFor(asked);
   const names = useMemo(
     () => new Map(regions.map(({ code, name }) => [code, name])),
     [regions],
@@ -165,13 +173,13 @@ export default function CountryYear({ loaderData }: Route.ComponentProps) {
   // An address may name another Country's Region, which filters nothing.
   const known = regions.some(({ code }) => code.toLowerCase() === asked.region);
   const onFilter = (changed: FilterValues) =>
-    change({
+    filter({
       ...("region" in changed && { region: String(changed.region ?? "") }),
       ...("removed" in changed && { removed: Boolean(changed.removed) }),
     });
 
   const addLink = (props: Omit<ComponentProps<typeof Link>, "to">) => (
-    <Link {...props} to={`${base}/holidays/new${search}`} />
+    <Link {...props} to={`${path}/holidays/new${search}`} />
   );
 
   return (
@@ -181,27 +189,38 @@ export default function CountryYear({ loaderData }: Route.ComponentProps) {
         !outlet ? "list" : /\/(new|edit)\/?$/.test(pathname) ? "form" : "record"
       }
       selected={id}
-      backHref={base + search}
+      backHref={path + search}
       header={
-        <>
-          <div className="flex items-start justify-between gap-3">
-            <h2 className="min-w-0 text-xl font-semibold">
+        <div className="flex items-start justify-between gap-3">
+          <h2 className="min-w-0 text-xl font-semibold">
+            {outlet ? (
+              <Link
+                to={path + search}
+                className="underline decoration-muted-foreground/50 underline-offset-4 hover:decoration-current"
+              >
+                <CountryWithFlag country={country} />
+              </Link>
+            ) : (
               <CountryWithFlag country={country} />
-            </h2>
-            <Button size="sm" asChild>
-              {addLink({
-                children: (
-                  <>
-                    <PlusIcon aria-hidden className="size-4" />
-                    Add
-                  </>
-                ),
-              })}
-            </Button>
-          </div>
+            )}
+          </h2>
+          <Button size="sm" asChild>
+            {addLink({
+              children: (
+                <>
+                  <PlusIcon aria-hidden className="size-4" />
+                  Add
+                </>
+              ),
+            })}
+          </Button>
+        </div>
+      }
+      controls={
+        <>
           <div className="flex items-center gap-3">
             <YearSelect
-              year={year}
+              year={askedYear}
               years={years}
               onChoose={(chosen) =>
                 void navigate(countryYearPath(country, chosen) + search)
@@ -236,15 +255,16 @@ export default function CountryYear({ loaderData }: Route.ComponentProps) {
           />
         </>
       }
+      loading={loading}
       views={{
         current: view === "calendar" ? "overview" : "list",
         list: {
           label: "List",
-          href: base + searchFor({ ...listSearchOf(search), view: "list" }),
+          href: viewHref("list"),
         },
         overview: {
           label: "Calendar",
-          href: base + searchFor({ ...listSearchOf(search), view: "calendar" }),
+          href: viewHref("calendar"),
         },
       }}
       overview={

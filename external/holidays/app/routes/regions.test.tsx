@@ -10,6 +10,7 @@ import {
   holidaysColumn,
   location,
   openFilters,
+  pressBack,
   renderAt,
   rows,
 } from "../test/render";
@@ -231,6 +232,94 @@ describe("a Region in the URL", () => {
 
     await waitFor(() => expect(rows()).toHaveLength(2));
     expect(chips()).toEqual([]);
+  });
+});
+
+describe("a year still on its way", () => {
+  /** Opens the United Kingdom's 2026, whose next loads wait for the function it gives. */
+  async function openSlowly(search = "") {
+    let release = () => {};
+    let arrives = Promise.resolve();
+    renderAt(`/countries/gb/2026${search}`, data, {
+      yearArrives: () => arrives,
+    });
+    await screen.findByRole("heading", { level: 2, name: "United Kingdom" });
+    arrives = new Promise((done) => (release = done));
+    return () => release();
+  }
+
+  it("keeps a Region chosen just before another year", async () => {
+    const load = await openSlowly("?q=uni");
+
+    await chooseRegion("Scotland");
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    await choose(holidaysColumn(), "Year", "2027");
+    load();
+
+    await waitFor(() =>
+      expect(location()).toBe("/countries/gb/2027?q=uni&region=gb-sct"),
+    );
+  });
+
+  it("builds every link from what was asked for, and says it's loading", async () => {
+    await added("New Year's Day", "2026-01-01");
+    const load = await openSlowly();
+
+    await chooseRegion("Scotland");
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+
+    const href = (name: RegExp | string) =>
+      holidaysColumn().getByRole("link", { name }).getAttribute("href");
+    await waitFor(() =>
+      expect(href("Add")).toBe("/countries/gb/2026/holidays/new?region=gb-sct"),
+    );
+    expect(href(/New Year's Day/)).toMatch(/\?region=gb-sct$/);
+    expect(href("Calendar")).toBe(
+      "/countries/gb/2026?region=gb-sct&view=calendar",
+    );
+    expect(
+      await holidaysColumn().findByText("Loading Holidays…"),
+    ).toBeInTheDocument();
+    load();
+    expect(await holidaysColumn().findByText("1 Holiday")).toBeInTheDocument();
+  });
+
+  it("isn't loading while a Holiday opens", async () => {
+    await added("New Year's Day", "2026-01-01");
+    const load = await openSlowly();
+
+    fireEvent.click(
+      holidaysColumn().getByRole("link", { name: /New Year's Day/ }),
+    );
+    // As long as a list takes to say so.
+    await new Promise((done) => setTimeout(done, 1200));
+
+    expect(
+      holidaysColumn().queryByText("Loading Holidays…"),
+    ).not.toBeInTheDocument();
+    load();
+    await screen.findByRole("article", { name: "New Year's Day" });
+  });
+});
+
+describe("a filter's place in the history", () => {
+  it("is never a step of its own, even when it closes a Holiday", async () => {
+    const day = await added("St Andrew's Day", "2026-11-30", ["GB-SCT"]);
+    renderAt("/countries/gb/2026?q=uni", data);
+    await screen.findByRole("heading", { level: 2, name: "United Kingdom" });
+    fireEvent.click(
+      holidaysColumn().getByRole("link", { name: /St Andrew's/ }),
+    );
+    await waitFor(() => expect(location()).toContain(day.id));
+    await screen.findByRole("article", { name: "St Andrew's Day" });
+
+    await chooseRegion("Wales");
+    await waitFor(() =>
+      expect(location()).toBe("/countries/gb/2026?q=uni&region=gb-wls"),
+    );
+    pressBack();
+
+    await waitFor(() => expect(location()).toBe("/countries/gb/2026?q=uni"));
   });
 });
 

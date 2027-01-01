@@ -1,6 +1,9 @@
 import { pageOf, pageSize, sizeOf } from "@poc/db/paging";
+import type { Country } from "@poc/ui/lib/countries";
 import { searchOf } from "@poc/ui/lib/search-string";
 import { useLocation, useNavigate, useNavigation } from "react-router";
+
+import { countryPath, countryYearPath } from "./country";
 
 export interface ListSearch {
   query: string;
@@ -71,24 +74,45 @@ export function changesSearchFor(search: string, page: number) {
 }
 
 /**
- * The year's own search, and a way to change it, which goes to the year at `path`: a
- * Holiday that's open closes, as it may not be in the new list. `asked` has the change
- * while it still loads. Unlike `useAddressFilters`, whose list this isn't, it keeps the
- * Countries' page.
+ * Where the User asked to be in the Country at `shown`, whose year is on show: the
+ * address on its way, or else the current one. Links built from it keep a choice that
+ * still loads. `asked` is its search, `year` and `path` its year's, and `viewHref` the
+ * same page in the other view, so that what's open stays.
+ *
+ * `loading` is whether another year's or filter's Holidays are on their way, but not a
+ * Holiday opening. `filter` closes an open Holiday, as it may not be in the new list,
+ * and is never a step in the history. Unlike `useAddressFilters`, whose list this
+ * isn't, this keeps the Countries' page.
  */
-export function useYearSearch(path: string) {
+export function useYearSearch(shown: { country: Country; year: number }) {
   const current = useLocation();
-  const { location, formMethod } = useNavigation();
+  const { location: next, formMethod } = useNavigation();
   const navigate = useNavigate();
-  const loading = !formMethod && location?.pathname === path;
-  const asked = listSearchOf((loading ? location : current).search);
-  const closes = current.pathname !== path;
+  const years = `${countryPath(shown.country)}/`;
+  const nextYear =
+    !formMethod && next?.pathname.startsWith(years)
+      ? /^\d{4}/.exec(next.pathname.slice(years.length))?.[0]
+      : undefined;
+  const at = next && nextYear ? next : current;
+  const year = nextYear ? Number(nextYear) : shown.year;
+  const path = countryYearPath(shown.country, year);
+  const asked = listSearchOf(at.search);
+  const now = listSearchOf(current.search);
   return {
     asked,
-    change: (changed: Partial<Pick<ListSearch, "region" | "removed">>) =>
+    year,
+    path,
+    loading:
+      year !== shown.year ||
+      asked.region !== now.region ||
+      asked.removed !== now.removed,
+    viewHref: (view: ListSearch["view"]) =>
+      at.pathname +
+      changesSearchFor(searchFor({ ...asked, view }), changesPageOf(at.search)),
+    filter: (changed: Partial<Pick<ListSearch, "region" | "removed">>) =>
       void navigate(
         { pathname: path, search: searchFor({ ...asked, ...changed }) },
-        { replace: !closes, preventScrollReset: !closes },
+        { replace: true, preventScrollReset: current.pathname === path },
       ),
   };
 }

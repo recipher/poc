@@ -142,10 +142,7 @@ export default function HolidayPage({ loaderData }: Route.ComponentProps) {
   useLeaveUnsaved();
 
   return (
-    <article
-      aria-labelledby="holiday-heading"
-      className="@container flex flex-col gap-4"
-    >
+    <article aria-labelledby="holiday-heading" className="flex flex-col gap-4">
       <RecordHeader
         title={<span id="holiday-heading">{holiday.name}</span>}
         badges={<StateBadges holiday={holiday} />}
@@ -193,8 +190,7 @@ function HolidayActions({
   if (holiday.removed)
     return <RestoreHoliday holiday={holiday} regionNames={regionNames} />;
   return (
-    // `RecordHeader` keeps them beside the name, where a narrow column hasn't room.
-    <div className="flex shrink-0 gap-2 @max-md:shrink @max-md:flex-wrap @max-md:justify-end">
+    <div className="flex gap-2">
       <Button variant="outline" size="sm" asChild>
         <Link to={{ pathname: `${holidayPath(holiday)}/edit`, search }}>
           <PencilIcon aria-hidden className="size-4" />

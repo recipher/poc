@@ -53,12 +53,16 @@ import { TestRoot } from "./test-root";
 /**
  * Renders Holidays' pages at `url`, with `data` in the router context as
  * the root middleware leaves it. `server`, if given, answers the forms'
- * server actions in place of the real ones.
+ * server actions in place of the real ones. `yearArrives` holds each load of a
+ * Country's year until it settles.
  */
 export function renderAt(
   url: string,
   data: HolidaysData,
-  { server }: { server?: () => never } = {},
+  {
+    server,
+    yearArrives,
+  }: { server?: () => never; yearArrives?: () => Promise<void> } = {},
 ) {
   const context = new RouterContextProvider();
   context.set(holidaysDataContext, data);
@@ -82,7 +86,12 @@ export function renderAt(
                     path: "/countries/:country/:year",
                     Component: CountryYear,
                     ErrorBoundary: CountryYearError,
-                    loader: countryYearLoader,
+                    loader: async (
+                      args: Parameters<typeof countryYearLoader>[0],
+                    ) => {
+                      await yearArrives?.();
+                      return countryYearLoader(args);
+                    },
                     children: [
                       {
                         path: "holidays/new",
@@ -163,6 +172,24 @@ export function renderAt(
 
 /** Where the page is now, path and search. */
 export const location = () => screen.getByTestId("location").textContent;
+
+export const pressBack = () =>
+  fireEvent.click(screen.getByTestId("browser-back"));
+
+/**
+ * Whether `button` has been enabled again since it was first disabled, as a second
+ * press would then save twice.
+ */
+export function watchEnabledAgain(button: HTMLElement) {
+  let wasDisabled = false;
+  let again = false;
+  new MutationObserver(() => {
+    const disabled = button.hasAttribute("disabled");
+    if (wasDisabled && !disabled) again = true;
+    wasDisabled ||= disabled;
+  }).observe(button, { attributes: true, attributeFilter: ["disabled"] });
+  return () => ({ wasDisabled, again });
+}
 
 /** A Country's year, beside the Countries. */
 export const holidaysColumn = () =>
