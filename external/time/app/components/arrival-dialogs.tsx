@@ -225,7 +225,11 @@ function ActualDateDialog({
               editing={editing}
             />
             <FormError>{errors.form}</FormError>
-            <Buttons saving={saving} onCancel={close} />
+            <Buttons
+              saving={saving}
+              waiting={!isIsoDate(date)}
+              onCancel={close}
+            />
           </fetcher.Form>
         )}
       </FormDialog>

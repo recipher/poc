@@ -76,7 +76,7 @@ export function NewArrivalFields({
           },
         ]}
       />
-      <div className="grid gap-x-3 sm:grid-cols-2">
+      <div className="grid gap-x-3 gap-y-2 sm:grid-cols-2">
         <FormField
           name="expectedDate"
           id={`${id}-expected`}

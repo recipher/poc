@@ -57,9 +57,9 @@ test.describe(`${users.rhys.name}, expecting a child`, () => {
     await expect(counts).toContainText("Counts 2 weeks");
     await expect(counts).toContainText("to take by 20 Jun 2027");
     await asking.getByRole("button", { name: "Request Leave" }).click();
-    await expect(page.getByRole("status")).toHaveText(
-      "Requested Paternity leave",
-    );
+    await expect(
+      page.getByRole("region", { name: /^Notifications/ }).getByRole("status"),
+    ).toHaveText("Requested Paternity leave");
 
     const due = card(page, "Paternity leave, Birth, due 22 Jun 2026");
     await expect(due).toContainText(
