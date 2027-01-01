@@ -11,7 +11,7 @@ import {
   within,
 } from "@testing-library/react";
 import { createRoutesStub, RouterContextProvider } from "react-router";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import type { WorkerInput } from "../data/worker-input.server";
@@ -23,7 +23,7 @@ import {
 import { workerSelf } from "../test/fga";
 import { networkFailure, serverError, withServer } from "../test/server-action";
 import { TestRoot } from "../test/test-root";
-import { expectNoToast } from "../test/toasts";
+import { expectNoToast, findToast } from "../test/toasts";
 import Worker, {
   action as workerAction,
   loader as workerLoader,
@@ -258,8 +258,10 @@ describe("adding a Note", () => {
     const [added] = await notes();
     expect(added).toHaveTextContent("Alice");
     await waitFor(() => expect(noteBox()).toHaveValue(""));
-    // The Note at the top says it was kept: no toast.
-    await expectNoToast();
+    expect(await findToast("status")).toHaveTextContent(
+      "Added the Note to Ada Okafor",
+    );
+    dismissToasts();
   });
 
   it.each([
@@ -285,6 +287,36 @@ describe("adding a Note", () => {
       await expectNoToast();
     },
   );
+
+  it("doesn't carry what was typed about one Worker over to the next", async () => {
+    const id = await addWorker("Zofia Lis");
+    await addWorker("Zofia Nowak");
+    renderAt(`/workers/${id}?q=zofia`);
+    await screen.findByRole("heading", { name: "Zofia Lis" });
+    fireEvent.change(noteBox(), { target: { value: "Zofia Lis is away." } });
+
+    fireEvent.click(screen.getByRole("link", { name: /Zofia Nowak/ }));
+
+    await screen.findByRole("heading", { name: "Zofia Nowak" });
+    expect(noteBox()).toHaveValue("");
+  });
+
+  it("goes back to the box once it's added, ready for another", async () => {
+    // False in jsdom while nothing on the page has focus.
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    const id = await addWorker("Hana Sato");
+    renderAt(`/workers/${id}`);
+    await screen.findByRole("heading", { name: "Hana Sato" });
+
+    pane().getByRole("button", { name: "Add Note" }).focus();
+    submitNote("Rang them.");
+
+    await notes();
+    await waitFor(() => expect(noteBox()).toHaveValue(""));
+    expect(noteBox()).toHaveFocus();
+    vi.restoreAllMocks();
+    dismissToasts();
+  });
 
   it("takes a Note of exactly 2,000 characters, once trimmed", async () => {
     const id = await addWorker("Yara Haddad");

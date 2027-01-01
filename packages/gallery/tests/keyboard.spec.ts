@@ -410,3 +410,26 @@ test("Tab passes over grey rows", async ({ mount, page }) => {
     page.getByRole("region", { name: "Workers" }).locator(":focus"),
   ).toHaveCount(0);
 });
+
+test("a Note is typed and sent with Tab and Enter, and one refused goes back to its box", async ({
+  mount,
+  page,
+}) => {
+  await mount("notes/CanAdd");
+  const box = page.getByRole("textbox", { name: "Add a Note" });
+  const add = page.getByRole("button", { name: "Add Note" });
+  await page.keyboard.press("Tab");
+  await expect(box).toBeFocused();
+
+  await page.keyboard.type("One line");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("and another");
+  await expect(box).toHaveValue("One line\nand another");
+
+  await box.fill("");
+  await page.keyboard.press("Tab");
+  await expect(add).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(box).toBeFocused();
+  await expect(box).toHaveAccessibleDescription("Enter a Note");
+});

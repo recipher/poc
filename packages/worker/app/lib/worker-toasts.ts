@@ -26,3 +26,12 @@ export function workerToasts(submitted: FormData): SubmissionMessages {
     failed: `Couldn't ${failed} ${name}: something went wrong. Try again.`,
   };
 }
+
+/** The same for a Note, whose form's `name` names the Worker it's about. */
+export function noteToasts(submitted: FormData): SubmissionMessages {
+  const name = submitted.get("name");
+  return {
+    saved: `Added the Note to ${name}`,
+    failed: `Couldn’t add the Note to ${name}: something went wrong. Try again.`,
+  };
+}

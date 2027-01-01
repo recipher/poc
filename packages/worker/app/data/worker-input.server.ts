@@ -1,14 +1,11 @@
 import type { FieldErrors } from "@poc/ui/hooks/use-inline-checks";
 import { countries } from "@poc/ui/lib/countries";
+import { mostNoteCharacters, noteMessages } from "@poc/ui/lib/note";
 import { isRegionOf } from "@poc/ui/lib/regions";
 import { z } from "zod";
 
 import { workerStatuses } from "../../db/values.ts";
-import {
-  workerMessages as messages,
-  mostNoteCharacters,
-  noteMessages,
-} from "../lib/worker-checks";
+import { workerMessages as messages } from "../lib/worker-checks";
 
 const required = (message: string) =>
   z.string({ error: message }).trim().min(1, message);

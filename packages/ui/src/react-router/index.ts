@@ -1,3 +1,4 @@
+export { useAddingNote } from "./adding-note";
 export { useAddressFilters } from "./filters";
 export { oneRecordOutlet, useOneRecord } from "./one-record";
 export {

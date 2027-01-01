@@ -2,12 +2,12 @@ import { useState } from "react";
 import { useActionData, useNavigation } from "react-router";
 
 /**
- * How many Notes the page has added: one more each time the Note form's
- * submission ends with no action data, as the action redirected back to the
- * page. Key the form by it, so it starts again, empty, after each.
- * Anything else, a Nudge included, leaves what was typed alone.
+ * For the `form` of `patterns/notes`: whether a Note is being added, and how many
+ * the page has added. One counts once its submission ends with no action data, as
+ * the action redirected back to the page. Anything else, a Nudge included, leaves
+ * what was typed alone.
  */
-export function useNotesAdded() {
+export function useAddingNote() {
   const navigation = useNavigation();
   const adding =
     navigation.state !== "idle" && navigation.formData?.has("text") === true;
@@ -18,5 +18,5 @@ export function useNotesAdded() {
     setWasAdding(adding);
     if (!adding && actionData == null) setAdded(added + 1);
   }
-  return added;
+  return { adding, added };
 }
