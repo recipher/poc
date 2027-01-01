@@ -1,20 +1,23 @@
 import { CheckCircleIcon } from "@heroicons/react/20/solid";
 import { useNudges } from "@poc/nudge/react-router";
 import { Button } from "@poc/ui/components/button";
-import { EmptyState } from "@poc/ui/components/empty-state";
+import { EmptyState } from "@poc/ui/patterns/empty-state";
+import { Count } from "@poc/ui/components/count";
+import { Moment } from "@poc/ui/components/moment";
 import { Pager } from "@poc/ui/components/pager";
 import { formatDate } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
+import type { ReactNode } from "react";
 import { Link, redirect, useSearchParams } from "react-router";
 
 import { CounterpartyLink } from "../components/record-link";
 import type { Entry, Mistake, ToDo as ToDoLists } from "../data/files.server";
+import { ListLoading } from "../components/list-loading";
 import { entryName, entryPath } from "../lib/everything";
 import { kindsText } from "../lib/file-kinds";
 import { askFiles } from "../lib/files-data.server";
-import { askedPageOf, listPageHref } from "../lib/list-page";
+import { askedPageOf, listPageHref, pageSize } from "../lib/list-page";
 import { type ToDoGroup, toDoGroups } from "../lib/to-do";
-import { ukTimeText } from "../lib/uk-time";
 import { yourFilesPath } from "../lib/your-files";
 
 import type { Route } from "./+types/to-do";
@@ -67,54 +70,64 @@ function Group({
   return (
     <section aria-labelledby={param} className="flex flex-col gap-2">
       <h2 id={param} className="font-medium">
-        {heading} <span className="text-muted-foreground">{found}</span>
+        {heading}
+        <Count of={found} />
       </h2>
-      <ul className="divide-y rounded-md border">
-        {entries.map((entry) => (
-          <Item
-            key={entry.id}
-            entry={entry}
-            {...("asks" in entry
-              ? saysOfMistake(entry)
-              : saysOf[group as keyof typeof saysOf](entry))}
+      <ListLoading label={heading} params={[param]}>
+        <ul className="divide-y rounded-md border">
+          {entries.map((entry) => (
+            <Item
+              key={entry.id}
+              entry={entry}
+              {...("asks" in entry
+                ? saysOfMistake(entry)
+                : saysOf[group as keyof typeof saysOf](entry))}
+            />
+          ))}
+        </ul>
+        {/* The heading already says how many a single page has. */}
+        {pages > 1 && (
+          <Pager
+            label={`Pages of ${heading}`}
+            page={page}
+            pages={pages}
+            size={pageSize}
+            total={found}
+            href={(to) => listPageHref("/", search, param, to)}
+            renderLink={({ href, ...props }) => (
+              <Link to={href} preventScrollReset {...props} />
+            )}
           />
-        ))}
-      </ul>
-      {pages > 1 && (
-        <Pager
-          label={`Pages of ${heading}`}
-          page={page}
-          pages={pages}
-          href={(to) => listPageHref("/", search, param, to)}
-          renderLink={({ href, ...props }) => (
-            <Link to={href} preventScrollReset {...props} />
-          )}
-        />
-      )}
+        )}
+      </ListLoading>
     </section>
   );
 }
 
 interface Says {
-  when: string;
+  when: ReactNode;
   action: string;
   urgent?: boolean;
 }
 
-const sent = ({ at }: Entry) => `Sent ${ukTimeText(at)}`;
+const sent = ({ at }: Entry) => (
+  <>
+    Sent <Moment at={at} uk />
+  </>
+);
 
 function saysOfMistake({ asks, since, left, cannotConfirm }: Mistake): Says {
-  const when = ukTimeText(since);
+  const when = <Moment at={since} uk />;
   switch (asks) {
     case "answer":
       return {
-        when: `Reported as not for them ${when}`,
+        when: <>Reported as not for them {when}</>,
         action: "Answer",
         urgent: true,
       };
     case "delete":
       return {
-        when: `Not meant for you, since ${when}`,
+        when: <>Not meant for you, since {when}</>,
         action: "Delete your copies",
         urgent: true,
       };
@@ -166,7 +179,7 @@ function Item({ entry, when, action, urgent }: { entry: Entry } & Says) {
       <span
         className={cn(
           "text-muted-foreground",
-          urgent && "font-medium text-destructive",
+          urgent && "font-medium text-critical-text",
         )}
       >
         {when}

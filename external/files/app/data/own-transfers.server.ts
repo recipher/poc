@@ -124,6 +124,7 @@ export interface OwnTransferPage {
   transfers: OwnTransfer[];
   page: number;
   pages: number;
+  total: number;
 }
 
 /**
@@ -138,7 +139,7 @@ export async function listOwnTransfers(
   direction: TransferDirection,
   page: number,
 ): Promise<OwnTransferPage> {
-  if (own.length === 0) return { transfers: [], page: 1, pages: 1 };
+  if (own.length === 0) return { transfers: [], page: 1, pages: 1, total: 0 };
   return snapshot(db, (trx) => readPage(trx, own, userId, direction, page));
 }
 
@@ -313,7 +314,7 @@ async function readPage(
       })),
     });
   }
-  return { transfers, page: shown, pages };
+  return { transfers, page: shown, pages, total: Number(count) };
 }
 
 /** The last report of a Transfer, without who of ours said anything. */

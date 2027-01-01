@@ -1,5 +1,7 @@
-import { AppHeader, sectionsAt } from "@poc/chrome/components/app-header";
+import { AppHeader } from "@poc/chrome/components/app-header";
+import { useSections } from "@poc/chrome/use-sections";
 import { Button } from "@poc/ui/components/button";
+import { WhileLoading } from "@poc/ui/patterns/while-loading";
 import { Link, Outlet, useLocation } from "react-router";
 
 import { RealFilesWarning } from "../components/real-files-warning";
@@ -58,10 +60,14 @@ export function loader({ context }: Route.LoaderArgs) {
  */
 export default function Sections({ loaderData }: Route.ComponentProps) {
   const { sends, counterparty, realFiles } = loaderData;
-  const { pathname, search } = useLocation();
-  const { sections: shown, current } = sectionsAt(
+  const { pathname } = useLocation();
+  const {
+    sections: shown,
+    current,
+    loading,
+  } = useSections(
     sections.filter(({ has }) => loaderData[has]),
-    { pathname: sectionPath({ pathname, search }), search },
+    sectionPath,
   );
   // A record's page has what may be started from it.
   const actions = isRecordPage(pathname)
@@ -93,11 +99,13 @@ export default function Sections({ loaderData }: Route.ComponentProps) {
       />
       {!realFiles && <RealFilesWarning />}
       <main className="p-6">
-        <Outlet
-          context={
-            { administrator: loaderData.administrator } satisfies PageContext
-          }
-        />
+        <WhileLoading loading={loading !== undefined} label={loading}>
+          <Outlet
+            context={
+              { administrator: loaderData.administrator } satisfies PageContext
+            }
+          />
+        </WhileLoading>
       </main>
     </div>
   );

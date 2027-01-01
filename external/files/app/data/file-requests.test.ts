@@ -588,7 +588,7 @@ describe("a list of them", () => {
     }
 
     const second = await own("Acme Construction").listOwnFileRequests(2);
-    expect(second).toMatchObject({ page: 2, pages: 2 });
+    expect(second).toMatchObject({ page: 2, pages: 2, total: 11 });
     expect(second.fileRequests).toHaveLength(1);
   });
 });

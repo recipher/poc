@@ -1,5 +1,21 @@
+import { FunnelIcon } from "@heroicons/react/16/solid";
+import { Button } from "@poc/ui/components/button";
 import { DatePicker } from "@poc/ui/components/date-picker";
-import { type Filter, Filters, showArchived } from "@poc/ui/patterns/filters";
+import { Input } from "@poc/ui/components/input";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@poc/ui/components/table";
+import {
+  type Filter,
+  FilterCount,
+  Filters,
+  showArchived,
+} from "@poc/ui/patterns/filters";
 import type { FilterValues } from "@poc/ui/patterns/filters";
 import { useState } from "react";
 
@@ -128,4 +144,83 @@ export function PanelOpenOnAPhone() {
       <Page dates starts={{ overdue: true }} />
     </Opened>
   );
+}
+
+/** A table filtered in its column heads, under the App's own search box. */
+function HeadsPage() {
+  const [values, setValues] = useState<FilterValues>({
+    type: "Type: Received, Sent",
+    who: "Who: Oliver Bennett and 2 more",
+  });
+  const columns = [
+    { name: "type", label: "Type", chosen: 2 },
+    { name: "who", label: "Who", chosen: 3 },
+    { name: "status", label: "Status", chosen: 0 },
+  ];
+  return (
+    <div className="flex flex-col gap-4">
+      <Filters
+        noun={{ many: "files" }}
+        inHeads
+        searchBox={
+          <Input
+            type="search"
+            aria-label="Search files"
+            placeholder="Title or person"
+            className="max-w-sm min-w-0 flex-1"
+          />
+        }
+        offered={columns.map(({ name, label }) => ({
+          kind: "other",
+          names: [name],
+          label,
+          chip: values[name]?.toString(),
+          control: null,
+        }))}
+        values={values}
+        onChange={(changed) => setValues({ ...values, ...changed })}
+      />
+      <Table aria-label="Files">
+        <TableHeader>
+          <TableRow>
+            {columns.map(({ name, label, chosen }) => (
+              <TableHead key={name}>
+                <span className="md:hidden">{label}</span>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="-ml-2.5 max-md:hidden"
+                >
+                  <span aria-hidden>{label}</span>
+                  <span className="sr-only">
+                    {`Filter by ${label}${values[name] ? `, ${chosen} chosen` : ""}`}
+                  </span>
+                  <FunnelIcon
+                    aria-hidden
+                    className="size-4 text-muted-foreground"
+                  />
+                  {values[name] && <FilterCount of={chosen} />}
+                </Button>
+              </TableHead>
+            ))}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow>
+            <TableCell>Received</TableCell>
+            <TableCell>Oliver Bennett</TableCell>
+            <TableCell>Collected</TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
+export function InTableHeads() {
+  return <HeadsPage />;
+}
+
+export function InTableHeadsOnAPhone() {
+  return <HeadsPage />;
 }

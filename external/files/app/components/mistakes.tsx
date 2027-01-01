@@ -321,7 +321,7 @@ export function DeleteCopies({
     );
   }
   return (
-    <Alert variant="destructive">
+    <Alert tone="critical">
       <AlertTitle>
         {answer
           ? "You’ve told us you can’t confirm this"

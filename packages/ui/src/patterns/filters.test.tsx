@@ -189,6 +189,37 @@ describe("Filters", () => {
     expect(chips()).toEqual(["Unknown Account"]);
   });
 
+  it("sits beside an App's own search box", () => {
+    render(
+      <Filters
+        noun={{ many: "Workers" }}
+        offered={[showArchived]}
+        values={{}}
+        onChange={() => {}}
+        searchBox={<input aria-label="Ours" />}
+      />,
+    );
+
+    expect(
+      screen.getByRole("textbox", { name: "Ours" }).nextElementSibling,
+    ).toBe(button());
+  });
+
+  it("leaves its button to phones when a table's heads have the filters", () => {
+    render(
+      <Filters
+        noun={{ many: "Workers" }}
+        offered={[showArchived]}
+        values={{ archived: true }}
+        onChange={() => {}}
+        inHeads
+      />,
+    );
+
+    expect(button("Filter, 1 in use")).toHaveClass("md:hidden");
+    expect(chips()).toEqual(["Archived"]);
+  });
+
   it("opens its panel from the bottom on a phone", async () => {
     vi.stubGlobal("innerWidth", 390);
     render(<Page />);

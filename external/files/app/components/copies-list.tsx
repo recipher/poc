@@ -1,17 +1,17 @@
 import { Badge } from "@poc/ui/components/badge";
-import type { ComponentProps } from "react";
+import { Moment } from "@poc/ui/components/moment";
+import type { Tone } from "@poc/ui/lib/tone";
 
 import type { ReachableHolder } from "../data/files.server";
 import { type CopiesState, copiesStateOf, copiesStates } from "../lib/copies";
-import { ukTimeText } from "../lib/uk-time";
 import { SettleCopies } from "./mistakes";
 
-const variants: Record<CopiesState, ComponentProps<typeof Badge>["variant"]> = {
-  deleted: "secondary",
-  settled: "secondary",
-  left: "destructive",
-  cannotConfirm: "destructive",
-  unanswered: "outline",
+const tones: Record<CopiesState, Tone> = {
+  deleted: "success",
+  settled: "success",
+  left: "critical",
+  cannotConfirm: "critical",
+  unanswered: "progress",
 };
 
 export function CopiesList({
@@ -88,8 +88,8 @@ function Holder({
           </span>
         )}
       </span>
-      {at && <span className="text-muted-foreground">{ukTimeText(at)}</span>}
-      <Badge variant={variants[state]}>{copiesStates[state]}</Badge>
+      {at && <Moment at={at} uk className="text-muted-foreground" />}
+      <Badge tone={tones[state]}>{copiesStates[state]}</Badge>
       {settles && state !== "deleted" && state !== "settled" && (
         <SettleCopies id={id} person={person} erased={erased} />
       )}

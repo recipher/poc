@@ -2,7 +2,8 @@ import { ArrowUturnLeftIcon } from "@heroicons/react/20/solid";
 import { useNudges } from "@poc/nudge/react-router";
 import { Badge } from "@poc/ui/components/badge";
 import { Button } from "@poc/ui/components/button";
-import { EmptyState } from "@poc/ui/components/empty-state";
+import { NothingYet } from "@poc/ui/patterns/empty-state";
+import { Moment } from "@poc/ui/components/moment";
 import { Pager } from "@poc/ui/components/pager";
 import {
   Table,
@@ -12,21 +13,23 @@ import {
   TableHeader,
   TableRow,
 } from "@poc/ui/components/table";
+import { formatMoment, ukZone } from "@poc/ui/lib/moment";
 import { Fragment } from "react";
 import { Link } from "react-router";
 
 import { CopiesList } from "../components/copies-list";
 import { DownloadTimeline } from "../components/download-timeline";
+import { ListLoading } from "../components/list-loading";
 import { RecordLink } from "../components/record-link";
 import type { Misdelivery, MisdeliveryPage } from "../data/files.server";
 import { permitted } from "../lib/administrators.server";
 import { entryPath, everythingHref, noFilters } from "../lib/everything";
 import { kindsText } from "../lib/file-kinds";
 import { askFiles } from "../lib/files-data.server";
-import { askedPageOf } from "../lib/list-page";
+import { askedPageOf, pageSize } from "../lib/list-page";
 import { misdeliveriesHref, personText } from "../lib/misdeliveries";
 import { mistakeReasons } from "../lib/mistakes";
-import { ukTimeText } from "../lib/uk-time";
+import { misdeliveryNoun } from "../lib/nouns";
 
 import type { Route } from "./+types/misdeliveries";
 
@@ -51,7 +54,7 @@ export default function Misdeliveries({
 }: Route.ComponentProps) {
   // What becomes one, is Reported, or has its copies dealt with.
   useNudges({ kinds: ["transfer"] });
-  const { misdeliveries, page, pages, reported } = listed;
+  const { misdeliveries, page, pages, total, reported } = listed;
   return (
     <div className="flex flex-col gap-4">
       {reported > 0 && (
@@ -66,13 +69,17 @@ export default function Misdeliveries({
         </p>
       )}
       {misdeliveries.length === 0 ? (
-        <EmptyState icon={ArrowUturnLeftIcon}>No Misdeliveries.</EmptyState>
+        <NothingYet
+          icon={ArrowUturnLeftIcon}
+          noun={misdeliveryNoun}
+          line="A Transfer appears here once it’s recalled or marked as a mistake."
+        />
       ) : (
-        <>
+        <ListLoading label="Misdeliveries" params={["page"]}>
           <Table aria-label="Misdeliveries">
             <TableHeader>
               <TableRow>
-                <TableHead>Since</TableHead>
+                <TableHead>Since (UK time)</TableHead>
                 <TableHead>Went to</TableHead>
                 <TableHead>What</TableHead>
                 <TableHead>Reason</TableHead>
@@ -103,10 +110,12 @@ export default function Misdeliveries({
           <Pager
             page={page}
             pages={pages}
+            size={pageSize}
+            total={total}
             href={(to) => misdeliveriesHref(to)}
             renderLink={({ href, ...props }) => <Link to={href} {...props} />}
           />
-        </>
+        </ListLoading>
       )}
     </div>
   );
@@ -121,7 +130,9 @@ function Row({ row, open, page }: { row: Row; open: boolean; page: number }) {
     direction === "out" ? [team, counterparty.name] : [counterparty.name, team];
   return (
     <TableRow>
-      <TableCell>{ukTimeText(at)}</TableCell>
+      <TableCell>
+        <Moment at={at} uk="unlabelled" />
+      </TableCell>
       <TableCell className="break-words whitespace-normal">
         <span className="font-medium">{to}</span>
         <span className="block text-muted-foreground">From {from}</span>
@@ -137,7 +148,7 @@ function Row({ row, open, page }: { row: Row; open: boolean; page: number }) {
             to={misdeliveriesHref(page, open ? undefined : id)}
             preventScrollReset
             aria-expanded={open}
-            aria-label={`${open ? "Close" : "Details of"} what went to ${to}, ${ukTimeText(at)}`}
+            aria-label={`${open ? "Close" : "Details of"} what went to ${to}, ${formatMoment(at, { zone: ukZone })} UK time`}
           >
             {open ? "Close" : "Details"}
           </Link>
@@ -152,12 +163,10 @@ function Copies({ row: { people, done, toContact } }: { row: Row }) {
   if (done === people) return "All settled";
   return (
     <span className="flex flex-wrap gap-1">
-      <Badge variant="outline">
+      <Badge tone="progress">
         {done} of {people} settled
       </Badge>
-      {toContact > 0 && (
-        <Badge variant="destructive">{toContact} to contact</Badge>
-      )}
+      {toContact > 0 && <Badge tone="critical">{toContact} to contact</Badge>}
     </span>
   );
 }
@@ -190,7 +199,7 @@ function Details({
             {openers.map(({ at, when, receiving }) => (
               <div key={when + at.toISOString()}>
                 <dt className="text-muted-foreground">
-                  {when}, {ukTimeText(at)}
+                  {when}, <Moment at={at} uk />
                 </dt>
                 <dd className="break-words">
                   {receiving.map(personText).join(", ") || "Nobody"}
@@ -213,9 +222,7 @@ function Details({
         <ol className="flex flex-col gap-2 border-l pl-4">
           {moments.map(({ at, text, note }, i) => (
             <li key={i} className="flex flex-wrap gap-x-3">
-              <span className="w-40 text-muted-foreground">
-                {ukTimeText(at)}
-              </span>
+              <Moment at={at} uk className="w-52 text-muted-foreground" />
               <span className="min-w-0 flex-1 basis-60 break-words">
                 {text}
                 {note && (

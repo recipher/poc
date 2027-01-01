@@ -143,7 +143,7 @@ describe("the list of Misdeliveries", () => {
 
     const { misdeliveries, ...rest } = await listed();
 
-    expect(rest).toEqual({ page: 1, pages: 1, reported: 1 });
+    expect(rest).toEqual({ page: 1, pages: 1, total: 2, reported: 1 });
     expect(misdeliveries).toEqual([
       {
         id: received.id,
@@ -230,7 +230,7 @@ describe("the list of Misdeliveries", () => {
       )
       .execute();
     const first = await listed();
-    expect(first).toMatchObject({ page: 1, pages: 2 });
+    expect(first).toMatchObject({ page: 1, pages: 2, total: 11 });
     expect(first.misdeliveries[0]!.id).toBe(id);
     expect((await listed(9)).misdeliveries.map((each) => each.id)).toEqual([
       "copy-0",
