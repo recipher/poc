@@ -6,7 +6,10 @@ test("an Administrator, as FGA says, signs in and sees the Countries", async ({
 }) => {
   await page.goto(holidaysUrl);
 
-  const countries = page.getByRole("region", { name: "Holidays" });
+  const countries = page.getByRole("region", {
+    name: "Countries",
+    exact: true,
+  });
   await expect(
     countries.getByRole("searchbox", { name: "Search countries" }),
   ).toBeVisible();

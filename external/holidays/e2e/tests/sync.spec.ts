@@ -10,6 +10,9 @@ test("an Administrator Syncs 2027 and watches it finish", async ({ page }) => {
   test.setTimeout(120_000);
   await open(page, holidaysUrl);
   await page.getByRole("link", { name: "Sync", exact: true }).click();
+  await expect(page).toHaveURL(/\/sync$/);
+  // The page opens at the current year, which choosing again wouldn't change.
+  await open(page, `${holidaysUrl}/sync?year=2026`);
 
   const sync = page.getByRole("region", {
     name: "Sync Holidays",
@@ -20,7 +23,7 @@ test("an Administrator Syncs 2027 and watches it finish", async ({ page }) => {
   await expect(page).toHaveURL(/[?&]year=2027\b/);
   await expect(sync).toContainText("2027 has never been Synced.");
 
-  await sync.getByRole("button", { name: "Sync" }).click();
+  await sync.getByRole("button", { name: "Sync", exact: true }).click();
   await expect(page.getByText("2027’s Sync started")).toBeVisible();
 
   // It runs: Sync is held back, and its card shows how far it's got.
@@ -29,7 +32,9 @@ test("an Administrator Syncs 2027 and watches it finish", async ({ page }) => {
   await expect(
     running.getByRole("progressbar", { name: "Countries done" }),
   ).toBeVisible();
-  await expect(sync.getByRole("button", { name: "Sync" })).toBeDisabled();
+  await expect(
+    sync.getByRole("button", { name: "Sync", exact: true }),
+  ).toBeDisabled();
   await expect(sync).toContainText(
     "2027’s Sync is running; you can start another once it finishes.",
   );
@@ -45,5 +50,7 @@ test("an Administrator Syncs 2027 and watches it finish", async ({ page }) => {
     .getByRole("row")
     .filter({ has: page.getByRole("rowheader", { name: "2027" }) });
   await expect(row).toContainText("Synced");
-  await expect(sync.getByRole("button", { name: "Sync" })).toBeEnabled();
+  await expect(
+    sync.getByRole("button", { name: "Sync", exact: true }),
+  ).toBeEnabled();
 });
