@@ -8,7 +8,12 @@ import { data } from "react-router";
 
 import { windowRefusalText } from "../lib/arrivals";
 import { extendingRefusedText, whyNotText } from "../lib/approval-steps";
-import { spanText, stateNames, type TimeOffState } from "../lib/time-off";
+import {
+  emptyDayText,
+  spanText,
+  stateNames,
+  type TimeOffState,
+} from "../lib/time-off";
 import { timeOffMessages, type TimeOffField } from "../lib/time-off-forms";
 import type {
   CorrectTimeOffResult,
@@ -190,6 +195,8 @@ export function endRefusalText(
       };
     case "notASpan":
       return { lastDay: "The last day can’t be before the first" };
+    case "emptyDay":
+      return { to: emptyDayText };
     case "noWorkingDays":
       return {
         form: "It would have no Working days: every day of it is a weekend day, a Holiday or a Closure",

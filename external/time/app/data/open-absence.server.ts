@@ -22,7 +22,7 @@ import {
   type OpenStart,
   outsideEmployment,
   slotsOf,
-  spanProblem,
+  isEmptyDay,
   type TimeOffSpan,
   type TimeOffState,
 } from "../lib/time-off.ts";
@@ -102,6 +102,7 @@ export type EndOpenAbsenceResult =
       | "notFound"
       | "notAllowed"
       | "notASpan"
+      | "emptyDay"
       | "noHalfDays"
       | "noWorkingDays"
       | "noDaysCounted"
@@ -360,10 +361,13 @@ export function createOpenAbsenceWrites(
         startsAfternoon: was.startsAfternoon,
         endsMorning: input.endsMorning,
       };
-      if (spanProblem(after)) return { ok: false, failure: "notASpan" };
+      if (after.lastDay < after.firstDay) {
+        return { ok: false, failure: "notASpan" };
+      }
       if (countsEveryDay(was.unit) && input.endsMorning) {
         return { ok: false, failure: "noHalfDays" };
       }
+      if (isEmptyDay(after)) return { ok: false, failure: "emptyDay" };
       const found = await reads.workerPolicy(input.workerId);
       if (!found) return { ok: false, failure: "notFound" };
       const { leavingDate } = found.worker;

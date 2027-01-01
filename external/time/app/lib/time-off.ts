@@ -344,6 +344,14 @@ export const countedTotal = (
     ? counted.days.reduce((sum, { minutes }) => sum + minutes, 0)
     : counted.total;
 
+/** Whether `span` holds nothing: one day, starting in its afternoon and ending at midday. */
+export const isEmptyDay = (span: TimeOffSpan) =>
+  span.firstDay === span.lastDay && span.startsAfternoon && span.endsMorning;
+
+/** What `isEmptyDay` says of Open Absence being ended, at the choice of where it ends. */
+export const emptyDayText =
+  "It starts that afternoon, so it can’t end at midday";
+
 /**
  * What's wrong with `span` as dates, whatever its Type: a last day before
  * the first, or one day both starting in the afternoon and ending at
@@ -353,11 +361,7 @@ export function spanProblem(span: TimeOffSpan) {
   if (span.lastDay < span.firstDay) {
     return "The last day can’t be before the first";
   }
-  if (
-    span.firstDay === span.lastDay &&
-    span.startsAfternoon &&
-    span.endsMorning
-  ) {
+  if (isEmptyDay(span)) {
     return "One day can be all day, the morning or the afternoon";
   }
   return undefined;
