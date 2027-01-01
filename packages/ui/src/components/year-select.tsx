@@ -18,13 +18,10 @@ export function YearSelect({
   year,
   years,
   onChoose,
-  label = "Year",
 }: {
   year: number;
   years: readonly number[];
   onChoose: (year: number) => void;
-  /** Its accessible name, where a page has two. */
-  label?: string;
 }) {
   const offered = [...new Set([...years, year])].sort((a, b) => a - b);
   return (
@@ -32,7 +29,7 @@ export function YearSelect({
       value={String(year)}
       onValueChange={(chosen) => onChoose(Number(chosen))}
     >
-      <SelectTrigger aria-label={label} className="w-28">
+      <SelectTrigger aria-label="Year" className="w-28">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

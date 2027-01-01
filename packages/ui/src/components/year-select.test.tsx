@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import { YearSelect } from "./year-select";
 
-const open = (name = "Year") => {
-  const trigger = screen.getByRole("combobox", { name });
+const open = () => {
+  const trigger = screen.getByRole("combobox", { name: "Year" });
   fireEvent.keyDown(trigger, { key: "Enter" });
   return screen.getAllByRole("option").map((option) => option.textContent);
 };
@@ -30,18 +30,5 @@ describe("YearSelect", () => {
     render(<YearSelect year={2024} years={[2023, 2026]} onChoose={() => {}} />);
 
     expect(open()).toEqual(["2023", "2024", "2026"]);
-  });
-
-  it("takes another name", () => {
-    render(
-      <YearSelect
-        label="Compared with"
-        year={2027}
-        years={[2027]}
-        onChoose={() => {}}
-      />,
-    );
-
-    expect(open("Compared with")).toEqual(["2027"]);
   });
 });
