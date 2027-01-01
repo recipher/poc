@@ -23,6 +23,7 @@ import { chooseOption } from "../test/select";
 import { renderAt } from "../test/render";
 import { setUpDay } from "../test/set-up-day.ts";
 import { worker } from "../test/worker.ts";
+import { shows } from "../test/carry-overs-filter";
 
 // The Carry-overs view, its forecasts and its Adjust, with a carry-over
 // rule of two Tiers (ADR 0088): up to 5 days for 6 months, then up to 10
@@ -164,12 +165,6 @@ const card = async () =>
       .closest("li")!,
   );
 
-/** Each filter's link text. */
-const filters = () =>
-  within(screen.getByRole("group", { name: "Filters" }))
-    .getAllByRole("link")
-    .map((link) => link.textContent);
-
 describe("the Carry-overs view with two Tiers", () => {
   it("gives each Tier a line under Carried and Use by, and counts none as Protected", async () => {
     open("/entitlements?q=visser&view=carry-overs", "2027-06-10");
@@ -184,15 +179,15 @@ describe("the Carry-overs view with two Tiers", () => {
     expect(fixedBy).toBe(
       "Up to 5 days for 6 months, then up to 10 days for 24 months",
     );
-    expect(filters()).toEqual([
-      "All 1",
-      "Didn’t all carry 1",
-      "Unused expiring 1",
-      "Lapsed 0",
-      "Over 0",
-      "Fixed again 0",
-      "Adjusted since 0",
-      "Protected 0",
+    expect(await shows()).toEqual([
+      "All Carry-overs",
+      "Didn’t all carry (1)",
+      "Unused expiring (1)",
+      "Lapsed (0)",
+      "Over (0)",
+      "Fixed again (0)",
+      "Adjusted since (0)",
+      "Protected (0)",
     ]);
   });
 
@@ -201,7 +196,7 @@ describe("the Carry-overs view with two Tiers", () => {
 
     const [, , , , , useBy] = await rowOf("Sanne Visser");
     expect(useBy).toBe("30 Jun5 lapsed31 Dec 202810 unused");
-    expect(filters()).toContain("Lapsed 1");
+    expect(await shows()).toContain("Lapsed (1)");
     fireEvent.click(
       (await carryOvers()).getByRole("button", {
         name: "Adjust Sanne Visser’s Annual leave",

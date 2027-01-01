@@ -1,6 +1,7 @@
+import { Table, TableBody, TableCaption } from "@poc/ui/components/table";
+import { formatDate } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
 
-import { shortDayText } from "../lib/days";
 import {
   noneOpenText,
   onePeriodText,
@@ -14,6 +15,7 @@ import { rollingLengthText } from "../lib/rolling-setting";
 import { categoryColour } from "../lib/type-colours";
 import { countedText } from "../lib/units";
 import { FiguresBar } from "./figures-bar";
+import { PlainCell, PlainHead, PlainRow } from "./plain-table";
 
 export type ShownRollingCard = RollingCardFigures & { colour: number };
 
@@ -132,28 +134,38 @@ function Dates({
   unit: LeaveYearUnit;
 }) {
   return (
-    <table className="w-full text-xs tabular-nums">
-      <caption
+    <Table className="caption-top text-xs tabular-nums">
+      <TableCaption
         className={cn(
-          "text-left font-medium",
+          "mt-0 text-left text-xs font-medium text-foreground",
           caption === undefined && "sr-only",
         )}
       >
         {caption ?? "Later dates"}
-      </caption>
-      <tbody>
+      </TableCaption>
+      <TableBody>
         {dates.map(({ on, left, why }) => (
-          <tr key={on}>
-            <th scope="row" className="py-0.5 pr-3 text-left font-normal">
-              {shortDayText(on)}
-            </th>
-            <td className={cn("text-right", left < 0 && "text-warning-text")}>
+          <PlainRow key={on} className="border-0">
+            <PlainHead
+              scope="row"
+              className="py-0.5 pr-3 font-normal whitespace-nowrap"
+            >
+              {formatDate(on)}
+            </PlainHead>
+            <PlainCell
+              className={cn(
+                "px-0 py-0.5 text-right",
+                left < 0 && "text-warning-text",
+              )}
+            >
               {rollingLeftText(left, unit)}
-            </td>
-            <td className="pl-3 text-muted-foreground">{why}</td>
-          </tr>
+            </PlainCell>
+            <PlainCell className="py-0.5 pr-0 pl-3 text-muted-foreground">
+              {why}
+            </PlainCell>
+          </PlainRow>
         ))}
-      </tbody>
-    </table>
+      </TableBody>
+    </Table>
   );
 }
