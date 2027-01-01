@@ -5,6 +5,7 @@ import { Textarea } from "@poc/ui/components/textarea";
 import { useId, useState } from "react";
 
 import { useDialogForm } from "../lib/dialog-form";
+import { toastFields } from "../lib/time-off-toasts";
 import type { OccasionEntitlement } from "../lib/occasion-figures";
 import {
   type OccasionAdjustment,
@@ -21,9 +22,13 @@ import {
 } from "../lib/units";
 import { Entry } from "./adjustment-dialog";
 import { AdjustmentEntry } from "./adjustment-entry";
-import { WeeksAndDays } from "./arrival-adjustment-dialog";
-import { HoursAndMinutes } from "./hours-and-minutes";
-import { Buttons, FormDialog, FormError } from "./policy-dialogs/dialog-parts";
+import { HoursAndMinutes, WeeksAndDays } from "./number-parts";
+import {
+  Buttons,
+  FormDialog,
+  FormError,
+  HiddenFields,
+} from "./policy-dialogs/dialog-parts";
 
 export interface AdjustedOccasion {
   worker: { id: string; name: string };
@@ -103,7 +108,7 @@ function OccasionAdjustmentForm({
   close: () => void;
 }) {
   const id = useId();
-  const { fetcher, saving, errors, values } = useDialogForm(close);
+  const { fetcher, form, saving, errors, values } = useDialogForm(close);
   const { worker, occasion } = adjusted;
   const { unit, entitlement } = occasion;
   const inWeeks = unit === "weeks";
@@ -149,6 +154,7 @@ function OccasionAdjustmentForm({
 
   return (
     <fetcher.Form
+      ref={form}
       method="post"
       // The action is the authority, its errors shown by each field.
       noValidate
@@ -157,6 +163,9 @@ function OccasionAdjustmentForm({
     >
       <MadeUp occasion={occasion} counter={counter} />
       <input type="hidden" name="intent" value="add-occasion-adjustment" />
+      <HiddenFields
+        fields={toastFields("adjust", `${worker.name}’s ${occasion.typeName}`)}
+      />
       <input type="hidden" name="workerId" value={worker.id} />
       <input type="hidden" name="occasionId" value={occasion.occasionId} />
       <input type="hidden" name="unit" value={unit} />

@@ -132,29 +132,6 @@ export default defineConfig([
     rules: { "poc/no-raw-table": "off" },
   },
   {
-    // The last raw checkbox.
-    files: ["app/components/time-off-form.tsx"],
-    rules: { "poc/no-raw-checkbox": "off" },
-  },
-  {
-    // The last raw radios: Time off's own forms.
-    files: [
-      "app/components/adjustment-dialog.tsx",
-      "app/components/arrival-fields.tsx",
-      "app/components/field.tsx",
-      "app/components/occasion-choice.tsx",
-    ],
-    rules: { "poc/no-raw-radio": "off" },
-  },
-  {
-    // The last raw date inputs.
-    files: [
-      "app/components/rolling-adjustment-dialog.tsx",
-      "app/components/timesheet-export.tsx",
-    ],
-    rules: { "poc/no-raw-date-input": "off" },
-  },
-  {
     // Applied migrations, never edited (ADR 0012), that name their release.
     files: [
       "db/migrations/2026123190_require_time_off_days_minutes.ts",

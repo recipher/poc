@@ -3,6 +3,7 @@ import { Pager } from "@poc/ui/components/pager";
 import { SearchInput } from "@poc/ui/components/search-input";
 import { ViewSwitch } from "@poc/ui/components/view-switch";
 import { cn } from "@poc/ui/lib/utils";
+import { toastSubmission } from "@poc/ui/react-router";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 
@@ -59,6 +60,7 @@ import {
   requireAdministratorToWrite,
   requirePolicies,
 } from "../lib/sections.server";
+import { isTimeOffSaved, timeOffToasts } from "../lib/time-off-toasts";
 import { todayContext } from "../lib/today.server";
 import { byUnit, countsEveryDay } from "../lib/unit-facts";
 import { countedText } from "../lib/units";
@@ -97,6 +99,13 @@ export async function action({ request, context }: Route.ActionArgs) {
     (await yearlyAdditionAction(context, values)) ??
     adjustmentAction(context, values)
   );
+}
+
+export function clientAction({
+  request,
+  serverAction,
+}: Route.ClientActionArgs) {
+  return toastSubmission(serverAction, request, timeOffToasts, isTimeOffSaved);
 }
 
 export function meta() {

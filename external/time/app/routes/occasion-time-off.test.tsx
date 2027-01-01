@@ -164,7 +164,9 @@ describe("the form", () => {
       "Bereavement leave",
     );
     const which = within(
-      form.getByRole("group", { name: "Is it for something already here?" }),
+      form.getByRole("radiogroup", {
+        name: "Is it for something already here?",
+      }),
     );
     expect(
       which

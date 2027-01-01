@@ -30,6 +30,7 @@ import { todayContext } from "../lib/today.server";
 import Home, { loader as homeLoader } from "../routes/home";
 import MyTime, {
   action as myTimeAction,
+  clientAction as myTimeClientAction,
   loader as myTimeLoader,
 } from "../routes/my-time";
 import MyWorkingPattern, {
@@ -48,6 +49,7 @@ import DefaultPolicy, {
 } from "../routes/policies-default";
 import Entitlements, {
   action as entitlementsAction,
+  clientAction as entitlementsClientAction,
   loader as entitlementsLoader,
 } from "../routes/entitlements";
 import YearlyAdditionHistory, {
@@ -98,6 +100,7 @@ import TeamWorker, {
 } from "../routes/team-worker";
 import TeamWorkerTimeOff, {
   action as teamWorkerTimeOffAction,
+  clientAction as teamWorkerTimeOffClientAction,
   loader as teamWorkerTimeOffLoader,
 } from "../routes/team-worker-time-off";
 import TeamWorkerTimesheet, {
@@ -216,7 +219,7 @@ export function renderAt(
                 path: "my-time-off/:year?",
                 Component: MyTime,
                 loader: myTimeLoader,
-                action: myTimeAction,
+                action: withServer(myTimeClientAction, myTimeAction),
               },
               {
                 path: "my-timesheet",
@@ -241,7 +244,10 @@ export function renderAt(
                         path: "time-off/:year?",
                         Component: TeamWorkerTimeOff,
                         loader: teamWorkerTimeOffLoader,
-                        action: teamWorkerTimeOffAction,
+                        action: withServer(
+                          teamWorkerTimeOffClientAction,
+                          teamWorkerTimeOffAction,
+                        ),
                       },
                       {
                         path: "timesheet",
@@ -259,7 +265,10 @@ export function renderAt(
                         path: ":year?",
                         Component: TeamWorkerTimeOff,
                         loader: teamWorkerTimeOffLoader,
-                        action: teamWorkerTimeOffAction,
+                        action: withServer(
+                          teamWorkerTimeOffClientAction,
+                          teamWorkerTimeOffAction,
+                        ),
                       },
                     ],
                   },
@@ -355,7 +364,10 @@ export function renderAt(
                 path: "entitlements",
                 Component: Entitlements,
                 loader: entitlementsLoader,
-                action: entitlementsAction,
+                action: withServer(
+                  entitlementsClientAction,
+                  entitlementsAction,
+                ),
               },
               {
                 path: "entitlements/yearly-additions/:id",

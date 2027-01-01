@@ -73,6 +73,7 @@ Ask “are you sure?” when an action can’t easily be undone, or when it affe
 A **date** is a calendar day, such as a Pay date: it has no zone, and reads the same everywhere. A **moment** is when something happened, such as a Note being added: it needs a zone. They have separate functions, so that a date never shifts by a day.
 
 - **Dates**: `@poc/ui/lib/date`, which takes ISO `YYYY-MM-DD`. Leave the year out only where it’s already on show.
+- **A first and a last date**: `DateRange`, in a form or a list’s filters.
 - **Moments**: draw `Moment`. Its `show="ago"` is for where freshness matters, such as Notes. Histories, versions and tables show the exact time.
 - **A page with a fixed zone says so.** In a sentence `Moment` labels UK time itself; in a table the column’s heading does, and `Moment` leaves the label out. A day alone is never labelled.
 

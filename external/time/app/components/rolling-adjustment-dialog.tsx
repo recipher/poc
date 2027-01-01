@@ -1,10 +1,11 @@
+import { DatePicker } from "@poc/ui/components/date-picker";
 import { FormField } from "@poc/ui/components/form-field";
-import { Input } from "@poc/ui/components/input";
 import { Textarea } from "@poc/ui/components/textarea";
 import { useId, useState } from "react";
 
 import { isIsoDate } from "../lib/days";
 import { useDialogForm } from "../lib/dialog-form";
+import { toastFields } from "../lib/time-off-toasts";
 import {
   type RollingAdjustment,
   rollingAdjustmentText,
@@ -29,9 +30,13 @@ import {
 } from "../lib/units";
 import { Entry } from "./adjustment-dialog";
 import { AdjustmentEntry } from "./adjustment-entry";
-import { WeeksAndDays } from "./arrival-adjustment-dialog";
-import { HoursAndMinutes } from "./hours-and-minutes";
-import { Buttons, FormDialog, FormError } from "./policy-dialogs/dialog-parts";
+import { HoursAndMinutes, WeeksAndDays } from "./number-parts";
+import {
+  Buttons,
+  FormDialog,
+  FormError,
+  HiddenFields,
+} from "./policy-dialogs/dialog-parts";
 
 export interface AdjustedRolling {
   worker: {
@@ -147,7 +152,7 @@ function RollingAdjustmentForm({
   close: () => void;
 }) {
   const id = useId();
-  const { fetcher, saving, errors, values } = useDialogForm(close);
+  const { fetcher, form, saving, errors, values } = useDialogForm(close);
   const days = useState(values?.amountDays ?? "");
   const hours = useState(values?.amountHours ?? "");
   const minutes = useState(values?.amountMinutes ?? "");
@@ -182,6 +187,7 @@ function RollingAdjustmentForm({
 
   return (
     <fetcher.Form
+      ref={form}
       method="post"
       // The action is the authority, its errors shown by each field.
       noValidate
@@ -190,6 +196,9 @@ function RollingAdjustmentForm({
     >
       <MadeUp rolling={rolling} leave={leave} today={today} counter={counter} />
       <input type="hidden" name="intent" value="add-rolling-adjustment" />
+      <HiddenFields
+        fields={toastFields("adjust", `${worker.name}’s ${rolling.typeName}`)}
+      />
       <input type="hidden" name="workerId" value={worker.id} />
       <input type="hidden" name="typeId" value={rolling.typeId} />
       <input type="hidden" name="unit" value={unit} />
@@ -222,15 +231,15 @@ function RollingAdjustmentForm({
         error={errors.date}
       >
         {(control) => (
-          <Input
+          <DatePicker
             {...control}
             name="date"
-            type="date"
             className="w-44"
             min={worker.startDate}
             max={worker.leavingDate ?? undefined}
             value={date}
-            onChange={(event) => setDate(event.target.value)}
+            onValueChange={setDate}
+            required
           />
         )}
       </FormField>
