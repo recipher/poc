@@ -38,7 +38,9 @@ A **date** is a calendar day, such as a Pay date: it has no zone, and reads the 
 
 - **Every rule is off until a config turns it on**, by its own name. `npm run vendor` runs the External App’s lint, so a rule that switched itself on would stop the App re-vendoring.
 - **It’s JavaScript**, and imports only JavaScript beside it: an External App’s config loads it from `node_modules`, where Node won’t strip types.
-- **A message names what to use instead**, and `src/eslint/index.test.ts` checks it, with what the rule refuses and allows.
+- **A message names what to use instead**, and the tests in `src/eslint` check it, with what the rule refuses and allows.
+- **The design system rules** refuse what a shared part replaces (`designSystem` in `src/eslint/index.js`). The root config has each on in every package but those it lists as off, and off in tests. `packages/ui` itself follows `no-palette` and `no-type-size`: the others are for what’s built here.
+- **An exception to a design system rule gives its reason**, after `--`. Turn on `exception-reason` and set `linterOptions.reportUnusedDisableDirectives` to `"error"` with the first of them, so that an exception with no reason, or no longer needed, fails. A `{/* eslint-disable-next-line … */}` goes straight above the line reported, which for a class is its own line.
 - **`no-framework` is for this package alone.** An App’s config has no use for it.
 
 ## Toasts

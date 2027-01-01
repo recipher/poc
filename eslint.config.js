@@ -47,6 +47,32 @@ function restrictImports(...sets) {
   };
 }
 
+/** Dates in an email, which no component draws. */
+const emails = [
+  "packages/inbox/subscriber/**",
+  "packages/settings/app/data/email-change.server.ts",
+];
+
+/**
+ * Where each design system rule is off: a package that still has uses, and
+ * `ui`, which builds what most of them point to. Take a package out with its
+ * last use.
+ */
+const designSystemOff = {
+  "no-palette": ["packages/{account,home,service,worker}/**"],
+  "no-type-size": ["packages/{assistant,home}/**"],
+  "no-wrapped-import": ["packages/ui/**"],
+  "no-raw-table": ["packages/ui/**"],
+  "no-raw-checkbox": ["packages/ui/**"],
+  "no-raw-date-input": ["packages/ui/**"],
+  "no-raw-radio": ["packages/ui/**"],
+  "no-date-format": [
+    "packages/{access,account,assistant,service,ui}/**",
+    ...emails,
+  ],
+  "name-icon-button": ["packages/ui/**"],
+};
+
 export default defineConfig([
   globalIgnores([
     "**/node_modules",
@@ -65,6 +91,8 @@ export default defineConfig([
     // External Apps run their own checks.
     "external",
   ]),
+  // An exception that's no longer needed fails.
+  { linterOptions: { reportUnusedDisableDirectives: "error" } },
   {
     files: ["**/*.{js,ts,tsx}"],
     extends: [js.configs.recommended, tseslint.configs.recommended],
@@ -95,6 +123,17 @@ export default defineConfig([
     plugins: { poc },
     rules: { "poc/no-framework": "error" },
   },
+  {
+    files: ["packages/**/*.{js,ts,tsx}"],
+    plugins: { poc },
+    rules: { "poc/exception-reason": "error" },
+  },
+  ...Object.entries(designSystemOff).map(([rule, off]) => ({
+    files: ["packages/**/*.{ts,tsx}"],
+    ignores: ["**/*.test.{ts,tsx}", ...off],
+    plugins: { poc },
+    rules: { [`poc/${rule}`]: "error" },
+  })),
   {
     // SST loads its global types through this reference.
     files: ["sst.config.ts"],

@@ -10,6 +10,8 @@
   @poc/assistant's panel; each app scans its own files automatically.
 */
 @source "../**/*.{ts,tsx}";
+/* Its tests quote classes that nothing draws with. */
+@source not "../eslint/**";
 @source "../../../chrome/src/**/*.{ts,tsx}";
 @source "../../../assistant/src/**/*.{ts,tsx}";
 
