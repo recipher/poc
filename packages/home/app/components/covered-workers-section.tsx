@@ -1,6 +1,7 @@
 import { UsersIcon } from "@heroicons/react/20/solid";
 import type { AppSlug } from "@poc/chrome/apps";
 import type { CoveredSummary } from "@poc/tools/time-home";
+import type { Noun } from "@poc/ui/lib/noun";
 import { NothingYet } from "@poc/ui/patterns/empty-state";
 
 import type { CoveredPulse } from "../data/dashboard.server";
@@ -13,12 +14,12 @@ import { LeaveToDecide, WhosOff } from "./team-time-panels";
 import { Unavailable } from "./unavailable";
 import { WorkforceSnapshot } from "./workforce-snapshot";
 
-const workerNoun = {
+const workerNoun: Noun = {
   one: "Worker",
   many: "Workers",
   a: "a",
   it: "they",
-} as const;
+};
 
 export function CoveredWorkersSection({
   covered,

@@ -402,7 +402,7 @@ describe("Home, for an Administrator", () => {
       /Active Pay runs\s+0All on track/,
     );
     const payRuns = region("Active Pay runs");
-    expect(payRuns).toHaveTextContent("No active Pay runs yet");
+    expect(payRuns).toHaveTextContent("No active Pay runs.");
     expect(
       within(payRuns).getByRole("link", { name: "View Schedules" }),
     ).toHaveAttribute("href", shell("/entities/schedules"));

@@ -316,7 +316,7 @@ test.describe("the Home of an Account Owner who's a Worker too", () => {
     await home.getByRole("tab", { name: other }).click();
     await expect(page).toHaveURL(`${urls.shell}/home?account=${otherId}`);
     await expect(attentionIn(home)).toHaveText(ownItems);
-    await expect(payRuns).toContainText("No active Pay runs yet");
+    await expect(payRuns).toContainText("No active Pay runs.");
     await expect(leave).toHaveCount(0);
     await expect(partOf(home, "Who’s off")).toContainText(
       "No one is off over the next 14 days.",

@@ -1,6 +1,7 @@
 import { IdentificationIcon } from "@heroicons/react/20/solid";
 import type { AppSlug } from "@poc/chrome/apps";
 import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
+import type { Noun } from "@poc/ui/lib/noun";
 import { NothingYet } from "@poc/ui/patterns/empty-state";
 import { useId } from "react";
 
@@ -13,12 +14,12 @@ import { Unavailable } from "./unavailable";
 
 const linked = 4;
 
-const accountNoun = {
+const accountNoun: Noun = {
   one: "Account",
   many: "Accounts",
   a: "an",
   it: "it",
-} as const;
+};
 
 export function AccountsSection({
   accounts,

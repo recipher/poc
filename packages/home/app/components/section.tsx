@@ -16,7 +16,11 @@ export function HomeSection({
   children?: React.ReactNode;
 }) {
   return (
-    <section aria-label={title} className="flex flex-col gap-6">
+    <section
+      aria-label={title}
+      tabIndex={-1}
+      className="flex flex-col gap-6 outline-none"
+    >
       {(headed || bar) && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-border pb-3">
           {headed && <h2 className="text-lg font-semibold">{title}</h2>}

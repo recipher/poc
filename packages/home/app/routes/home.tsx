@@ -42,7 +42,10 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   return (
     <div className="flex min-h-svh flex-col">
       <AppHeader label="Home" />
-      <main className="flex flex-1 flex-col gap-6 p-6">
+      <main
+        tabIndex={-1}
+        className="flex flex-1 flex-col gap-6 p-6 outline-none"
+      >
         <View data={loaderData} />
       </main>
     </div>

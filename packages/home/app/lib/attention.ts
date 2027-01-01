@@ -295,7 +295,7 @@ export function filesAttention({
     {
       kind: "copiesToDelete",
       count: copies,
-      severity: "critical",
+      severity: "warning",
       label: `Confirm you deleted your copies (${formatCount(copies)})`,
       link: theirCopies > 0 ? yourFilesPage : filesToDoPage,
     },

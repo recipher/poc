@@ -900,9 +900,7 @@ describe("when Time is asked again", () => {
 
     await act(() => router.revalidate());
 
-    expect(region("Active Pay runs")).toHaveTextContent(
-      "No active Pay runs yet",
-    );
+    expect(region("Active Pay runs")).toHaveTextContent("No active Pay runs.");
     expect(time.asked).toHaveLength(1);
     expect(region("Leave to decide")).toHaveTextContent("Kenji Watanabe");
     expect(region("Balances")).toHaveTextContent("15 days left");

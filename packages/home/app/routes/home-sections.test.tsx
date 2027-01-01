@@ -422,6 +422,7 @@ describe("Home, while FGA is unavailable", () => {
       await screen.findByRole("region", { name: "My work" }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("main")).toHaveFocus();
   });
 
   it("fails the Accounts alone when it can't list them, until a retry", async () => {
@@ -444,6 +445,7 @@ describe("Home, while FGA is unavailable", () => {
       await screen.findByRole("region", { name: "Acme Construction" }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(section("Acme Construction")).toHaveFocus();
   });
 
   it("fails the User's own work alone when it can't tell if they're a Worker", async () => {
@@ -735,7 +737,7 @@ describe("a Payroll manager's panels", () => {
     await renderHome(payrollManagerOf(acme));
 
     const panel = section("Active Pay runs");
-    expect(panel).toHaveTextContent("No active Pay runs yet");
+    expect(panel).toHaveTextContent("No active Pay runs.");
     expect(
       within(panel).getByRole("link", { name: "View Schedules" }),
     ).toHaveAttribute("href", shell("/entities/schedules"));
