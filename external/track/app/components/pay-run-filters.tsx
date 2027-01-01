@@ -5,7 +5,7 @@ import type { Filter, FilterValues } from "@poc/ui/patterns/filters";
 import { useAddressFilters } from "@poc/ui/react-router";
 
 import type { Named, PayRunFilterOptions } from "../data/track.server";
-import type { ListFilters } from "../lib/pay-run-filters";
+import { type ListFilters, parameters } from "../lib/pay-run-filters";
 import type { PayRunsProgress } from "../lib/pay-run-progress";
 import {
   accountPartyParameter,
@@ -45,7 +45,7 @@ export const accountFilters = (
     ? [
         {
           kind: "select",
-          name: "account",
+          name: parameters.accountId,
           label: "Account",
           all: "All Accounts",
           options: named(accounts),
@@ -55,7 +55,7 @@ export const accountFilters = (
 
 export const legalEntityFilter = (legalEntities: readonly Named[]): Filter => ({
   kind: "select",
-  name: "legal-entity",
+  name: parameters.legalEntityId,
   label: "Legal Entity",
   all: "All Legal Entities",
   options: named(legalEntities),
@@ -63,7 +63,7 @@ export const legalEntityFilter = (legalEntities: readonly Named[]): Filter => ({
 
 const payrollTeamFilter = (operationsTeams: readonly Named[]): Filter => ({
   kind: "select",
-  name: "operations-team",
+  name: parameters.operationsTeamId,
   label: "Payroll team",
   all: "All Payroll teams",
   options: named(operationsTeams),
@@ -85,20 +85,31 @@ const payDateFilter = (
   change: (changed: FilterValues) => void,
 ): Filter => ({
   kind: "other",
-  names: ["from", "to"],
+  names: [parameters.payDateFrom, parameters.payDateTo],
   label: "Pay date",
   chip: payDateChip(filters),
   control: (
     <DateRange
       size="sm"
-      first={{ name: "from", label: "Pay date from", placeholder: "From" }}
-      last={{ name: "to", label: "Pay date to", placeholder: "To" }}
+      first={{
+        name: parameters.payDateFrom,
+        label: "Pay date from",
+        placeholder: "From",
+      }}
+      last={{
+        name: parameters.payDateTo,
+        label: "Pay date to",
+        placeholder: "To",
+      }}
       value={{
         first: filters.payDateFrom ?? "",
         last: filters.payDateTo ?? "",
       }}
       onValueChange={({ first, last }) =>
-        change({ from: first || undefined, to: last || undefined })
+        change({
+          [parameters.payDateFrom]: first || undefined,
+          [parameters.payDateTo]: last || undefined,
+        })
       }
     />
   ),
@@ -115,21 +126,21 @@ export const listFilters = (
   payrollTeamFilter(options.operationsTeams),
   {
     kind: "select",
-    name: "payroll-provider",
+    name: parameters.payrollProviderId,
     label: "Payroll provider",
     all: "All Payroll providers",
     options: named(options.payrollProviders),
   },
   {
     kind: "select",
-    name: "cycle",
+    name: parameters.cycleKind,
     label: "Cycle",
     all: "All Cycles",
     options: labelled(cycleKindLabels),
   },
   {
     kind: "select",
-    name: "status",
+    name: parameters.status,
     label: "Status",
     all: "All statuses",
     options: payRunStatuses.map((status) => ({
@@ -138,7 +149,7 @@ export const listFilters = (
     })),
   },
   payDateFilter(filters, change),
-  { kind: "switch", name: "overdue", label: "Overdue" },
+  { kind: "switch", name: parameters.overdue, label: "Overdue" },
 ];
 
 /**

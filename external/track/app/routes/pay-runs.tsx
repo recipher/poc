@@ -6,7 +6,7 @@ import { formatDate } from "@poc/ui/lib/date";
 import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
 import { PayRunStatusBadge } from "@poc/ui/patterns/pay-run-status-badge";
 import { BackLink } from "@poc/ui/patterns/back-link";
-import { NoMatch, NothingYet } from "@poc/ui/patterns/empty-state";
+import { messageIn, NoMatch, NothingYet } from "@poc/ui/patterns/empty-state";
 import { cleared, Filters, inUse } from "@poc/ui/patterns/filters";
 import { ListAndDetail, type ListRow } from "@poc/ui/patterns/list-and-detail";
 import { WhileLoading } from "@poc/ui/patterns/while-loading";
@@ -122,10 +122,6 @@ function useIsLoading(asked: string) {
     JSON.stringify(askedOf({ pathname, search }));
   return listed(asked) !== listed(search);
 }
-
-/** The title of the message in place of rows, for a screen reader. */
-const messageIn = (drawn: HTMLElement) =>
-  drawn.querySelector("[data-slot=message-title]")?.textContent ?? "";
 
 function Progress({
   progress,
