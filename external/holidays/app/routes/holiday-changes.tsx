@@ -4,7 +4,7 @@ import {
   rawValue,
   yesNo,
   type ChangeField,
-} from "@poc/ui/components/changes-tab";
+} from "@poc/ui/patterns/changes-tab";
 import { Link, useLocation } from "react-router";
 
 import { holidaysDataContext } from "../data/holidays.server";
@@ -35,7 +35,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
 }
 
 export default function HolidayChanges({ loaderData }: Route.ComponentProps) {
-  const { changes, page, pages } = loaderData;
+  const { changes, page, pages, size, total } = loaderData;
   const { pathname, search } = useLocation();
 
   return (
@@ -43,6 +43,8 @@ export default function HolidayChanges({ loaderData }: Route.ComponentProps) {
       changes={changes}
       page={page}
       pages={pages}
+      size={size}
+      total={total}
       fields={fields}
       href={(to) => pathname + changesSearchFor(search, to)}
       renderLink={({ href, ...props }) => (

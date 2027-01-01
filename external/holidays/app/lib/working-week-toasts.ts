@@ -1,7 +1,7 @@
 import { countryName, type Country } from "@poc/ui/lib/countries";
 import { isoWeekdayNames } from "@poc/ui/lib/working-weeks";
+import type { SubmissionMessages } from "@poc/ui/react-router";
 
-import type { Said } from "./submission-toast";
 import {
   countryIn,
   isoWeekdayIn,
@@ -50,16 +50,20 @@ const wordings: Record<WorkingWeekIntent, Wording> = {
 const wordingOf = (form: FormData) => wordings[workingWeekIntentIn(form)!];
 
 /**
- * What the toasts say of a Working week's `form`, for `toastSubmission`:
- * "Saturday is now a Working day in United Kingdom" once it's saved, and
- * "Couldn’t save United Kingdom" if it fails unexpectedly.
+ * What's said of a Working week's `form`, for `toastSubmission`: "Saturday is
+ * now a Working day in United Kingdom" once it's saved. Remove asks in a
+ * dialog, which shows its own failure.
  */
-export function workingWeekSaid(form: FormData): Said {
+export function workingWeekToasts(form: FormData): SubmissionMessages {
   // The server refuses a form with no Country, as a 400.
   const country = countryIn(form);
   const name = country ? countryName(country) : String(form.get("country"));
   const { done, failed } = wordingOf(form);
-  return { done: done(name, form), failed: `Couldn’t ${failed} ${name}` };
+  return {
+    saved: done(name, form),
+    failed: `Couldn’t ${failed} ${name}: something went wrong. Try again.`,
+    failedIn: workingWeekIntentIn(form) === "remove" ? "dialog" : "toast",
+  };
 }
 
 /**

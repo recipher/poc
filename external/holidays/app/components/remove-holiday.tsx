@@ -1,17 +1,10 @@
 import { ArchiveBoxXMarkIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@poc/ui/components/dialog";
-import { useState } from "react";
+import { ConfirmDialog } from "@poc/ui/patterns/confirm-dialog";
+import { useSubmission } from "@poc/ui/react-router";
 import { Form } from "react-router";
+
+import { askedField } from "../lib/holiday-toasts";
 
 export function RemoveHoliday({
   name,
@@ -20,39 +13,34 @@ export function RemoveHoliday({
   name: string;
   added: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const removing = useSubmission({ intent: "remove" });
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
+    <ConfirmDialog
+      trigger={
         <Button variant="outline" size="sm">
           <ArchiveBoxXMarkIcon aria-hidden className="size-4" />
           Remove
         </Button>
-      </DialogTrigger>
-      <DialogContent showCloseButton={false}>
-        <DialogHeader>
-          <DialogTitle>Remove {name}?</DialogTitle>
-          <DialogDescription>
-            It leaves the year’s list but still opens by its link.{" "}
-            {added
-              ? "You can restore it from Show removed."
-              : "Sync won’t bring it back; you can restore it from Show removed."}
-          </DialogDescription>
-        </DialogHeader>
-        <Form method="post" onSubmit={() => setOpen(false)}>
+      }
+      verb="Remove"
+      record={name}
+      text={
+        <p>
+          It leaves the year’s list but still opens by its link.{" "}
+          {added
+            ? "You can restore it from Show removed."
+            : "Sync won’t bring it back; you can restore it from Show removed."}
+        </p>
+      }
+      {...removing}
+      renderForm={({ children, ...props }) => (
+        <Form method="post" {...props}>
+          <input type="hidden" name="intent" value="remove" />
           <input type="hidden" name="name" value={name} />
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button type="button" variant="outline">
-                Cancel
-              </Button>
-            </DialogClose>
-            <Button type="submit" name="intent" value="remove">
-              Remove
-            </Button>
-          </DialogFooter>
+          <input type="hidden" name={askedField} />
+          {children}
         </Form>
-      </DialogContent>
-    </Dialog>
+      )}
+    />
   );
 }

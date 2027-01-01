@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { createRoutesStub, RouterContextProvider } from "react-router";
 
 import {
@@ -53,12 +53,16 @@ import { TestRoot } from "./test-root";
 /**
  * Renders Holidays' pages at `url`, with `data` in the router context as
  * the root middleware leaves it. `server`, if given, answers the forms'
- * server actions in place of the real ones.
+ * server actions in place of the real ones. `yearArrives` holds each load of a
+ * Country's year until it settles.
  */
 export function renderAt(
   url: string,
   data: HolidaysData,
-  { server }: { server?: () => never } = {},
+  {
+    server,
+    yearArrives,
+  }: { server?: () => never; yearArrives?: () => Promise<void> } = {},
 ) {
   const context = new RouterContextProvider();
   context.set(holidaysDataContext, data);
@@ -82,7 +86,12 @@ export function renderAt(
                     path: "/countries/:country/:year",
                     Component: CountryYear,
                     ErrorBoundary: CountryYearError,
-                    loader: countryYearLoader,
+                    loader: async (
+                      args: Parameters<typeof countryYearLoader>[0],
+                    ) => {
+                      await yearArrives?.();
+                      return countryYearLoader(args);
+                    },
                     children: [
                       {
                         path: "holidays/new",
@@ -164,21 +173,38 @@ export function renderAt(
 /** Where the page is now, path and search. */
 export const location = () => screen.getByTestId("location").textContent;
 
+export const pressBack = () =>
+  fireEvent.click(screen.getByTestId("browser-back"));
+
 /**
- * Which of the breakpoints `element` shows at, from its classes: below
- * `md` (`sm`), from `md` and from `lg`. jsdom applies no media queries, so
- * this reads the Tailwind classes the layout gives it.
+ * Whether `button` has been enabled again since it was first disabled, as a second
+ * press would then save twice.
  */
-export function shownAt(element: HTMLElement) {
-  const classes = element.className.split(/\s+/);
-  const shows = (prefix: string, previous: boolean) =>
-    classes.some((c) => c === `${prefix}flex` || c === `${prefix}block`)
-      ? true
-      : classes.includes(`${prefix}hidden`)
-        ? false
-        : previous;
-  const sm = !classes.includes("hidden");
-  const md = shows("md:", sm);
-  const lg = shows("lg:", md);
-  return { sm, md, lg };
+export function watchEnabledAgain(button: HTMLElement) {
+  let wasDisabled = false;
+  let again = false;
+  new MutationObserver(() => {
+    const disabled = button.hasAttribute("disabled");
+    if (wasDisabled && !disabled) again = true;
+    wasDisabled ||= disabled;
+  }).observe(button, { attributes: true, attributeFilter: ["disabled"] });
+  return () => ({ wasDisabled, again });
+}
+
+/** A Country's year, beside the Countries. */
+export const holidaysColumn = () =>
+  within(screen.getByRole("region", { name: "Holidays" }));
+
+/** Its rows, as their text. */
+export const rows = () =>
+  [
+    ...screen
+      .getByRole("region", { name: "Holidays" })
+      .querySelectorAll("[data-row]"),
+  ].map((row) => row.textContent);
+
+/** Opens what narrows the year, and adds to it. */
+export async function openFilters() {
+  fireEvent.click(holidaysColumn().getByRole("button", { name: /^Filter/ }));
+  return within(await screen.findByRole("dialog", { name: "Filter Holidays" }));
 }

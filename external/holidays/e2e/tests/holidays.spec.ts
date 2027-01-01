@@ -17,7 +17,7 @@ test("an Administrator adds a Holiday", async ({ page }) => {
     .selectOption("8");
   await calendar.locator('[data-day="2026-09-14"] button').click();
   await expect(page.getByLabel("Date", { exact: true })).toHaveText(
-    /^14 Sept? 2026$/,
+    "14 Sep 2026",
   );
   await page.getByRole("button", { name: "Save" }).click();
 
@@ -28,7 +28,7 @@ test("an Administrator adds a Holiday", async ({ page }) => {
   ).toBeVisible();
   await expect(
     page
-      .getByRole("list", { name: "Holidays" })
+      .getByRole("region", { name: "Holidays", exact: true })
       .getByRole("link", { name: /Company Away Day/ }),
   ).toBeVisible();
 });
@@ -38,7 +38,7 @@ test("an Administrator corrects a Synced Holiday, Removes it, then restores it",
 }) => {
   await open(page, ukUrl);
   await page
-    .getByRole("list", { name: "Holidays" })
+    .getByRole("region", { name: "Holidays", exact: true })
     .getByRole("link", { name: /Royal Wedding/ })
     .click();
 
@@ -84,7 +84,9 @@ test("an Administrator corrects a Synced Holiday, Removes it, then restores it",
   const restore = page.getByRole("dialog", {
     name: "Restore Royal Wedding Day?",
   });
-  await expect(restore).toContainText("Name: Royal Wedding");
+  await expect(restore).toContainText(
+    "Name: Royal Wedding Day → Royal Wedding",
+  );
   await restore.getByRole("button", { name: "Restore" }).click();
 
   await expect(page.getByText("Restored Royal Wedding Day")).toBeVisible();

@@ -313,15 +313,14 @@ describe("the licence error", () => {
     email: "jane@example.com",
   };
 
-  /** The day the runs start, early on, so no time zone moves it. */
-  const day = new Date("2026-12-08T09:00:00Z");
+  const threeHoursAgo = Date.now() - 3 * 60 * 60 * 1000;
 
   beforeEach(async () => {
     await owner.deleteFrom("syncs").execute();
   });
 
   async function addRun(minutes: number, run: Partial<Insertable<Syncs>> = {}) {
-    const startedAt = new Date(day.getTime() + minutes * 60 * 1000);
+    const startedAt = new Date(threeHoursAgo + minutes * 60 * 1000);
     await owner
       .insertInto("syncs")
       .values({
@@ -348,7 +347,7 @@ describe("the licence error", () => {
 
   const shown = async () => {
     await screen.findByRole("heading", { level: 1, name: "Holidays" });
-    return screen.queryByRole("alert");
+    return screen.queryByRole("note");
   };
 
   it("shows while HolidayAPI rejected our licence on the latest finished run, linking to its year on the Sync page", async () => {
@@ -358,7 +357,7 @@ describe("the licence error", () => {
 
     const alert = await shown();
     expect(alert).toHaveTextContent(
-      "HolidayAPI rejected our licence, or our quota ran out, on the last Sync (8 Dec 2026, by Jane Doe). Holidays won’t update until it’s fixed.",
+      "HolidayAPI rejected our licence, or our quota ran out, on the last Sync (2 hours ago, by Jane Doe). Holidays won’t update until it’s fixed.",
     );
     expect(
       within(alert!).getByRole("link", { name: "See 2027’s Sync" }),
@@ -370,7 +369,7 @@ describe("the licence error", () => {
     renderRoot({ user: administrator });
 
     expect(await shown()).toHaveTextContent(
-      "HolidayAPI refused our key on the last Sync (8 Dec 2026, by Jane Doe). Holidays won’t update until it’s fixed.",
+      "HolidayAPI refused our key on the last Sync (3 hours ago, by Jane Doe). Holidays won’t update until it’s fixed.",
     );
   });
 
@@ -381,11 +380,12 @@ describe("the licence error", () => {
     expect(
       await screen.findByRole("heading", {
         level: 2,
-        name: "Synchronize Holidays",
+        name: "Sync Holidays",
       }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "HolidayAPI rejected our licence",
+    // Above the page, whose open year says why its run failed too.
+    expect(screen.getAllByRole("note")[0]).toHaveTextContent(
+      "HolidayAPI rejected our licence, or our quota ran out, on the last Sync",
     );
   });
 
@@ -445,6 +445,6 @@ describe("the licence error", () => {
     expect(
       await screen.findByRole("heading", { name: "Not permitted" }),
     ).toBeVisible();
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("note")).toBeNull();
   });
 });

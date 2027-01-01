@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DB, Syncs } from "../../db/types.ts";
 import { createHolidaysData } from "../data/holidays.server";
 import type { SyncFailure } from "../sync/types.ts";
-import { location, renderAt, shownAt } from "../test/render";
+import { location, renderAt, watchEnabledAgain } from "../test/render";
+import { expectNoSavedToast, findToast } from "../test/toasts";
 import { networkFailure, serverError } from "../test/server-action";
 
 // The tests start and finish Sync runs, so they get their own database.
@@ -31,10 +32,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const syncColumn = () =>
-  screen.getByRole("region", { name: "Synchronize Holidays" });
 const findSyncColumn = () =>
-  screen.findByRole("region", { name: "Synchronize Holidays" });
+  screen.findByRole("region", { name: "Sync Holidays" });
 
 /**
  * A Sync run as Sync's core leaves one, started an hour ago by Alice:
@@ -91,7 +90,7 @@ describe("the Sync page", () => {
   it("opens from the App header's Sync, keeping the Countries' search", async () => {
     renderAt("/?q=uni", data);
 
-    await screen.findByRole("region", { name: "Holidays" });
+    await screen.findByRole("region", { name: "Countries" });
     fireEvent.click(
       within(screen.getByRole("banner")).getByRole("link", {
         name: "Sync",
@@ -101,7 +100,7 @@ describe("the Sync page", () => {
     expect(
       await screen.findByRole("heading", {
         level: 2,
-        name: "Synchronize Holidays",
+        name: "Sync Holidays",
       }),
     ).toBeInTheDocument();
     expect(location()).toBe("/sync?q=uni");
@@ -111,7 +110,7 @@ describe("the Sync page", () => {
     renderAt("/sync?q=uni", data);
     await screen.findByRole("heading", {
       level: 2,
-      name: "Synchronize Holidays",
+      name: "Sync Holidays",
     });
 
     expect(
@@ -124,29 +123,16 @@ describe("the Sync page", () => {
     ]);
   });
 
-  it("replaces the second and third columns, with its ← to / while the Countries are hidden", async () => {
+  it("opens beside the Countries, and goes back to them as they were", async () => {
     renderAt("/sync?q=uni", data);
-    await screen.findByRole("heading", {
-      level: 2,
-      name: "Synchronize Holidays",
-    });
+    await screen.findByRole("heading", { level: 2, name: "Sync Holidays" });
 
-    expect(shownAt(syncColumn())).toEqual({ sm: true, md: true, lg: true });
-    const countries = screen.getByRole("region", { name: "Holidays" });
-    expect(shownAt(countries)).toEqual({ sm: false, md: true, lg: true });
-    const back = within(syncColumn()).getByRole("link", {
-      name: "All countries",
-    });
-    expect(back).toHaveAttribute("href", "/?q=uni");
-    expect(shownAt(back)).toEqual({ sm: true, md: false, lg: false });
-    // In a row of its own with the heading, not stacked above it in the column.
-    expect(back.parentElement).not.toBe(syncColumn());
-    expect(back.nextElementSibling).toBe(
-      within(syncColumn()).getByRole("heading", {
-        level: 2,
-        name: "Synchronize Holidays",
-      }),
-    );
+    expect(
+      screen.getByRole("region", { name: "Countries" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Back to Countries" }),
+    ).toHaveAttribute("href", "/?q=uni");
   });
 });
 
@@ -223,14 +209,25 @@ describe("starting a Sync", () => {
       within(await findSyncColumn()).getByRole("button", { name: "Sync" }),
     );
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "2027’s Sync started",
-    );
+    expect(await findToast()).toHaveTextContent("2027’s Sync started");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(
       await screen.findByRole("region", { name: "Running Sync" }),
     ).toHaveTextContent(/2027.*Started by Alice/);
     expect(launched).toHaveLength(1);
+  });
+
+  it("stays disabled from the press until the page shows the run", async () => {
+    renderAt("/sync?year=2027", data);
+    const button = within(await findSyncColumn()).getByRole("button", {
+      name: "Sync",
+    });
+    const watched = watchEnabledAgain(button);
+
+    fireEvent.click(button);
+    await screen.findByRole("region", { name: "Running Sync" });
+
+    expect(watched()).toEqual({ wasDisabled: true, again: false });
   });
 
   it("is disabled while a run is going, saying which year is running", async () => {
@@ -261,7 +258,7 @@ describe("starting a Sync", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "A Sync is already running",
     );
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expectNoSavedToast();
     await waitFor(() =>
       expect(running()).toHaveTextContent(/2026.*Started by Bob/),
     );
@@ -280,9 +277,7 @@ describe("starting a Sync", () => {
     expect(running()).toHaveTextContent(/stopped responding/);
     fireEvent.click(within(column).getByRole("button", { name: "Sync" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "2027’s Sync started",
-    );
+    expect(await findToast()).toHaveTextContent("2027’s Sync started");
     await waitFor(() => expect(running()).toHaveTextContent(/^2027/));
   });
 
@@ -471,6 +466,7 @@ describe("while a run is going", () => {
     vi.advanceTimersByTime(2000);
 
     const card = await screen.findByRole("region", { name: "Failed Sync" });
+    expect(card).toHaveTextContent(/^2027Failed/);
     expect(card).toHaveTextContent("40 of 249 Countries");
     expect(within(card).getByRole("progressbar")).toHaveAttribute(
       "data-state",
@@ -488,7 +484,9 @@ describe("while a run is going", () => {
     renderAt("/sync?year=2027", data);
 
     const card = await runningCard();
-    expect(within(card).getByRole("button", { name: "Close" })).toBeDisabled();
+    expect(
+      within(card).getByRole("button", { name: "Close 2027’s Sync" }),
+    ).toBeDisabled();
   });
 
   it("closes once the run it watched has ended", async () => {
@@ -508,14 +506,18 @@ describe("while a run is going", () => {
       .execute();
     vi.advanceTimersByTime(2000);
     const card = await screen.findByRole("region", { name: "Finished Sync" });
-    const close = within(card).getByRole("button", { name: "Close" });
+    const close = within(card).getByRole("button", {
+      name: "Close 2027’s Sync",
+    });
     expect(close).toBeEnabled();
 
+    close.focus();
     fireEvent.click(close);
 
     expect(
       screen.queryByRole("region", { name: "Finished Sync" }),
     ).not.toBeInTheDocument();
+    expect(await findSyncColumn()).toHaveFocus();
   });
 
   it("stops once the run has an outcome", async () => {
@@ -563,6 +565,8 @@ describe("the Years table", () => {
 
   const table = async () =>
     within(await findSyncColumn()).getByRole("table", { name: "Years" });
+  /** When a run started, as its row says it: "1 Jun 2026, 12:04". */
+  const exactly = /\d{1,2} [A-Z][a-z]{2} 20\d\d, \d\d:\d\d/.source;
   /** The year's row in the table. */
   const row = (year: number) =>
     screen.getByRole("rowheader", { name: String(year) }).closest("tr")!;
@@ -603,11 +607,10 @@ describe("the Years table", () => {
         .map((header) => header.textContent),
     ).toEqual(["2027", "2026", "2025"]);
     expect(row(2026)).toHaveTextContent(
-      /Finished with failures.*1 hour ago.*Bob.*312.*45.*12.*8/,
+      new RegExp(`Finished with failures${exactly}Bob.*312.*45.*12.*8`),
     );
-    expect(within(row(2026)).getByText("1 hour ago")).toHaveAttribute("title");
-    expect(row(2025)).toHaveTextContent(/Failed.*3 hours ago.*Alice/);
-    expect(row(2027)).toHaveTextContent(/Running.*5 minutes ago.*Alice/);
+    expect(row(2025)).toHaveTextContent(new RegExp(`Failed.*${exactly}Alice`));
+    expect(row(2027)).toHaveTextContent(new RegExp(`Running${exactly}Alice`));
   });
 
   it("shows each year's Holidays in use, even when its latest run changed none", async () => {
@@ -632,7 +635,7 @@ describe("the Years table", () => {
     renderAt("/sync", data);
 
     await table();
-    expect(row(2026)).toHaveTextContent(/Synced.*1 hour ago/);
+    expect(row(2026)).toHaveTextContent(new RegExp(`Synced${exactly}`));
   });
 
   it("says when a year whose latest run failed was last Synced, or that it never fully was", async () => {
@@ -647,6 +650,10 @@ describe("the Years table", () => {
 
     await table();
     expect(row(2027)).toHaveTextContent("Last Synced 3 days ago");
+    expect(within(row(2027)).getByText("3 days ago")).toHaveAttribute(
+      "title",
+      expect.stringMatching(new RegExp(`^${exactly}$`)),
+    );
     expect(row(2028)).toHaveTextContent("Never fully Synced");
   });
 
@@ -679,10 +686,9 @@ describe("the Years table", () => {
 
     await table();
     const open = latest(2027);
-    expect(open).toHaveTextContent(
-      "HolidayAPI rejected our licence, or our quota ran out.",
+    expect(within(open).getByRole("note")).toHaveTextContent(
+      "HolidayAPI rejected our licence, or our quota ran out. It stopped after 40 of 249 Countries.",
     );
-    expect(open).toHaveTextContent("It stopped after 40 of 249 Countries.");
     const failed = within(open).getByRole("list", { name: "Failed Countries" });
     expect(
       within(failed)
@@ -759,7 +765,7 @@ describe("the Years table", () => {
 
     fireEvent.click(screen.getByRole("link", { name: "2025" }));
     await waitFor(() =>
-      expect(latest(2025)).toHaveTextContent(/^2025 has no Holidays\. /),
+      expect(latest(2025)).toHaveTextContent(/^2025 has no Holidays\./),
     );
   });
 
@@ -790,7 +796,7 @@ describe("the Years table", () => {
 describe("the Holidays column", () => {
   const day = 24 * 60 * 60 * 1000;
   const holidaysColumn = () =>
-    screen.findByRole("region", { name: "United Kingdom" });
+    screen.findByRole("region", { name: "Holidays" });
 
   it("says when the year was last Synced: its latest run that finished, with or without failures", async () => {
     await addRun({
