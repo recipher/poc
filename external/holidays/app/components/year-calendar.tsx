@@ -293,14 +293,15 @@ function DayHolidays({
 }
 
 /**
- * Told apart by shape as well as colour: a Holiday has the line along the top, and where
- * only some Regions keep it, an edge all round, both in a Category colour. One that's gone
- * has neither line nor fill, but a dashed edge, and is struck through as its row is.
+ * Told apart by shape as well as colour: a Holiday the whole Country keeps has an edge all
+ * round, and one only some Regions keep has just the line along the top, in a Category
+ * colour. One that's gone has no fill and a dashed edge, and is struck through as its row
+ * is.
  */
 const dayLooks = {
-  wholeCountry: "day-holiday",
-  // The line is a border here, in place of `day-holiday`'s own.
-  someRegions: "day-holiday border border-t-2 border-category-5 shadow-none!",
+  // Each in place of `day-holiday`'s own line.
+  wholeCountry: "day-holiday border border-foreground shadow-none!",
+  someRegions: "day-holiday shadow-[inset_0_2px_0_var(--category-5)]!",
   gone: "border border-dashed border-muted-foreground text-muted-foreground line-through",
   nonWorking: "day-non-working",
 };
