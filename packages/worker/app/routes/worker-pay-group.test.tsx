@@ -242,11 +242,11 @@ describe("a Worker's page", () => {
     expect(within(shown).queryByRole("link")).toBeNull();
   });
 
-  it("says None without a Pay group", async () => {
+  it("says None yet without a Pay group", async () => {
     await putIn(sanne.id, null);
     renderAt(`/workers/${sanne.id}`);
 
-    expect(await shownPayGroup()).toHaveTextContent(/^None$/);
+    expect(await shownPayGroup()).toHaveTextContent(/^None yet$/);
   });
 
   it("says Unknown Pay group when the Copy doesn't know it yet", async () => {
@@ -362,7 +362,7 @@ describe("an EOR worker's page", () => {
     await putIn(sanne.id, null);
     renderAt(`/workers/${sanne.id}`);
 
-    expect(await shownPayGroup()).toHaveTextContent(/^None$/);
+    expect(await shownPayGroup()).toHaveTextContent(/^None yet$/);
   });
 });
 
@@ -600,7 +600,7 @@ describe("the Pay group picker", () => {
     save();
 
     await waitFor(async () =>
-      expect(await shownPayGroup()).toHaveTextContent(/^None$/),
+      expect(await shownPayGroup()).toHaveTextContent(/^None yet$/),
     );
   });
 
