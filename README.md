@@ -228,6 +228,27 @@ Only what the shared parts bring: paging says which rows it shows, Changes show 
 
 These are 7 of the 128 pairs. The rest: [before](1681/before) and [after](1681/after).
 
+## #1682: Track’s lists
+
+Pay runs and Pay groups use the shared list: one Filter button with chips, shorter rows with badges on the right, and the shared messages. Show Archived shows only the Archived. Each “before” is #1681’s “after”.
+
+| | Before | After |
+| --- | --- | --- |
+| The List | <img src="1682/before/list-desktop-light.png" width="360"> | <img src="1682/after/list-desktop-light.png" width="360"> |
+| The List, filtered | <img src="1682/before/list-filters-desktop-light.png" width="360"> | <img src="1682/after/list-filters-desktop-light.png" width="360"> |
+| Its filters open | <img src="1682/before/list-filter-open-desktop-light.png" width="360"> | <img src="1682/after/list-filter-open-desktop-light.png" width="360"> |
+| A Pay run opened from Progress, in dark | <img src="1682/before/pay-run-from-progress-desktop-dark.png" width="360"> | <img src="1682/after/pay-run-from-progress-desktop-dark.png" width="360"> |
+| Progress | <img src="1682/before/progress-desktop-light.png" width="360"> | <img src="1682/after/progress-desktop-light.png" width="360"> |
+| Nothing matches | <img src="1682/before/list-no-match-desktop-light.png" width="360"> | <img src="1682/after/list-no-match-desktop-light.png" width="360"> |
+| Pay groups, in dark | <img src="1682/before/pay-groups-desktop-dark.png" width="360"> | <img src="1682/after/pay-groups-desktop-dark.png" width="360"> |
+| Pay run not found | <img src="1682/before/pay-run-not-found-desktop-light.png" width="360"> | <img src="1682/after/pay-run-not-found-desktop-light.png" width="360"> |
+| The List, on a phone | <img src="1682/before/list-phone-light.png" width="180"> | <img src="1682/after/list-phone-light.png" width="180"> |
+| Its filters, on a phone | <img src="1682/before/list-filter-open-phone-light.png" width="180"> | <img src="1682/after/list-filter-open-phone-light.png" width="180"> |
+| A Pay run, on a phone in dark | <img src="1682/before/pay-run-phone-dark.png" width="180"> | <img src="1682/after/pay-run-phone-dark.png" width="180"> |
+| Only the Archived Pay groups | | <img src="1682/after/pay-groups-show-archived-desktop-light.png" width="360"> |
+
+These are 12 of the 92 pictures after, 72 of them with one before. The rest: [before](1682/before) and [after](1682/after).
+
 ## No pictures
 
 #1662, #1668, #1670, #1671 and #1672 change nothing that shows.
