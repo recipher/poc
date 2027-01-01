@@ -21,6 +21,21 @@ export const operationsTeamNoun: Noun = {
   it: "it",
 };
 
+export const workerNoun: Noun = {
+  one: "Worker",
+  many: "Workers",
+  a: "a",
+  it: "they",
+};
+
+/** A Payroll provider's or an Operations team's. */
+export const memberNoun: Noun = {
+  one: "member",
+  many: "members",
+  a: "a",
+  it: "they",
+};
+
 export const milestoneSetNoun: Noun = {
   one: "Milestone set",
   many: "Milestone sets",

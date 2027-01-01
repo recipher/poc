@@ -1,3 +1,4 @@
+import { invalidIn } from "@poc/ui/react-router";
 import { data } from "react-router";
 
 import { requireLegalEntityManager } from "../lib/legal-entity-access.server";
@@ -6,7 +7,7 @@ import { PayGroupForm } from "../components/pay-group-form";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { milestoneSetKindOf } from "../lib/pay-group-milestone-sets";
 import { openLegalEntity, savePayGroup } from "../data/pay-group-save.server";
-import { invalidIn, toastSaveUnlessArchived } from "../lib/submission-toast";
+import { toastSaveUnlessArchived } from "../lib/submission-toast";
 
 import type { Route } from "./+types/pay-group-edit";
 

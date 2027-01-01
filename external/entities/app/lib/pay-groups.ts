@@ -167,16 +167,6 @@ const weekdayName = (weekday: Weekday) =>
 /** `n` days, `1 day` for one. */
 const daysOf = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
 
-const shortWeekday = new Intl.DateTimeFormat("en-GB", {
-  weekday: "short",
-  timeZone: "UTC",
-});
-
-/** `2026-01-05` as `Mon 5 Jan 2026`. */
-export function formatWeekdayDate(iso: string) {
-  return `${shortWeekday.format(new Date(`${iso}T00:00:00Z`))} ${formatDate(iso)}`;
-}
-
 /** A Pay date rule in words: `on the last day of the period`. */
 export function payDateRuleInWords(rule: PayDateRule) {
   switch (rule.kind) {
@@ -209,7 +199,9 @@ export function payDateStructureInWords({
   rule,
 }: PayDateStructure) {
   const from =
-    periodStart === null ? "" : ` from ${formatWeekdayDate(periodStart)}`;
+    periodStart === null
+      ? ""
+      : ` from ${formatDate(periodStart, { weekday: true })}`;
   return `${payFrequencyNames[frequency]}${from} · paid ${payDateRuleInWords(rule)}`;
 }
 

@@ -260,7 +260,7 @@ describe("/providers/:id", () => {
     });
     expect(detailsOf(heading)).toEqual({
       Country: "Bavaria, Germany",
-      "Overseas basis": "None",
+      "Overseas basis": "None yet",
     });
     expect(heading.parentElement).toHaveTextContent(/^Lohnwerk GmbHExternal$/);
     const tabs = within(
@@ -282,11 +282,7 @@ describe("/providers/:id", () => {
       "href",
       `/providers/${lohnwerk}/changes?kind=external`,
     );
-    expect(
-      within(page).getByText(
-        "No Legal Entity or Pay group uses this Payroll provider yet.",
-      ),
-    ).toBeVisible();
+    expect(within(page).getByText("No Legal Entities yet")).toBeVisible();
 
     const highlighted = (await rows()).filter(
       (row) => row.getAttribute("aria-current") === "page",

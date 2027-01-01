@@ -16,8 +16,9 @@ import {
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
 import { isCountry, type Country } from "@poc/ui/lib/countries";
 import { regionNoun, regionsOf } from "@poc/ui/lib/regions";
+import { useSubmission } from "@poc/ui/react-router";
 import { useState, type ComponentProps } from "react";
-import { Form, Link, useNavigation, type To } from "react-router";
+import { Form, Link, type To } from "react-router";
 
 import {
   checkOperationsTeam,
@@ -85,7 +86,7 @@ export function OperationsTeamForm({
   invalid,
   cancelTo,
 }: OperationsTeamFormProps) {
-  const saving = useNavigation().state === "submitting";
+  const { running: saving } = useSubmission({});
   const checks = useInlineChecks<Field>({
     fields: operationsTeamFields,
     check: operationsTeam ? checkOperationsTeamEdit : checkOperationsTeam,

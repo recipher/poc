@@ -444,11 +444,11 @@ describe("/entities/:id, its header's Pay groups", () => {
     expect(row).toHaveAttribute("id", `pay-group-${monthly}`);
   });
 
-  it("shows None for a Legal Entity with no open Pay group", async () => {
+  it("shows None yet for a Legal Entity with no open Pay group", async () => {
     const id = await addLegalEntity();
     await addPayGroup(id, "Archived", undefined, true);
     renderAt(`/entities/${id}`, data);
 
-    expect((await details())["Pay group"]).toHaveTextContent(/^None$/);
+    expect((await details())["Pay group"]).toHaveTextContent(/^None yet$/);
   });
 });

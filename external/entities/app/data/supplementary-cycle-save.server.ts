@@ -4,7 +4,7 @@ import { readForm } from "../lib/form-values.server";
 import { cycleNameTaken } from "../lib/off-cycles";
 import { milestoneSetRefused } from "../lib/pay-group-milestone-sets";
 import { keepListSearch } from "../lib/search";
-import type { ArchivedMeanwhile } from "../lib/submission-toast";
+import type { ArchivedMeanwhile } from "../lib/record-toasts";
 import {
   supplementaryCycleFields,
   supplementaryCycleFixedHint,

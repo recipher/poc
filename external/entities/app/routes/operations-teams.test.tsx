@@ -138,6 +138,7 @@ function errorFor(label: string) {
 async function pick(label: string, option: string) {
   fireEvent.click(field(label));
   fireEvent.click(await screen.findByRole("option", { name: option }));
+  await focusReturnsTo(label);
 }
 
 async function teamPage(name: string) {
@@ -1043,11 +1044,7 @@ describe("/teams/:id's Used by", () => {
     const id = await add("Quiet Payroll Team");
     renderAt(`/teams/${id}`, data);
 
-    expect(
-      await screen.findByText(
-        "This Operations team operates no Legal Entity yet.",
-      ),
-    ).toBeVisible();
+    expect(await screen.findByText("No Legal Entities yet")).toBeVisible();
   });
 });
 

@@ -169,7 +169,7 @@ describe("/entities/:id/edit", () => {
       "Legal name":
         "Acme Construction Ireland Ltd → Acme Construction Éire Ltd",
       Country: "Ireland → France",
-      "Registration number": "654321 → None",
+      "Registration number": "654321 → —",
     });
     expect(
       edited!.querySelectorAll('[data-slot="country-with-flag"]'),

@@ -198,7 +198,7 @@ describe("/milestones/:id/versions/:version", () => {
       within(actions).queryByRole("link", { name: /Edit/ }),
     ).not.toBeInTheDocument();
     expect(
-      within(await pane()).getByRole("link", { name: "All versions" }),
+      within(await pane()).getByRole("link", { name: "Back to Versions" }),
     ).toHaveAttribute("href", `/milestones/${id}/versions?q=busy`);
   });
 

@@ -133,9 +133,7 @@ describe("/milestones/:id, its Used by tab", () => {
     await data.makeMilestoneSetDefault(next);
     renderAt(`/milestones/${set}`, data);
 
-    expect(
-      await screen.findByText("No Pay group uses this Milestone set yet."),
-    ).toBeVisible();
+    expect(await screen.findByText("No Pay groups yet")).toBeVisible();
   });
 
   async function setWithArchivedUsers(prefix: string) {
@@ -216,9 +214,7 @@ describe("/milestones/:id, its Used by tab", () => {
       "href",
       `/entities/${id}/supplementary-cycles#supplementary-cycle-${quarterly}`,
     );
-    expect(
-      screen.queryByText("No Pay group uses this Milestone set yet."),
-    ).toBeNull();
+    expect(screen.queryByText("No Pay groups yet")).toBeNull();
   });
 
   it("shows Archived Supplementary cycles too, marked Archived, with the list's Show Archived", async () => {
@@ -286,9 +282,7 @@ describe("/milestones/:id, its Used by tab", () => {
     });
     renderAt(`/milestones/${set}`, data);
 
-    expect(
-      await screen.findByText("No Pay group uses this Milestone set yet."),
-    ).toBeVisible();
+    expect(await screen.findByText("No Pay groups yet")).toBeVisible();
     expect(screen.queryByRole("list", { name: "Name it" })).toBeNull();
   });
 });

@@ -52,7 +52,7 @@ const fields = {
 
 function listValue(value: unknown) {
   if (!Array.isArray(value)) return rawValue(value);
-  if (value.length === 0) return "None";
+  if (value.length === 0) return "—";
   return (
     <ul className="flex flex-col gap-1">
       {(value as (string | PayrollProviderMember)[]).map((each) => {
@@ -71,7 +71,7 @@ function listValue(value: unknown) {
 }
 
 function overseasBasisValue(value: unknown) {
-  if (value == null) return "None";
+  if (value == null) return "—";
   const { kind, country, reviewDate, reference, note } = value as OverseasBasis;
   return (
     <span className="flex flex-col gap-1 break-words">

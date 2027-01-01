@@ -1,12 +1,20 @@
 import { ArrowPathIcon } from "@heroicons/react/16/solid";
-import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import { Badge } from "@poc/ui/components/badge";
 import { Button } from "@poc/ui/components/button";
 import { formatDate } from "@poc/ui/lib/date";
+import { NothingYet } from "@poc/ui/patterns/empty-state";
+import {
+  invalidIn,
+  leaveUnsaved,
+  toastSubmission,
+  useLeaveUnsaved,
+  useSubmission,
+} from "@poc/ui/react-router";
 import { data, Form, redirect } from "react-router";
 
 import { AddDomainForm } from "../components/add-domain-form";
 import { AddMemberForm } from "../components/add-member-form";
+import { OperationsTeamIcon } from "../components/record-icons";
 import { RemoveDomain, RemoveMember } from "../components/remove-member";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { fieldErrors } from "../data/legal-entity-input.server";
@@ -16,6 +24,7 @@ import {
   requireAdministratorToWrite,
 } from "../lib/fga.server";
 import { memberFields, memberRefusals } from "../lib/members";
+import { memberNoun } from "../lib/nouns";
 import {
   domainFields,
   domainOf,
@@ -26,12 +35,7 @@ import {
   type PayrollProviderMember,
 } from "../lib/payroll-provider-members";
 import { payrollProvidersPath } from "../lib/payroll-provider-search";
-import {
-  invalidIn,
-  leaveUnsaved,
-  toastSubmission,
-  useLeaveUnsaved,
-} from "../lib/submission-toast";
+import { nameIn, recordToasts } from "../lib/record-toasts";
 import { todayInUk } from "../lib/uk-days";
 
 import type { Route } from "./+types/payroll-provider-members";
@@ -134,11 +138,8 @@ export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  const form = await request.clone().formData();
-  const named = String(
-    form.get("email") ?? form.get("domain") ?? form.get("payrollProviderName"),
-  );
-  const written = await toastSubmission(serverAction, request, () => named);
+  const named = nameIn(await request.clone().formData());
+  const written = await toastSubmission(serverAction, request, recordToasts);
   if (written && "refused" in written) {
     return leaveUnsaved(
       `Couldn’t change ${named}: ${written.refused}`,
@@ -156,6 +157,7 @@ export default function PayrollProviderMembers({
     loaderData;
   const { archived, kind, name } = payrollProvider;
   useLeaveUnsaved();
+  const renewingAll = useSubmission({ intent: "renew-all" });
   const invalid = invalidIn(actionData);
   const canAdd = !archived && (kind === "internal" || domains.length > 0);
 
@@ -232,9 +234,7 @@ export default function PayrollProviderMembers({
           <p className="text-sm">{refusals.noDomains}.</p>
         )}
         {members.length === 0 ? (
-          <Alert role="note" className="border-0 bg-transparent px-0">
-            <AlertTitle>This Payroll provider has no members yet.</AlertTitle>
-          </Alert>
+          <NothingYet icon={OperationsTeamIcon} noun={memberNoun} />
         ) : (
           <ul aria-label="Members" className="flex max-w-xl flex-col divide-y">
             {members.map((member) => (
@@ -257,6 +257,7 @@ export default function PayrollProviderMembers({
               value="renew-all"
               variant="outline"
               size="sm"
+              disabled={renewingAll.running}
             >
               <ArrowPathIcon aria-hidden className="size-4" />
               Renew all until {formatDate(endsIfRenewed)}
@@ -279,6 +280,7 @@ function MemberRow({
   endingSoon: boolean;
   name: string;
 }) {
+  const renewing = useSubmission({ intent: "renew", email });
   return (
     <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2">
       <div className="flex min-w-0 flex-col gap-0.5">
@@ -299,6 +301,7 @@ function MemberRow({
               variant="outline"
               size="sm"
               aria-label={`Renew ${email}`}
+              disabled={renewing.running}
             >
               Renew
             </Button>
@@ -306,9 +309,9 @@ function MemberRow({
         )}
         <RemoveMember
           email={email}
-          consequence={
+          text={
             archived
-              ? `Restoring ${name} won’t bring them back.`
+              ? `Restoring ${name} won’t bring them back, but you can add them again then.`
               : `They lose their access through ${name} at once. You can add them again.`
           }
         />

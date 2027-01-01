@@ -108,11 +108,10 @@ export default defineConfig([
     },
   },
   {
-    // The Schedules calendars, Closures, the Off-cycle form and generation.
+    // The Schedules calendars, the Off-cycle form and generation.
     files: [
       "app/components/add-off-cycle.tsx",
       "app/components/bulk-generation-progress.tsx",
-      "app/components/party-holidays.tsx",
       "app/components/schedules-calendar.tsx",
       "app/components/schedules-clashes.tsx",
       "app/components/schedules-month.tsx",
@@ -135,34 +134,14 @@ export default defineConfig([
   {
     // Dates and moments of the App's own.
     files: [
-      "app/components/party-holidays.tsx",
       "app/components/schedules-month.tsx",
       "app/components/schedules-timeline.tsx",
       "app/components/schedules-year.tsx",
-      "app/lib/pay-groups.ts",
       "app/lib/schedules/pay-periods.ts",
       "app/lib/uk-days.ts",
       "app/lib/when-format.ts",
     ],
     rules: { "poc/no-date-format": "off" },
-  },
-  {
-    // Forms with radios of their own.
-    files: [
-      "app/components/milestone-set-form.tsx",
-      "app/components/payroll-provider-form.tsx",
-    ],
-    rules: { "poc/no-raw-radio": "off" },
-  },
-  {
-    // A Milestone's Parties.
-    files: ["app/components/milestone-set-form.tsx"],
-    rules: { "poc/no-raw-checkbox": "off" },
-  },
-  {
-    // The Payroll provider picker's own empty state.
-    files: ["app/components/payroll-provider-picker.tsx"],
-    rules: { "poc/no-match-text": "off" },
   },
   {
     // SST loads its global types through this reference.

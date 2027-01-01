@@ -7,7 +7,7 @@ import {
   yesNo,
   type ChangeField,
 } from "@poc/ui/patterns/changes-tab";
-import { isDate } from "@poc/ui/lib/date";
+import { formatDate, isDate } from "@poc/ui/lib/date";
 import { Link, useLocation } from "react-router";
 
 import { requireLegalEntityManager } from "../lib/legal-entity-access.server";
@@ -20,7 +20,6 @@ import type { OperationsTeam } from "../lib/operations-teams";
 import type { PayrollProvider } from "../lib/payroll-providers";
 import {
   followsLegalEntity,
-  formatWeekdayDate,
   payDateRuleInWords,
   payDateRuleKinds,
   payFrequencies,
@@ -68,14 +67,14 @@ function fieldsOf(
       label: "Operations team",
       format: (value) =>
         value === null
-          ? "None"
+          ? rawValue(value)
           : typeof value === "string"
             ? (operationsTeams.find(({ id }) => id === value)?.name ?? value)
             : rawValue(value),
     },
     registrationNumber: {
       label: "Registration number",
-      format: (value) => (value === null ? "None" : rawValue(value)),
+      format: (value) => rawValue(value),
     },
     name: { label: "Name" },
     frequency: {
@@ -89,9 +88,9 @@ function fieldsOf(
       label: "Period start",
       format: (value) =>
         value === null
-          ? "None"
+          ? rawValue(value)
           : typeof value === "string" && isDate(value)
-            ? formatWeekdayDate(value)
+            ? formatDate(value, { weekday: true })
             : rawValue(value),
     },
     rule: {

@@ -452,7 +452,7 @@ describe("/entities/new", () => {
     expect(
       within(header()).getByText("Registration number", { selector: "dt" })
         .nextElementSibling,
-    ).toHaveTextContent(/^None$/);
+    ).toHaveTextContent(/^None yet$/);
     expect(
       within(header()).getByRole("link", { name: "Acme Construction" }),
     ).toBeVisible();

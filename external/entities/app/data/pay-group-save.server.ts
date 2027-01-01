@@ -6,7 +6,7 @@ import { milestoneSetRefused } from "../lib/pay-group-milestone-sets";
 import { payrollProviderRefused } from "../lib/payroll-provider-refusals";
 import { fixedHint } from "../lib/pay-groups";
 import { legalEntityPageOf } from "../lib/search";
-import type { ArchivedMeanwhile } from "../lib/submission-toast";
+import type { ArchivedMeanwhile } from "../lib/record-toasts";
 import type {
   EntitiesData,
   LegalEntity,
