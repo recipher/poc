@@ -180,6 +180,23 @@ Details stack on a phone, EOR and Misassigned change colour, and a page with no 
 
 These are 6 of the 86 pairs. The rest: [before](1680/before) and [after](1680/after).
 
+## The code review’s fixes
+
+Times count whole units, an empty value in a History is a dash, “Worker not found” has a way back, and a refused Archive shows in its dialog. Each “before” is #1680, merged.
+
+| | Before | After |
+| --- | --- | --- |
+| Worker not found, for a User who sees one | <img src="review/before/not-found-sees-one-desktop-light.png" width="360"> | <img src="review/after/not-found-sees-one-desktop-light.png" width="360"> |
+| The same, on a phone in dark | <img src="review/before/not-found-sees-one-phone-dark.png" width="180"> | <img src="review/after/not-found-sees-one-phone-dark.png" width="180"> |
+| When a Note was added: “1 year ago”, not “last year” | <img src="review/before/record-notes-desktop-light.png" width="360"> | <img src="review/after/record-notes-desktop-light.png" width="360"> |
+| The same, on a phone in dark | <img src="review/before/record-notes-phone-dark.png" width="180"> | <img src="review/after/record-notes-phone-dark.png" width="180"> |
+| An empty Pay group in Changes | <img src="review/before/record-changes-desktop-light.png" width="360"> | <img src="review/after/record-changes-desktop-light.png" width="360"> |
+| Archive refused | An error page replaced the App (no picture) | <img src="review/after/record-archive-refused-desktop-light.png" width="360"> |
+
+These are 5 of the 16 pairs, and the one picture with no “before”. The rest: [before](review/before) and [after](review/after).
+
+28 gallery pictures changed too: [see them in the diff](https://github.com/recipher/poc/compare/4b01bc802...f343e1356).
+
 ## No pictures
 
 #1662, #1668, #1670, #1671 and #1672 change nothing that shows.
