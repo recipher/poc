@@ -437,6 +437,25 @@ With no “before”:
 
 These are 15 of the 104 pairs, and the new view. The rest: [before](1688/before) and [after](1688/after).
 
+## #1689: Time’s Policy setup
+
+Setting a Policy up uses the shared radios, field and sizes. What’s set here is marked as it is in the Policy’s own grid, without a Tone. Where focus goes, and the toast once it’s added, don’t show here.
+
+| | Before | After |
+| --- | --- | --- |
+| What’s changed and what’s withdrawn, no longer green and amber | <img src="1689/before/setup-list-changed-desktop-light.png" width="360"> | <img src="1689/after/setup-list-changed-desktop-light.png" width="360"> |
+| The same, in dark | <img src="1689/before/setup-list-changed-desktop-dark.png" width="360"> | <img src="1689/after/setup-list-changed-desktop-dark.png" width="360"> |
+| The same, on a phone | <img src="1689/before/setup-list-changed-phone-light.png" width="180"> | <img src="1689/after/setup-list-changed-phone-light.png" width="180"> |
+| Starting from a copy | <img src="1689/before/setup-start-copy-desktop-light.png" width="360"> | <img src="1689/after/setup-start-copy-desktop-light.png" width="360"> |
+| Starting from the template, on a phone in dark | <img src="1689/before/setup-start-template-phone-dark.png" width="180"> | <img src="1689/after/setup-start-template-phone-dark.png" width="180"> |
+| A Region with no template | <img src="1689/before/setup-start-no-template-desktop-light.png" width="360"> | <img src="1689/after/setup-start-no-template-desktop-light.png" width="360"> |
+| A Type set here | <img src="1689/before/setup-type-desktop-light.png" width="360"> | <img src="1689/after/setup-type-desktop-light.png" width="360"> |
+| An Allowance that’s wrong, on a phone | <img src="1689/before/setup-refused-phone-light.png" width="180"> | <img src="1689/after/setup-refused-phone-light.png" width="180"> |
+| The review | <img src="1689/before/setup-review-desktop-light.png" width="360"> | <img src="1689/after/setup-review-desktop-light.png" width="360"> |
+| Leaving, in dark | <img src="1689/before/setup-leave-desktop-dark.png" width="360"> | <img src="1689/after/setup-leave-desktop-dark.png" width="360"> |
+
+These are 10 of the 48 pairs. The rest: [before](1689/before) and [after](1689/after).
+
 ## #1692 and #1693: Account
 
 In their own pull request. Each “before” is `main`. Account moves onto the shared list, filter, dialogs and Notes, and its Closures and holidays onto a new shared editor.
