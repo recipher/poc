@@ -46,7 +46,7 @@ export default function ToDo({ loaderData }: Route.ComponentProps) {
   const shown = groups.filter((group) => loaderData[group].found > 0);
   if (shown.length === 0) {
     return (
-      <EmptyState icon={CheckCircleIcon}>Nothing needs you now.</EmptyState>
+      <EmptyState icon={CheckCircleIcon}>Nothing needs you now</EmptyState>
     );
   }
   return (
