@@ -20,7 +20,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@poc/ui/components/select";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { submissionOf } from "@poc/ui/react-router";
+import { useEffect, useState, type ReactNode } from "react";
 import { useFetcher } from "react-router";
 
 import { schedulesPath, useScheduleSearch } from "../lib/schedule-search";
@@ -143,16 +144,13 @@ function OffCycleForm({
 
   const { load } = offers;
   useEffect(() => void load(route), [load, route]);
-  // Closed once an edit's saved: its redirect leaves no data behind.
-  const submitted = useRef(false);
+  // Saving redirects, which leaves no data behind: any there is says why not.
+  const [sent, setSent] = useState(false);
+  const saved = sent && saving.state === "idle" && saving.data === undefined;
   const editing = offCycle !== undefined;
   useEffect(() => {
-    if (saving.state !== "idle") submitted.current = true;
-    else if (submitted.current) {
-      submitted.current = false;
-      if (editing && !(saving.data && "errors" in saving.data)) onSaved();
-    }
-  }, [saving.state, saving.data, editing, onSaved]);
+    if (saved && editing) onSaved();
+  }, [saved, editing, onSaved]);
 
   return (
     <>
@@ -171,6 +169,7 @@ function OffCycleForm({
       <saving.Form
         method="post"
         action={`${route}${search}`}
+        onSubmit={() => setSent(true)}
         className="flex flex-col gap-4"
       >
         <input type="hidden" name="intent" value={offCycle ? "edit" : "add"} />
@@ -259,7 +258,7 @@ function OffCycleForm({
           </DialogClose>
           <Button
             type="submit"
-            disabled={!offered || saving.state === "submitting"}
+            disabled={!offered || submissionOf(saving).running || saved}
           >
             {offCycle ? "Save" : "Add"}
           </Button>

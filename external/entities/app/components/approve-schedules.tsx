@@ -10,8 +10,9 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@poc/ui/components/dialog";
+import { useSubmission } from "@poc/ui/react-router";
 import { useState } from "react";
-import { Form, useNavigation } from "react-router";
+import { Form } from "react-router";
 
 export interface DraftToApprove {
   first: string;
@@ -31,7 +32,7 @@ export function ApproveSchedules({
   trigger?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const approving = useNavigation().state === "submitting";
+  const { running: approving } = useSubmission({});
   const replacing = chosen.filter(({ draft }) => draft.changes);
   const summary = `Approve ${chosen.length}: ${chosen.length - replacing.length} new, ${replacing.length} replace Live`;
   return (
