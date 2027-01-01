@@ -3,9 +3,9 @@ import { toEmailKey } from "@poc/events";
 import {
   ownerChangeField,
   toOwnerChange,
-} from "@poc/ui/components/owner-change-dialog";
+} from "@poc/ui/patterns/owner-change-dialog";
 import { ProfileSplit } from "@poc/ui/components/profile-split";
-import { RecordProfile } from "@poc/ui/components/record-profile";
+import { RecordProfile } from "@poc/ui/patterns/record-profile";
 import {
   askFga,
   movedOutOfView,

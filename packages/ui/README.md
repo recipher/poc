@@ -1,8 +1,17 @@
 # @poc/ui
 
-The shared shadcn components, hooks, styles, flags and Regions every package draws with (see `package.json` for subpath exports). The package knows no framework: nothing here imports React Router or Next.js.
+The shared shadcn components, patterns, hooks, styles, flags and Regions every package draws with (see `package.json` for subpath exports). The package knows no framework: nothing here imports React Router or Next.js.
 
 Any package with a `components.json` routes `npx shadcn add` into `packages/ui` (see root `AGENTS.md` for the icon and coverage steps).
+
+## Components or patterns
+
+| Folder           | Import path                 | Holds                                                                                                                               |
+| ---------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `src/components` | `@poc/ui/components/<name>` | What would make sense in any product, such as a button, a field or a date picker                                                    |
+| `src/patterns`   | `@poc/ui/patterns/<name>`   | What arranges a page or knows our records, such as a record’s header, an empty state or a badge for a state more than one App shows |
+
+Patterns draw what they’re given and hand back what the User did: loading, saving and permissions stay in the App. A state only one App shows keeps its badge in that App.
 
 ## Forms
 

@@ -6,12 +6,12 @@ import { Button } from "@poc/ui/components/button";
 import { AppHeader } from "@poc/chrome/components/app-header";
 import { NotPermitted } from "@poc/chrome/components/not-permitted";
 import { oneRecordOutlet } from "@poc/chrome/one-record";
-import { EmptyState } from "@poc/ui/components/empty-state";
+import { EmptyState } from "@poc/ui/patterns/empty-state";
 import { cn } from "@poc/ui/lib/utils";
 import { Flag } from "@poc/ui/components/flag";
 import { Pager } from "@poc/ui/components/pager";
 import { SearchInput } from "@poc/ui/components/search-input";
-import { WorkerStatusBadge } from "@poc/ui/components/worker-status-badge";
+import { WorkerStatusBadge } from "@poc/ui/patterns/worker-status-badge";
 import { useNudges } from "@poc/nudge/react-router";
 import type { ReactNode } from "react";
 import {

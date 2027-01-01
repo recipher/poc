@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { Badge } from "./badge";
+import { Badge } from "../components/badge";
 
 const variants: Partial<
   Record<string, "secondary" | "outline" | "destructive">

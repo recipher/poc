@@ -1,7 +1,7 @@
 import { ExclamationTriangleIcon } from "@heroicons/react/16/solid";
 import { legalEntityPage, payGroupPage } from "@poc/chrome/record-pages";
 import { ShellLink } from "@poc/frame/react-router";
-import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
 import { Badge } from "@poc/ui/components/badge";
 
 import { unknownCopy } from "../lib/copies";
