@@ -178,7 +178,7 @@ describe("approving Drafts from the Schedules tab", () => {
       name: "Approve 2 Schedules?",
     });
     expect(dialog).toHaveTextContent(
-      "1 is new, and becomes Live as version 1. 1 replaces its Live Schedule. To change one later, generate it again and approve what replaces it.",
+      "1 is new, and becomes Live as version 1. 1 replaces its Live Schedule. You can’t undo this. To change one later, generate it again and approve what replaces it.",
     );
     expect(dialog).toHaveTextContent("Dec 2026 replaces version 1");
     expect(dialog).toHaveTextContent("Funding: Tue 29 Dec → Mon 28 Dec");
@@ -555,7 +555,7 @@ describe("Out of date Drafts, and discarding Drafts", () => {
     fireEvent.click(
       within(await pane()).getByRole("button", { name: "Next month" }),
     );
-    expect(await tonesOn("Fri 29 Jan 2027")).toEqual(["draft"]);
+    expect(await tonesOn("Friday 29 January 2027")).toEqual(["progress"]);
     fireEvent.click(
       await within(await pane()).findByRole("button", {
         name: "Approve 4: 4 new, 0 replace Live",
@@ -568,7 +568,7 @@ describe("Out of date Drafts, and discarding Drafts", () => {
     );
 
     await waitFor(async () =>
-      expect(await tonesOn("Fri 29 Jan 2027")).toEqual(["live"]),
+      expect(await tonesOn("Friday 29 January 2027")).toEqual(["success"]),
     );
     expect(await viewButton("Month")).toHaveAttribute("aria-pressed", "true");
     expect(
@@ -584,7 +584,9 @@ describe("Out of date Drafts, and discarding Drafts", () => {
     fireEvent.click(await viewButton("Year"));
     await chooseYear("2027");
     const payDay = async () =>
-      within(await pane()).getByRole("button", { name: "Fri 29 Jan 2027" });
+      within(await pane()).getByRole("button", {
+        name: "Friday 29 January 2027",
+      });
     expect(await payDay()).toHaveAttribute("data-mark", "pay-date");
     fireEvent.click(
       await within(await pane()).findByRole("button", { name: "Discard 4" }),

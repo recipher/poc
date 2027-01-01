@@ -79,8 +79,8 @@ export function ApproveSchedules({
       record={chosen.length === 1 ? "1 Schedule" : `${chosen.length} Schedules`}
       text={
         <p>
-          {outcome(added, replacing.length)} To change one later, generate it
-          again and approve what replaces it.
+          {outcome(added, replacing.length)} You can’t undo this. To change one
+          later, generate it again and approve what replaces it.
         </p>
       }
       {...approving}
