@@ -33,7 +33,8 @@ export interface ListRow {
   id: string;
   /** Leave it out for what has no page to open, such as an invitation. */
   href?: string;
-  title: string;
+  /** Text, or a `Moment` for what's known by when it happened. */
+  title: React.ReactNode;
   /** Draws its flag before the title. */
   country?: Country;
   /** The lines under the title, the first the largest. */

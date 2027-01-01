@@ -1,13 +1,17 @@
 "use client";
 
-import { RecordHeader } from "@poc/ui/patterns/record-header";
+import { UsersIcon } from "@heroicons/react/20/solid";
+import { Moment } from "@poc/ui/components/moment";
 import { TabBar } from "@poc/ui/components/tab-bar";
+import { RecordNotFound } from "@poc/ui/patterns/empty-state";
+import { RecordHeader } from "@poc/ui/patterns/record-header";
+import { WhileLoading } from "@poc/ui/patterns/while-loading";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { ApiError } from "../../../lib/api";
-import { formatDateTime } from "../../../lib/format";
+import { userNoun } from "../../../lib/noun";
 import { permissionsQuery, useUser } from "../../../lib/queries";
 import { useListSearch, useUserId } from "../../../lib/search";
 import {
@@ -17,9 +21,10 @@ import {
   userHref,
 } from "../../../lib/users";
 import { AdministratorBadge } from "../../../components/administrator-badge";
-import { AllUsersLink } from "../../../components/all-users-link";
 import { Block, ConnectionsLeft, Unblock } from "../../../components/block";
 import { BlockedBadge } from "../../../components/blocked-badge";
+import { GreyLines } from "../../../components/grey-lines";
+import { LoadFailed } from "../../../components/load-failed";
 
 export default function SelectedUserLayout({
   children,
@@ -28,53 +33,52 @@ export default function SelectedUserLayout({
 }) {
   const id = useUserId();
   const { search } = useListSearch();
-  const { data: user, error } = useUser(id);
+  const query = useUser(id);
+  const { data: user, error } = query;
   const onSignIns = usePathname().endsWith("/sign-ins");
+  const loading = !user && !error;
 
   return (
-    <article className="flex flex-col gap-4">
+    <article>
       <title>{user ? displayName(user) : "Users"}</title>
-      <AllUsersLink search={search} />
-      {error ? (
-        error instanceof ApiError && error.status === 404 ? (
+      <WhileLoading
+        loading={loading}
+        label="User"
+        // A failure says itself.
+        result={() => (user ? "User loaded" : "")}
+        placeholder={loading && <GreyLines />}
+        className="flex flex-col gap-4"
+      >
+        {error instanceof ApiError && error.status === 404 ? (
+          <RecordNotFound icon={UsersIcon} noun={userNoun} />
+        ) : user ? (
           <>
-            <h2 className="text-xl font-semibold">No such User</h2>
-            <p className="text-muted-foreground">
-              There’s no User with the id {id}.
-            </p>
+            <UserHeader user={user} />
+            <ConnectionsLeft user={user} />
+            <TabBar
+              label="User"
+              tabs={[
+                {
+                  label: "Permissions",
+                  href: userHref(id, search),
+                  current: !onSignIns,
+                },
+                {
+                  label: "Sign-ins",
+                  href: signInsHref(id, search),
+                  current: onSignIns,
+                },
+              ]}
+              renderLink={({ href, ...props }) => (
+                <Link href={href} {...props} />
+              )}
+            />
+            {children}
           </>
         ) : (
-          <p role="alert" className="text-destructive">
-            Couldn’t load this User: {error.message}
-          </p>
-        )
-      ) : !user ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          Loading the User…
-        </p>
-      ) : (
-        <>
-          <UserHeader user={user} />
-          <ConnectionsLeft user={user} />
-          <TabBar
-            label="User"
-            tabs={[
-              {
-                label: "Permissions",
-                href: userHref(id, search),
-                current: !onSignIns,
-              },
-              {
-                label: "Sign-ins",
-                href: signInsHref(id, search),
-                current: onSignIns,
-              },
-            ]}
-            renderLink={({ href, ...props }) => <Link href={href} {...props} />}
-          />
-          {children}
-        </>
-      )}
+          <LoadFailed query={query} what="this User" />
+        )}
+      </WhileLoading>
     </article>
   );
 }
@@ -104,9 +108,15 @@ function UserHeader({ user }: { user: UserDetails }) {
         </>
       }
       details={[
-        { label: "Name", value: user.name || <NotSet /> },
-        { label: "Created", value: formatDateTime(user.created, "Unknown") },
-        { label: "Last sign-in", value: formatDateTime(user.lastSignIn) },
+        { label: "Name", value: user.name || "None yet" },
+        {
+          label: "Created",
+          value: user.created ? <Moment at={user.created} /> : "Unknown",
+        },
+        {
+          label: "Last sign-in",
+          value: user.lastSignIn ? <Moment at={user.lastSignIn} /> : "None yet",
+        },
         { label: "Sign-ins", value: String(user.signInCount) },
         {
           label: "User id",
@@ -115,8 +125,4 @@ function UserHeader({ user }: { user: UserDetails }) {
       ]}
     />
   );
-}
-
-function NotSet() {
-  return <span className="text-muted-foreground">Not set</span>;
 }

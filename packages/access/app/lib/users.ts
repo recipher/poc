@@ -59,7 +59,7 @@ export interface ConnectionsAnswer {
   remaining: boolean;
 }
 
-export const selfBlockRefusal = "You can't block yourself.";
+export const selfBlockRefusal = "You can’t block yourself.";
 
 /** Records are ids, unnamed: Access has no Copies of them (ADR 0017). */
 export interface Permissions {
@@ -75,7 +75,7 @@ export interface AdministratorRequest {
 }
 
 export const selfAdministratorRefusal =
-  "You can't remove yourself as an Administrator. Ask another Administrator to.";
+  "You can’t remove yourself as an Administrator. Ask another Administrator to.";
 
 export interface ApiErrorBody {
   error: string;

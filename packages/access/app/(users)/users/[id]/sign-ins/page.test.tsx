@@ -10,7 +10,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { SignIn } from "../../../../lib/sign-ins";
 import { aSignIn, aUser, fakeApi } from "../../../../../testing/api";
 import { navigateTo } from "../../../../../testing/next";
-import { renderPage } from "../../../../../testing/render";
+import { renderPage, toast } from "../../../../../testing/render";
 import SelectedUserLayout from "../layout";
 import UserSignInsPage from "./page";
 
@@ -133,7 +133,7 @@ describe("a User's Sign-ins", () => {
     renderAt("/users/auth0%7Calice/sign-ins");
 
     await screen.findByRole("table");
-    expect(screen.getByText("Auth0 keeps sign-ins for 30 days")).toBeVisible();
+    expect(screen.getByText("Auth0 keeps Sign-ins for 30 days.")).toBeVisible();
   });
 
   it("says when there are none, and that Auth0 keeps sign-ins for 30 days", async () => {
@@ -141,34 +141,26 @@ describe("a User's Sign-ins", () => {
     renderAt("/users/auth0%7Calice/sign-ins");
 
     expect(
-      await screen.findByText("No sign-ins in the time Auth0 keeps them"),
+      await screen.findByText(
+        "No Sign-ins in the last 30 days, which is how long Auth0 keeps them.",
+      ),
     ).toBeVisible();
     expect(screen.queryByRole("table")).toBeNull();
-    expect(screen.getByText("Auth0 keeps sign-ins for 30 days")).toBeVisible();
   });
 
-  it("says it's loading them", async () => {
-    const api = fakeApi([alice], { signIns: { "auth0|alice": [aSignIn()] } });
-    const release = api.hold(signInsPath);
-    renderAt("/users/auth0%7Calice/sign-ins");
-
-    expect(await screen.findByText("Loading sign-ins…")).toHaveAttribute(
-      "role",
-      "status",
-    );
-    release();
-    await screen.findByRole("table");
-    expect(screen.queryByText("Loading sign-ins…")).toBeNull();
-  });
-
-  it("says why it couldn't load them", async () => {
+  it("says it couldn't load them, not why, and tries again", async () => {
     fakeApi([alice]).refuse(502, "Insufficient scope", signInsPath);
     renderAt("/users/auth0%7Calice/sign-ins");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn’t load sign-ins: Insufficient scope",
+      "Couldn’t load Sign-ins.",
     );
+    expect(screen.queryByText(/Insufficient scope/)).toBeNull();
     expect(screen.getByRole("heading", { name: "Alice Archer" })).toBeVisible();
+
+    fakeApi([alice], { signIns: { "auth0|alice": [aSignIn()] } });
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("table")).toBeVisible();
   });
 
   it("fetches them afresh each time the tab opens", async () => {
@@ -176,7 +168,7 @@ describe("a User's Sign-ins", () => {
     const asked = () =>
       api.requests.filter(({ path }) => path === signInsPath).length;
     const queryClient = renderAt("/users/auth0%7Calice/sign-ins");
-    await screen.findByText("No sign-ins in the time Auth0 keeps them");
+    await screen.findByText(/No Sign-ins in the last 30 days/);
     expect(asked()).toBe(1);
     cleanup();
 
@@ -190,12 +182,12 @@ describe("a User's Sign-ins", () => {
     await waitFor(() => expect(asked()).toBe(2));
   });
 
-  it("says there's no such User", async () => {
+  it("says a User it can't find wasn't found", async () => {
     fakeApi([alice]);
     renderAt("/users/auth0%7Cnobody/sign-ins");
 
     expect(
-      await screen.findByRole("heading", { name: "No such User" }),
+      await screen.findByRole("heading", { name: "User not found" }),
     ).toBeVisible();
     expect(screen.queryByRole("table")).toBeNull();
   });
@@ -312,9 +304,7 @@ describe("blocking from the Sign-ins tab", () => {
     expect(
       await screen.findByRole("button", { name: "Unblock" }),
     ).toBeEnabled();
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Blocked Alice Archer",
-    );
+    expect(await toast("status")).toHaveTextContent("Blocked Alice Archer");
     expect(screen.getByRole("navigation", { name: "User" })).toBeVisible();
   });
 
@@ -325,7 +315,7 @@ describe("blocking from the Sign-ins tab", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Unblock" }));
 
     expect(await screen.findByRole("button", { name: "Block" })).toBeEnabled();
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await toast("status")).toHaveTextContent(
       "Unblocked bob@example.com",
     );
   });

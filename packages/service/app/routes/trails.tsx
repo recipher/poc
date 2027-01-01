@@ -1,15 +1,19 @@
+import { MagnifyingGlassIcon } from "@heroicons/react/20/solid";
 import { AppHeader } from "@poc/chrome/components/app-header";
-import { SearchInput } from "@poc/ui/components/search-input";
-import { cn } from "@poc/ui/lib/utils";
-import { NavLink, Outlet, redirect, useSearchParams } from "react-router";
+import { Moment } from "@poc/ui/components/moment";
+import { EmptyState, NoMatch } from "@poc/ui/patterns/empty-state";
+import { ListAndDetail, type ListRow } from "@poc/ui/patterns/list-and-detail";
+import { useAddressFilters } from "@poc/ui/react-router";
+import { Link, Outlet, redirect, useParams } from "react-router";
 
+import { SessionStatusBadge } from "../components/session-status-badge";
 import {
   type NamedUser,
   type ServiceData,
   type Session,
   serviceDataContext,
 } from "../data/service.server";
-import { statusLabels } from "../lib/trail";
+import { trailNoun } from "../lib/noun";
 import { nameOf } from "../lib/trails.server";
 import type { Route } from "./+types/trails";
 
@@ -26,21 +30,27 @@ interface FoundUser extends NamedUser {
   sessions: ListedSession[];
 }
 
-export async function loader({ request, params, context }: Route.LoaderArgs) {
-  const url = new URL(request.url);
-  const q = url.searchParams.get("q")?.trim() ?? "";
+const searchOf = (address: string) =>
+  new URLSearchParams(address).get("q")?.trim() ?? "";
+
+const addressOf = (q: string) => (q ? `?${new URLSearchParams({ q })}` : "");
+
+const trailPath = (sid: string) => `/trails/${encodeURIComponent(sid)}`;
+
+export async function loader({ request, context }: Route.LoaderArgs) {
+  const q = searchOf(new URL(request.url).search);
   if (!q) return { q, users: [] as FoundUser[] };
   const service = context.get(serviceDataContext);
 
-  // A pasted Session id goes straight to its Trail, beside its User's.
+  // A pasted Session id goes straight to its Trail, beside its User's. The
+  // search becomes its User, or it would bring every other Trail back here.
   const pasted = await service.session(q);
-  if (pasted && params.sid !== q) {
-    throw redirect(`/trails/${encodeURIComponent(q)}${url.search}`);
+  if (pasted) {
+    throw redirect(`${trailPath(q)}${addressOf(pasted.userSub)}`);
   }
-  const subs = pasted
-    ? [{ sub: pasted.userSub }]
-    : // A pasted `sub` goes straight to its User's, without a search.
-      (await service.sessions(q)).length > 0
+  // A pasted `sub` goes straight to its User's, without a search.
+  const subs =
+    (await service.sessions(q)).length > 0
       ? [{ sub: q }]
       : await service.searchUsers(q);
   return { q, users: await found(service, subs) };
@@ -81,94 +91,88 @@ async function found(
   );
 }
 
-const started = new Intl.DateTimeFormat("en-GB", {
-  dateStyle: "medium",
-  timeStyle: "short",
-  timeZone: "UTC",
-});
+/**
+ * Each User's Sessions under their name. One that an Impersonation puts under two
+ * of them is listed once, under the first: twice, a phone's Next would never pass
+ * it, and its row names the other User.
+ */
+function rowsOf(users: FoundUser[], search: string): ListRow[] {
+  const listed = new Set<string>();
+  return users.flatMap(({ sub, name, sessions }): ListRow[] => {
+    const shared = users.some((user) => user.name === name && user.sub !== sub);
+    const group = shared ? `${name} (${sub})` : name;
+    const unlisted = sessions.filter(({ sid }) => !listed.has(sid));
+    if (unlisted.length === 0) {
+      const title = sessions.length > 0 ? "No other Trails" : "No Trails";
+      return [{ id: sub, group, title }];
+    }
+    return unlisted.map((session) => {
+      listed.add(session.sid);
+      return {
+        id: session.sid,
+        href: `${trailPath(session.sid)}${search}`,
+        group,
+        title: <Moment at={session.started} />,
+        details: detailsOf(session),
+        badges: <SessionStatusBadge status={session.status} />,
+      };
+    });
+  });
+}
+
+const detailsOf = ({
+  pageViews,
+  impersonatedBy,
+  impersonating,
+}: ListedSession) => [
+  `${pageViews} Page ${pageViews === 1 ? "view" : "views"}`,
+  ...(impersonatedBy ? [`Impersonated by ${impersonatedBy}`] : []),
+  ...(impersonating ? [`Impersonating ${impersonating}`] : []),
+];
 
 /** Service's Trails (ADR 0037). */
 export default function Trails({ loaderData }: Route.ComponentProps) {
   const { q, users } = loaderData;
-  const [, setSearchParams] = useSearchParams();
-  const search = q ? `?${new URLSearchParams({ q })}` : "";
+  const { sid } = useParams();
+  const address = useAddressFilters();
+  // Ahead of the rows while they load.
+  const asked = searchOf(address.search);
+  const search = addressOf(asked);
 
   return (
     <div className="flex min-h-svh flex-col">
       <AppHeader label="Service" />
-      <main className="grid flex-1 grid-cols-[18rem_1fr]">
-        <aside aria-label="Trails" className="flex flex-col gap-4 border-r p-6">
-          <SearchInput
-            label="Search Users"
-            placeholder="Name, email, sub or Session id"
-            value={q}
-            onSearch={(query) =>
-              setSearchParams(query.trim() ? { q: query.trim() } : {}, {
-                replace: true,
-              })
-            }
-          />
-          {q && users.length === 0 && (
-            <p className="text-sm text-muted-foreground">
-              No Users match{" "}
-              <strong className="font-semibold text-foreground">{q}</strong>.
-            </p>
-          )}
-          {users.map((user) => (
-            <section
-              key={user.sub}
-              aria-label={user.name}
-              className="flex flex-col gap-1"
-            >
-              <h2 className="font-medium">{user.name}</h2>
-              {user.sessions.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No Sessions.</p>
-              ) : (
-                <ul className="flex flex-col gap-0.5 text-sm">
-                  {user.sessions.map((session) => (
-                    <li key={session.sid}>
-                      <NavLink
-                        to={`/trails/${encodeURIComponent(session.sid)}${search}`}
-                        className={({ isActive }) =>
-                          cn(
-                            "flex flex-wrap gap-x-1 rounded-md px-2 py-1 hover:bg-muted",
-                            isActive && "bg-muted font-medium",
-                          )
-                        }
-                      >
-                        <SessionSummary session={session} />
-                      </NavLink>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          ))}
-        </aside>
-        <section className="min-w-0 overflow-x-auto p-6">
-          <Outlet />
-        </section>
-      </main>
+      <ListAndDetail
+        noun={trailNoun}
+        shows={sid === undefined ? "list" : "record"}
+        selected={sid}
+        backHref={`/trails${search}`}
+        search={{
+          query: asked,
+          onSearch: (typed) => address.change({ q: typed.trim() }),
+          placeholder: "Name, email, sub or Session id",
+        }}
+        rows={rowsOf(users, search)}
+        loading={asked !== q}
+        empty={
+          q ? (
+            <NoMatch
+              noun={trailNoun}
+              query={q}
+              onClear={() => address.change({ q: "" })}
+            />
+          ) : (
+            <EmptyState icon={MagnifyingGlassIcon} className="px-4 text-sm">
+              Search for a User to see their Trails.
+            </EmptyState>
+          )
+        }
+        renderLink={({ href, ...props }, { keepScroll }) => (
+          <Link {...props} to={href} preventScrollReset={keepScroll} />
+        )}
+      >
+        <Outlet />
+      </ListAndDetail>
     </div>
   );
-}
-
-function SessionSummary({ session }: { session: ListedSession }) {
-  const parts = [
-    started.format(session.started),
-    `${session.pageViews} Page ${session.pageViews === 1 ? "view" : "views"}`,
-    statusLabels[session.status],
-    session.impersonatedBy && `Impersonated by ${session.impersonatedBy}`,
-    session.impersonating && `Impersonating ${session.impersonating}`,
-  ].filter(Boolean);
-  return parts.map((part, index) => (
-    <span key={index}>
-      {index > 0 && (
-        <span aria-hidden className="text-muted-foreground">
-          ·
-        </span>
-      )}
-      {part}
-    </span>
-  ));
 }

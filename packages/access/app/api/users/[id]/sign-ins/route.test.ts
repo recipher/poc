@@ -344,14 +344,14 @@ describe("GET /api/users/<id>/sign-ins", () => {
 
   it("answers 404 for an unknown User", async () => {
     management.getUser.mockRejectedValue(
-      new ManagementError(404, "The user does not exist.", "inexistent_user"),
+      new ManagementError(404, "not found", "inexistent_user"),
     );
 
     const response = await signInsOf("auth0|nobody");
 
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({
-      error: "The user does not exist.",
+      error: "not found",
     });
   });
 });

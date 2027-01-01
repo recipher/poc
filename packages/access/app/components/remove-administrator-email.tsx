@@ -1,17 +1,9 @@
 "use client";
 
 import { Button } from "@poc/ui/components/button";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@poc/ui/components/dialog";
-import { useState } from "react";
+import { ConfirmDialog } from "@poc/ui/patterns/confirm-dialog";
 
+import { useConfirmed } from "../lib/confirmed";
 import { useRemoveAdministratorEmail } from "../lib/queries";
 
 export function RemoveAdministratorEmail({
@@ -21,64 +13,38 @@ export function RemoveAdministratorEmail({
   email: string;
   canManage: boolean;
 }) {
-  const [open, setOpen] = useState(false);
   const removing = useRemoveAdministratorEmail(email);
-
-  function onOpenChange(next: boolean) {
-    if (!next && removing.isPending) return;
-    if (next) removing.reset();
-    setOpen(next);
-  }
+  const confirmed = useConfirmed(`remove ${email} as an Administrator`, () =>
+    removing.mutateAsync(),
+  );
 
   return (
-    <>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        aria-label={`Remove ${email}`}
-        disabled={!canManage}
-        title={
-          canManage
-            ? undefined
-            : "Only those who can manage Administrators can remove one."
-        }
-        onClick={() => onOpenChange(true)}
-      >
-        Remove
-      </Button>
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent showCloseButton={false}>
-          <DialogHeader>
-            <DialogTitle>Remove {email} as an Administrator?</DialogTitle>
-            <DialogDescription>
-              No User has this email yet. Once removed, whoever signs up with it
-              sees only what they own.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={removing.isPending}
-              >
-                Cancel
-              </Button>
-            </DialogClose>
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={removing.isPending}
-              onClick={() =>
-                removing.mutate(undefined, { onSuccess: () => setOpen(false) })
-              }
-            >
-              {removing.isPending ? "Removing…" : "Remove"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
+    <ConfirmDialog
+      trigger={
+        <Button
+          variant="outline"
+          size="sm"
+          aria-label={`Remove ${email}`}
+          disabled={!canManage}
+          title={
+            canManage
+              ? undefined
+              : "Only those who can manage Administrators can remove one."
+          }
+        >
+          Remove
+        </Button>
+      }
+      verb="Remove"
+      record={`${email} as an Administrator`}
+      text={
+        <p>
+          No User has this email yet. Once removed, whoever signs up with it
+          sees only what they own. To undo this, invite them, then make them an
+          Administrator.
+        </p>
+      }
+      {...confirmed}
+    />
   );
 }

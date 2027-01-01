@@ -1,7 +1,7 @@
 import { userContext } from "@poc/auth/react-router.server";
 import { render, screen, within } from "@testing-library/react";
 import { createRoutesStub, RouterContextProvider } from "react-router";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   type PageView,
@@ -10,6 +10,12 @@ import {
   serviceDataContext,
 } from "../data/service.server";
 import Trail, { loader, meta } from "./trail";
+
+// A reader in no zone a server runs in: an hour ahead of UTC in December.
+beforeEach(() => {
+  vi.stubEnv("TZ", "Europe/Paris");
+  return () => vi.unstubAllEnvs();
+});
 
 const administrator = {
   id: "auth0|alice",
@@ -102,6 +108,10 @@ function renderTrail(sid: string, sessions: Record<string, Stored>) {
   render(<Stub initialEntries={[`/trails/${sid}`]} />);
 }
 
+function detail(header: HTMLElement, term: string) {
+  return within(header).getByText(term, { selector: "dt" }).nextElementSibling;
+}
+
 function pageViewRows() {
   return screen
     .getAllByRole("row")
@@ -114,7 +124,7 @@ function pageViewRows() {
 }
 
 describe("a Session's Trail", () => {
-  it("heads it with the User's name, the Session id, its start and end, and how it ended", async () => {
+  it("heads it with the User's name, the Session id, its start and end in the reader's zone to the second, and how it ended", async () => {
     renderTrail("sid-1", {
       "sid-1": {
         pageViews: [
@@ -133,23 +143,27 @@ describe("a Session's Trail", () => {
       within(header).getByRole("heading", { level: 2, name: "Bob" }),
     ).toBeVisible();
     expect(within(header).getByText("sid-1")).toBeVisible();
-    expect(header).toHaveTextContent(
-      "20 Dec 2026, 10:00:00 to 20 Dec 2026, 10:06:00",
+    expect(detail(header, "Started")).toHaveTextContent(
+      "20 Dec 2026, 11:00:00",
     );
+    expect(detail(header, "Ended")).toHaveTextContent("20 Dec 2026, 11:06:00");
     expect(header).toHaveTextContent("Signed out");
   });
 
-  it("shows a live Session as live, with no end", async () => {
+  it("shows a live Session as live, with its last Page view and no end", async () => {
     renderTrail("sid-1", {
       "sid-1": { pageViews: [pageView({ id: "a" })] },
     });
 
     const header = await screen.findByRole("region", { name: "Session" });
-    expect(header).toHaveTextContent("20 Dec 2026, 10:00:00 to now");
+    expect(detail(header, "Last Page view")).toHaveTextContent(
+      "20 Dec 2026, 11:00:00",
+    );
+    expect(within(header).queryByText("Ended")).toBeNull();
     expect(header).toHaveTextContent("Live");
   });
 
-  it("ends an expired Session at its last Page view", async () => {
+  it("shows an expired Session's last Page view, as nobody knows when it ended", async () => {
     renderTrail("sid-1", {
       "sid-1": {
         pageViews: [
@@ -161,9 +175,10 @@ describe("a Session's Trail", () => {
     });
 
     const header = await screen.findByRole("region", { name: "Session" });
-    expect(header).toHaveTextContent(
-      "20 Dec 2026, 10:00:00 to 20 Dec 2026, 11:00:00",
+    expect(detail(header, "Last Page view")).toHaveTextContent(
+      "20 Dec 2026, 12:00:00",
     );
+    expect(within(header).queryByText("Ended")).toBeNull();
     expect(header).toHaveTextContent("Expired");
   });
 
@@ -202,9 +217,9 @@ describe("a Session's Trail", () => {
 
     await screen.findByRole("region", { name: "Session" });
     expect(pageViewRows()).toEqual([
-      ["20 Dec 10:00:00", "Home", "Opened", "Home", "/"],
+      ["20 Dec 2026, 11:00:00", "Home", "Opened", "Home", "/"],
       [
-        "20 Dec 10:01:00",
+        "20 Dec 2026, 11:01:00",
         "Worker",
         "Navigation",
         "Workers",
@@ -239,7 +254,7 @@ describe("a Session's Trail", () => {
       within(trail)
         .getAllByRole("columnheader")
         .map((header) => header.textContent),
-    ).toEqual(["Time (UTC)", "Tab 1", "Tab 2"]);
+    ).toEqual(["Time", "Tab 1", "Tab 2"]);
     const [, ...rows] = within(trail).getAllByRole("row");
     expect(
       rows.map((row) => {
@@ -375,12 +390,12 @@ describe("a Session's Trail", () => {
     );
   });
 
-  it("says when the Session has no Page views", async () => {
+  it("says a Session it has nothing of wasn't found", async () => {
     renderTrail("sid-none", {});
 
     expect(
-      await screen.findByText("No Page views in this Session."),
+      await screen.findByRole("heading", { name: "Trail not found" }),
     ).toBeVisible();
-    expect(screen.getByText("sid-none")).toBeVisible();
+    expect(screen.queryByRole("table")).toBeNull();
   });
 });
