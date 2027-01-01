@@ -71,6 +71,10 @@ export interface ListFilters {
 interface FiltersProps extends ListFilters {
   noun: Pick<Noun, "many">;
   search?: ListSearch;
+  /** The App's own search box, in place of `search`. */
+  searchBox?: React.ReactNode;
+  /** The heads of the table below have the same filters, except on a phone. */
+  inHeads?: boolean;
 }
 
 export interface ListSearch {
@@ -125,9 +129,25 @@ const cleared = (offered: readonly Filter[]): FilterValues =>
  * router, and start again at the first page. Where Archived records can be listed
  * give `showArchived`, even with no other filter.
  *
+ * Above a table that's filtered in its column heads, give `inHeads`: the button is
+ * then only for a phone, where the heads are plain, and the chips are for both. Each
+ * filter is one column's, of kind `other`, with the `control` its head opens, and a
+ * head in use counts its choices with a `FilterCount`.
+ *
+ * `search` puts its words in the address if Enter comes before the page's scripts.
+ * Where they must never be there, draw the App's own as `searchBox`.
+ *
  * A view, such as Active or Historical, isn't a filter: use a `ViewSwitch`.
  */
-function Filters({ noun, search, offered, values, onChange }: FiltersProps) {
+function Filters({
+  noun,
+  search,
+  searchBox,
+  inHeads = false,
+  offered,
+  values,
+  onChange,
+}: FiltersProps) {
   const chips = chipsOf(offered, values);
   const { box, pressed } = useChipFocus();
   return (
@@ -142,7 +162,12 @@ function Filters({ noun, search, offered, values, onChange }: FiltersProps) {
             onSearch={search.onSearch}
           />
         )}
-        <Panel title={`Filter ${noun.many}`} inUse={chips.length}>
+        {searchBox}
+        <Panel
+          title={`Filter ${noun.many}`}
+          inUse={chips.length}
+          className={inHeads ? "md:hidden" : undefined}
+        >
           {offered.map((filter) => (
             <Control
               key={namesOf(filter).join()}
@@ -194,30 +219,37 @@ function Filters({ noun, search, offered, values, onChange }: FiltersProps) {
   );
 }
 
+/** How many are in use, on the button that opens them, whose name must say it too. */
+function FilterCount({ of }: { of: number }) {
+  return (
+    <span
+      aria-hidden
+      className="min-w-5 rounded-full bg-primary px-1.5 text-center text-xs leading-5 text-primary-foreground tabular-nums"
+    >
+      {of}
+    </span>
+  );
+}
+
 function Panel({
   title,
   inUse,
+  className,
   children,
 }: {
   title: string;
   inUse: number;
+  className?: string;
   children: React.ReactNode;
 }) {
   const phone = useIsMobile();
   const button = (
-    <Button variant="outline" data-filter-button>
+    <Button variant="outline" data-filter-button className={className}>
       <FunnelIcon aria-hidden className="size-4" />
       <span aria-hidden={inUse > 0}>Filter</span>
       {/* The whole name, as a browser puts a space before hidden text. */}
       {inUse > 0 && <span className="sr-only">Filter, {inUse} in use</span>}
-      {inUse > 0 && (
-        <span
-          aria-hidden
-          className="min-w-5 rounded-full bg-primary px-1.5 text-center text-xs leading-5 text-primary-foreground tabular-nums"
-        >
-          {inUse}
-        </span>
-      )}
+      {inUse > 0 && <FilterCount of={inUse} />}
     </Button>
   );
   return phone ? (
@@ -327,6 +359,10 @@ function useChipFocus() {
       chips[Math.min(at, chips.length - 1)] ??
       box.current!.querySelector<HTMLElement>("[data-filter-button]");
     next?.focus();
+    // The button is hidden where a table's heads have the filters.
+    if (focusIsNowhere()) {
+      box.current!.querySelector<HTMLElement>("input")?.focus();
+    }
   });
 
   return {
@@ -337,4 +373,4 @@ function useChipFocus() {
   };
 }
 
-export { cleared, Filters, inUse, showArchived };
+export { cleared, FilterCount, Filters, inUse, showArchived };
