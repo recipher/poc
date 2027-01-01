@@ -45,7 +45,7 @@ export function stageGateway() {
     );
   }
   const appUrls = JSON.parse(urls) as Record<string, string | undefined>;
-  const link = fgaReaderLink(Resource);
+  const link = fgaReaderLink(Resource, "GatewayFga");
   const fga = link && fgaReader(link);
 
   return {

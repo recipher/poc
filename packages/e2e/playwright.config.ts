@@ -302,7 +302,7 @@ const gatewayEnv = {
   NODE_EXTRA_CA_CERTS: certificateFile,
   SST_RESOURCE_Auth0: link(auth0),
   ...gatewayCredentialSignerLinks(),
-  ...fgaLink(),
+  ...fgaLink("GatewayFga"),
 } satisfies GatewayEnvironment & Record<string, string>;
 
 /**
