@@ -11,10 +11,7 @@ export function MaintenanceBadge({
 }) {
   if (!apps.includes(app)) return null;
   return (
-    <Badge
-      variant="outline"
-      className="border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300"
-    >
+    <Badge tone="warning">
       <WrenchScrewdriverIcon aria-hidden data-icon="inline-start" />
       Under Maintenance
     </Badge>
