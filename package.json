@@ -45,6 +45,7 @@
     "gallery:pictures": "npm run pictures -w @poc/gallery --",
     "build": "npm run build --workspaces --if-present",
     "pack:poc": "node scripts/pack-poc.ts",
+    "vendor:external": "node scripts/vendor-external.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "knip": "knip",
