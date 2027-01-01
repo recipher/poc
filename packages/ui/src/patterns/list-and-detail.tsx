@@ -4,7 +4,7 @@ import * as React from "react";
 
 import { Button } from "../components/button";
 import { Flag } from "../components/flag";
-import { PagerStep } from "../components/pager";
+import { Pager, PagerStep, type Paging, rangeOf } from "../components/pager";
 import { SearchInput } from "../components/search-input";
 import { Skeleton } from "../components/skeleton";
 import { BesideListProvider } from "../lib/beside-list";
@@ -38,19 +38,6 @@ export interface AwaitedRows {
   /** How many lines each has under its title. */
   details?: number;
   badges?: boolean;
-}
-
-interface ListPaging {
-  /** The page the rows are. */
-  page: number;
-  /** The page on its way, which the buttons step from. */
-  asked?: number;
-  pages: number;
-  /** How many a full page holds. */
-  size: number;
-  /** How many the list holds, on every page together. */
-  total: number;
-  href: (page: number) => string;
 }
 
 export interface ListLinkProps {
@@ -94,7 +81,7 @@ interface ListAndDetailProps {
   /** In place of the rows when there are none: one of `empty-state`'s messages. */
   empty: React.ReactNode;
   /** Leave it out for a list with no pages. */
-  paging?: ListPaging;
+  paging?: Paging;
   renderLink: RenderLink;
   /** The record or form, or `NothingChosen`. */
   children: React.ReactNode;
@@ -144,12 +131,11 @@ function ListAndDetail({
   const { list, detail, ...watched } = useFocusKept(shows, selected);
   const open = shows !== "list";
   const first = paging ? (paging.page - 1) * paging.size + 1 : 1;
-  const range = `${first} to ${first + rows.length - 1} of ${paging?.total}`;
   const result = (drawn: HTMLElement) =>
     rows.length === 0
       ? messageIn(drawn)
       : paging
-        ? `${range} ${noun.many}`
+        ? `${rangeOf(paging)} ${noun.many}`
         : `${rows.length} ${rows.length === 1 ? noun.one : noun.many}`;
   return (
     <main {...watched} className="flex flex-1 flex-col md:flex-row">
@@ -194,11 +180,11 @@ function ListAndDetail({
           )}
         </WhileLoading>
         {paging && rows.length > 0 && (
-          <Paging
+          <Pager
             {...paging}
-            range={range}
             dimmed={dimmed}
-            renderLink={renderLink}
+            renderLink={(props) => renderLink(props, { keepScroll: true })}
+            className="sticky bottom-0 border-t bg-background px-6 py-2"
           />
         )}
       </section>
@@ -385,49 +371,6 @@ function Row({
   );
 }
 
-function Paging({
-  page,
-  asked = page,
-  pages,
-  href,
-  range,
-  dimmed,
-  renderLink,
-}: ListPaging & { range: string; dimmed: boolean; renderLink: RenderLink }) {
-  const step = {
-    variant: "ghost" as const,
-    renderLink: (props: ListLinkProps) =>
-      renderLink(props, { keepScroll: true }),
-  };
-  return (
-    <nav
-      aria-label="Pages"
-      className="sticky bottom-0 flex items-center justify-between gap-3 border-t bg-background px-6 py-2"
-    >
-      <span
-        data-dimmed={dimmed || undefined}
-        className="text-sm text-muted-foreground tabular-nums transition-opacity duration-150 data-dimmed:opacity-45"
-      >
-        {range}
-      </span>
-      <span className="flex gap-1">
-        <PagerStep
-          {...step}
-          direction="previous"
-          label="Previous page"
-          href={asked > 1 ? href(asked - 1) : undefined}
-        />
-        <PagerStep
-          {...step}
-          direction="next"
-          label="Next page"
-          href={asked < pages ? href(asked + 1) : undefined}
-        />
-      </span>
-    </nav>
-  );
-}
-
 /** On a phone, over the record that's in the list's place. */
 function RecordBar({
   noun,
@@ -449,7 +392,6 @@ function RecordBar({
   const at = rows.findIndex(({ id }) => id === selected);
   const link = (props: ListLinkProps) =>
     renderLink(props, { keepScroll: false });
-  const step = { variant: "ghost" as const, renderLink: link };
   return (
     <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b bg-background px-4 py-2 md:hidden">
       <Button
@@ -478,7 +420,7 @@ function RecordBar({
             </span>
           </span>
           <PagerStep
-            {...step}
+            renderLink={link}
             direction="previous"
             label={`Previous ${noun.one}`}
             href={
@@ -489,7 +431,7 @@ function RecordBar({
             }
           />
           <PagerStep
-            {...step}
+            renderLink={link}
             direction="next"
             label={`Next ${noun.one}`}
             href={rows.slice(at + 1).find(({ href }) => href)?.href}

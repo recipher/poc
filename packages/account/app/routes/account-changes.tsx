@@ -119,7 +119,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
  * is `changes-page`, which only its own Pager sets.
  */
 export default function AccountChanges({ loaderData }: Route.ComponentProps) {
-  const { changes, page, pages } = loaderData;
+  const { changes, page, pages, size, total } = loaderData;
   const { pathname, search } = useLocation();
 
   return (
@@ -127,6 +127,8 @@ export default function AccountChanges({ loaderData }: Route.ComponentProps) {
       changes={changes}
       page={page}
       pages={pages}
+      size={size}
+      total={total}
       fields={fields}
       // Previous and Next keep the list's search, so it doesn't reset.
       href={(to) =>

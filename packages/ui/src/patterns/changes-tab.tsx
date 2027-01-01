@@ -7,7 +7,7 @@ import type { Noun } from "../lib/noun";
 import { regionName } from "../lib/regions";
 import { CountryWithFlag } from "../components/country-with-flag";
 import { Moment } from "../components/moment";
-import { Pager, type PagerLinkProps } from "../components/pager";
+import { Pager, type PagerLinkProps, type Paging } from "../components/pager";
 import { NothingYet } from "./empty-state";
 
 /** `kind` is a string, not the union, so a kind from a newer deploy still shows. */
@@ -87,17 +87,12 @@ const withoutFields = new Set(["archived", "restored"]);
  */
 export function ChangesTab({
   changes,
-  page,
-  pages,
-  href,
   renderLink,
   fields = {},
   showArchiveFields = false,
-}: {
+  ...paging
+}: Paging & {
   changes: ChangeEntry[];
-  page: number;
-  pages: number;
-  href: (page: number) => string;
   renderLink: (props: PagerLinkProps) => React.ReactElement;
   fields?: Record<string, ChangeField>;
   showArchiveFields?: boolean;
@@ -154,13 +149,7 @@ export function ChangesTab({
           </li>
         ))}
       </ul>
-      <Pager
-        label="Changes pages"
-        page={page}
-        pages={pages}
-        href={href}
-        renderLink={renderLink}
-      />
+      <Pager label="Changes pages" {...paging} renderLink={renderLink} />
     </div>
   );
 }

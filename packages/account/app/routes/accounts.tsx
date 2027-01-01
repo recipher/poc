@@ -59,6 +59,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       accounts: [],
       page: 1,
       pages: 1,
+      total: 0,
     };
   }
   // Decided from the ids alone. From the list itself it goes to the one
@@ -191,6 +192,7 @@ function AccountsList({
   accounts,
   page,
   pages,
+  total,
 }: Extract<Route.ComponentProps["loaderData"], { view: "list" }>) {
   const { pathname } = useLocation();
   const search = useListSearch();
@@ -257,6 +259,8 @@ function AccountsList({
           <Pager
             page={page}
             pages={pages}
+            size={size}
+            total={total}
             href={(to) =>
               pathname + searchFor({ query, archived, page: to, size })
             }

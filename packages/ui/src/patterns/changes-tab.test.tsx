@@ -34,6 +34,8 @@ function renderTab(props: { showArchiveFields?: boolean } = {}) {
       changes={[restored, archived]}
       page={1}
       pages={1}
+      size={10}
+      total={2}
       href={(to) => `?changes-page=${to}`}
       renderLink={(link) => <a {...link} />}
       fields={{ archived: { label: "Archived", format: yesNo } }}
@@ -86,6 +88,8 @@ describe("ChangesTab", () => {
         changes={[{ ...archived, subject: "Pay group Monthly" }, restored]}
         page={1}
         pages={1}
+        size={10}
+        total={2}
         href={(to) => `?changes-page=${to}`}
         renderLink={(link) => <a {...link} />}
       />,
@@ -104,6 +108,8 @@ describe("ChangesTab", () => {
         changes={[{ ...archived, kind: "removed", subject: "France" }]}
         page={1}
         pages={1}
+        size={10}
+        total={2}
         href={(to) => `?changes-page=${to}`}
         renderLink={(link) => <a {...link} />}
         fields={{ archived: { label: "Archived", format: yesNo } }}
@@ -132,6 +138,8 @@ describe("ChangesTab", () => {
         ]}
         page={1}
         pages={1}
+        size={10}
+        total={2}
         href={(to) => `?changes-page=${to}`}
         renderLink={(link) => <a {...link} />}
       />,

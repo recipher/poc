@@ -99,14 +99,14 @@ describe("the Accounts list, for an Account Owner of two Accounts", () => {
     renderAt("/", asOwnerOf(acme.id, granite.id));
 
     expect(await names()).toEqual(["Acme Construction", "Granite & Co"]);
-    expect(list().getByText("Page 1 of 1")).toBeInTheDocument();
+    expect(list().getByText("1 to 2 of 2")).toBeInTheDocument();
   });
 
   it("pages only theirs", async () => {
     renderAt("/?size=1&page=2", asOwnerOf(acme.id, granite.id));
 
     expect(await names()).toEqual(["Granite & Co"]);
-    expect(list().getByText("Page 2 of 2")).toBeInTheDocument();
+    expect(list().getByText("2 to 2 of 2")).toBeInTheDocument();
   });
 
   it("searches only theirs", async () => {

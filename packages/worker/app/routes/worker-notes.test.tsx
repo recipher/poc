@@ -202,7 +202,7 @@ describe("a Worker's Notes tab", () => {
     const pager = within(
       pane().getByRole("navigation", { name: "Notes pages" }),
     );
-    expect(pager.getByText("Page 1 of 2")).toBeInTheDocument();
+    expect(pager.getByText("1 to 10 of 12")).toBeInTheDocument();
     expect(pager.getByRole("link", { name: "Next page" })).toHaveAttribute(
       "href",
       `/workers/${id}?q=kofi&notes-page=2`,
@@ -226,7 +226,7 @@ describe("a Worker's Notes tab", () => {
     expect((await notes()).map((note) => note.textContent)).toEqual([
       expect.stringContaining("Only note"),
     ]);
-    expect(pane().getByText("Page 1 of 1")).toBeInTheDocument();
+    expect(pane().getByText("1 to 1 of 1")).toBeInTheDocument();
   });
 });
 

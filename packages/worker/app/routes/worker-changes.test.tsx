@@ -563,12 +563,12 @@ describe("how a Worker's Change shows its fields", () => {
 });
 
 describe("the Changes tab's pages", () => {
-  it("shows 10 Changes, then Page 1 of 2 with Next to changes-page=2", async () => {
+  it("shows 10 Changes, then 1 to 10 of 13 with Next to changes-page=2", async () => {
     renderAt(`/workers/${paoloId}/changes`);
 
     expect(await changes()).toHaveLength(10);
     expect(heading((await changes())[0])).toBe("EditedAlice");
-    expect(pager().getByText("Page 1 of 2")).toBeInTheDocument();
+    expect(pager().getByText("1 to 10 of 13")).toBeInTheDocument();
     expect(pager().getByRole("link", { name: "Next page" })).toHaveAttribute(
       "href",
       `/workers/${paoloId}/changes?changes-page=2`,
@@ -582,7 +582,7 @@ describe("the Changes tab's pages", () => {
     fireEvent.click(pager().getByRole("link", { name: "Next page" }));
 
     await waitFor(() =>
-      expect(pager().getByText("Page 2 of 2")).toBeInTheDocument(),
+      expect(pager().getByText("11 to 13 of 13")).toBeInTheDocument(),
     );
     expect(screen.getByTestId("location").textContent).toBe(
       `/workers/${paoloId}/changes?q=paolo&size=5&changes-page=2`,
@@ -610,6 +610,6 @@ describe("the Changes tab's pages", () => {
     renderAt(`/workers/${paoloId}/changes?changes-page=9`);
 
     expect(await changes()).toHaveLength(3);
-    expect(pager().getByText("Page 2 of 2")).toBeInTheDocument();
+    expect(pager().getByText("11 to 13 of 13")).toBeInTheDocument();
   });
 });

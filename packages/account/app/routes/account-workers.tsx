@@ -52,7 +52,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
  * in, so an Account Owner can always add a Worker from their Account.
  */
 export default function AccountWorkers({ loaderData }: Route.ComponentProps) {
-  const { workers, page, pages, canAddWorker } = loaderData;
+  const { workers, page, pages, size, total, canAddWorker } = loaderData;
   const { pathname, search } = useLocation();
   const { id } = useParams();
   useNudges({ kinds: ["worker"] });
@@ -103,6 +103,8 @@ export default function AccountWorkers({ loaderData }: Route.ComponentProps) {
         label="Workers pages"
         page={page}
         pages={pages}
+        size={size}
+        total={total}
         href={(to) =>
           pathname + tabSearchFor(listSearchOf(search), "workers-page", to)
         }
