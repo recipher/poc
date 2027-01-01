@@ -4,13 +4,13 @@ import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import { Pager } from "@poc/ui/components/pager";
 import { toastError } from "@poc/ui/components/sonner";
 import { exactTime, relativeTime } from "@poc/ui/lib/relative-time";
+import { invalidIn, toastUnexpectedFailure } from "@poc/ui/react-router";
 import { data, Link, redirect, useLocation } from "react-router";
 
 import { NoteForm } from "../components/note-form";
 
 import { workerDataContext } from "../data/workers.server";
 import { listSearchOf, tabPageOf, tabSearchFor } from "../lib/search";
-import { invalidIn, toastUnexpectedFailure } from "../lib/submission-toast";
 import { useNotesAdded } from "../lib/use-notes-added";
 import { readNote } from "../lib/worker-form.server";
 import { workerPath } from "../lib/worker-path";
@@ -63,7 +63,7 @@ export async function clientAction({
   const name = (await request.clone().formData()).get("name");
   const added = await toastUnexpectedFailure(
     serverAction,
-    `Couldn’t add the Note to ${name}`,
+    `Couldn’t add the Note to ${name}: something went wrong. Try again.`,
   );
   if (added && "archived" in added) {
     toastError(

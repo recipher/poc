@@ -5,7 +5,7 @@ import { fgaContext, mayCreate } from "@poc/fga/react-router.server";
 import { Button } from "@poc/ui/components/button";
 import { AppHeader } from "@poc/chrome/components/app-header";
 import { NotPermitted } from "@poc/chrome/components/not-permitted";
-import { oneRecordOutlet } from "@poc/chrome/one-record";
+import { oneRecordOutlet } from "@poc/ui/react-router";
 import { EmptyState } from "@poc/ui/patterns/empty-state";
 import { cn } from "@poc/ui/lib/utils";
 import { Flag } from "@poc/ui/components/flag";

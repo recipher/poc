@@ -11,19 +11,20 @@ import {
   movedOutOfView,
   recordActions,
 } from "@poc/fga/react-router.server";
-import { data, useLocation } from "react-router";
-
-import { WorkerForm } from "../components/worker-form";
-import { workerIdentity } from "../components/worker-identity";
-import { workerDataContext } from "../data/workers.server";
-import { useOneRecord } from "@poc/chrome/one-record";
 import {
   invalidIn,
   leaveUnsaved,
   toastSubmission,
   useLeaveUnsaved,
-} from "../lib/submission-toast";
+  useOneRecord,
+} from "@poc/ui/react-router";
+import { data, useLocation } from "react-router";
+
+import { WorkerForm } from "../components/worker-form";
+import { workerIdentity } from "../components/worker-identity";
+import { workerDataContext } from "../data/workers.server";
 import { workerPath } from "../lib/worker-path";
+import { workerToasts } from "../lib/worker-toasts";
 import {
   datesEditable,
   isAdministrator,
@@ -150,7 +151,7 @@ export async function clientAction({
   params,
   serverAction,
 }: Route.ClientActionArgs) {
-  const saved = await toastSubmission(serverAction, request);
+  const saved = await toastSubmission(serverAction, request, workerToasts);
   if (saved && "archived" in saved) {
     return leaveUnsaved(
       `Couldn't save ${saved.archived}: it was Archived by someone else`,

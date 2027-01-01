@@ -19,7 +19,7 @@ import { accountPageActions } from "../lib/account-actions.server";
 import { readAccount, toAccount } from "../lib/account-form.server";
 import { accountPath } from "../lib/account-path";
 import { emailChangeOffered } from "@poc/auth/email-change.server";
-import { useOneRecord } from "@poc/chrome/one-record";
+import { useOneRecord } from "@poc/ui/react-router";
 import { keepListSearch, useListSearch } from "../lib/search";
 import {
   invalidIn,

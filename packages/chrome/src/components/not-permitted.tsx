@@ -1,5 +1,3 @@
-import { isRouteErrorResponse } from "react-router";
-
 /**
  * The status text of the App gate's 403: `@poc/fga/react-router.server`'s
  * `appGate` throws it, and an App's error boundary recognises it with
@@ -7,9 +5,16 @@ import { isRouteErrorResponse } from "react-router";
  */
 const notPermittedStatusText = "Not permitted";
 
+/**
+ * Reads the error response by its shape, as Access, which has no React
+ * Router, draws `NotPermitted` from this file.
+ */
 export function isNotPermitted(error: unknown): boolean {
   return (
-    isRouteErrorResponse(error) &&
+    typeof error === "object" &&
+    error !== null &&
+    "status" in error &&
+    "statusText" in error &&
     error.status === 403 &&
     error.statusText === notPermittedStatusText
   );
