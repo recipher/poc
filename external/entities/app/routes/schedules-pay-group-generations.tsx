@@ -302,8 +302,10 @@ export default function SchedulesPayGroupGenerations({
                     <ApproveSchedules
                       chosen={generation.drafts}
                       payGroupName={payGroupName}
-                      action={`${base}?index${search ? `&${search.slice(1)}` : ""}`}
-                      trigger={`Approve its ${generation.drafts.length} ${generation.drafts.length === 1 ? "Draft" : "Drafts"}…`}
+                      from={{
+                        action: `${base}?index${search ? `&${search.slice(1)}` : ""}`,
+                        trigger: `Approve its ${generation.drafts.length} ${generation.drafts.length === 1 ? "Draft" : "Drafts"}…`,
+                      }}
                     />
                   )}
                   <Button size="sm" variant="outline" asChild>

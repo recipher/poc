@@ -115,15 +115,10 @@ describe("Save, until the saved page shows", () => {
       "button",
       { name: "Approve" },
     );
-    const pressable: boolean[] = [];
-    const watching = new MutationObserver(() =>
-      pressable.push(!open.hasAttribute("disabled")),
-    );
-    watching.observe(open, { attributeFilter: ["disabled"] });
-    fireEvent.click(approve);
-    await waitFor(() => expect(open).not.toBeInTheDocument());
-    watching.disconnect();
-    expect(pressable).toEqual([false]);
+
+    expect(
+      await pressedOnce(approve, () => expect(open).not.toBeInTheDocument()),
+    ).toEqual([false]);
   });
 
   it("nor can a member's Add", async () => {

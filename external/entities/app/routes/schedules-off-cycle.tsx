@@ -1,5 +1,6 @@
 import { formatDate, isDate } from "@poc/ui/lib/date";
 import { toastError } from "@poc/ui/components/sonner";
+import { toastSubmission } from "@poc/ui/react-router";
 import { data, redirect } from "react-router";
 
 import { requirePayGroupManager } from "../lib/legal-entity-access.server";
@@ -18,7 +19,7 @@ import {
   schedulesPath,
 } from "../lib/schedule-search";
 import { todayInUtc } from "../lib/schedules/pay-periods";
-import { toastSubmission } from "../lib/submission-toast";
+import { recordToasts } from "../lib/record-toasts";
 
 import type { Route } from "./+types/schedules-off-cycle";
 
@@ -123,7 +124,7 @@ export async function action({
   else if (name.length > mostPayGroupNameCharacters) {
     errors.name = `Keep the name to ${mostPayGroupNameCharacters} characters or fewer`;
   }
-  if (!isDate(payDate)) errors.payDate = "Pick a Pay date";
+  if (!isDate(payDate)) errors.payDate = "Choose a Pay date";
   if (Object.keys(errors).length > 0) return invalid(errors);
 
   const input = { name, payDate, milestoneSetId: milestoneSetId || null };
@@ -143,7 +144,7 @@ export async function action({
       case "payDateOutOfRange": {
         const { from, to } = pickablePayDates(todayInUtc());
         return invalid({
-          payDate: `Pick a Pay date from ${formatDate(from)} to ${formatDate(to)}`,
+          payDate: `Choose a Pay date from ${formatDate(from)} to ${formatDate(to)}`,
         });
       }
       case "noMilestoneSet":
@@ -175,9 +176,14 @@ export async function clientAction({
   serverAction,
 }: Route.ClientActionArgs) {
   const intent = (await request.clone().formData()).get("intent");
-  const done = await toastSubmission(serverAction, request, "name");
+  const inPanel = intent === "generate" || intent === "restore";
+  const done = await toastSubmission(serverAction, request, (form) => ({
+    ...recordToasts(form),
+    // The rest are asked for in a dialog, which stays open to say what went wrong.
+    failedIn: inPanel ? "toast" : "dialog",
+  }));
   if (
-    (intent === "generate" || intent === "archive" || intent === "restore") &&
+    inPanel &&
     done &&
     typeof done === "object" &&
     "refusal" in done &&

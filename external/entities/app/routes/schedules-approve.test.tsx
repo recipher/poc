@@ -10,6 +10,8 @@ import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
 import { chooseYear, expectYear } from "../test/choose-year";
 import { location, renderAt } from "../test/render";
+import { serverError } from "../test/server-action";
+import { findToast } from "../test/toasts";
 import {
   addSchedulablePayGroup,
   addSupplementaryCycle,
@@ -173,8 +175,11 @@ describe("approving Drafts from the Schedules tab", () => {
       }),
     );
     const dialog = await screen.findByRole("dialog", {
-      name: "Approve 2: 1 new, 1 replace Live",
+      name: "Approve 2 Schedules?",
     });
+    expect(dialog).toHaveTextContent(
+      "1 is new, and becomes Live as version 1. 1 replaces its Live Schedule. To change one later, generate it again and approve what replaces it.",
+    );
     expect(dialog).toHaveTextContent("Dec 2026 replaces version 1");
     expect(dialog).toHaveTextContent("Funding: Tue 29 Dec → Mon 28 Dec");
     expect(dialog).toHaveTextContent("Payroll provider’s Country SE → NO");
@@ -400,6 +405,49 @@ describe("Out of date Drafts, and discarding Drafts", () => {
     );
   }
 
+  describe("when the server fails", () => {
+    const openOn = async (path: string, button: RegExp) => {
+      renderAt(path, data, { server: serverError });
+      fireEvent.click(
+        await within(await pane()).findByRole("button", { name: button }),
+      );
+      return screen.findByRole("dialog");
+    };
+
+    it.each([
+      ["Approve", "approve Schedules for", "AT"],
+      ["Discard", "discard Drafts of", "CH"],
+    ] as const)(
+      "keeps the %s dialog open, saying so",
+      async (verb, failed, country) => {
+        const { payGroupId } = await fourDrafts(country);
+        const dialog = await openOn(
+          `/schedules/${payGroupId}`,
+          new RegExp(`^${verb} \\d`),
+        );
+        fireEvent.click(within(dialog).getByRole("button", { name: verb }));
+
+        expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+          `Couldn’t ${failed} Monthly: something went wrong. Try again.`,
+        );
+      },
+    );
+
+    it("says so in a toast for a Generation's Drafts, as it leaves that tab", async () => {
+      const { payGroupId } = await fourDrafts("CZ");
+      const [generation] = await data.listGenerations(payGroupId);
+      const dialog = await openOn(
+        `/schedules/${payGroupId}/generations/${generation!.id}`,
+        /^Approve its/,
+      );
+      fireEvent.click(within(dialog).getByRole("button", { name: "Approve" }));
+
+      expect(await findToast("alert")).toHaveTextContent(
+        "Couldn’t approve Schedules for Monthly: something went wrong. Try again.",
+      );
+    });
+  });
+
   it("marks a Draft Out of date once its inputs change, in red", async () => {
     const { payGroupId } = await fourDrafts("PT");
     await moveJanuaryAndFebruary("PT");
@@ -470,6 +518,9 @@ describe("Out of date Drafts, and discarding Drafts", () => {
     const dialog = await screen.findByRole("dialog", {
       name: "Discard 3 Drafts?",
     });
+    expect(dialog).toHaveAccessibleDescription(
+      "Any Live Schedules for their Pay periods stay. You can’t undo this, but you can generate them again.",
+    );
     fireEvent.click(within(dialog).getByRole("button", { name: "Discard" }));
     fireEvent.click(
       await screen.findByRole("switch", { name: "Periods without a Schedule" }),

@@ -1,4 +1,5 @@
 import { PlusIcon } from "@heroicons/react/16/solid";
+import { Alert, AlertDescription, AlertTitle } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
 import { DatePicker } from "@poc/ui/components/date-picker";
 import {
@@ -117,6 +118,7 @@ function OffCycleForm({
   const offered = offers.data && !offers.data.closed ? offers.data : undefined;
   const result =
     saving.data && "errors" in saving.data ? saving.data : undefined;
+  const { running, error: failed } = submissionOf(saving);
   const errors: Partial<Record<OffCycleFields, string>> = result?.errors ?? {};
   const refusal =
     result?.refusal ??
@@ -125,6 +127,7 @@ function OffCycleForm({
         ? "This Pay group is Archived, so its Off-cycles can’t be changed."
         : "This Pay group is Archived, so Off-cycles can’t be added to it."
       : undefined);
+  const failure = running ? undefined : (failed ?? refusal);
   const reasons =
     offered && payDate
       ? offered.unmade[milestoneSetId]?.find(
@@ -164,11 +167,13 @@ function OffCycleForm({
         <DialogDescription>
           {offCycle
             ? "Saving generates nothing: its Draft Schedule is then Out of date until you generate it again."
-            : "A one-off payment on a Pay date you pick. Adding it generates its Draft Schedule."}
+            : "A one-off payment on a Pay date you choose. Adding it generates its Draft Schedule."}
         </DialogDescription>
       </DialogHeader>
       <saving.Form
         method="post"
+        // Each field says itself what's wrong, as the server answers.
+        noValidate
         action={`${route}${search}`}
         className="flex flex-col gap-4"
       >
@@ -245,10 +250,10 @@ function OffCycleForm({
           )}
         </FormField>
         {reasons && <Unmade reasons={reasons} editing={!!offCycle} />}
-        {refusal && (
-          <p role="alert" className="text-sm font-medium text-destructive">
-            {refusal}
-          </p>
+        {failure && (
+          <Alert tone="critical">
+            <AlertDescription>{failure}</AlertDescription>
+          </Alert>
         )}
         <DialogFooter>
           <DialogClose asChild>
@@ -256,10 +261,7 @@ function OffCycleForm({
               Cancel
             </Button>
           </DialogClose>
-          <Button
-            type="submit"
-            disabled={!offered || submissionOf(saving).running || saved}
-          >
+          <Button type="submit" disabled={!offered || running || saved}>
             {offCycle ? "Save" : "Add"}
           </Button>
         </DialogFooter>
@@ -276,17 +278,19 @@ function Unmade({
   editing: boolean;
 }) {
   return (
-    <div
+    <Alert
       role="note"
+      tone="warning"
       aria-label={editing ? "Before saving" : "Before adding"}
-      className="flex flex-col gap-1 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-800 dark:bg-amber-950"
     >
-      <p className="font-medium">
+      <AlertTitle>
         {editing
           ? "It can’t be generated for this Pay date:"
           : "It will be added with no Draft for this Pay date:"}
-      </p>
-      <UnmadeReasons reasons={reasons} />
-    </div>
+      </AlertTitle>
+      <AlertDescription>
+        <UnmadeReasons reasons={reasons} />
+      </AlertDescription>
+    </Alert>
   );
 }

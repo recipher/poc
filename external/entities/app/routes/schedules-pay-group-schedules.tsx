@@ -3,6 +3,7 @@ import { Switch } from "@poc/ui/components/switch";
 import { ViewSwitch } from "@poc/ui/components/view-switch";
 import { cn } from "@poc/ui/lib/utils";
 import { useState } from "react";
+import { toastSubmission } from "@poc/ui/react-router";
 import { data, redirect } from "react-router";
 
 import { seenAs } from "../data/legal-entity-access.server";
@@ -70,7 +71,7 @@ import {
   rowOf,
 } from "../lib/schedules/timeline-entries";
 import { cycleNoun } from "../lib/nouns";
-import { toastSubmission } from "../lib/submission-toast";
+import { recordToasts } from "../lib/record-toasts";
 
 import type { Route } from "./+types/schedules-pay-group-schedules";
 
@@ -163,7 +164,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
             pattern: payDateStructureInWords(cycle),
             milestoneSet: toPayrollProvider
               ? undefined
-              : (cycle.milestoneSet?.name ?? "None"),
+              : (cycle.milestoneSet?.name ?? "None yet"),
             manage: `${supplementaryCyclesTabOf(legalEntity.id)}#${supplementaryCycleAnchor(cycle.id)}`,
           },
         } satisfies ShownCycle,
@@ -311,7 +312,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
                 ? shownSet
                   ? `Default (${shownSet})`
                   : "Default"
-                : (shownSet ?? "None"),
+                : (shownSet ?? "None yet"),
             drafted: draft !== undefined,
           },
         };
@@ -376,7 +377,11 @@ export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  return toastSubmission(serverAction, request, "payGroupName");
+  return toastSubmission(serverAction, request, (form) => ({
+    ...recordToasts(form),
+    // Sent from another tab, whose dialog goes with it.
+    ...(form.has("leaves") && { failedIn: "toast" }),
+  }));
 }
 
 type Entry = Route.ComponentProps["loaderData"]["entries"][number];

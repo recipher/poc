@@ -130,7 +130,7 @@ test("an Administrator generates a year, sees the Generation's result, and appro
     .getByRole("button", { name: "Approve 3: 3 new, 0 replace Live" })
     .click();
   const dialog = page.getByRole("dialog", {
-    name: "Approve 3: 3 new, 0 replace Live",
+    name: "Approve 3 Schedules?",
   });
   await expect(dialog).toContainText("Each becomes Live, version 1.");
   await dialog.getByRole("button", { name: "Approve" }).click();
@@ -171,7 +171,7 @@ test("an Administrator changes a Pay group's Pay date rule, generates again, app
   const result = page.getByRole("region", { name: "Result" });
   await result.getByRole("button", { name: "Approve its 12 Drafts…" }).click();
   await page
-    .getByRole("dialog", { name: "Approve 12: 12 new, 0 replace Live" })
+    .getByRole("dialog", { name: "Approve 12 Schedules?" })
     .getByRole("button", { name: "Approve" })
     .click();
   await expect(
@@ -223,7 +223,7 @@ test("an Administrator changes a Pay group's Pay date rule, generates again, app
     .getByRole("button", { name: "Approve 1: 0 new, 1 replace Live" })
     .click();
   const dialog = page.getByRole("dialog", {
-    name: "Approve 1: 0 new, 1 replace Live",
+    name: "Approve 1 Schedule?",
   });
   await expect(dialog).toContainText(`${months[0]} replaces version 1`);
   await dialog.getByRole("button", { name: "Approve" }).click();
@@ -525,7 +525,7 @@ test("an Administrator adds a Quarterly Supplementary cycle, generates it, sees 
     .getByRole("button", { name: "Approve 16: 16 new, 0 replace Live" })
     .click();
   await page
-    .getByRole("dialog", { name: "Approve 16: 16 new, 0 replace Live" })
+    .getByRole("dialog", { name: "Approve 16 Schedules?" })
     .getByRole("button", { name: "Approve" })
     .click();
   await expect(
@@ -600,7 +600,7 @@ async function addAndApproveOffCycle(
     .getByRole("button", { name: "Approve 1: 1 new, 0 replace Live" })
     .click();
   await page
-    .getByRole("dialog", { name: "Approve 1: 1 new, 0 replace Live" })
+    .getByRole("dialog", { name: "Approve 1 Schedule?" })
     .getByRole("button", { name: "Approve" })
     .click();
   await expect(page.getByText("Approved 1 Schedule for Monthly")).toBeVisible();
@@ -665,7 +665,7 @@ test("an Administrator adds and approves an Off-cycle, changes its Pay date, gen
     .getByRole("button", { name: "Approve 1: 0 new, 1 replace Live" })
     .click();
   await page
-    .getByRole("dialog", { name: "Approve 1: 0 new, 1 replace Live" })
+    .getByRole("dialog", { name: "Approve 1 Schedule?" })
     .getByRole("button", { name: "Approve" })
     .click();
   const refusal = page.getByRole("alert").filter({ hasText: "Out of date" });
@@ -683,7 +683,7 @@ test("an Administrator adds and approves an Off-cycle, changes its Pay date, gen
     .getByRole("button", { name: "Approve 1: 0 new, 1 replace Live" })
     .click();
   await page
-    .getByRole("dialog", { name: "Approve 1: 0 new, 1 replace Live" })
+    .getByRole("dialog", { name: "Approve 1 Schedule?" })
     .getByRole("button", { name: "Approve" })
     .click();
   await expect(page.getByText("Approved 1 Schedule for Monthly")).toBeVisible();
