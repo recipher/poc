@@ -2,12 +2,7 @@ import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import { DetailList } from "@poc/ui/components/detail-list";
 import { countryName } from "@poc/ui/lib/countries";
 import { formatDate } from "@poc/ui/lib/date";
-import {
-  invalidIn,
-  leaveUnsaved,
-  toastSubmission,
-  useLeaveUnsaved,
-} from "@poc/ui/react-router";
+import { invalidIn, useLeaveUnsaved } from "@poc/ui/react-router";
 import { data, redirect } from "react-router";
 
 import { OverseasBasisForm } from "../components/overseas-basis-form";
@@ -29,7 +24,7 @@ import {
   type OverseasBasis,
 } from "../lib/overseas-basis";
 import { payrollProvidersPath } from "../lib/payroll-provider-search";
-import { nameIn, recordToasts } from "../lib/record-toasts";
+import { nameIn, toastUnlessRefused } from "../lib/record-toasts";
 import { todayInUk } from "../lib/uk-days";
 
 import type { Route } from "./+types/payroll-provider-overseas-basis";
@@ -90,15 +85,11 @@ export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  const submitted = await request.clone().formData();
-  const written = await toastSubmission(serverAction, request, recordToasts);
-  if (written && "refused" in written) {
-    return leaveUnsaved(
-      `Couldn’t change the Overseas basis of ${nameIn(submitted)}: ${written.refused}`,
-      written.page,
-    );
-  }
-  return written;
+  return toastUnlessRefused(
+    serverAction,
+    request,
+    (submitted) => `Couldn’t change the Overseas basis of ${nameIn(submitted)}`,
+  );
 }
 
 export default function PayrollProviderOverseasBasis({

@@ -1,14 +1,9 @@
 import { NothingYet } from "@poc/ui/patterns/empty-state";
-import {
-  invalidIn,
-  leaveUnsaved,
-  toastSubmission,
-  useLeaveUnsaved,
-} from "@poc/ui/react-router";
+import { invalidIn, useLeaveUnsaved } from "@poc/ui/react-router";
 import { data, redirect } from "react-router";
 
 import { AddMemberForm } from "../components/add-member-form";
-import { OperationsTeamIcon } from "../components/record-icons";
+import { MemberIcon } from "../components/record-icons";
 import { RemoveMember } from "../components/remove-member";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { fieldErrors } from "../data/legal-entity-input.server";
@@ -26,7 +21,7 @@ import {
   operatesLegalEntities,
   type OperationsTeam,
 } from "../lib/operations-teams";
-import { nameIn, recordToasts } from "../lib/record-toasts";
+import { nameIn, toastUnlessRefused } from "../lib/record-toasts";
 
 import type { Route } from "./+types/operations-team-members";
 
@@ -90,15 +85,11 @@ export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  const submitted = await request.clone().formData();
-  const written = await toastSubmission(serverAction, request, recordToasts);
-  if (written && "refused" in written) {
-    return leaveUnsaved(
-      `Couldn’t add ${nameIn(submitted)}: ${written.refused}`,
-      written.page,
-    );
-  }
-  return written;
+  return toastUnlessRefused(
+    serverAction,
+    request,
+    (submitted) => `Couldn’t add ${nameIn(submitted)}`,
+  );
 }
 
 function aboutMembers({ kind, archived }: OperationsTeam) {
@@ -143,7 +134,7 @@ export default function OperationsTeamMembers({
         />
       )}
       {members.length === 0 ? (
-        <NothingYet icon={OperationsTeamIcon} noun={memberNoun} />
+        <NothingYet icon={MemberIcon} noun={memberNoun} />
       ) : (
         <ul aria-label="Members" className="flex max-w-md flex-col divide-y">
           {members.map(({ email }) => (

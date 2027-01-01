@@ -3,11 +3,7 @@ import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
 import { NoMatch, NothingYet } from "@poc/ui/patterns/empty-state";
 import { Button } from "@poc/ui/components/button";
 import { useState } from "react";
-import {
-  leaveUnsaved,
-  toastSubmission,
-  useLeaveUnsaved,
-} from "@poc/ui/react-router";
+import { useLeaveUnsaved } from "@poc/ui/react-router";
 import { data, Link, redirect, useLocation } from "react-router";
 
 import { isAdministrator } from "../lib/fga.server";
@@ -43,7 +39,7 @@ import {
   supplementaryCyclesInWords,
   supplementaryCyclesTabOf,
 } from "../lib/supplementary-cycles";
-import { recordFailure, recordToasts } from "../lib/record-toasts";
+import { toastUnlessRefused } from "../lib/record-toasts";
 
 import type { Route } from "./+types/legal-entity-pay-groups";
 
@@ -188,9 +184,12 @@ export async function action({
       case "notFound":
         throw data(null, { status: 404 });
       case "lastOpenPayGroup":
-        return { refused: "a Legal Entity needs at least one Pay group", tab };
+        return {
+          refused: "a Legal Entity needs at least one Pay group",
+          page: tab,
+        };
       case "archived":
-        return { refused: "its Legal Entity was Archived", tab };
+        return { refused: "its Legal Entity was Archived", page: tab };
     }
   }
   return redirect(tab);
@@ -200,15 +199,7 @@ export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  const form = await request.clone().formData();
-  const written = await toastSubmission(serverAction, request, recordToasts);
-  if (written && "refused" in written) {
-    return leaveUnsaved(
-      `${recordFailure(form)}: ${written.refused}`,
-      written.tab,
-    );
-  }
-  return written;
+  return toastUnlessRefused(serverAction, request);
 }
 
 export default function LegalEntityPayGroups({
@@ -234,13 +225,7 @@ export default function LegalEntityPayGroups({
         icon={PayGroupIcon}
         noun={payGroupNoun}
         renderAdd={
-          editable
-            ? (props) => (
-                <Button variant="outline" size="sm" asChild>
-                  <Link to={addTo} {...props} />
-                </Button>
-              )
-            : undefined
+          editable ? (props) => <Link to={addTo} {...props} /> : undefined
         }
       />
     );

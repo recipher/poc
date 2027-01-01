@@ -5,12 +5,7 @@ import { toastSuccess } from "@poc/ui/components/sonner";
 import { Moment } from "@poc/ui/components/moment";
 import { BackLink } from "@poc/ui/patterns/back-link";
 import { ConfirmDialog } from "@poc/ui/patterns/confirm-dialog";
-import {
-  leaveUnsaved,
-  toastSubmission,
-  useLeaveUnsaved,
-  useSubmission,
-} from "@poc/ui/react-router";
+import { useLeaveUnsaved, useSubmission } from "@poc/ui/react-router";
 import { data, Form, Link, redirect } from "react-router";
 
 import {
@@ -28,7 +23,7 @@ import {
   useMilestoneSetSearch,
 } from "../lib/milestone-set-search";
 import type { MilestoneSetWithOneVersion } from "../lib/milestone-sets";
-import { nameIn, recordToasts } from "../lib/record-toasts";
+import { nameIn, toastUnlessRefused } from "../lib/record-toasts";
 
 import type { Route } from "./+types/milestone-set-version";
 
@@ -79,13 +74,11 @@ export async function clientAction({
   const submitted = await request.clone().formData();
   const name = nameIn(submitted);
   const version = String(submitted.get("version"));
-  const written = await toastSubmission(serverAction, request, recordToasts);
-  if (written && "refused" in written) {
-    return leaveUnsaved(
-      `Couldn’t revert ${name} to version ${version}: ${written.refused}`,
-      written.page,
-    );
-  }
+  const written = await toastUnlessRefused(
+    serverAction,
+    request,
+    () => `Couldn’t revert ${name} to version ${version}`,
+  );
   if (written && "unchanged" in written) {
     toastSuccess(`${name} already matches version ${version}`);
     return redirect(written.page);
