@@ -299,6 +299,31 @@ Time takes the new snapshot, which changes the pager. Time off’s state is the 
 
 These are 18 of the 204 pictures after, each with one before. The rest: [before](1684/before) and [after](1684/after). The calendars and the Types’ colours are for #1685.
 
+## #1685: Time’s year calendar and Type colours
+
+Time off is a strip under the date, half of it for a Half day. Weekends, Holidays, Closures and today look as they do in every App. A short Working day is no longer drawn shorter: its length is in the hover text. The 28 Type colours are now six, shared between Types, and Working patterns use them too. Time awaiting a decision is pale and dashed on the cards, no longer amber.
+
+| | Before | After |
+| --- | --- | --- |
+| A Worker’s year, with Half days Requested | <img src="1685/before/worker-half-days-desktop-light.png" width="360"> | <img src="1685/after/worker-half-days-desktop-light.png" width="360"> |
+| The same, in dark | <img src="1685/before/worker-half-days-desktop-dark.png" width="360"> | <img src="1685/after/worker-half-days-desktop-dark.png" width="360"> |
+| A Half day Approved | <img src="1685/before/worker-half-day-approved-desktop-light.png" width="360"> | <img src="1685/after/worker-half-day-approved-desktop-light.png" width="360"> |
+| Two requests, with every colour in the key | <img src="1685/before/worker-two-requests-desktop-light.png" width="360"> | <img src="1685/after/worker-two-requests-desktop-light.png" width="360"> |
+| My time off | <img src="1685/before/my-time-desktop-light.png" width="360"> | <img src="1685/after/my-time-desktop-light.png" width="360"> |
+| My time off, in dark | <img src="1685/before/my-time-desktop-dark.png" width="360"> | <img src="1685/after/my-time-desktop-dark.png" width="360"> |
+| Days after someone leaves | <img src="1685/before/worker-outside-desktop-light.png" width="360"> | <img src="1685/after/worker-outside-desktop-light.png" width="360"> |
+| Short days, and a Balance’s strip by Working pattern | <img src="1685/before/worker-pattern-strip-desktop-light.png" width="360"> | <img src="1685/after/worker-pattern-strip-desktop-light.png" width="360"> |
+| The same, in dark | <img src="1685/before/worker-pattern-strip-desktop-dark.png" width="360"> | <img src="1685/after/worker-pattern-strip-desktop-dark.png" width="360"> |
+| Two Working patterns | <img src="1685/before/worker-two-patterns-desktop-light.png" width="360"> | <img src="1685/after/worker-two-patterns-desktop-light.png" width="360"> |
+| The same, in dark | <img src="1685/before/worker-two-patterns-desktop-dark.png" width="360"> | <img src="1685/after/worker-two-patterns-desktop-dark.png" width="360"> |
+| Days picked, as the form counts them | <img src="1685/before/my-time-picking-desktop-light.png" width="360"> | <img src="1685/after/my-time-picking-desktop-light.png" width="360"> |
+| Who’s off, its colours only | <img src="1685/before/team-desktop-light.png" width="360"> | <img src="1685/after/team-desktop-light.png" width="360"> |
+| Requests to decide, in dark | <img src="1685/before/team-requests-desktop-dark.png" width="360"> | <img src="1685/after/team-requests-desktop-dark.png" width="360"> |
+| My time off, on a phone | <img src="1685/before/my-time-phone-light.png" width="180"> | <img src="1685/after/my-time-phone-light.png" width="180"> |
+| A Worker’s year, on a phone in dark | <img src="1685/before/worker-half-days-phone-dark.png" width="180"> | <img src="1685/after/worker-half-days-phone-dark.png" width="180"> |
+
+These are 16 of the 120 pictures after, each with one before. The rest: [before](1685/before) and [after](1685/after). Who’s off is redrawn for phones in #1686.
+
 ## No pictures
 
 #1662, #1668, #1670, #1671 and #1672 change nothing that shows.
