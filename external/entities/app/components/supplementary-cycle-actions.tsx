@@ -8,24 +8,18 @@ import {
 } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
 import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@poc/ui/components/dialog";
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@poc/ui/components/dropdown-menu";
-import { useState } from "react";
-import { Form, Link, useSubmit, type To } from "react-router";
+import { useRef, useState } from "react";
+import { Link, useSubmit, type To } from "react-router";
 
+import { ArchiveRecord } from "./archive-record";
+import { supplementaryCycleNoun } from "../lib/nouns";
+import { draftsDiscarded } from "../lib/schedules/generations";
 import { generateFormAt, schedulesPath } from "../lib/schedule-search";
 
 export function SupplementaryCycleActions({
@@ -38,17 +32,18 @@ export function SupplementaryCycleActions({
   drafts: number;
 }) {
   const [archiving, setArchiving] = useState(false);
+  const menu = useRef<HTMLButtonElement>(null);
   const submit = useSubmit();
   const fields = {
     payGroupId: cycle.payGroupId,
     cycleId: cycle.id,
-    cycleName: cycle.name,
   };
   return (
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
+            ref={menu}
             variant="ghost"
             size="icon-sm"
             aria-label={`Actions for ${cycle.name}`}
@@ -90,7 +85,7 @@ export function SupplementaryCycleActions({
             <DropdownMenuItem
               onSelect={() =>
                 void submit(
-                  { intent: "restore", ...fields },
+                  { intent: "restore", ...fields, cycleName: cycle.name },
                   { method: "post" },
                 )
               }
@@ -99,44 +94,25 @@ export function SupplementaryCycleActions({
               Restore
             </DropdownMenuItem>
           ) : (
-            <DropdownMenuItem
-              variant="destructive"
-              onSelect={() => setArchiving(true)}
-            >
+            <DropdownMenuItem onSelect={() => setArchiving(true)}>
               <ArchiveBoxIcon aria-hidden className="size-4" />
               Archive
             </DropdownMenuItem>
           )}
         </DropdownMenuContent>
       </DropdownMenu>
-      <Dialog open={archiving} onOpenChange={setArchiving}>
-        <DialogContent showCloseButton={false}>
-          <DialogHeader>
-            <DialogTitle>Archive {cycle.name}?</DialogTitle>
-            <DialogDescription>
-              It leaves this tab and its Pay group’s Schedules, which show it,
-              read-only, under Show Archived. You can restore it there.
-              {drafts > 0 &&
-                ` It discards its ${drafts} Draft ${drafts === 1 ? "Schedule" : "Schedules"}, which restoring won’t bring back.`}
-            </DialogDescription>
-          </DialogHeader>
-          <Form method="post" onSubmit={() => setArchiving(false)}>
-            {Object.entries(fields).map(([name, value]) => (
-              <input key={name} type="hidden" name={name} value={value} />
-            ))}
-            <DialogFooter>
-              <DialogClose asChild>
-                <Button type="button" variant="outline">
-                  Cancel
-                </Button>
-              </DialogClose>
-              <Button type="submit" name="intent" value="archive">
-                Archive
-              </Button>
-            </DialogFooter>
-          </Form>
-        </DialogContent>
-      </Dialog>
+      <ArchiveRecord
+        noun={supplementaryCycleNoun}
+        nameField="cycleName"
+        name={cycle.name}
+        fields={fields}
+        leaves="It leaves this tab and its Pay group’s Schedules."
+        switchOnPage
+        effects={drafts > 0 && draftsDiscarded(drafts)}
+        open={archiving}
+        onOpenChange={setArchiving}
+        opener={menu}
+      />
     </>
   );
 }

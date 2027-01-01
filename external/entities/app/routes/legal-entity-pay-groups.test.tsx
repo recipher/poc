@@ -113,7 +113,7 @@ describe("/entities/:id, its Pay groups", () => {
     expect(tabs[4]).not.toHaveAttribute("aria-current");
   });
 
-  it("lists each one's name and its Pay frequency and rule in words, open ones first, then, with Show Archived, Archived ones with a badge", async () => {
+  it("lists each one's name and its Pay frequency and rule in words, the open ones, or with Show Archived only the Archived, with a badge", async () => {
     const id = await addLegalEntity();
     await addPayGroup(
       id,
@@ -135,9 +135,12 @@ describe("/entities/:id, its Pay groups", () => {
     renderAt(`/entities/${id}`, data);
     expect(
       (await rows()).map(
-        (row) => row.querySelector("[data-pay-group-name]")!.textContent,
+        (row) => row.querySelector("[data-pay-date-structure]")!.textContent,
       ),
-    ).toEqual(["Fortnightly hourly", "Monthly salaried"]);
+    ).toEqual([
+      "Fortnightly from Mon 5 Jan 2026 · paid on the last Friday of the period",
+      "Monthly · paid on the last day of the period",
+    ]);
 
     fireEvent.click(screen.getByRole("switch", { name: "Show Archived" }));
 
@@ -147,17 +150,6 @@ describe("/entities/:id, its Pay groups", () => {
       archived: within(row).queryByText("Archived") !== null,
     }));
     expect(shown).toEqual([
-      {
-        name: "Fortnightly hourly",
-        structure:
-          "Fortnightly from Mon 5 Jan 2026 · paid on the last Friday of the period",
-        archived: false,
-      },
-      {
-        name: "Monthly salaried",
-        structure: "Monthly · paid on the last day of the period",
-        archived: false,
-      },
       {
         name: "Archived monthly",
         structure: "Monthly · paid on the last day of the period",
@@ -310,17 +302,18 @@ describe("/entities/:id, its Pay groups", () => {
       (await rows()).map(
         (row) => row.querySelector("[data-pay-group-name]")!.textContent,
       ),
-    ).toEqual(["Monthly", "Old weekly"]);
+    ).toEqual(["Old weekly"]);
     expect(screen.getByRole("switch", { name: "Show Archived" })).toBeChecked();
   });
 
-  it("says there's no Pay group yet for a Legal Entity with none", async () => {
+  it("says there are no Pay groups yet for a Legal Entity with none, and offers to add one", async () => {
     const id = await addLegalEntity();
     renderAt(`/entities/${id}`, data);
 
-    expect(await screen.findByRole("note")).toHaveTextContent(
-      /^No Pay group yet: add one$/,
-    );
+    expect(await screen.findByText("No Pay groups yet")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Add a Pay group" }),
+    ).toHaveAttribute("href", `/entities/${id}/pay-groups/new`);
     expect(screen.queryByRole("list", { name: "Pay groups" })).toBeNull();
   });
 

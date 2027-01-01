@@ -50,6 +50,27 @@ export const payGroupNoun: Noun = {
   it: "it",
 };
 
+export const supplementaryCycleNoun: Noun = {
+  one: "Supplementary cycle",
+  many: "Supplementary cycles",
+  a: "a",
+  it: "it",
+};
+
+export const offCycleNoun: Noun = {
+  one: "Off-cycle",
+  many: "Off-cycles",
+  a: "an",
+  it: "it",
+};
+
+export const generationNoun: Noun = {
+  one: "Generation",
+  many: "Generations",
+  a: "a",
+  it: "it",
+};
+
 export const cycleNoun: Noun = {
   one: "Cycle",
   many: "Cycles",

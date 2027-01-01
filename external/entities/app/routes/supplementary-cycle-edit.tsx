@@ -11,7 +11,7 @@ import {
   supplementaryCyclesTabIn,
 } from "../data/supplementary-cycle-save.server";
 import { milestoneSetKindOf } from "../lib/pay-group-milestone-sets";
-import { toastSaveUnlessArchived } from "../lib/submission-toast";
+import { toastSaveUnlessArchived } from "../lib/record-toasts";
 
 import type { Route } from "./+types/supplementary-cycle-edit";
 
@@ -80,7 +80,7 @@ export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  return toastSaveUnlessArchived(serverAction, request, "payGroupName");
+  return toastSaveUnlessArchived(serverAction, request);
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
