@@ -15,7 +15,13 @@ import {
 import { useDialogForm } from "../../lib/dialog-form";
 import { checkPart } from "../../lib/policy-checks";
 import { type Standing, partFields } from "../../lib/type-settings/parts";
-import { Buttons, FormDialog, FormError, HiddenFields } from "./dialog-parts";
+import {
+  Buttons,
+  FormDialog,
+  FormError,
+  HiddenFields,
+  StickyFoot,
+} from "./dialog-parts";
 import {
   type NamedPolicy,
   sentProtectors,
@@ -150,7 +156,7 @@ function ProtectedDaysForm({
             tabIndex={-1}
             aria-labelledby={control["aria-labelledby"]}
             aria-describedby={control["aria-describedby"]}
-            className="relative -mx-1 flex max-h-[60vh] flex-col gap-1 overflow-y-auto px-1"
+            className="relative -mx-1 flex flex-col gap-1 px-1"
           >
             {offered.map((other) => {
               const expiry = expiries[other.id];
@@ -206,9 +212,13 @@ function ProtectedDaysForm({
           </div>
         )}
       </FormField>
-      {note && <p className="text-xs font-medium text-warning-text">{note}</p>}
-      <FormError>{errors.form}</FormError>
-      <Buttons saving={saving} onCancel={close} />
+      <StickyFoot>
+        {note && (
+          <p className="text-xs font-medium text-warning-text">{note}</p>
+        )}
+        <FormError>{errors.form}</FormError>
+        <Buttons saving={saving} onCancel={close} />
+      </StickyFoot>
     </fetcher.Form>
   );
 }

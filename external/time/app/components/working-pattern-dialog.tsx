@@ -40,7 +40,11 @@ import {
 import { Choice } from "./field";
 import { dayHead, weekHead, weekName, weekTotal } from "./pattern-grid";
 import { PlainCell, PlainHead, PlainRow } from "./plain-table";
-import { FormError, HiddenFields } from "./policy-dialogs/dialog-parts";
+import {
+  FormError,
+  HiddenFields,
+  StickyFoot,
+} from "./policy-dialogs/dialog-parts";
 import { WorkingPatternEffect } from "./working-pattern-effect";
 import type { ShownPattern } from "./working-patterns";
 
@@ -122,7 +126,7 @@ export function WorkingPatternDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>
             {editing.pattern ? "Edit Working pattern" : "Add a Working pattern"}
@@ -277,7 +281,7 @@ export function WorkingPatternDialog({
             </FormField>
           </div>
           {step === "review" && (
-            <div className="relative flex max-h-[60vh] flex-col gap-4 overflow-y-auto">
+            <div className="flex flex-col gap-4">
               <p className="rounded-md bg-muted/50 p-3 text-sm font-medium">
                 From {formatDate(from)}:{" "}
                 {patternText({
@@ -288,36 +292,38 @@ export function WorkingPatternDialog({
               <WorkingPatternEffect {...previewed} />
             </div>
           )}
-          <FormError>{refusal}</FormError>
-          <DialogFooter>
-            {step === "edit" ? (
-              <>
-                <Button type="button" variant="outline" onClick={onClose}>
-                  Cancel
-                </Button>
-                <Button type="submit">
-                  See what it does{" "}
-                  <ChevronRightIcon aria-hidden className="size-4" />
-                </Button>
-              </>
-            ) : (
-              <>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setStep("edit")}
-                >
-                  <ChevronLeftIcon aria-hidden className="size-4" /> Back
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={!previewed.preview?.ok || saving}
-                >
-                  Save
-                </Button>
-              </>
-            )}
-          </DialogFooter>
+          <StickyFoot>
+            <FormError>{refusal}</FormError>
+            <DialogFooter>
+              {step === "edit" ? (
+                <>
+                  <Button type="button" variant="outline" onClick={onClose}>
+                    Cancel
+                  </Button>
+                  <Button type="submit">
+                    See what it does{" "}
+                    <ChevronRightIcon aria-hidden className="size-4" />
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setStep("edit")}
+                  >
+                    <ChevronLeftIcon aria-hidden className="size-4" /> Back
+                  </Button>
+                  <Button
+                    type="submit"
+                    disabled={!previewed.preview?.ok || saving}
+                  >
+                    Save
+                  </Button>
+                </>
+              )}
+            </DialogFooter>
+          </StickyFoot>
         </fetcher.Form>
       </DialogContent>
     </Dialog>

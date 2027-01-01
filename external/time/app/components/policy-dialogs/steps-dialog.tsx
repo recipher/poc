@@ -4,7 +4,6 @@ import { FormField } from "@poc/ui/components/form-field";
 import { Input } from "@poc/ui/components/input";
 import { RadioGroup, RadioGroupItem } from "@poc/ui/components/radio-group";
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
-import { cn } from "@poc/ui/lib/utils";
 import { useId, useMemo, useRef, useState } from "react";
 
 import type { DayCount } from "../../lib/day-counts";
@@ -42,6 +41,7 @@ import {
   Buttons,
   FormDialog,
   FormError,
+  StickyFoot,
   HiddenFields,
   LessThanNote,
 } from "./dialog-parts";
@@ -51,7 +51,7 @@ import {
   standingOf,
   titleName,
 } from "./dialog-values";
-import { useDialogScroll, usePageForm } from "./page-form";
+import { usePageForm } from "./page-form";
 import { StepsRule } from "./steps-rule";
 import { atStart, inText, possessive } from "../../lib/place-names";
 import { heldInMinutes } from "../../lib/unit-facts";
@@ -237,7 +237,6 @@ function StepsForm({
     toFix: checks.toFix,
     sends: typed,
   });
-  const scroll = useDialogScroll("max-h-[55vh] overflow-y-auto");
   // Whether it started again from amounts in another unit.
   const [afresh, setAfresh] = useState(false);
   const elsewhere = Object.entries(errors).flatMap(([field, message]) =>
@@ -315,7 +314,7 @@ function StepsForm({
       ) : (
         <ol
           aria-label="Steps"
-          className={cn("-m-1 flex flex-col gap-2 p-1", scroll)}
+          className="relative -m-1 flex flex-col gap-2 p-1"
         >
           {edited.map((one, index) => {
             const name = `Step ${index + 1}`;
@@ -487,24 +486,32 @@ function StepsForm({
           afresh.
         </p>
       )}
-      {note && <p className="text-xs font-medium text-warning-text">{note}</p>}
-      {[...new Set(elsewhere)].map((message) => (
-        <FormError key={message}>{message}</FormError>
-      ))}
-      <Buttons saving={saving} label={check ? "Done" : "Save"} onCancel={close}>
-        {above?.steps && (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              replace(above.steps!.list, above.unit !== unit);
-              setCountFrom(above.steps!.countFrom);
-            }}
-          >
-            Start again from {possessive(above.name)}
-          </Button>
+      <StickyFoot>
+        {note && (
+          <p className="text-xs font-medium text-warning-text">{note}</p>
         )}
-      </Buttons>
+        {[...new Set(elsewhere)].map((message) => (
+          <FormError key={message}>{message}</FormError>
+        ))}
+        <Buttons
+          saving={saving}
+          label={check ? "Done" : "Save"}
+          onCancel={close}
+        >
+          {above?.steps && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                replace(above.steps!.list, above.unit !== unit);
+                setCountFrom(above.steps!.countFrom);
+              }}
+            >
+              Start again from {possessive(above.name)}
+            </Button>
+          )}
+        </Buttons>
+      </StickyFoot>
     </form>
   );
 }
