@@ -17,6 +17,7 @@ Import each from `@poc/ui/patterns/<name>`.
 - **`empty-state`**: the messages where there’s nothing to show: no match, nothing yet, nothing chosen, couldn’t load and not found
 - **`filters`**: a list’s search beside one Filter button, with a chip for each filter in use
 - **`list-and-detail`**: a list with its search, filters, rows and paging, and the record chosen beside it, or in its place on a phone
+- **`notes`**: a record’s Notes, paged, under the form that adds one
 - **`owner-change-dialog`**: asks whether a new Owner email is a New Owner or the Same person
 - **`pay-run-status-badge`**: a Pay run’s status
 - **`record-header`**: a record’s name, badges, actions and details, across the top
