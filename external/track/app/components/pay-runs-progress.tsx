@@ -2,6 +2,7 @@ import {
   ChevronDownIcon,
   ClipboardDocumentCheckIcon,
 } from "@heroicons/react/20/solid";
+import { Count } from "@poc/ui/components/count";
 import { Pager } from "@poc/ui/components/pager";
 import { formatDate } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
@@ -290,10 +291,8 @@ export function PayRunsProgressView({
         return (
           <section key={group.id} aria-labelledby={`${id}-${group.id}`}>
             <h2 className="border-b px-2 pb-2 text-sm font-medium">
-              <span id={`${id}-${group.id}`}>{group.label}</span>{" "}
-              <span className="font-normal text-muted-foreground">
-                {groupCounts[group.id]}
-              </span>
+              <span id={`${id}-${group.id}`}>{group.label}</span>
+              <Count of={groupCounts[group.id]} />
             </h2>
             <ul>
               {held.map((payRun) => (
