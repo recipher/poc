@@ -30,7 +30,8 @@ export interface FakeApp {
 
 /**
  * The Apps' Tools in memory, with no HTTP, credential check or tool gate:
- * what the Shell's tests give it in place of `httpAppTools`. Tests can read
+ * what the Shell's and the gateway's tests, and the gateway run locally,
+ * have in place of `httpAppTools`. Tests can read
  * what it was asked and make an App stop answering.
  */
 export interface FakeAppTools extends AppTools {

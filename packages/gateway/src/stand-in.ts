@@ -69,9 +69,8 @@ const tools = [
 ];
 
 /**
- * An App in this process for the local gateway to offer, with a Tool for
- * each kind of answer. It checks neither the gateway's credential nor who
- * may use its Tools.
+ * An App in this process for the local gateway to offer, as the README's
+ * Running it locally describes.
  */
 export const standIn = () => ({
   apps: [slug],

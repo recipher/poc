@@ -65,7 +65,7 @@ npm run fga:external-agents -- --local add sannevisser@recipher.co.uk
 npm run dev -w @poc/gateway
 ```
 
-It offers the Tools of a stand-in App that runs in its own process (`src/stand-in.ts`), because Apps under `sst dev` accept only the dev tenant’s tokens. Its records are made up and their links open no page. Its Tools show each kind of answer: records with full links, a record not found, and an App that fails. A fourth acts, so the gateway leaves it out and refuses it by name.
+It offers the Tools of a stand-in App in the gateway’s own process (`src/stand-in.ts`), because Apps under `sst dev` accept only the dev tenant’s tokens. Its records are made up and their links open no page. Its Tools show the main kinds of answer: records with full links, a record not found, and an App that fails. A fourth acts, so the gateway leaves it out and refuses it by name.
 
 Sign-in, the swap, the FGA check, the limits and Maintenance work as on a stage, but the stand-in skips an App’s own checks of the gateway’s credential and of who may use its Tools. The [e2e suite](../e2e/README.md#the-mcp-gateway) covers those, with the gateway, Apps and stub together.
 
