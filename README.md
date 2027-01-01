@@ -114,3 +114,27 @@ Sending, asking and acting on a Transfer or File request use the shared fields, 
 | Sending to us | <img src="1701/before/send-to-us-desktop-light.png" width="360"> | <img src="1701/after/send-to-us-desktop-light.png" width="360"> |
 
 These are 17 of the 120 pairs. The rest: [before](1701/before) and [after](1701/after).
+
+## #1697: Entities’ Pay groups, generating and Bulk generations
+
+The last of Entities. Archiving, approving and discarding ask in the shared dialog, which stays open if it fails. Notes and refusals are the shared alerts, a Bulk generation has the shared header and badges, and its times are in the reader’s own zone.
+
+| | Before | After |
+| --- | --- | --- |
+| Archiving a Pay group | <img src="1697/before/groups-archive-wide-light.png" width="360"> | <img src="1697/after/groups-archive-wide-light.png" width="360"> |
+| Archiving a Supplementary cycle, in dark | <img src="1697/before/cycles-archive-wide-dark.png" width="360"> | <img src="1697/after/cycles-archive-wide-dark.png" width="360"> |
+| Show Archived on a tab, now only Archived ones | <img src="1697/before/cycles-archived-wide-light.png" width="360"> | <img src="1697/after/cycles-archived-wide-light.png" width="360"> |
+| No Archived Pay groups | <img src="1697/before/groups-none-archived-wide-light.png" width="360"> | <img src="1697/after/groups-none-archived-wide-light.png" width="360"> |
+| Approving Schedules | <img src="1697/before/approve-wide-light.png" width="360"> | <img src="1697/after/approve-wide-light.png" width="360"> |
+| Discarding Drafts, in dark | <img src="1697/before/discard-wide-dark.png" width="360"> | <img src="1697/after/discard-wide-dark.png" width="360"> |
+| Out of date Schedules, refused | <img src="1697/before/approve-refused-wide-light.png" width="360"> | <img src="1697/after/approve-refused-wide-light.png" width="360"> |
+| Generate Schedules, with some skipped | <img src="1697/before/generate-skipped-wide-light.png" width="360"> | <img src="1697/after/generate-skipped-wide-light.png" width="360"> |
+| The same, in dark | <img src="1697/before/generate-skipped-wide-dark.png" width="360"> | <img src="1697/after/generate-skipped-wide-dark.png" width="360"> |
+| A Bulk generation | <img src="1697/before/bulk-generation-wide-light.png" width="360"> | <img src="1697/after/bulk-generation-wide-light.png" width="360"> |
+| One that stopped, and can’t go on yet, in dark | <img src="1697/before/bulk-stopped-refused-wide-dark.png" width="360"> | <img src="1697/after/bulk-stopped-refused-wide-dark.png" width="360"> |
+| Recent Bulk generations | <img src="1697/before/bulk-generations-wide-light.png" width="360"> | <img src="1697/after/bulk-generations-wide-light.png" width="360"> |
+| The same, on a phone | <img src="1697/before/bulk-generations-phone-light.png" width="180"> | <img src="1697/after/bulk-generations-phone-light.png" width="180"> |
+| Adding an Off-cycle | <img src="1697/before/off-cycle-add-wide-light.png" width="360"> | <img src="1697/after/off-cycle-add-wide-light.png" width="360"> |
+| Archiving an Off-cycle, on a phone in dark | <img src="1697/before/off-cycle-archive-phone-dark.png" width="180"> | <img src="1697/after/off-cycle-archive-phone-dark.png" width="180"> |
+
+These are 15 of the 108 pairs. The rest: [before](1697/before) and [after](1697/after).
