@@ -9,35 +9,55 @@ export type FieldControl = {
   "aria-invalid"?: true;
 };
 
+export type GroupControl = FieldControl & { "aria-labelledby": string };
+
 type FormFieldProps = {
   name: string;
   id: string;
   label: string;
   hint?: string;
   error?: string;
-  children: (control: FieldControl) => ReactNode;
-};
+} & (
+  | { group?: false; children: (control: FieldControl) => ReactNode }
+  | { group: true; children: (control: GroupControl) => ReactNode }
+);
 
-/** Reserves space for the hint/error line so layout doesn't shift when an error appears. */
+/**
+ * Reserves space for the hint/error line so layout doesn't shift when an error appears.
+ *
+ * Pass `group` when it holds a `RadioGroup`, which a `<label>` can't name: its
+ * `control` then carries the label as `aria-labelledby`.
+ */
 export function FormField({
   name,
   id,
   label,
   hint,
   error,
-  children,
+  ...field
 }: FormFieldProps) {
   const help = `${id}-help`;
+  const labelId = `${id}-label`;
+  const control: FieldControl = {
+    id,
+    "aria-describedby": help,
+    ...(error && { "aria-invalid": true }),
+  };
+  const labelClass = cn(error && "text-critical-text");
   return (
     <div data-field={name} className="flex flex-col gap-1.5">
-      <Label htmlFor={id} className={cn(error && "text-critical-text")}>
-        {label}
-      </Label>
-      {children({
-        id,
-        "aria-describedby": help,
-        ...(error && { "aria-invalid": true }),
-      })}
+      {field.group ? (
+        <Label asChild className={labelClass}>
+          <span id={labelId}>{label}</span>
+        </Label>
+      ) : (
+        <Label htmlFor={id} className={labelClass}>
+          {label}
+        </Label>
+      )}
+      {field.group
+        ? field.children({ ...control, "aria-labelledby": labelId })
+        : field.children(control)}
       <p
         id={help}
         aria-live="polite"
