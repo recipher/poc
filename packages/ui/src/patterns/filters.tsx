@@ -122,7 +122,7 @@ const cleared = (offered: readonly Filter[]): FilterValues =>
  *
  * A change applies at once, as there's nothing to submit. Keep the values in the
  * address, with `useAddressFilters` from `@poc/ui/react-router` or the App's own
- * router, and start again at the first page. Where archived records can be listed
+ * router, and start again at the first page. Where Archived records can be listed
  * give `showArchived`, even with no other filter.
  *
  * A view, such as Active or Historical, isn't a filter: use a `ViewSwitch`.
@@ -205,12 +205,14 @@ function Panel({
 }) {
   const phone = useIsMobile();
   const button = (
-    <Button variant="outline" data-filter-button>
+    <Button
+      variant="outline"
+      data-filter-button
+      // Not hidden text, which a browser would put a space before.
+      aria-label={inUse > 0 ? `Filter, ${inUse} in use` : undefined}
+    >
       <FunnelIcon aria-hidden className="size-4" />
-      <span>
-        Filter
-        {inUse > 0 && <span className="sr-only">, {inUse} in use</span>}
-      </span>
+      Filter
       {inUse > 0 && (
         <span
           aria-hidden

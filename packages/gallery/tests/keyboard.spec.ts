@@ -364,6 +364,10 @@ test("removing a filter’s chip moves focus to the next, then to the Filter but
   page,
 }) => {
   await mount("filters/InUse");
+  // As the browser works it out, which jsdom's tests can't see.
+  await expect(page.locator("[data-filter-button]")).toHaveAccessibleName(
+    "Filter, 3 in use",
+  );
   const chip = (name: string) =>
     page.getByRole("button", { name: `Remove filter: ${name}` });
   await chip("Overdue").focus();
