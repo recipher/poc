@@ -277,7 +277,7 @@ function ChangedMarker({ corrections }: { corrections: CorrectionOfDay[] }) {
           Changed
         </button>
       </TooltipTrigger>
-      <TooltipContent colour="plain">
+      <TooltipContent tone="neutral">
         <ul className="flex flex-col gap-1.5">
           {corrections.map((correction) => (
             <li key={correction.at} className="flex flex-col">

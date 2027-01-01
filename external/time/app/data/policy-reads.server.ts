@@ -77,7 +77,7 @@ export function createPolicyReads(
       .limit(size)
       .offset(offsetOf(shown, size))
       .execute();
-    return { workers, page: shown, pages, total };
+    return { workers, page: shown, pages, size, total };
   }
 
   return {

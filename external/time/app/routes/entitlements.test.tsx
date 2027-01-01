@@ -1104,7 +1104,7 @@ describe("the Carry-overs view", () => {
 
     expect(Object.keys(await rows())).toHaveLength(4);
     expect(screen.getByRole("navigation", { name: "Pages" })).toHaveTextContent(
-      "Page 1 of 1",
+      /^1 to (\d+) of \1$/,
     );
     cleanup();
 
@@ -1378,13 +1378,13 @@ describe("the Carry-overs view", () => {
     const pages = ending.getByRole("navigation", {
       name: "Pages ending",
     });
-    expect(pages).toHaveTextContent(/^Page 2 of \d+/);
+    expect(pages).toHaveTextContent(/^11 to \d+ of \d+/);
     expect(
       within(pages).getByRole("link", { name: /Previous/ }),
     ).toHaveAttribute("href", "/entitlements?view=carry-overs");
     // The Carry-overs above stay on their first page.
     expect(screen.getByRole("navigation", { name: "Pages" })).toHaveTextContent(
-      /^Page 1 of \d+/,
+      /^1 to \d+ of \d+/,
     );
   });
 

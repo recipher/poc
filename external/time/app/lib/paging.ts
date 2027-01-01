@@ -18,5 +18,6 @@ export function pageOfItems<Item>(
     total: items.length,
     page: shown,
     pages,
+    size,
   };
 }

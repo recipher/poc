@@ -183,7 +183,13 @@ export interface EntitlementsData {
   searchWorkers(
     query: string,
     options: { page: number; size?: number },
-  ): Promise<{ workers: EntitlementsWorker[]; page: number; pages: number }>;
+  ): Promise<{
+    workers: EntitlementsWorker[];
+    page: number;
+    pages: number;
+    size: number;
+    total: number;
+  }>;
   leaveYearFigures(
     workerIds: readonly string[],
     asked: FiguresAsked,
@@ -321,7 +327,8 @@ export function createEntitlementsData(
       const { count } = await found
         .select((eb) => eb.fn.countAll<string>().as("count"))
         .executeTakeFirstOrThrow();
-      const pages = pagesOf(Number(count), size);
+      const total = Number(count);
+      const pages = pagesOf(total, size);
       const shown = shownPage(page, pages);
       const workers = await found
         .select([
@@ -350,6 +357,8 @@ export function createEntitlementsData(
         })),
         page: shown,
         pages,
+        size,
+        total,
       };
     },
 

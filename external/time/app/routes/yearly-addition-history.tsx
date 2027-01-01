@@ -4,7 +4,7 @@ import {
   countryValue,
   rawValue,
   yesNo,
-} from "@poc/ui/components/changes-tab";
+} from "@poc/ui/patterns/changes-tab";
 import { data, Link, useLocation } from "react-router";
 
 import { BackLink } from "../components/back-link";
@@ -70,7 +70,17 @@ const fieldsIn = (unit: LeaveYearUnit): Record<string, ChangeField> => ({
 
 /** A Yearly addition's History: each Change, with what it was and became. */
 export default function YearlyAdditionHistory({
-  loaderData: { workerId, workerName, typeName, unit, changes, page, pages },
+  loaderData: {
+    workerId,
+    workerName,
+    typeName,
+    unit,
+    changes,
+    page,
+    pages,
+    size,
+    total,
+  },
 }: Route.ComponentProps) {
   const { pathname } = useLocation();
   return (
@@ -90,6 +100,8 @@ export default function YearlyAdditionHistory({
           }))}
           page={page}
           pages={pages}
+          size={size}
+          total={total}
           fields={fieldsIn(unit)}
           href={(to) => `${pathname}?page=${to}`}
           renderLink={({ href, ...props }) => (

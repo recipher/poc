@@ -71,6 +71,8 @@ export interface EntitlementsPageData {
   anyRolling: boolean;
   page: number;
   pages: number;
+  size: number;
+  total: number;
   made: { adjustments: MadeAdjustment[]; more: boolean };
   yearly: { additions: ListedYearlyAddition[]; more: boolean };
 }
@@ -329,6 +331,8 @@ export async function entitlementsPageData(
     anyRolling: listed.some((row) => row.rolling.length > 0),
     page: found.page,
     pages: found.pages,
+    size: found.size,
+    total: found.total,
     made,
     yearly,
   };

@@ -295,6 +295,8 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
     query,
     page,
     pages,
+    size,
+    total,
     worker,
     adjustments,
     view,
@@ -623,6 +625,8 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
             <Pager
               page={page}
               pages={pages}
+              size={size}
+              total={total}
               href={(to) => href({ page: to })}
               renderLink={({ href, ...props }) => (
                 <Link to={href} preventScrollReset {...props} />

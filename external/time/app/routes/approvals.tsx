@@ -114,6 +114,8 @@ export default function Approvals({ loaderData }: Route.ComponentProps) {
               label="Pages of Accounts"
               page={current}
               pages={pages}
+              size={perPage}
+              total={shown.length}
               href={String}
               renderLink={({ href, ...props }) => (
                 <button

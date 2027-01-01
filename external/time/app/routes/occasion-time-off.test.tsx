@@ -100,7 +100,7 @@ const dateLabel = "The day it happens or began";
 async function dated(form: ReturnType<typeof within>) {
   fireEvent.click(form.getByLabelText(dateLabel));
   const grid = await screen.findByRole("grid");
-  fireEvent.click(within(grid).getByRole("button", { name: / 15th, / }));
+  fireEvent.click(within(grid).getByRole("button", { name: / 15 / }));
 }
 
 describe("the form", () => {
@@ -117,7 +117,7 @@ describe("the form", () => {
     expect(
       form.queryByText("Is it for something already here?"),
     ).not.toBeInTheDocument();
-    expect(form.getByLabelText(dateLabel)).toHaveTextContent("Pick a date");
+    expect(form.getByLabelText(dateLabel)).toHaveTextContent("Choose a date");
     expect(
       form.getByText(
         /^All your Approvers will see what this is for and its date\./,

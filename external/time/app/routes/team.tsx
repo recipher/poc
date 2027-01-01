@@ -135,6 +135,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     return {
       page: found.page,
       pages: found.pages,
+      size: found.size,
+      total: found.total,
       missingDays: Object.values(missingCounts).reduce((a, b) => a + b, 0),
       workers: found.workers.map((worker) => {
         const balance = figures.get(worker.id)?.years[0]?.balances[0];
@@ -185,6 +187,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   return {
     search: { ...search, page: listed.page },
     pages: listed.pages,
+    size: listed.size,
+    total: listed.total,
     filtered,
     today,
     waiting: requests.filter(waitsForUser).length,
@@ -310,6 +314,8 @@ export default function Team({ loaderData }: Route.ComponentProps) {
     today,
     waiting,
     pages,
+    size,
+    total,
     whosOff,
     requests,
     workers,
@@ -545,6 +551,8 @@ export default function Team({ loaderData }: Route.ComponentProps) {
           <Pager
             page={page}
             pages={pages}
+            size={size}
+            total={total}
             href={(to) => pathname + searchFor({ ...list, page: to })}
             renderLink={({ href, ...props }) => (
               <Link to={href} preventScrollReset {...props} />

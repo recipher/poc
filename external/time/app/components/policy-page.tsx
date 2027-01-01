@@ -6,7 +6,7 @@ import {
   rawValue,
   yesNo,
   type ChangeField,
-} from "@poc/ui/components/changes-tab";
+} from "@poc/ui/patterns/changes-tab";
 import { Pager } from "@poc/ui/components/pager";
 import { TabBar } from "@poc/ui/components/tab-bar";
 import { type Country, countryName, isCountry } from "@poc/ui/lib/countries";
@@ -397,6 +397,8 @@ export function PolicyPage({
           changes={changes.changes}
           page={changes.page}
           pages={changes.pages}
+          size={changes.size}
+          total={changes.total}
           fields={fieldsOf({ country: policy.country, ...changes })}
           showArchiveFields
           href={(to) => `${pathname}?view=changes&changes-page=${to}`}
@@ -490,6 +492,8 @@ export function PolicyPage({
                   label="Pages of Workers"
                   page={workersPaging.page}
                   pages={workersPaging.pages}
+                  size={workersPaging.size}
+                  total={workersPaging.total}
                   href={(to) => `${pathname}?workers-page=${to}`}
                   renderLink={({ href, ...props }) => (
                     <Link to={href} preventScrollReset {...props} />

@@ -202,6 +202,7 @@ export interface WorkersUnderPage {
   workers: WorkerUnder[];
   page: number;
   pages: number;
+  size: number;
   total: number;
 }
 

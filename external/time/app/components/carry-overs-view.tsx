@@ -226,6 +226,8 @@ export function CarryOversView({
         <Pager
           page={filtered.page}
           pages={filtered.pages}
+          size={filtered.size}
+          total={filtered.total}
           href={pageHref}
           renderLink={({ href, ...props }) => (
             <Link to={href} preventScrollReset {...props} />
@@ -532,6 +534,8 @@ function ComingYearEnds({
             label="Pages ending"
             page={shown.page}
             pages={shown.pages}
+            size={shown.size}
+            total={shown.total}
             href={pageHref}
             renderLink={({ href, ...props }) => (
               <Link to={href} preventScrollReset {...props} />

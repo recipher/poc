@@ -4,7 +4,7 @@ import {
   PencilIcon,
   PlusIcon,
 } from "@heroicons/react/16/solid";
-import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
 import { Button } from "@poc/ui/components/button";
 import {
   Tooltip,

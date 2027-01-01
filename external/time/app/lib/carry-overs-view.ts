@@ -193,6 +193,9 @@ export interface CarryOverPage<Row = CarryOverRow> {
   rows: Row[];
   page: number;
   pages: number;
+  size: number;
+  /** How many Workers the rows are of, on every page together. */
+  total: number;
 }
 
 export function carryOverPageOf<Row extends { worker: { id: string } }>(
@@ -207,6 +210,8 @@ export function carryOverPageOf<Row extends { worker: { id: string } }>(
     rows: rows.filter(({ worker }) => onPage.has(worker.id)),
     page: shown.page,
     pages: shown.pages,
+    size: shown.size,
+    total: shown.total,
   };
 }
 

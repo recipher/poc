@@ -297,7 +297,7 @@ describe("Team's list, for an Administrator", () => {
       ["Acme Construction", namesOf(acme)],
       ["Brightside Homes", namesOf(brightside).slice(0, 3)],
     ]);
-    expect((await shown()).getByText("Page 1 of 8")).toBeInTheDocument();
+    expect((await shown()).getByText(/^1 to 10 of 7\d$/)).toBeInTheDocument();
   });
 
   it("repeats an Account's heading where a page continues it", async () => {
@@ -348,7 +348,7 @@ describe("searching and paging Team's list", () => {
     fireEvent.click((await shown()).getByRole("link", { name: "Next page" }));
 
     await waitFor(() => expect(location()).toBe("/team?q=a&page=2"));
-    expect((await shown()).getByText(/Page 2 of/)).toBeInTheDocument();
+    expect((await shown()).getByText(/^11 to 20 of/)).toBeInTheDocument();
   });
 });
 
@@ -1813,7 +1813,7 @@ describe("deciding requests", () => {
       );
       fireEvent.click(correcting.getByLabelText("Last day"));
       const grid = await screen.findByRole("grid");
-      fireEvent.click(within(grid).getByRole("button", { name: / 27th, / }));
+      fireEvent.click(within(grid).getByRole("button", { name: / 27 / }));
 
       expect(await correcting.findByRole("alert")).toHaveTextContent(
         /^These days are already Approved, and more need every step again\./,

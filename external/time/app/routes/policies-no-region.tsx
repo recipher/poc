@@ -22,7 +22,7 @@ export function meta() {
 }
 
 export default function PoliciesNoRegion({ loaderData }: Route.ComponentProps) {
-  const { workers, page, pages, total } = loaderData;
+  const { workers, page, pages, size, total } = loaderData;
   const { pathname } = useLocation();
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -60,6 +60,8 @@ export default function PoliciesNoRegion({ loaderData }: Route.ComponentProps) {
             label="Pages of Workers"
             page={page}
             pages={pages}
+            size={size}
+            total={total}
             href={(to) => `${pathname}?workers-page=${to}`}
             renderLink={({ href, ...props }) => (
               <Link to={href} preventScrollReset {...props} />

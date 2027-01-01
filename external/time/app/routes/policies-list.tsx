@@ -83,6 +83,10 @@ const placeName = (country: string) =>
 
 const countriesPerPage = 6;
 
+/** How many Countries `policies` are for, whom the pages count. */
+const countriesIn = (policies: readonly ListedPolicy[]) =>
+  new Set(policies.flatMap(({ country }) => country ?? [])).size;
+
 function pagesOf(policies: ListedPolicy[]) {
   const top = policies.filter((policy) => policy.country === null);
   const countries: ListedPolicy[][] = [];
@@ -410,6 +414,8 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
             label="Pages of Countries"
             page={current}
             pages={pages.length}
+            size={countriesPerPage}
+            total={countriesIn(shown)}
             href={String}
             renderLink={({ href, ...props }) => (
               <button

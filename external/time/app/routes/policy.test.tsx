@@ -80,11 +80,11 @@ describe("the list of Policies", () => {
     const pager = within(
       list.getByRole("navigation", { name: "Pages of Countries" }),
     );
-    const [, at, last] = /Page (\d+) of (\d+)/.exec(
-      pager.getByText(/^Page \d+ of \d+$/).textContent ?? "",
+    const [, first, , all] = /^(\d+) to (\d+) of (\d+)$/.exec(
+      pager.getByText(/^\d+ to \d+ of \d+$/).textContent ?? "",
     )!;
     // Yemen comes after the 15 Countries added before it.
-    expect(Number(at)).toBeGreaterThan(1);
+    expect(Number(first)).toBeGreaterThan(6);
     expect(list.getByRole("link", { name: /^Yemen/ })).toBeInTheDocument();
     expect(list.getAllByRole("link")[0]).toHaveAccessibleName(
       "Default, 72 Workers",
@@ -93,7 +93,9 @@ describe("the list of Policies", () => {
     fireEvent.click(pager.getByRole("button", { name: "Previous page" }));
 
     expect(
-      await pager.findByText(`Page ${Number(at) - 1} of ${last}`),
+      await pager.findByText(
+        `${Number(first) - 6} to ${Number(first) - 1} of ${all}`,
+      ),
     ).toBeInTheDocument();
     expect(list.queryByRole("link", { name: /^Yemen/ })).toBeNull();
     expect(list.getAllByRole("link")[0]).toHaveAccessibleName(

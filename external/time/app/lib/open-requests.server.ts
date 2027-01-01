@@ -205,6 +205,8 @@ export async function requestGroupsOf(
   return {
     page: shown,
     pages,
+    size: requestsPerPage,
+    total: requests.length,
     groups: grouped.flatMap(({ key, all }) => {
       const rows = all
         .filter((request) => onPage.includes(request))
