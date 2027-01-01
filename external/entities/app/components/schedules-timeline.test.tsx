@@ -193,6 +193,21 @@ describe("TimelineRow", () => {
     expect(within(row!).queryByRole("button")).toBeNull();
   });
 
+  it.each([
+    [{ kind: "live", number: 1 }, "success"],
+    [{ kind: "draft", replaces: 1 }, "progress"],
+    [{ kind: "none" }, undefined],
+  ] as const)(
+    "is edged in the Tone of its status: %o",
+    (periodStatus, tone) => {
+      const [row] = renderRow({ ...replacing, periodStatus });
+
+      expect(
+        row!.querySelector<HTMLElement>("[data-stripe]")?.dataset.stripe,
+      ).toBe(tone);
+    },
+  );
+
   it("rings itself when focused", () => {
     const [row] = renderRow(replacing, { focused: true });
 
