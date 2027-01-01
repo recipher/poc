@@ -1,11 +1,4 @@
-import {
-  ArrowUturnLeftIcon,
-  CheckCircleIcon,
-  ClockIcon,
-  DocumentIcon,
-  ExclamationTriangleIcon,
-  TrashIcon,
-} from "@heroicons/react/16/solid";
+import { DocumentIcon } from "@heroicons/react/16/solid";
 import { useNudges } from "@poc/nudge/react-router";
 import { Alert, AlertDescription, AlertTitle } from "@poc/ui/components/alert";
 import { formatDate } from "@poc/ui/lib/date";
@@ -194,7 +187,6 @@ function Notice({ transfer }: { transfer: TransferRecord }) {
     case "checking":
       return (
         <Alert>
-          <ClockIcon aria-hidden className="size-4" />
           <AlertTitle>We’re checking these files</AlertTitle>
           <AlertDescription>
             This takes a few minutes, and you can leave this page.
@@ -205,8 +197,7 @@ function Notice({ transfer }: { transfer: TransferRecord }) {
     case "available":
       return (
         transfer.needsOverseasBasis && (
-          <Alert>
-            <ExclamationTriangleIcon aria-hidden className="size-4" />
+          <Alert tone="warning">
             <AlertTitle>
               {counterparty.name} can’t download these files for now
             </AlertTitle>
@@ -244,8 +235,7 @@ function Reported({
   if (reported) {
     const { answerable } = transfer;
     return (
-      <Alert variant={answerable ? "destructive" : "default"}>
-        <ExclamationTriangleIcon aria-hidden className="size-4" />
+      <Alert tone={answerable ? "critical" : "warning"}>
         <AlertTitle>
           {direction === "out"
             ? `${report.by.name} says this isn’t for them`
@@ -275,7 +265,6 @@ function Reported({
   if (report.answer?.said !== "right") return null;
   return (
     <Alert>
-      <CheckCircleIcon aria-hidden className="size-4" />
       <AlertTitle>{report.answer.by.name} says this is right</AlertTitle>
       <AlertDescription>
         <Written note={report.answer.note} />
@@ -297,7 +286,6 @@ function Marked({
   if (title === null && status === "expired") {
     return (
       <Alert>
-        <ArrowUturnLeftIcon aria-hidden className="size-4" />
         <AlertTitle>{counterparty.name} has taken this back</AlertTitle>
         <AlertDescription>
           Its title and file names are hidden.
@@ -308,8 +296,7 @@ function Marked({
   // One recalled as no longer needed may be marked since.
   if (!misdelivery || recall?.reason === misdelivery.reason) return null;
   return (
-    <Alert>
-      <ExclamationTriangleIcon aria-hidden className="size-4" />
+    <Alert tone="warning">
       <AlertTitle>
         {direction === "out"
           ? "This was a mistake"
@@ -360,7 +347,6 @@ function Recalled({
   );
   return (
     <Alert>
-      <ArrowUturnLeftIcon aria-hidden className="size-4" />
       <AlertTitle>
         {direction === "out"
           ? "This Transfer was Recalled"
@@ -397,7 +383,6 @@ function Erased({
 }) {
   return (
     <Alert>
-      <TrashIcon aria-hidden className="size-4" />
       <AlertTitle>This Transfer was Erased</AlertTitle>
       <AlertDescription>
         <p className="break-words whitespace-pre-wrap">{eraseReason}</p>
@@ -419,8 +404,7 @@ function Refused({
   transfer: TransferRecord;
 }) {
   return (
-    <Alert variant="destructive">
-      <ExclamationTriangleIcon aria-hidden className="size-4" />
+    <Alert tone="critical">
       <AlertTitle>These files weren’t accepted</AlertTitle>
       <AlertDescription>
         <ul className="flex flex-col gap-1">

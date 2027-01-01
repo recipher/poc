@@ -29,6 +29,7 @@ export interface OwnFileRequestPage {
   fileRequests: OwnFileRequest[];
   page: number;
   pages: number;
+  total: number;
 }
 
 export const openTo = (db: Kysely<DB>, own: readonly OwnCounterparty[]) =>
@@ -77,7 +78,8 @@ export async function listOwnFileRequests(
   own: readonly OwnCounterparty[],
   page: number,
 ): Promise<OwnFileRequestPage> {
-  if (own.length === 0) return { fileRequests: [], page: 1, pages: 1 };
+  if (own.length === 0)
+    return { fileRequests: [], page: 1, pages: 1, total: 0 };
   return snapshot(db, async (trx) => {
     const { count } = await trx
       .selectFrom(openTo(trx, own).as("request"))
@@ -92,7 +94,12 @@ export async function listOwnFileRequests(
       .limit(pageSize)
       .offset(offsetOf(shown, pageSize))
       .execute();
-    return { fileRequests: await seen(trx, own, rows), page: shown, pages };
+    return {
+      fileRequests: await seen(trx, own, rows),
+      page: shown,
+      pages,
+      total: Number(count),
+    };
   });
 }
 

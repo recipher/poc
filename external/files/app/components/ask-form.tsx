@@ -69,7 +69,7 @@ export function AskForm({
       />
       <FileRequestFields wanted={wanted} onChange={setWanted} />
       {failure && (
-        <Alert variant="destructive">
+        <Alert tone="critical">
           <AlertTitle>Not asked</AlertTitle>
           <AlertDescription>{fileRequestRefusals[failure]}</AlertDescription>
         </Alert>

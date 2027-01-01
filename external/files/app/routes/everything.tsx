@@ -1,7 +1,7 @@
 import { DocumentIcon } from "@heroicons/react/20/solid";
 import { useNudges } from "@poc/nudge/react-router";
 import { Button } from "@poc/ui/components/button";
-import { EmptyState } from "@poc/ui/components/empty-state";
+import { EmptyState } from "@poc/ui/patterns/empty-state";
 import { Pager } from "@poc/ui/components/pager";
 import { startTransition, useEffect, useOptimistic, useState } from "react";
 import { Link, redirect, useFetcher, useNavigate } from "react-router";
@@ -21,7 +21,7 @@ import {
   noFilters,
 } from "../lib/everything";
 import { askFiles } from "../lib/files-data.server";
-import { askedPageOf } from "../lib/list-page";
+import { askedPageOf, pageSize } from "../lib/list-page";
 import { yourFilesPath } from "../lib/your-files";
 
 import type { Route } from "./+types/everything";
@@ -161,6 +161,8 @@ export default function Everything({
           <Pager
             page={listed.page}
             pages={listed.pages}
+            size={pageSize}
+            total={listed.found}
             href={(to) =>
               words === "" ? everythingHref(filters, to) : String(to)
             }

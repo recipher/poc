@@ -2,7 +2,7 @@ import { ArrowUturnLeftIcon } from "@heroicons/react/20/solid";
 import { useNudges } from "@poc/nudge/react-router";
 import { Badge } from "@poc/ui/components/badge";
 import { Button } from "@poc/ui/components/button";
-import { EmptyState } from "@poc/ui/components/empty-state";
+import { EmptyState } from "@poc/ui/patterns/empty-state";
 import { Pager } from "@poc/ui/components/pager";
 import {
   Table,
@@ -23,7 +23,7 @@ import { permitted } from "../lib/administrators.server";
 import { entryPath, everythingHref, noFilters } from "../lib/everything";
 import { kindsText } from "../lib/file-kinds";
 import { askFiles } from "../lib/files-data.server";
-import { askedPageOf } from "../lib/list-page";
+import { askedPageOf, pageSize } from "../lib/list-page";
 import { misdeliveriesHref, personText } from "../lib/misdeliveries";
 import { mistakeReasons } from "../lib/mistakes";
 import { ukTimeText } from "../lib/uk-time";
@@ -51,7 +51,7 @@ export default function Misdeliveries({
 }: Route.ComponentProps) {
   // What becomes one, is Reported, or has its copies dealt with.
   useNudges({ kinds: ["transfer"] });
-  const { misdeliveries, page, pages, reported } = listed;
+  const { misdeliveries, page, pages, total, reported } = listed;
   return (
     <div className="flex flex-col gap-4">
       {reported > 0 && (
@@ -103,6 +103,8 @@ export default function Misdeliveries({
           <Pager
             page={page}
             pages={pages}
+            size={pageSize}
+            total={total}
             href={(to) => misdeliveriesHref(to)}
             renderLink={({ href, ...props }) => <Link to={href} {...props} />}
           />
@@ -152,12 +154,10 @@ function Copies({ row: { people, done, toContact } }: { row: Row }) {
   if (done === people) return "All settled";
   return (
     <span className="flex flex-wrap gap-1">
-      <Badge variant="outline">
+      <Badge tone="progress">
         {done} of {people} settled
       </Badge>
-      {toContact > 0 && (
-        <Badge variant="destructive">{toContact} to contact</Badge>
-      )}
+      {toContact > 0 && <Badge tone="critical">{toContact} to contact</Badge>}
     </span>
   );
 }

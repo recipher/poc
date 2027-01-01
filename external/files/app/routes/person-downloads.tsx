@@ -1,7 +1,7 @@
 import { ArrowDownTrayIcon } from "@heroicons/react/20/solid";
 import { Button } from "@poc/ui/components/button";
 import { DatePicker } from "@poc/ui/components/date-picker";
-import { EmptyState } from "@poc/ui/components/empty-state";
+import { EmptyState } from "@poc/ui/patterns/empty-state";
 import { FormField } from "@poc/ui/components/form-field";
 import { Input } from "@poc/ui/components/input";
 import { Pager } from "@poc/ui/components/pager";
@@ -19,6 +19,7 @@ import { data, Form, Link, redirect, useNavigate } from "react-router";
 import type { PersonDownloads as Found } from "../data/files.server";
 import { permitted, refuse } from "../lib/administrators.server";
 import { askFiles } from "../lib/files-data.server";
+import { pageSize } from "../lib/list-page";
 import {
   askedOf,
   personDownloadsHref,
@@ -130,7 +131,7 @@ function Which({
 }
 
 function Theirs({
-  found: { person, downloads, page, pages },
+  found: { person, downloads, page, pages, total },
   asked,
 }: {
   found: Found;
@@ -195,6 +196,8 @@ function Theirs({
           <Pager
             page={page}
             pages={pages}
+            size={pageSize}
+            total={total}
             href={(to) => personDownloadsHref({ ...asked, page: to })}
             renderLink={({ href, ...props }) => <Link to={href} {...props} />}
           />

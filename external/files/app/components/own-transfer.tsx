@@ -67,7 +67,7 @@ export function OwnTransfer({
         </Alert>
       )}
       {status === "refused" && (
-        <Alert variant="destructive">
+        <Alert tone="critical">
           <AlertTitle>These files weren’t accepted</AlertTitle>
           <AlertDescription>
             <ul>
@@ -223,7 +223,7 @@ function Mistake({
   return (
     <>
       {reported && report && (
-        <Alert variant={answerable ? "destructive" : "default"}>
+        <Alert tone={answerable ? "critical" : "warning"}>
           <AlertTitle>
             {answerable
               ? `Someone at ${us} says this isn’t for them`

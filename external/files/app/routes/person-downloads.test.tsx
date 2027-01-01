@@ -200,9 +200,9 @@ describe("their Downloads", () => {
     renderAt(at(dee.id, "&page=2"), administrator);
     expect(await rows()).toHaveLength(3);
 
-    await pickDate(screen.getByRole("button", { name: "From" }), "2026-12-02");
+    await pickDate(screen.getByRole("button", { name: /^From/ }), "2026-12-02");
     await waitFor(async () => expect(await rows()).toHaveLength(2));
-    await pickDate(screen.getByRole("button", { name: "To" }), "2026-12-02");
+    await pickDate(screen.getByRole("button", { name: /^To/ }), "2026-12-02");
     await waitFor(async () => expect(await rows()).toHaveLength(1));
 
     expect(location()).toBe(at(dee.id, "&from=2026-12-02&to=2026-12-02"));

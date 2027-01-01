@@ -1,5 +1,5 @@
 import { useNudges } from "@poc/nudge/react-router";
-import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
 import { Pager } from "@poc/ui/components/pager";
 import { data, Link, useLocation } from "react-router";
 
@@ -11,7 +11,7 @@ import { detailOf } from "../lib/counterparties";
 import { exchangedParam } from "../lib/everything";
 import { newFileRequestPath } from "../lib/file-requests";
 import { askFiles } from "../lib/files-data.server";
-import { askedPageOf, listPageHref } from "../lib/list-page";
+import { askedPageOf, listPageHref, pageSize } from "../lib/list-page";
 import { counterpartyPage } from "../lib/other-apps";
 import {
   type CounterpartyType,
@@ -96,6 +96,8 @@ export default function Counterparty({ loaderData }: Route.ComponentProps) {
         <Pager
           page={exchanged.page}
           pages={exchanged.pages}
+          size={pageSize}
+          total={exchanged.found}
           href={(to) =>
             listPageHref(
               pathname,

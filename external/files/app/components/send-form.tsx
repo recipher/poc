@@ -180,7 +180,7 @@ export function SendForm({
           {answer?.ok && <Openers openers={answer.value.openers} />}
           <FilesToSend files={files} sending={sending} />
           {problem && (
-            <Alert variant="destructive">
+            <Alert tone="critical">
               <AlertTitle>Not sent</AlertTitle>
               <AlertDescription>
                 {problem}

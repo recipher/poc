@@ -1,7 +1,7 @@
 import { CheckCircleIcon } from "@heroicons/react/20/solid";
 import { useNudges } from "@poc/nudge/react-router";
 import { Button } from "@poc/ui/components/button";
-import { EmptyState } from "@poc/ui/components/empty-state";
+import { EmptyState } from "@poc/ui/patterns/empty-state";
 import { Pager } from "@poc/ui/components/pager";
 import { formatDate } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
@@ -12,7 +12,7 @@ import type { Entry, Mistake, ToDo as ToDoLists } from "../data/files.server";
 import { entryName, entryPath } from "../lib/everything";
 import { kindsText } from "../lib/file-kinds";
 import { askFiles } from "../lib/files-data.server";
-import { askedPageOf, listPageHref } from "../lib/list-page";
+import { askedPageOf, listPageHref, pageSize } from "../lib/list-page";
 import { type ToDoGroup, toDoGroups } from "../lib/to-do";
 import { ukTimeText } from "../lib/uk-time";
 import { yourFilesPath } from "../lib/your-files";
@@ -80,17 +80,17 @@ function Group({
           />
         ))}
       </ul>
-      {pages > 1 && (
-        <Pager
-          label={`Pages of ${heading}`}
-          page={page}
-          pages={pages}
-          href={(to) => listPageHref("/", search, param, to)}
-          renderLink={({ href, ...props }) => (
-            <Link to={href} preventScrollReset {...props} />
-          )}
-        />
-      )}
+      <Pager
+        label={`Pages of ${heading}`}
+        page={page}
+        pages={pages}
+        size={pageSize}
+        total={found}
+        href={(to) => listPageHref("/", search, param, to)}
+        renderLink={({ href, ...props }) => (
+          <Link to={href} preventScrollReset {...props} />
+        )}
+      />
     </section>
   );
 }

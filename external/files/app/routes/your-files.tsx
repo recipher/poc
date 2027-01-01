@@ -7,7 +7,7 @@ import { OwnFileRequests } from "../components/own-file-requests";
 import { OwnTransfer } from "../components/own-transfer";
 import type { OwnTransferPage } from "../data/files.server";
 import { askFiles } from "../lib/files-data.server";
-import { askedPageOf, listPageHref } from "../lib/list-page";
+import { askedPageOf, listPageHref, pageSize } from "../lib/list-page";
 import { listParams, requestsParam, yourFilesPath } from "../lib/your-files";
 
 import type { Route } from "./+types/your-files";
@@ -67,7 +67,7 @@ export default function YourFiles({ loaderData }: Route.ComponentProps) {
 function TransferList({
   heading,
   param,
-  shown: { transfers, page, pages },
+  shown: { transfers, page, pages, total },
   named,
 }: {
   heading: string;
@@ -87,17 +87,17 @@ function TransferList({
       {transfers.map((transfer) => (
         <OwnTransfer key={transfer.id} transfer={transfer} named={named} />
       ))}
-      {pages > 1 && (
-        <Pager
-          label={`Pages of ${heading}`}
-          page={page}
-          pages={pages}
-          href={(to) => listPageHref(yourFilesPath, search, param, to)}
-          renderLink={({ href, ...props }) => (
-            <Link to={href} preventScrollReset {...props} />
-          )}
-        />
-      )}
+      <Pager
+        label={`Pages of ${heading}`}
+        page={page}
+        pages={pages}
+        size={pageSize}
+        total={total}
+        href={(to) => listPageHref(yourFilesPath, search, param, to)}
+        renderLink={({ href, ...props }) => (
+          <Link to={href} preventScrollReset {...props} />
+        )}
+      />
     </section>
   );
 }

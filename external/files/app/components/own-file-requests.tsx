@@ -7,10 +7,11 @@ import { Link } from "react-router";
 
 import type { OwnFileRequest, OwnFileRequestPage } from "../data/files.server";
 import { wantedText } from "../lib/file-requests";
+import { pageSize } from "../lib/list-page";
 import { answerPath, ourName } from "../lib/your-files";
 
 export function OwnFileRequests({
-  shown: { fileRequests, page, pages },
+  shown: { fileRequests, page, pages, total },
   pageHref,
   named,
 }: {
@@ -30,17 +31,17 @@ export function OwnFileRequests({
       {fileRequests.map((each) => (
         <Asked key={each.id} request={each} named={named} />
       ))}
-      {pages > 1 && (
-        <Pager
-          label="Pages of We need from you"
-          page={page}
-          pages={pages}
-          href={pageHref}
-          renderLink={({ href, ...props }) => (
-            <Link to={href} preventScrollReset {...props} />
-          )}
-        />
-      )}
+      <Pager
+        label="Pages of We need from you"
+        page={page}
+        pages={pages}
+        size={pageSize}
+        total={total}
+        href={pageHref}
+        renderLink={({ href, ...props }) => (
+          <Link to={href} preventScrollReset {...props} />
+        )}
+      />
     </section>
   );
 }
@@ -83,12 +84,10 @@ function Asked({
         {(overdue || answered) && (
           <p className="mt-1 flex flex-wrap gap-1">
             {overdue && (
-              <Badge variant={answered ? "outline" : "destructive"}>
-                Overdue
-              </Badge>
+              <Badge tone={answered ? "neutral" : "critical"}>Overdue</Badge>
             )}
             {answered && (
-              <Badge variant="secondary">
+              <Badge tone="progress">
                 You’ve sent something. We’ll check it.
               </Badge>
             )}
