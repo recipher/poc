@@ -1,4 +1,4 @@
-import { ArchiveBoxIcon, PencilIcon } from "@heroicons/react/16/solid";
+import { PencilIcon, TrashIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
 import {
   DropdownMenu,
@@ -50,8 +50,8 @@ export function Open() {
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive">
-          <ArchiveBoxIcon />
-          Archive
+          <TrashIcon />
+          Delete
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

@@ -1,6 +1,7 @@
 import { globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseSync } from "vite";
+import { isOnAPhone, phoneWidth } from "../src/on-a-phone.ts";
 
 const folder = join(import.meta.dirname, "../examples");
 
@@ -21,5 +22,5 @@ export const examples = globSync("**/*.tsx", { cwd: folder })
 
 /** The size of the page an example is drawn on, by its name's ending. */
 export function viewportOf(id: string) {
-  return { width: id.endsWith("OnAPhone") ? 390 : 1024, height: 640 };
+  return { width: isOnAPhone(id) ? phoneWidth : 1024, height: 640 };
 }

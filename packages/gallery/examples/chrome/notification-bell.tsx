@@ -1,29 +1,7 @@
 import { NotificationBell } from "@poc/chrome/components/notification-bell";
-import type {
-  BellNotification,
-  LiveBell,
-} from "@poc/chrome/components/notification-bell";
+import type { BellNotification } from "@poc/chrome/components/notification-bell";
+import { liveBell } from "../../src/bell.ts";
 import { Opened } from "../../src/opened.tsx";
-
-function nothing() {}
-
-function bell(
-  unread: number,
-  notifications: LiveBell["notifications"] = [],
-): LiveBell {
-  return {
-    unread,
-    connected: true,
-    notifications,
-    loadedAt: Date.parse("2027-03-15T10:00:00Z"),
-    inbox: { href: "#inbox" },
-    onOpen: nothing,
-    onClose: nothing,
-    onMarkAllRead: nothing,
-    onChoose: nothing,
-    onViewAll: nothing,
-  };
-}
 
 const notifications: BellNotification[] = [
   {
@@ -67,10 +45,10 @@ const notifications: BellNotification[] = [
 export function Counts() {
   return (
     <div className="flex items-center gap-6">
-      <NotificationBell bell={bell(0)} />
-      <NotificationBell bell={bell(3)} />
-      <NotificationBell bell={bell(42)} />
-      <NotificationBell bell={bell(120)} />
+      <NotificationBell bell={liveBell()} />
+      <NotificationBell bell={liveBell({ unread: 3 })} />
+      <NotificationBell bell={liveBell({ unread: 42 })} />
+      <NotificationBell bell={liveBell({ unread: 120 })} />
     </div>
   );
 }
@@ -83,7 +61,7 @@ export function Inert() {
 export function Open() {
   return (
     <Opened>
-      <NotificationBell bell={bell(2, notifications)} />
+      <NotificationBell bell={liveBell({ unread: 2, notifications })} />
     </Opened>
   );
 }
@@ -91,7 +69,7 @@ export function Open() {
 export function OpenWithNone() {
   return (
     <Opened>
-      <NotificationBell bell={bell(0)} />
+      <NotificationBell bell={liveBell()} />
     </Opened>
   );
 }
@@ -99,7 +77,9 @@ export function OpenWithNone() {
 export function OpenAndLoading() {
   return (
     <Opened>
-      <NotificationBell bell={{ ...bell(2), notifications: undefined }} />
+      <NotificationBell
+        bell={liveBell({ unread: 2, notifications: undefined })}
+      />
     </Opened>
   );
 }
@@ -107,7 +87,7 @@ export function OpenAndLoading() {
 export function OpenOnAPhone() {
   return (
     <Opened>
-      <NotificationBell bell={bell(2, notifications)} />
+      <NotificationBell bell={liveBell({ unread: 2, notifications })} />
     </Opened>
   );
 }

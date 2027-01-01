@@ -36,16 +36,16 @@ export function Icons() {
         Refresh
         <ArrowPathIcon data-icon="inline-end" />
       </Button>
-      <Button size="icon-xs" variant="outline" aria-label="Delete">
+      <Button size="icon-xs" variant="outline" aria-label="Delete Ana Silva">
         <TrashIcon />
       </Button>
-      <Button size="icon-sm" variant="outline" aria-label="Delete">
+      <Button size="icon-sm" variant="outline" aria-label="Delete Ana Silva">
         <TrashIcon />
       </Button>
-      <Button size="icon" variant="outline" aria-label="Delete">
+      <Button size="icon" variant="outline" aria-label="Delete Ana Silva">
         <TrashIcon />
       </Button>
-      <Button size="icon-lg" variant="outline" aria-label="Delete">
+      <Button size="icon-lg" variant="outline" aria-label="Delete Ana Silva">
         <TrashIcon />
       </Button>
     </div>

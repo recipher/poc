@@ -1,5 +1,6 @@
+import type { AppFormProps } from "@poc/ui/lib/app-form";
 import type { PagerLinkProps } from "@poc/ui/components/pager";
-import { type Note, type NoteFormProps, Notes } from "@poc/ui/patterns/notes";
+import { type Note, Notes } from "@poc/ui/patterns/notes";
 
 const notes: Note[] = [
   {
@@ -36,7 +37,7 @@ const shared = {
   renderLink: (props: PagerLinkProps) => <a {...props} />,
 };
 
-function renderForm({ onSubmit, ...props }: NoteFormProps) {
+function renderForm({ onSubmit, ...props }: AppFormProps) {
   return (
     <form
       {...props}

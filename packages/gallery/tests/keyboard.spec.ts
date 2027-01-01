@@ -153,7 +153,7 @@ test("arrow keys move through a menu, where Tab doesn’t leave it", async ({
   await expect(edit).toBeFocused();
   // Past the disabled item.
   await page.keyboard.press("End");
-  await expect(page.getByRole("menuitem", { name: "Archive" })).toBeFocused();
+  await expect(page.getByRole("menuitem", { name: "Delete" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
   await expect(page.getByRole("button", { name: "Actions" })).toBeFocused();

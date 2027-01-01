@@ -32,7 +32,7 @@ export function States() {
 export function Focused() {
   return (
     <Label>
-      <Checkbox autoFocus /> Include archived Workers
+      <Checkbox autoFocus /> Include Archived Workers
     </Label>
   );
 }

@@ -6,7 +6,7 @@ export function States() {
   return (
     <div className="flex w-80 flex-col gap-3">
       <Textarea aria-label="Filled" defaultValue={note} />
-      <Textarea aria-label="Empty" placeholder="Add a note" />
+      <Textarea aria-label="Empty" placeholder="Add a Note" />
       <Textarea
         aria-label="As tall as its text"
         defaultValue={`${note}\n\nHis manager is Tom Reed.\nHe’s paid monthly.`}

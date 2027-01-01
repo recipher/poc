@@ -9,8 +9,10 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@poc/ui/components/dialog";
+import { FormField } from "@poc/ui/components/form-field";
+import { Input } from "@poc/ui/components/input";
 
-function ArchiveDialog({
+function RoleDialog({
   defaultOpen,
   showCloseButton,
 }: {
@@ -20,20 +22,23 @@ function ArchiveDialog({
   return (
     <Dialog defaultOpen={defaultOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline">Archive</Button>
+        <Button variant="outline">Change role</Button>
       </DialogTrigger>
       <DialogContent showCloseButton={showCloseButton}>
         <DialogHeader>
-          <DialogTitle>Archive Kenji Tanaka?</DialogTitle>
+          <DialogTitle>Change Kenji Tanaka’s role</DialogTitle>
           <DialogDescription>
-            Kenji joined on 3 March 2025. You can restore him later.
+            It shows beside his name in every App.
           </DialogDescription>
         </DialogHeader>
+        <FormField name="role" id="role" label="Role">
+          {(control) => <Input {...control} defaultValue="Painter" />}
+        </FormField>
         <DialogFooter>
           <DialogClose asChild>
             <Button variant="outline">Cancel</Button>
           </DialogClose>
-          <Button>Archive</Button>
+          <Button>Save</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -41,13 +46,13 @@ function ArchiveDialog({
 }
 
 export function Closed() {
-  return <ArchiveDialog defaultOpen={false} />;
+  return <RoleDialog defaultOpen={false} />;
 }
 
 export function Open() {
-  return <ArchiveDialog defaultOpen />;
+  return <RoleDialog defaultOpen />;
 }
 
 export function WithoutCloseButton() {
-  return <ArchiveDialog defaultOpen showCloseButton={false} />;
+  return <RoleDialog defaultOpen showCloseButton={false} />;
 }
