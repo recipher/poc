@@ -3,8 +3,8 @@ import * as React from "react";
 import { isCountry } from "../lib/countries";
 import { formatDate, isDate } from "../lib/date";
 import { exactTime, relativeTime } from "../lib/relative-time";
-import { CountryWithFlag } from "./country-with-flag";
-import { Pager, type PagerLinkProps } from "./pager";
+import { CountryWithFlag } from "../components/country-with-flag";
+import { Pager, type PagerLinkProps } from "../components/pager";
 
 /** `kind` is a string, not the union, so a kind from a newer deploy still shows. */
 export interface ChangeEntry {

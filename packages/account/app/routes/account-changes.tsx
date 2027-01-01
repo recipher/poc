@@ -8,7 +8,7 @@ import {
   rawValue,
   yesNo,
   type ChangeField,
-} from "@poc/ui/components/changes-tab";
+} from "@poc/ui/patterns/changes-tab";
 import { regionValue } from "@poc/ui/components/country-and-region";
 import { formatDate, isDate } from "@poc/ui/lib/date";
 import { viewableRecord } from "@poc/fga/react-router.server";

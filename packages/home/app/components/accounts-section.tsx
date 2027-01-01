@@ -1,5 +1,5 @@
 import type { AppSlug } from "@poc/chrome/apps";
-import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
 import { useId } from "react";
 
 import type { ManagedAccounts, Section } from "../data/sections.server";

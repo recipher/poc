@@ -2,7 +2,7 @@ import * as React from "react";
 import { ChevronUpDownIcon } from "@heroicons/react/16/solid";
 import { cn } from "cn";
 
-import { ArchivedBadge } from "./archived-badge";
+import { ArchivedBadge } from "../patterns/archived-badge";
 import { Button } from "./button";
 import {
   Command,

@@ -1,4 +1,4 @@
-import { ownerChangeToast } from "@poc/ui/components/owner-change-dialog";
+import { ownerChangeToast } from "@poc/ui/patterns/owner-change-dialog";
 import { toastError, toastSuccess } from "@poc/ui/components/sonner";
 import { useEffect } from "react";
 import {

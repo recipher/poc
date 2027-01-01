@@ -8,9 +8,9 @@ import {
   rawValue,
   yesNo,
   type ChangeField,
-} from "@poc/ui/components/changes-tab";
+} from "@poc/ui/patterns/changes-tab";
 import { regionValue } from "@poc/ui/components/country-and-region";
-import { WorkerStatusBadge } from "@poc/ui/components/worker-status-badge";
+import { WorkerStatusBadge } from "@poc/ui/patterns/worker-status-badge";
 import { viewableRecord } from "@poc/fga/react-router.server";
 import { Link, useLocation } from "react-router";
 

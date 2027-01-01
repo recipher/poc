@@ -12,6 +12,7 @@
     "./globals.css": "./src/styles/globals.css",
     "./lib/*": "./src/lib/*.ts",
     "./components/*": "./src/components/*.tsx",
+    "./patterns/*": "./src/patterns/*.tsx",
     "./hooks/*": "./src/hooks/*.ts",
     "./flags/*": "./src/flags/*.tsx",
     "./testing": "./src/testing.ts",

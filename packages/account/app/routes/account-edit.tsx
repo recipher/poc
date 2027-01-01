@@ -3,8 +3,8 @@ import { ProfileSplit } from "@poc/ui/components/profile-split";
 import {
   ownerChangeField,
   toOwnerChange,
-} from "@poc/ui/components/owner-change-dialog";
-import { RecordProfile } from "@poc/ui/components/record-profile";
+} from "@poc/ui/patterns/owner-change-dialog";
+import { RecordProfile } from "@poc/ui/patterns/record-profile";
 import {
   askFga,
   movedOutOfView,
