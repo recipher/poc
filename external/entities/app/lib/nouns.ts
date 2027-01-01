@@ -71,13 +71,6 @@ export const generationNoun: Noun = {
   it: "it",
 };
 
-export const cycleNoun: Noun = {
-  one: "Cycle",
-  many: "Cycles",
-  a: "a",
-  it: "it",
-};
-
 export const bulkGenerationNoun: Noun = {
   one: "Bulk generation",
   many: "Bulk generations",

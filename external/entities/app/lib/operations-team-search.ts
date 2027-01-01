@@ -17,7 +17,6 @@ export const operationsTeamsPath = "/teams";
 
 export const {
   address: operationsTeamsAddress,
-  searchFor: operationsTeamSearchFor,
   listSearchOf: operationsTeamListSearchOf,
   tabSearchFor: operationsTeamTabSearchFor,
   keepSearch: keepOperationsTeamSearch,

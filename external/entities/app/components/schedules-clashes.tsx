@@ -2,6 +2,7 @@ import { Alert, AlertDescription, AlertTitle } from "@poc/ui/components/alert";
 import { formatDate } from "@poc/ui/lib/date";
 import { useId } from "react";
 
+import { cycleNameOf } from "../lib/schedules/calendar";
 import type { Clash, ClashingSchedule } from "../lib/schedules/clashes";
 import type { TabEntry } from "../lib/schedules/timeline-entries";
 
@@ -28,7 +29,7 @@ export function Clashes({
               {dates
                 .map(
                   ({ schedule: { entry }, milestone }) =>
-                    `${entry.cycle.name} ${entry.label} ${milestone}`,
+                    `${cycleNameOf(entry.cycle)} ${entry.label} ${milestone}`,
                 )
                 .join(", ")}
             </li>

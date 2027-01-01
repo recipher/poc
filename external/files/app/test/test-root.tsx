@@ -2,6 +2,7 @@ import {
   isRouteErrorResponse,
   Outlet,
   useLocation,
+  useNavigationType,
   useRouteError,
 } from "react-router";
 
@@ -9,11 +10,14 @@ import { Toasts } from "../components/toasts";
 
 export function TestRoot() {
   const { pathname, search } = useLocation();
+  const navigated = useNavigationType();
   return (
     <>
       <Outlet />
       <Toasts />
-      <p data-testid="location">{pathname + search}</p>
+      <p data-testid="location" data-navigated={navigated}>
+        {pathname + search}
+      </p>
     </>
   );
 }

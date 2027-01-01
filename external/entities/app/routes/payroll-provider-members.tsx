@@ -5,8 +5,6 @@ import { formatDate } from "@poc/ui/lib/date";
 import { NothingYet } from "@poc/ui/patterns/empty-state";
 import {
   invalidIn,
-  leaveUnsaved,
-  toastSubmission,
   useLeaveUnsaved,
   useSubmission,
 } from "@poc/ui/react-router";
@@ -14,7 +12,7 @@ import { data, Form, redirect } from "react-router";
 
 import { AddDomainForm } from "../components/add-domain-form";
 import { AddMemberForm } from "../components/add-member-form";
-import { OperationsTeamIcon } from "../components/record-icons";
+import { MemberIcon } from "../components/record-icons";
 import { RemoveDomain, RemoveMember } from "../components/remove-member";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { fieldErrors } from "../data/legal-entity-input.server";
@@ -35,7 +33,7 @@ import {
   type PayrollProviderMember,
 } from "../lib/payroll-provider-members";
 import { payrollProvidersPath } from "../lib/payroll-provider-search";
-import { nameIn, recordToasts } from "../lib/record-toasts";
+import { nameIn, toastUnlessRefused } from "../lib/record-toasts";
 import { todayInUk } from "../lib/uk-days";
 
 import type { Route } from "./+types/payroll-provider-members";
@@ -138,15 +136,11 @@ export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  const named = nameIn(await request.clone().formData());
-  const written = await toastSubmission(serverAction, request, recordToasts);
-  if (written && "refused" in written) {
-    return leaveUnsaved(
-      `Couldn’t change ${named}: ${written.refused}`,
-      written.page,
-    );
-  }
-  return written;
+  return toastUnlessRefused(
+    serverAction,
+    request,
+    (submitted) => `Couldn’t change ${nameIn(submitted)}`,
+  );
 }
 
 export default function PayrollProviderMembers({
@@ -234,7 +228,7 @@ export default function PayrollProviderMembers({
           <p className="text-sm">{refusals.noDomains}.</p>
         )}
         {members.length === 0 ? (
-          <NothingYet icon={OperationsTeamIcon} noun={memberNoun} />
+          <NothingYet icon={MemberIcon} noun={memberNoun} />
         ) : (
           <ul aria-label="Members" className="flex max-w-xl flex-col divide-y">
             {members.map((member) => (

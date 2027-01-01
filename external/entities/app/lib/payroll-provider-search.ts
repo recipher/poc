@@ -20,7 +20,6 @@ export const payrollProvidersPath = "/providers";
 
 export const {
   address: payrollProvidersAddress,
-  searchFor: payrollProviderSearchFor,
   listSearchOf: payrollProviderListSearchOf,
   tabSearchFor: payrollProviderTabSearchFor,
   keepSearch: keepPayrollProviderSearch,

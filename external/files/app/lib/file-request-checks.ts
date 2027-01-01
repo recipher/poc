@@ -1,6 +1,6 @@
 import type { FieldErrors } from "@poc/ui/hooks/use-inline-checks";
 
-import type { FileKind } from "./file-kinds";
+import { fileKinds } from "./file-kinds";
 import type { FileRequestRefusal, Wanted } from "./file-requests";
 import type { RecipientField } from "./recipient-checks";
 
@@ -22,7 +22,7 @@ export const wantedOf = ({
   due,
 }: Record<string, string>): Wanted => ({
   title: title!,
-  kinds: kinds!.split(",") as FileKind[],
+  kinds: fileKinds.filter((kind) => kinds?.split(",").includes(kind)),
   dueOn: due || null,
 });
 

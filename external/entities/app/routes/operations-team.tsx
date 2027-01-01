@@ -4,11 +4,7 @@ import { Button } from "@poc/ui/components/button";
 import { CountryAndRegion } from "@poc/ui/components/country-and-region";
 import { RecordHeader } from "@poc/ui/patterns/record-header";
 import { TabBar } from "@poc/ui/components/tab-bar";
-import {
-  leaveUnsaved,
-  toastSubmission,
-  useLeaveUnsaved,
-} from "@poc/ui/react-router";
+import { useLeaveUnsaved } from "@poc/ui/react-router";
 import { data, Link, Outlet, redirect, useLocation } from "react-router";
 
 import {
@@ -33,7 +29,7 @@ import {
   teamKindNames,
   type OperationsTeam as OperationsTeamRecord,
 } from "../lib/operations-teams";
-import { recordFailure, recordToasts } from "../lib/record-toasts";
+import { toastUnlessRefused } from "../lib/record-toasts";
 
 import type { Route } from "./+types/operations-team";
 
@@ -79,15 +75,7 @@ export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  const submitted = await request.clone().formData();
-  const written = await toastSubmission(serverAction, request, recordToasts);
-  if (written && "refused" in written) {
-    return leaveUnsaved(
-      `${recordFailure(submitted)}: ${written.refused}`,
-      written.page,
-    );
-  }
-  return written;
+  return toastUnlessRefused(serverAction, request);
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {

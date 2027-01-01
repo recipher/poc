@@ -4,6 +4,7 @@ import { data } from "react-router";
 import type { EntitiesData } from "../data/legal-entities.server";
 import type { PartyRef } from "../data/party-holidays.server";
 import { readForm } from "./form-values.server";
+import { partyNames } from "./milestone-sets";
 import { partsOf } from "./schedules/days";
 import { todayInUtc } from "./schedules/pay-periods";
 
@@ -17,11 +18,6 @@ export function yearsToOffer(years: readonly number[], year: number) {
   const now = partsOf(todayInUtc()).year;
   return [...new Set([...years, now, now + 1, year])].sort((a, b) => a - b);
 }
-
-const partyNames = {
-  legalEntity: "Legal Entity",
-  payrollProvider: "Payroll provider",
-} satisfies Record<PartyRef["party"], string>;
 
 /** Why a Closure can't be added on its date, which the User can put right. */
 const dateErrors = {

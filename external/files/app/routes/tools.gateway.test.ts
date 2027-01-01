@@ -4,7 +4,7 @@ import { testDb } from "@poc/db/testing";
 import { fakeAsker } from "@poc/fga/testing";
 import { credentialHeader } from "@poc/tools";
 import { appServer } from "@poc/tools/react-router.testing";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { recordUse } from "../data/people.server";
@@ -40,8 +40,9 @@ vi.mock("../lib/fga.server", async (original) => ({
   },
 }));
 
-beforeAll(() => vi.stubGlobal("fetch", gateway.fetch));
-afterAll(() => vi.unstubAllGlobals());
+beforeEach(() => {
+  vi.stubGlobal("fetch", gateway.fetch);
+});
 vi.mock("../lib/publisher.server", async () => {
   const { memoryPublisher } = await import("@poc/events/server");
   return { publisher: memoryPublisher() };

@@ -153,9 +153,7 @@ export interface ArchivedMeanwhile {
   page: string;
 }
 
-export function isArchivedMeanwhile(
-  value: unknown,
-): value is ArchivedMeanwhile {
+function isArchivedMeanwhile(value: unknown): value is ArchivedMeanwhile {
   return value != null && typeof value === "object" && "archivedName" in value;
 }
 
@@ -177,4 +175,33 @@ export async function toastSaveUnlessArchived<T>(
     );
   }
   return saved;
+}
+
+/**
+ * What a server action returns for a change refused for how the record is now: why,
+ * which ends its toast, and the page to leave for, which shows it as it is.
+ */
+interface RefusedMeanwhile {
+  refused: string;
+  page: string;
+}
+
+const isRefusedMeanwhile = (value: unknown): value is RefusedMeanwhile =>
+  value != null && typeof value === "object" && "refused" in value;
+
+/**
+ * `toastSubmission` for a change that how the record is now may refuse
+ * (`RefusedMeanwhile`): it then shows the record's page, with an error toast that
+ * starts as `failure` says. What was typed is lost.
+ */
+export async function toastUnlessRefused<T>(
+  serverAction: () => Promise<T>,
+  request: Request,
+  failure: (submitted: FormData) => string = recordFailure,
+) {
+  const submitted = await request.clone().formData();
+  const written = await toastSubmission(serverAction, request, recordToasts);
+  return isRefusedMeanwhile(written)
+    ? leaveUnsaved(`${failure(submitted)}: ${written.refused}`, written.page)
+    : (written as Exclude<typeof written, RefusedMeanwhile>);
 }

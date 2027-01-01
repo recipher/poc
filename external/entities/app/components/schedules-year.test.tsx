@@ -190,36 +190,64 @@ describe("the Year calendar", () => {
 
   it("marks a Pay date, bold, and other Milestones, in the Month calendar's chip colours by status", async () => {
     renderYear();
-    expect(day("Thu 31 Dec 2026")).toHaveAttribute("data-mark", "pay-date");
-    expect(day("Thu 31 Dec 2026")).toHaveAttribute("data-tone", "live");
-    expect(day("Thu 31 Dec 2026")).toHaveClass(
+    expect(day("Thursday 31 December 2026")).toHaveAttribute(
+      "data-mark",
+      "pay-date",
+    );
+    expect(day("Thursday 31 December 2026")).toHaveAttribute(
+      "data-tone",
+      "success",
+    );
+    expect(day("Thursday 31 December 2026")).toHaveClass(
       "font-semibold",
-      ...chipLooks.live.split(" "),
+      ...chipLooks.success!.split(" "),
     );
-    expect(day("Tue 29 Dec 2026")).toHaveAttribute("data-mark", "milestone");
-    expect(day("Tue 29 Dec 2026")).toHaveAttribute("data-tone", "live");
-    expect(day("Tue 29 Dec 2026")).toHaveClass(...chipLooks.live.split(" "));
-    expect(day("Tue 29 Dec 2026")).not.toHaveClass("font-semibold");
-    expect(day("Thu 26 Nov 2026")).toHaveAttribute("data-mark", "milestone");
-    expect(day("Thu 26 Nov 2026")).toHaveAttribute("data-tone", "out-of-date");
-    expect(day("Thu 26 Nov 2026")).toHaveClass(
-      ...chipLooks["out-of-date"].split(" "),
+    expect(day("Tuesday 29 December 2026")).toHaveAttribute(
+      "data-mark",
+      "milestone",
     );
-    expect(day("Wed 30 Dec 2026")).not.toHaveAttribute("data-mark");
+    expect(day("Tuesday 29 December 2026")).toHaveAttribute(
+      "data-tone",
+      "success",
+    );
+    expect(day("Tuesday 29 December 2026")).toHaveClass(
+      ...chipLooks.success!.split(" "),
+    );
+    expect(day("Tuesday 29 December 2026")).not.toHaveClass("font-semibold");
+    expect(day("Thursday 26 November 2026")).toHaveAttribute(
+      "data-mark",
+      "milestone",
+    );
+    expect(day("Thursday 26 November 2026")).toHaveAttribute(
+      "data-tone",
+      "critical",
+    );
+    expect(day("Thursday 26 November 2026")).toHaveClass(
+      ...chipLooks.critical!.split(" "),
+    );
+    expect(day("Wednesday 30 December 2026")).not.toHaveAttribute("data-mark");
 
     await chooseYear("2027");
-    expect(day("Fri 29 Jan 2027")).toHaveAttribute("data-mark", "pay-date");
-    expect(day("Fri 29 Jan 2027")).toHaveAttribute("data-tone", "draft");
-    expect(day("Fri 29 Jan 2027")).toHaveClass(...chipLooks.draft.split(" "));
+    expect(day("Friday 29 January 2027")).toHaveAttribute(
+      "data-mark",
+      "pay-date",
+    );
+    expect(day("Friday 29 January 2027")).toHaveAttribute(
+      "data-tone",
+      "progress",
+    );
+    expect(day("Friday 29 January 2027")).toHaveClass(
+      ...chipLooks.progress!.split(" "),
+    );
   });
 
   it("fades the Drafts not chosen", async () => {
     renderYear({
       periods: [periods[1]!, { ...periods[2]!, unchosen: true }],
     });
-    expect(day("Thu 31 Dec 2026")).not.toHaveAttribute("data-faded");
+    expect(day("Thursday 31 December 2026")).not.toHaveAttribute("data-faded");
     await chooseYear("2027");
-    expect(day("Fri 29 Jan 2027")).toHaveAttribute("data-faded");
+    expect(day("Friday 29 January 2027")).toHaveAttribute("data-faded");
   });
 
   it("rings the Live date a replacing Draft moves, dashed, when nothing else is on it", () => {
@@ -237,20 +265,29 @@ describe("the Year calendar", () => {
         },
       ],
     });
-    expect(day("Thu 24 Dec 2026")).toHaveAttribute("data-mark", "milestone");
-    expect(day("Tue 29 Dec 2026")).toHaveAttribute("data-mark", "ghost");
+    expect(day("Thursday 24 December 2026")).toHaveAttribute(
+      "data-mark",
+      "milestone",
+    );
+    expect(day("Tuesday 29 December 2026")).toHaveAttribute(
+      "data-mark",
+      "ghost",
+    );
   });
 
   it("linesOn a Holiday in the colours of the Parties keeping it", () => {
     renderYear();
-    expect(linesOn("Fri 25 Dec 2026")).toEqual([
+    expect(linesOn("Friday 25 December 2026")).toEqual([
       "legalEntity",
       "account",
       "payrollProvider",
     ]);
-    expect(linesOn("Mon 28 Dec 2026")).toEqual(["legalEntity", "account"]);
-    expect(linesOn("Mon 30 Nov 2026")).toEqual(["legalEntity"]);
-    expect(linesOn("Tue 29 Dec 2026")).toEqual([]);
+    expect(linesOn("Monday 28 December 2026")).toEqual([
+      "legalEntity",
+      "account",
+    ]);
+    expect(linesOn("Monday 30 November 2026")).toEqual(["legalEntity"]);
+    expect(linesOn("Tuesday 29 December 2026")).toEqual([]);
   });
 
   it("hatches a Closure, and marks a moved date with an arrow", () => {
@@ -274,11 +311,13 @@ describe("the Year calendar", () => {
         },
       ],
     });
-    expect(day("Thu 24 Dec 2026")).toHaveAttribute("data-closure");
-    expect(linesOn("Thu 24 Dec 2026")).toEqual(["legalEntity"]);
-    expect(day("Wed 23 Dec 2026")).not.toHaveAttribute("data-closure");
+    expect(day("Thursday 24 December 2026")).toHaveAttribute("data-closure");
+    expect(linesOn("Thursday 24 December 2026")).toEqual(["legalEntity"]);
+    expect(day("Wednesday 23 December 2026")).not.toHaveAttribute(
+      "data-closure",
+    );
     expect(
-      day("Wed 23 Dec 2026").querySelector("svg[data-moved]"),
+      day("Wednesday 23 December 2026").querySelector("svg[data-moved]"),
     ).not.toBeNull();
   });
 
@@ -289,13 +328,16 @@ describe("the Year calendar", () => {
     expect(
       within(toggles).getByRole("button", { name: /Legal Entity/ }),
     ).toHaveAttribute("aria-pressed", "false");
-    expect(linesOn("Fri 25 Dec 2026")).toEqual(["account", "payrollProvider"]);
-    expect(linesOn("Mon 30 Nov 2026")).toEqual([]);
+    expect(linesOn("Friday 25 December 2026")).toEqual([
+      "account",
+      "payrollProvider",
+    ]);
+    expect(linesOn("Monday 30 November 2026")).toEqual([]);
   });
 
   it("says in a tooltip everything on a day", async () => {
     renderYear();
-    const text = await tooltipOf(day("Mon 30 Nov 2026"));
+    const text = await tooltipOf(day("Monday 30 November 2026"));
     expect(text).toContain("St Andrew’s Day: Legal Entity");
     expect(text).toContain(
       "Pay date · Regular Nov 2026: Draft · Replaces v1 · Out of date",
@@ -304,10 +346,14 @@ describe("the Year calendar", () => {
 
   it("colours a day's tooltip by its Schedule's status, as the Month calendar's are", async () => {
     renderYear();
-    expect(await tooltipToneOf(day("Mon 30 Nov 2026"))).toBe("critical");
-    expect(await tooltipToneOf(day("Thu 31 Dec 2026"))).toBe("success");
+    expect(await tooltipToneOf(day("Monday 30 November 2026"))).toBe(
+      "critical",
+    );
+    expect(await tooltipToneOf(day("Thursday 31 December 2026"))).toBe(
+      "success",
+    );
     await chooseYear("2027");
-    expect(await tooltipToneOf(day("Fri 29 Jan 2027"))).toBe("progress");
+    expect(await tooltipToneOf(day("Friday 29 January 2027"))).toBe("progress");
   });
 
   it("lists under each month the Pay periods starting in it, with their status", async () => {
@@ -339,8 +385,11 @@ describe("the Year calendar", () => {
     ).toBeInTheDocument();
     expect(chosen().getByText("Nothing on this day.")).toBeInTheDocument();
 
-    fireEvent.click(day("Mon 30 Nov 2026"));
-    expect(day("Mon 30 Nov 2026")).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(day("Monday 30 November 2026"));
+    expect(day("Monday 30 November 2026")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     expect(
       chosen().getByRole("heading", { name: "Monday 30 November 2026" }),
     ).toBeInTheDocument();
@@ -355,7 +404,7 @@ describe("the Year calendar", () => {
     fireEvent.click(milestone);
     expect(onPeriod).toHaveBeenCalledWith("regular/2026-11-01");
 
-    fireEvent.click(day("Fri 25 Dec 2026"));
+    fireEvent.click(day("Friday 25 December 2026"));
     expect(
       chosen().getByText(
         "Legal Entity, Acme Construction (Scotland) Ltd; Account, Acme Construction; Payroll provider, Liffey Payroll Ltd",
@@ -387,12 +436,12 @@ describe("the Year calendar, by Cycle", () => {
 
   it("marks each day with its Cycles' swatches, and names them in its tooltip", async () => {
     renderYear({ periods: byCycle });
-    expect(swatchesOn("Thu 31 Dec 2026")).toEqual([
+    expect(swatchesOn("Thursday 31 December 2026")).toEqual([
       "bg-category-1",
       "bg-category-2",
     ]);
-    expect(swatchesOn("Tue 22 Dec 2026")).toEqual(["bg-category-2"]);
-    const text = await tooltipOf(day("Thu 31 Dec 2026"));
+    expect(swatchesOn("Tuesday 22 December 2026")).toEqual(["bg-category-2"]);
+    const text = await tooltipOf(day("Thursday 31 December 2026"));
     expect(text).toContain("Pay date · Regular Dec 2026");
     expect(text).toContain("Pay date · Quarterly bonus Oct – Dec 2026");
   });
@@ -403,7 +452,7 @@ describe("the Year calendar, by Cycle", () => {
     expect(october).toHaveTextContent("Quarterly bonus Oct – Dec 2026");
     expect(october.querySelector("[data-swatch]")).toHaveClass("bg-category-2");
 
-    fireEvent.click(day("Thu 31 Dec 2026"));
+    fireEvent.click(day("Thursday 31 December 2026"));
     const chosen = within(screen.getByRole("region", { name: "Chosen day" }));
     expect(
       chosen.getByRole("button", { name: /Pay date · Regular Dec 2026/ }),
@@ -418,9 +467,9 @@ describe("the Year calendar, by Cycle", () => {
 
   it("marks a day with dates from more than one Cycle, saying so", async () => {
     renderYear({ periods: byCycle, clashes: new Set(["2026-12-31"]) });
-    expect(day("Thu 31 Dec 2026")).toHaveAttribute("data-clash");
-    expect(day("Tue 22 Dec 2026")).not.toHaveAttribute("data-clash");
-    expect(await tooltipOf(day("Thu 31 Dec 2026"))).toContain(
+    expect(day("Thursday 31 December 2026")).toHaveAttribute("data-clash");
+    expect(day("Tuesday 22 December 2026")).not.toHaveAttribute("data-clash");
+    expect(await tooltipOf(day("Thursday 31 December 2026"))).toContain(
       "Dates from more than one Cycle on this day",
     );
   });

@@ -136,6 +136,12 @@ export function draftedSummary(
     : `Generated ${runs.map(({ first, last }) => shortSpan(first, last, frequency)).join(", ")}`;
 }
 
-/** What archiving a Pay group or Cycle does to its Drafts. */
-export const draftsDiscarded = (drafts: number) =>
-  `It discards its ${drafts} Draft ${drafts === 1 ? "Schedule" : "Schedules"}, which restoring won’t bring back.`;
+/** What archiving takes away for good, as its dialog says. */
+export const discards = (what: string) =>
+  `It discards ${what}, which restoring won’t bring back.`;
+
+/** What archiving does to `drafts`: all its own, or those `across` its Cycles. */
+export const draftsDiscarded = (drafts: number, across?: string) =>
+  discards(
+    `${across ? "" : "its "}${drafts} Draft ${drafts === 1 ? "Schedule" : "Schedules"}${across ? ` across ${across}` : ""}`,
+  );

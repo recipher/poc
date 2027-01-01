@@ -7,19 +7,19 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@poc/ui/components/tooltip";
-import { formatDate, formatMonth } from "@poc/ui/lib/date";
+import { formatDateInFull, formatMonth } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
 import { isoWeekdays, isoWeekdayShortNames } from "@poc/ui/lib/working-weeks";
 
 import {
   calendarDayOf,
-  chipLookOf,
   hasClosure,
   milestonesByDay,
   monthDays,
   monthOf,
   monthsOn,
   partiesInWords,
+  cycleNameOf,
   periodNameOf,
   shortPeriodLabel,
   type CalendarParty,
@@ -138,7 +138,7 @@ export function SchedulesMonth({
               <div
                 key={day}
                 role="group"
-                aria-label={formatDate(day, { weekday: true })}
+                aria-label={formatDateInFull(day)}
                 data-non-working={nonWorking || undefined}
                 data-closure={hasClosure(holidays) || undefined}
                 className={cn(
@@ -216,7 +216,7 @@ function PeriodFlag({
         <button
           type="button"
           onClick={() => onPeriod(period.key)}
-          aria-label={`Starts ${shortPeriodLabel(period.label)}, ${period.cycle.name}, ${statusInWords(period.status)}`}
+          aria-label={`Starts ${shortPeriodLabel(period.label)}, ${cycleNameOf(period.cycle)}, ${statusInWords(period.status)}`}
           className="flex max-w-full min-w-0 cursor-pointer items-center gap-1 rounded text-2xs text-muted-foreground hover:bg-muted sm:px-1"
         >
           <CycleSwatch cycle={period.cycle} />
@@ -256,7 +256,7 @@ function MilestoneChip({
         <ScheduleChip
           milestone={milestone}
           onClick={() => onPeriod(period.key)}
-          data-tone={chipLookOf(period.status)}
+          data-tone={statusTone(period.status)}
           data-clash={clash || undefined}
           data-ghost={ghost || undefined}
           data-pay-date={(date.payDate && !ghost) || undefined}

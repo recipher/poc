@@ -10,7 +10,13 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { dismissToasts, Toaster } from "../components/sonner";
-import { invalidIn, leaveUnsaved, toastSubmission, useLeaveUnsaved } from ".";
+import {
+  invalidIn,
+  leaveUnsaved,
+  toastOutcome,
+  toastSubmission,
+  useLeaveUnsaved,
+} from ".";
 
 afterEach(dismissToasts);
 
@@ -194,5 +200,44 @@ describe("a save that fails", () => {
       await screen.findByRole("heading", { name: "Record" }),
     ).toBeInTheDocument();
     expect(editLoader).not.toHaveBeenCalled();
+  });
+});
+
+describe("a save that posts something other than a form", () => {
+  const said = { saved: "Transfer sent", failed: "Couldn’t send it." };
+  const sending = (serverAction: () => Promise<unknown>) =>
+    save(serverAction, {
+      action: () =>
+        toastOutcome(
+          serverAction,
+          said,
+          (answer) => (answer as { failure?: string }).failure === undefined,
+        ),
+    });
+
+  it("is said of a redirect, and of an answer the App says is a save", async () => {
+    await sending(() => Promise.resolve(redirect("/record")));
+    expect(await screen.findByText("Transfer sent")).toBeInTheDocument();
+    dismissToasts();
+
+    await expect(
+      toastOutcome(
+        () => Promise.resolve({}),
+        said,
+        () => true,
+      ),
+    ).resolves.toEqual({});
+    expect(await screen.findByText("Transfer sent")).toBeInTheDocument();
+  });
+
+  it("isn't said of an answer that only gives a place, with no redirect", async () => {
+    const created = new Response(null, {
+      status: 201,
+      headers: { Location: "/record" },
+    });
+    await sending(() => Promise.reject(created));
+
+    expect(await screen.findByText("Error 201")).toBeInTheDocument();
+    expect(screen.queryByText("Transfer sent")).toBeNull();
   });
 });

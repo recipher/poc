@@ -94,7 +94,7 @@ export function FilesField({
                 <FileRow
                   key={each.id}
                   chosen={each}
-                  unsaid={error ? control["aria-describedby"] : undefined}
+                  errorId={error ? control["aria-describedby"] : undefined}
                   kinds={kinds}
                   sending={sending}
                   onRemove={() => onRemove(each.id)}
@@ -118,15 +118,15 @@ export function FilesField({
 
 function FileRow({
   chosen,
-  unsaid,
+  errorId,
   kinds,
   sending,
   onRemove,
   onKind,
 }: {
   chosen: ChosenFile;
-  /** The field's error, which shows once they've tried to go on. */
-  unsaid?: string;
+  /** The `id` of the field's error, once it shows, for a file with no kind yet. */
+  errorId?: string;
   kinds: readonly FileKind[];
   sending: boolean;
   onRemove: () => void;
@@ -161,11 +161,11 @@ function FileRow({
               className="w-44"
               aria-label={`What ${file.name} is`}
               aria-required
-              {...(unsaid &&
+              {...(errorId &&
                 !kind &&
                 !problem && {
                   "aria-invalid": true,
-                  "aria-describedby": unsaid,
+                  "aria-describedby": errorId,
                 })}
             >
               <SelectValue placeholder="What is it?" />

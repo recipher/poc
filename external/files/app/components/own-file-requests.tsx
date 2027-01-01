@@ -11,6 +11,7 @@ import type { OwnFileRequest, OwnFileRequestPage } from "../data/files.server";
 import { wantedText } from "../lib/file-requests";
 import { pageSize } from "../lib/list-page";
 import { fileRequestNoun } from "../lib/nouns";
+import { statusTone } from "../lib/status-tones";
 import { answerPath, ourName, requestsParam } from "../lib/your-files";
 import { ListLoading } from "./list-loading";
 
@@ -95,10 +96,10 @@ function Asked({
         {(overdue || answered) && (
           <p className="mt-1 flex flex-wrap gap-1">
             {overdue && (
-              <Badge tone={answered ? "neutral" : "critical"}>Overdue</Badge>
+              <Badge tone={statusTone("overdue", answered)}>Overdue</Badge>
             )}
             {answered && (
-              <Badge tone="progress">
+              <Badge tone={statusTone("answered", answered)}>
                 You’ve sent something. We’ll check it.
               </Badge>
             )}

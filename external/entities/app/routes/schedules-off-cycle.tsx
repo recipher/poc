@@ -1,4 +1,4 @@
-import { formatDate, isDate } from "@poc/ui/lib/date";
+import { formatDate } from "@poc/ui/lib/date";
 import { toastError } from "@poc/ui/components/sonner";
 import { toastSubmission } from "@poc/ui/react-router";
 import { data, redirect } from "react-router";
@@ -6,8 +6,9 @@ import { data, redirect } from "react-router";
 import { requirePayGroupManager } from "../lib/legal-entity-access.server";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { milestoneSetKindOf } from "../lib/pay-group-milestone-sets";
-import { mostPayGroupNameCharacters } from "../lib/pay-group-checks";
 import { milestoneSetRefused } from "../lib/pay-group-milestone-sets";
+import { readForm } from "../lib/form-values.server";
+import { type OffCycleField, offCycleErrors } from "../lib/off-cycle-checks";
 import {
   cycleNameTaken,
   payDatePastRefusal,
@@ -78,8 +79,6 @@ const refusals = {
     "This Off-cycle is no longer here. Reload to see the Pay group as it is now.",
 };
 
-export type OffCycleFields = "name" | "payDate" | "milestoneSetId";
-
 export async function action({
   request,
   url,
@@ -87,13 +86,12 @@ export async function action({
   context,
 }: Route.ActionArgs) {
   await requirePayGroupManager(context, params.payGroupId, { mutation: true });
-  const form = await request.formData();
+  const { values } = await readForm(request);
   const entities = context.get(entitiesDataContext);
-  const intent = String(form.get("intent") ?? "add");
-  const offCycleId = String(form.get("offCycleId") ?? "");
+  const { intent = "add", offCycleId = "" } = values;
   const { payGroupId } = params;
   const refused = (refusal: string) =>
-    data({ errors: {}, refusal }, { status: 400 });
+    data({ errors: {}, values, refusal }, { status: 400 });
   const tab = () => redirect(schedulePayGroupPageOf(url, payGroupId));
   if (intent === "generate") {
     const generated = await entities.generateOffCycleAgain(
@@ -114,20 +112,17 @@ export async function action({
     return tab();
   }
 
-  const name = String(form.get("name") ?? "").trim();
-  const payDate = String(form.get("payDate") ?? "");
-  const milestoneSetId = String(form.get("milestoneSetId") ?? "");
-  const invalid = (errors: Partial<Record<OffCycleFields, string>>) =>
-    data({ errors, refusal: undefined }, { status: 400 });
-  const errors: Partial<Record<OffCycleFields, string>> = {};
-  if (!name) errors.name = "Enter a name";
-  else if (name.length > mostPayGroupNameCharacters) {
-    errors.name = `Keep the name to ${mostPayGroupNameCharacters} characters or fewer`;
-  }
-  if (!isDate(payDate)) errors.payDate = "Choose a Pay date";
+  const { name = "", payDate = "", milestoneSetId } = values;
+  const invalid = (errors: Partial<Record<OffCycleField, string>>) =>
+    data({ errors, values, refusal: undefined }, { status: 400 });
+  const errors = offCycleErrors(values);
   if (Object.keys(errors).length > 0) return invalid(errors);
 
-  const input = { name, payDate, milestoneSetId: milestoneSetId || null };
+  const input = {
+    name: name.trim(),
+    payDate,
+    milestoneSetId: milestoneSetId || null,
+  };
   const saved =
     intent === "edit"
       ? await entities.editOffCycle(payGroupId, offCycleId, input)

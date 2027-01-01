@@ -38,7 +38,7 @@ const warning = "This is a test system. Never send real files.";
 it("is headed Files, and says when nothing needs them", async () => {
   renderAt("/", { db, storage });
 
-  expect(await screen.findByText("Nothing needs you now.")).toBeVisible();
+  expect(await screen.findByText("Nothing needs you now")).toBeVisible();
   expect(
     screen.getByRole("heading", { level: 1, name: "Files" }),
   ).toBeVisible();
@@ -54,7 +54,7 @@ it("offers Send files to an Operations team member alone", async () => {
 it("offers an Administrator in no team nothing to send", async () => {
   renderAt("/", { db, storage, grants: administratorGrants() });
 
-  await screen.findByText("Nothing needs you now.");
+  await screen.findByText("Nothing needs you now");
   expect(screen.queryByRole("link", { name: "Send files" })).toBeNull();
 });
 
@@ -72,7 +72,7 @@ it("doesn't warn on production", async () => {
   sst.Resource = { App: { name: "poc-files", stage: "production" } };
   renderAt("/", { db, storage });
 
-  await screen.findByText("Nothing needs you now.");
+  await screen.findByText("Nothing needs you now");
   expect(screen.queryByText(warning)).toBeNull();
 });
 
@@ -119,7 +119,7 @@ it("lists nothing of another team's", async () => {
     grants: memberGrants("Portugal Payroll Team"),
   });
 
-  expect(await screen.findByText("Nothing needs you now.")).toBeVisible();
+  expect(await screen.findByText("Nothing needs you now")).toBeVisible();
 });
 
 it("puts possible mistakes first, and says what each needs", async () => {

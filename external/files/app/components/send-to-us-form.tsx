@@ -77,6 +77,8 @@ export function SendToUsForm({
   return (
     <form
       {...checks.form}
+      // Sent before the page's scripts, a GET would put a title in the address (ADR 0117).
+      method="post"
       aria-label="Send files"
       className="flex max-w-2xl flex-col gap-6"
       onSubmit={(event) => {

@@ -370,11 +370,11 @@ export function createSchedulesData(
         )
         // An Archived Legal Entity's count as Archived, whichever they are.
         .where((eb) => {
-          const filed = eb.or([
+          const countsAsArchived = eb.or([
             eb("payGroups.archived", "=", true),
             eb("legalEntities.archived", "=", true),
           ]);
-          return archived ? filed : eb.not(filed);
+          return archived ? countsAsArchived : eb.not(countsAsArchived);
         })
         // Of a Legal Entity they don't see whole, only the Pay groups their
         // EOR workers are in, or their Payroll providers run (ADRs 0064, 0110).
