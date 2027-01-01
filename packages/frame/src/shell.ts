@@ -15,17 +15,25 @@ export function isBridged(request: Request): boolean {
   );
 }
 
+/**
+ * `search` with `?archived` for a parameter that's only on or off, as an App writes
+ * it. React Router's server, and so a sign-in on the way, makes it `?archived=`.
+ */
+function bare(search: string): string {
+  return search.replace(/([?&][^=&]+)=(?=&|$)/g, "$1");
+}
+
 export function withoutShellParam(search: string): string {
   const params = new URLSearchParams(search);
   params.delete(shellParam);
   const rest = params.toString();
-  return rest ? `?${rest}` : "";
+  return rest ? bare(`?${rest}`) : "";
 }
 
 export function withShellParam(search: string): string {
   const params = new URLSearchParams(search);
   params.set(shellParam, "bridge");
-  return `?${params}`;
+  return bare(`?${params}`);
 }
 
 export interface AppLocation {
@@ -36,7 +44,7 @@ export interface AppLocation {
 
 export function shellPath(slug: string, location: AppLocation): string {
   const path = location.path === "/" ? "" : location.path;
-  return `/${slug}${path}${location.search}${location.hash}`;
+  return `/${slug}${path}${bare(location.search)}${location.hash}`;
 }
 
 export function shellHref(
