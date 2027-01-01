@@ -33,6 +33,7 @@ const post = (
       method: "POST",
       body: new URLSearchParams(form),
     }),
+    url: new URL(`http://track.test/pay-runs/${payRunId}`),
     params: { payRunId },
     context: contextOf({ db, grants }),
   } as never);
@@ -68,10 +69,9 @@ describe("a Payroll team's member", () => {
     expect(screen.getByRole("textbox")).toBeVisible();
 
     await post(noteAction, acme.id, { text: "Chased again" });
-    expect(await administrator.listPayRunNotes(acme.id)).toMatchObject([
-      { text: "Chased again" },
-      { text: "Acme was called" },
-    ]);
+    expect((await administrator.listPayRunNotes(acme.id))?.notes).toMatchObject(
+      [{ text: "Chased again" }, { text: "Acme was called" }],
+    );
   });
 
   it("isn't linked to an Account they may not open, and is to one they may", async () => {

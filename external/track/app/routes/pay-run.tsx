@@ -1,12 +1,13 @@
 import { useNudges } from "@poc/nudge/react-router";
 import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
+import { PayRunStatusBadge } from "@poc/ui/patterns/pay-run-status-badge";
 import { RecordHeader } from "@poc/ui/patterns/record-header";
 import { TabBar } from "@poc/ui/components/tab-bar";
 import { useAddressSearch } from "@poc/ui/react-router";
 import { formatDate } from "@poc/ui/lib/date";
 import { data, Link, Outlet, useLocation } from "react-router";
 
-import { OverdueBadge, PayRunStatusBadge } from "../components/pay-run-badges";
+import { OverdueBadge } from "../components/overdue-badge";
 import { PayRunNotFound } from "../components/not-found";
 import {
   AccountLink,
@@ -28,6 +29,12 @@ export async function loader({ params, context }: Route.LoaderArgs) {
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return [{ title: loaderData?.payRun.payGroup.name ?? "Pay run" }];
+}
+
+/** What the tabs under it take from the Pay run. */
+export interface PayRunContext {
+  name: string;
+  manages: boolean;
 }
 
 const tabs = [
@@ -105,7 +112,11 @@ export default function PayRun({ loaderData }: Route.ComponentProps) {
           }))}
         renderLink={({ href, ...props }) => <Link to={href} {...props} />}
       />
-      <Outlet />
+      <Outlet
+        context={
+          { name: payRun.payGroup.name, manages } satisfies PayRunContext
+        }
+      />
     </article>
   );
 }

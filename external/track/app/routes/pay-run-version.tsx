@@ -1,3 +1,5 @@
+import { DocumentDuplicateIcon } from "@heroicons/react/20/solid";
+import { DetailList } from "@poc/ui/components/detail-list";
 import {
   Table,
   TableBody,
@@ -7,10 +9,14 @@ import {
   TableRow,
 } from "@poc/ui/components/table";
 import { formatDate } from "@poc/ui/lib/date";
+import { BackLink } from "@poc/ui/patterns/back-link";
+import { RecordNotFound } from "@poc/ui/patterns/empty-state";
 import { useAddressSearch } from "@poc/ui/react-router";
 import { data, isRouteErrorResponse, Link } from "react-router";
 
+import { Completion } from "../components/completion";
 import { Parties } from "../components/parties";
+import { versionNoun } from "../lib/nouns";
 import { milestoneStateLabels } from "../lib/pay-runs";
 import { readTrack } from "../lib/track-data.server";
 
@@ -28,24 +34,15 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   return { version };
 }
 
-function completion(milestone: {
-  completedAt: string | null;
-  completedBy: { name: string } | null;
-}) {
-  if (!milestone.completedAt) return "";
-  const on = formatDate(milestone.completedAt.slice(0, 10));
-  return milestone.completedBy ? `${on}, by ${milestone.completedBy.name}` : on;
-}
-
-function AllVersions({ payRunId }: { payRunId: string }) {
+function BackToVersions({ payRunId }: { payRunId: string }) {
   const search = useAddressSearch();
   return (
-    <Link
-      to={`/pay-runs/${payRunId}/versions${search}`}
-      className="text-sm underline-offset-4 hover:underline"
-    >
-      All versions
-    </Link>
+    <BackLink
+      place={versionNoun.many}
+      renderLink={(props) => (
+        <Link to={`/pay-runs/${payRunId}/versions${search}`} {...props} />
+      )}
+    />
   );
 }
 
@@ -59,25 +56,25 @@ export default function PayRunVersion({
   const parties = version.milestones.some(({ parties }) => parties !== null);
   return (
     <section aria-labelledby="pay-run-version" className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="pay-run-version" className="text-lg font-semibold">
+      <div>
+        <BackToVersions payRunId={params.payRunId} />
+        <h3 id="pay-run-version" className="text-xl font-semibold">
           Schedule version {version.number}
-        </h2>
-        <AllVersions payRunId={params.payRunId} />
+        </h3>
       </div>
-      <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1 text-sm">
-        <dt className="text-muted-foreground">Pay date</dt>
-        <dd>{formatDate(version.payDate)}</dd>
-        {version.periodFirstDay && version.periodLastDay && (
-          <>
-            <dt className="text-muted-foreground">Pay period</dt>
-            <dd>
-              {formatDate(version.periodFirstDay)} –{" "}
-              {formatDate(version.periodLastDay)}
-            </dd>
-          </>
-        )}
-      </dl>
+      <DetailList
+        details={[
+          { label: "Pay date", value: formatDate(version.payDate) },
+          ...(version.periodFirstDay && version.periodLastDay
+            ? [
+                {
+                  label: "Pay period",
+                  value: `${formatDate(version.periodFirstDay)} – ${formatDate(version.periodLastDay)}`,
+                },
+              ]
+            : []),
+        ]}
+      />
       {!progress && (
         <p className="text-sm text-muted-foreground">
           This version arrived after a later one, so Track keeps only its plan,
@@ -110,7 +107,11 @@ export default function PayRunVersion({
                   {milestone.state ? milestoneStateLabels[milestone.state] : ""}
                 </TableCell>
               )}
-              {progress && <TableCell>{completion(milestone)}</TableCell>}
+              {progress && (
+                <TableCell>
+                  <Completion milestone={milestone} />
+                </TableCell>
+              )}
               {reasons && (
                 <TableCell className="whitespace-normal">
                   {milestone.reason ?? ""}
@@ -127,14 +128,9 @@ export default function PayRunVersion({
 export function ErrorBoundary({ error, params }: Route.ErrorBoundaryProps) {
   if (!isRouteErrorResponse(error) || error.status !== 404) throw error;
   return (
-    <section
-      aria-labelledby="pay-run-version-not-found"
-      className="flex flex-col gap-2"
-    >
-      <h2 id="pay-run-version-not-found" className="text-lg font-semibold">
-        Version not found
-      </h2>
-      <AllVersions payRunId={params.payRunId!} />
+    <section className="flex flex-col">
+      <BackToVersions payRunId={params.payRunId!} />
+      <RecordNotFound icon={DocumentDuplicateIcon} noun={versionNoun} />
     </section>
   );
 }

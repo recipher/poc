@@ -7,6 +7,14 @@ export const payRunNoun: Noun = {
   it: "it",
 };
 
+/** A Superseded snapshot of a Pay run. */
+export const versionNoun: Noun = {
+  one: "Version",
+  many: "Versions",
+  a: "a",
+  it: "it",
+};
+
 export const payGroupNoun: Noun = {
   one: "Pay group",
   many: "Pay groups",

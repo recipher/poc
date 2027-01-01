@@ -20,9 +20,12 @@ export function pageOfList<Item>(
 
 /**
  * The parameters that hold a page. Progress has one of its own, since a Pay
- * run opened from it keeps its address, beside a List with pages too.
+ * run opened from it keeps its address, beside a List with pages too. So have
+ * a Pay run's own tabs, whose pages are about that Pay run alone.
  */
-export type PageParameter = "page" | "progress-page";
+const tabPages = ["notes-page", "changes-page"] as const;
+export type PageParameter =
+  "page" | "progress-page" | (typeof tabPages)[number];
 
 export const askedPageOf = (
   search: string,
@@ -49,3 +52,10 @@ export function firstPage(params: URLSearchParams) {
 
 export const pageHolding = (index: number, size = pageSize) =>
   Math.floor(index / size) + 1;
+
+/** `search` without the pages of the open Pay run's tabs, to open another. */
+export function withoutTabPages(search: string) {
+  const params = new URLSearchParams(search);
+  for (const parameter of tabPages) params.delete(parameter);
+  return searchOf(params);
+}

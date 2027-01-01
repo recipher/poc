@@ -2,6 +2,7 @@
 // announced once it commits. Who may read or add one is
 // `createTrackData`'s to decide: these only read and write.
 import { type Author, newId } from "@poc/db";
+import { offsetOf, pageSize, pagesOf, shownPage } from "@poc/db/paging";
 import type { TrackEvent } from "@poc/events";
 import { writeThenDrain, type Publisher } from "@poc/events/server";
 import type { Kysely, Selectable } from "kysely";
@@ -25,20 +26,47 @@ export type AddedNote =
   | { ok: true; note: PayRunNote }
   | { ok: false; failure: "notPermitted" | "notFound" };
 
-/** The Notes on the Pay run `id`, newest first, or `undefined` for none. */
+/** One page of a Pay run's Notes, `total` of them in all. */
+export interface PayRunNotesPage {
+  notes: PayRunNote[];
+  page: number;
+  pages: number;
+  size: number;
+  total: number;
+}
+
+/**
+ * A page of the Notes on the Pay run `id`, newest first, or the last for a `page`
+ * past the end, or `undefined` for no such Pay run.
+ */
 export async function listNotes(
   db: Kysely<DB>,
   id: string,
-): Promise<PayRunNote[] | undefined> {
+  { page = 1 }: { page?: number } = {},
+): Promise<PayRunNotesPage | undefined> {
   if (!(await holdsPayRun(db, id))) return undefined;
-  const notes = await db
-    .selectFrom("payRunNotes")
+  const about = db.selectFrom("payRunNotes").where("payRunId", "=", id);
+  // Counted first, so a page past the end can show the last instead.
+  const { count } = await about
+    .select((eb) => eb.fn.countAll<string>().as("count"))
+    .executeTakeFirstOrThrow();
+  const total = Number(count);
+  const pages = pagesOf(total, pageSize);
+  const shown = shownPage(page, pages);
+  const notes = await about
     .select(noteColumns)
-    .where("payRunId", "=", id)
     .orderBy("at", "desc")
     .orderBy("id", "desc")
+    .limit(pageSize)
+    .offset(offsetOf(shown, pageSize))
     .execute();
-  return notes.map(toNote);
+  return {
+    notes: notes.map(toNote),
+    page: shown,
+    pages,
+    size: pageSize,
+    total,
+  };
 }
 
 /**

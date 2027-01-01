@@ -4,7 +4,7 @@ import {
   type CycleKind,
   cycleKindLabels,
   type PayRunStatus,
-  payRunStatusLabels,
+  payRunStatuses,
 } from "./pay-runs.ts";
 
 export interface PayRunFilters {
@@ -69,7 +69,7 @@ export function filtersOf(search: string): ListFilters {
     operationsTeamId: value("operationsTeamId"),
     payrollProviderId: value("payrollProviderId"),
     cycleKind: isIn(cycleKindLabels, value("cycleKind")),
-    status: isIn(payRunStatusLabels, value("status")),
+    status: payRunStatuses.find((each) => each === value("status")),
     overdue: isOn(params, parameters.overdue) || undefined,
     payDateFrom: day("payDateFrom"),
     payDateTo: day("payDateTo"),

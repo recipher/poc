@@ -6,22 +6,21 @@ import {
   rawValue,
   yesNo,
 } from "@poc/ui/patterns/changes-tab";
-import { exactTime } from "@poc/ui/lib/relative-time";
+import { Moment } from "@poc/ui/components/moment";
+import { useAddressSearch } from "@poc/ui/react-router";
 import { data, Link, useLocation } from "react-router";
 
+import { askedPageOf, searchForPage } from "../lib/list-page";
 import { milestoneStateLabels, milestoneStates } from "../lib/pay-runs";
 import { readTrack } from "../lib/track-data.server";
 
 import type { Route } from "./+types/pay-run-changes";
 
-function pageOf(search: string) {
-  const page = Number(new URLSearchParams(search).get("changes-page"));
-  return Number.isInteger(page) && page > 0 ? page : 1;
-}
-
 export async function loader({ url, params, context }: Route.LoaderArgs) {
   const history = await readTrack(context, (track) =>
-    track.readPayRunHistory(params.payRunId, { page: pageOf(url.search) }),
+    track.readPayRunHistory(params.payRunId, {
+      page: askedPageOf(url.search, "changes-page"),
+    }),
   );
   if (!history) throw data(null, { status: 404 });
   return history;
@@ -46,9 +45,11 @@ const fields = {
   completedAt: {
     label: "Completed",
     format: (value) =>
-      typeof value === "string" && !Number.isNaN(Date.parse(value))
-        ? exactTime(new Date(value))
-        : rawValue(value),
+      typeof value === "string" && !Number.isNaN(Date.parse(value)) ? (
+        <Moment at={value} />
+      ) : (
+        rawValue(value)
+      ),
   },
 } satisfies Record<string, ChangeField>;
 
@@ -57,7 +58,8 @@ export default function PayRunChanges({
   params,
 }: Route.ComponentProps) {
   const { changes, page, pages, size, total } = loaderData;
-  const { pathname, search } = useLocation();
+  const { pathname } = useLocation();
+  const search = useAddressSearch();
   const base = `/pay-runs/${params.payRunId}`;
 
   return (
@@ -69,7 +71,7 @@ export default function PayRunChanges({
               ...change,
               link: {
                 label: `Version ${superseded}`,
-                href: `${base}/versions/${superseded}`,
+                href: `${base}/versions/${superseded}${search}`,
               },
             },
       )}
@@ -78,11 +80,7 @@ export default function PayRunChanges({
       size={size}
       total={total}
       fields={fields}
-      href={(to) => {
-        const params = new URLSearchParams(search);
-        params.set("changes-page", String(to));
-        return `${pathname}?${params}`;
-      }}
+      href={(to) => pathname + searchForPage(search, to, "changes-page")}
       renderLink={({ href, ...props }) => (
         <Link to={href} preventScrollReset {...props} />
       )}
