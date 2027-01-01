@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   carriedSearch,
   everythingHref,
+  filterText,
   filtersOf,
   isRecordPage,
   keptByEverything,
@@ -18,6 +19,20 @@ const filters = {
   statuses: ["overdue"],
 } as const;
 const of = (href: string) => new URL(href, "http://files").searchParams;
+
+describe("what a column's filter says", () => {
+  it.each([
+    [["Ana"], "Who: Ana"],
+    [["Ana", "Ben"], "Who: Ana, Ben"],
+    [["Ana", "Ben", "Cat"], "Who: Ana and 2 more"],
+  ])("names %j", (chosen, said) => {
+    expect(filterText("who", chosen)).toBe(said);
+  });
+
+  it("says nothing while none is chosen", () => {
+    expect(filterText("who", [])).toBeUndefined();
+  });
+});
 
 describe("the table's address", () => {
   it("holds its filters and page, and gives them back", () => {

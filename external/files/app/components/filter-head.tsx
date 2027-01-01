@@ -1,122 +1,63 @@
 import { FunnelIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
-import { Checkbox } from "@poc/ui/components/checkbox";
-import { Input } from "@poc/ui/components/input";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@poc/ui/components/popover";
+import { FilterCount } from "@poc/ui/patterns/filters";
 import { cn } from "@poc/ui/lib/utils";
-import { useState } from "react";
+import type { ReactNode } from "react";
 
-import type { FilterOption } from "../data/files.server";
-
+/**
+ * A column's head that opens its filter. It's plain on a phone, where the filters are
+ * all in the panel beside the search.
+ */
 export function FilterHead({
   label,
   inWords,
-  options,
   chosen,
-  onChange,
-  search,
+  children,
 }: {
   label: string;
   /** `label` as a sentence says it. */
   inWords: string;
-  options: readonly FilterOption[];
-  chosen: readonly string[];
-  onChange: (chosen: string[]) => void;
-  search?: string;
+  /** How many of its choices are ticked. */
+  chosen: number;
+  /** Its `FilterChoices`. */
+  children: ReactNode;
 }) {
-  const [words, setWords] = useState("");
-  const on = chosen.length > 0;
-  const offered = options.filter((each) =>
-    `${each.label} ${each.detail ?? ""}`
-      .toLowerCase()
-      .includes(words.trim().toLowerCase()),
-  );
+  const on = chosen > 0;
   return (
-    <Popover onOpenChange={() => setWords("")}>
-      <PopoverTrigger asChild>
-        <Button
-          size="sm"
-          variant={on ? "secondary" : "ghost"}
-          className="-ml-2.5"
-          aria-label={`Filter by ${inWords}${on ? `, ${chosen.length} chosen` : ""}`}
-        >
-          {label}
-          <FunnelIcon
-            aria-hidden
-            className={cn("size-4", !on && "text-muted-foreground/60")}
-          />
-          {on && <span className="tabular-nums">{chosen.length}</span>}
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent
-        align="start"
-        collisionPadding={8}
-        className="w-72 gap-1 p-2"
-      >
-        {search && (
-          <Input
-            aria-label={search}
-            placeholder={search}
-            value={words}
-            onChange={(event) => setWords(event.target.value)}
-            className="mb-1"
-          />
-        )}
-        <div
-          role="group"
-          aria-label={label}
-          className="flex max-h-72 flex-col overflow-y-auto"
-        >
-          {offered.map(({ value, label, detail, count }) => (
-            <label
-              key={value}
-              className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-muted"
-            >
-              <Checkbox
-                aria-label={detail ? `${label}, ${detail}` : label}
-                checked={chosen.includes(value)}
-                onCheckedChange={(ticked) =>
-                  onChange(
-                    ticked === true
-                      ? [...chosen, value]
-                      : chosen.filter((each) => each !== value),
-                  )
-                }
-              />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate">{label}</span>
-                {detail && (
-                  <span className="block truncate text-xs text-muted-foreground">
-                    {detail}
-                  </span>
-                )}
-              </span>
-              <span className="text-muted-foreground tabular-nums">
-                {count}
-              </span>
-            </label>
-          ))}
-          {offered.length === 0 && (
-            <p className="px-2 py-1.5 text-sm text-muted-foreground">
-              Nothing matches.
-            </p>
-          )}
-        </div>
-        {on && (
+    <>
+      <span className="md:hidden">{label}</span>
+      <Popover>
+        <PopoverTrigger asChild>
           <Button
             size="sm"
             variant="ghost"
-            className="justify-start"
-            onClick={() => onChange([])}
+            className="-ml-2.5 max-md:hidden"
+            aria-label={`Filter by ${inWords}${on ? `, ${chosen} chosen` : ""}`}
           >
-            Clear
+            {label}
+            <FunnelIcon
+              aria-hidden
+              className={cn("size-4", !on && "text-muted-foreground")}
+            />
+            {on && <FilterCount of={chosen} />}
           </Button>
-        )}
-      </PopoverContent>
-    </Popover>
+        </PopoverTrigger>
+        <PopoverContent
+          align="start"
+          collisionPadding={8}
+          aria-label={`Filter by ${inWords}`}
+          className="w-72 gap-1 p-2"
+        >
+          <div role="group" aria-label={label} className="flex flex-col gap-1">
+            {children}
+          </div>
+        </PopoverContent>
+      </Popover>
+    </>
   );
 }

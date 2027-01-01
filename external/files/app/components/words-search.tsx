@@ -35,7 +35,7 @@ export function WordsSearch({
       method="post"
       role="search"
       aria-label="Search"
-      className="relative max-w-sm"
+      className="relative max-w-sm min-w-0 flex-1"
       onSubmit={(event) => {
         event.preventDefault();
         clearTimeout(timer.current);
