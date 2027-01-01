@@ -272,10 +272,22 @@ It:
 1. runs the platform's `npm run pack:poc` in the platform checkout (`POC_PLATFORM`, by default `../..`), which refuses a dirty tree, so commit there first;
 2. replaces the tarballs in `vendor/` with the new ones;
 3. rewrites the `file:vendor/…` specifiers in `package.json`, `@poc/stub`'s under `devDependencies`;
-4. runs `npm install`, then `typecheck`, `lint`, `test` and `format:check`;
+4. runs `npm install`, then `typecheck` and `lint`;
 5. lists what the packages share that your last snapshot didn't, by import path, such as `@poc/events/server: publishInBatches`. The platform's Apps switch to a shared module as it's extracted, and an External App doesn't, so if the App has its own copy of one, use the shared one and delete the copy.
 
 Commit `vendor/`, `package.json` and `package-lock.json` together. To vendor from another checkout, `POC_PLATFORM=/path/to/poc npm run vendor`.
+
+**Checks.** A commit that only re-vendors needs no more checks locally: CI runs the App's tests and `format:check` on the pull request. When a `@poc/*` package the App uses changed how it behaves, which types don't catch, run them here too, with `npm run vendor -- --test`.
+
+**Several Apps at once**, from the platform's root:
+
+```sh
+npm run vendor:external -- entities time
+```
+
+It packs before it changes anything, as the first App's new tarballs make the tree dirty, then re-vendors the Apps one at a time. With no names it takes every External App. `--test` works here too.
+
+**Once per branch.** Re-vendor just before you open the pull request, when the platform's changes are finished. Do it sooner only when the App's own work needs the new code.
 
 Re-vendor when the platform raises the Contract floor above the Contract level you vendored, or when you want a newer `@poc/*`. The Shell–App contract changes only additively or by expand and contract ([ADR 0024](adr/0024-the-shell-app-contract-changes-by-expand-and-contract-guarded-by-a-deploy-time-floor.md)), so a snapshot keeps working with the live Shell until then.
 

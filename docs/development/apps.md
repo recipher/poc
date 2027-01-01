@@ -65,4 +65,4 @@ npm run pack:poc -- <out-dir> [--since <sha>]
 - Each package is staged in a temporary directory and packed there, so the working tree is unchanged and the workspace versions stay `0.0.0`.
 - With `--since`, the commit an External App's last snapshot names, it also writes `newly-shared.txt` to `<out-dir>`: what the packages export now that they didn't then, types aside, or why it can't tell. Nothing new, no file.
 
-An External App runs it through its own `npm run vendor`, which also rewrites its `file:vendor/…` specifiers, reinstalls, and prints what's newly shared.
+An External App runs it through its own `npm run vendor`, which also rewrites its `file:vendor/…` specifiers, reinstalls, and prints what's newly shared. `npm run vendor:external -- <slug>…` does that for several from one pack ([Re-vendoring](../external-apps.md#re-vendoring)).

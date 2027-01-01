@@ -5,15 +5,20 @@
  * (ADR 0029).
  *
  *   npm run vendor
+ *   npm run vendor -- --test
  *   POC_PLATFORM=/path/to/poc npm run vendor
  *
  * It runs the platform's `pack:poc` (in `POC_PLATFORM`, by default `../..`)
  * into a temporary directory, so a refused pack leaves `vendor/` as it was.
  * Then it replaces the tarballs in `vendor/`, points the `file:vendor/…`
- * specifiers at the new ones, runs `npm install`, and runs Track's checks.
+ * specifiers at the new ones, runs `npm install`, and runs Track's typecheck and
+ * lint. CI runs the rest of the checks; `--test` runs them here too.
  * Last, it lists what the packages share that the old snapshot didn't: check
  * whether Track has a copy of its own to drop.
  * Commit `vendor/`, `package.json` and the lockfile together.
+ *
+ * `--packed <dir>` takes what `pack:poc` has already packed there, as the
+ * platform's `npm run vendor:external` does to pack once for several Apps.
  */
 import { execFileSync } from "node:child_process";
 import {
@@ -28,6 +33,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
 
 /** A packed tarball's name: `poc-<name>-0.1.0-<sha>.tgz`. */
 const TARBALL = /^poc-([a-z-]+)-0\.1\.0-([0-9a-f]+)\.tgz$/;
@@ -35,7 +41,13 @@ const TARBALL = /^poc-([a-z-]+)-0\.1\.0-([0-9a-f]+)\.tgz$/;
 /** The vendored packages only the e2e needs, so dev dependencies. */
 const DEV_PACKAGES = ["stub"];
 
-const CHECKS = ["typecheck", "lint", "test", "format:check"];
+const {
+  values: { test, packed: prepacked },
+} = parseArgs({
+  options: { test: { type: "boolean" }, packed: { type: "string" } },
+});
+
+const CHECKS = ["typecheck", "lint", ...(test ? ["test", "format:check"] : [])];
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const VENDOR = join(ROOT, "vendor");
@@ -58,16 +70,20 @@ const since = (await readdir(VENDOR).catch(() => []))
 /** What `pack:poc` says is newly shared since then, or why it can't tell. */
 let shared: string;
 
-const packed = await mkdtemp(join(tmpdir(), "track-vendor-"));
+const packed = prepacked
+  ? resolve(prepacked)
+  : await mkdtemp(join(tmpdir(), "track-vendor-"));
 try {
-  try {
-    run(
-      "npm",
-      ["run", "pack:poc", "--", packed, ...(since ? ["--since", since] : [])],
-      platform,
-    );
-  } catch {
-    fail(`the platform's pack:poc failed in ${platform}`);
+  if (!prepacked) {
+    try {
+      run(
+        "npm",
+        ["run", "pack:poc", "--", packed, ...(since ? ["--since", since] : [])],
+        platform,
+      );
+    } catch {
+      fail(`the platform's pack:poc failed in ${platform}`);
+    }
   }
 
   // Whatever pack:poc packed, so its PACKAGES is the one list to keep.
@@ -76,7 +92,7 @@ try {
     const name = TARBALL.exec(file)?.[1];
     if (name) tarballs.set(name, file);
   }
-  if (tarballs.size === 0) fail(`pack:poc packed nothing into ${packed}`);
+  if (tarballs.size === 0) fail(`no packed tarballs in ${packed}`);
 
   // Not there if nothing is, or if the platform's checkout predates it.
   shared = await readFile(join(packed, "newly-shared.txt"), "utf8").catch(
@@ -99,7 +115,7 @@ try {
   }
   await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 } finally {
-  await rm(packed, { recursive: true, force: true });
+  if (!prepacked) await rm(packed, { recursive: true, force: true });
 }
 
 try {
