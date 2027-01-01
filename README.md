@@ -324,6 +324,25 @@ Time off is a strip under the date, half of it for a Half day. Weekends, Holiday
 
 These are 16 of the 120 pictures after, each with one before. The rest: [before](1685/before) and [after](1685/after). Who’s off is redrawn for phones in #1686.
 
+## #1692 and #1693: Account
+
+In their own pull request. Each “before” is `main`. Account moves onto the shared list, filter, dialogs and Notes, and its Closures and holidays onto a new shared editor.
+
+| | Before | After |
+| --- | --- | --- |
+| The Accounts list | <img src="1692/before/list-desktop-light.png" width="360"> | <img src="1692/after/list-desktop-light.png" width="360"> |
+| The same, on a phone in dark | <img src="1692/before/list-phone-dark.png" width="180"> | <img src="1692/after/list-phone-dark.png" width="180"> |
+| Nothing matches | <img src="1692/before/no-match-desktop-light.png" width="360"> | <img src="1692/after/no-match-desktop-light.png" width="360"> |
+| Closures and holidays | <img src="1692/before/record-holidays-desktop-light.png" width="360"> | <img src="1692/after/record-holidays-desktop-light.png" width="360"> |
+| The same, in dark | <img src="1692/before/record-holidays-desktop-dark.png" width="360"> | <img src="1692/after/record-holidays-desktop-dark.png" width="360"> |
+| The same, on a phone | <img src="1692/before/record-holidays-phone-light.png" width="180"> | <img src="1692/after/record-holidays-phone-light.png" width="180"> |
+| Notes | <img src="1692/before/record-notes-desktop-light.png" width="360"> | <img src="1692/after/record-notes-desktop-light.png" width="360"> |
+| Account members, in dark | <img src="1692/before/record-members-desktop-dark.png" width="360"> | <img src="1692/after/record-members-desktop-dark.png" width="360"> |
+| Removing an Account member | <img src="1692/before/remove-member-dialog-desktop-light.png" width="360"> | <img src="1692/after/remove-member-dialog-desktop-light.png" width="360"> |
+| Account not found | <img src="1692/before/not-found-desktop-light.png" width="360"> | <img src="1692/after/not-found-desktop-light.png" width="360"> |
+
+These are 10 of the 32 pairs; the open Filter panel has no “before”. The rest: [before](1692/before) and [after](1692/after).
+
 ## No pictures
 
 #1662, #1668, #1670, #1671 and #1672 change nothing that shows.
