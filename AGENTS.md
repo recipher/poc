@@ -10,7 +10,9 @@ SST v4 monorepo on AWS (`eu-west-2`): the Shell and the Apps it frames, plus sha
 
 ## Checks
 
-Run from the root before calling work done: `npm run typecheck`, `npm run lint`, `npm run knip`, `npm test`, `npm run format:check`; CI runs them on every pull request (`.github/workflows/ci.yml`). Run the e2e suite on demand with `npm run e2e`, one run per machine (see `packages/e2e/README.md`), and coverage with `npm run test:coverage` (see `docs/development/local.md#test-coverage`). `npm test` and `npm run e2e` need Docker running, for the local Postgres.
+Run from the root before calling work done: `npm run typecheck`, `npm run lint`, `npm run knip`, `npm test`, `npm run format:check`; CI runs them on every pull request (`.github/workflows/ci.yml`). Run the e2e suite on demand with `npm run e2e`, one run per machine (see `packages/e2e/README.md`), and coverage with `npm run test:coverage` (see `docs/development/local.md#test-coverage`). `npm test` and `npm run e2e` need Docker running, for the local Postgres; `npm run gallery:check` needs it for the browser.
+
+A pull request that changes how anything in `packages/ui` looks also runs `npm run gallery:check`, as CI does: it compares the shared parts with their pictures. If a picture changed on purpose, run `npm run gallery:pictures`, commit the new ones, and say in the pull request which changed and why (`packages/gallery/README.md`).
 
 A pull request that changes the Assistant's prompt, a Tool's description or `note`, or a model id pastes the summary of `npm run assistant:checks`, the live checks: they call Bedrock with your credentials at about $2 a full run, so nothing else runs them (`packages/assistant/README.md`, Live checks).
 

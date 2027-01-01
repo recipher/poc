@@ -1,0 +1,27 @@
+{
+  "name": "@poc/gallery",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "gallery": "vite --open",
+    "check": "playwright test",
+    "pictures": "playwright test tests/pictures.spec.ts --update-snapshots",
+    "typecheck": "tsc",
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "@heroicons/react": "^2.2.0",
+    "@playwright/test": "^1.65.2",
+    "@poc/ui": "*",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^24",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.1"
+  }
+}
