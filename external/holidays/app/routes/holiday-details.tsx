@@ -1,3 +1,4 @@
+import { DetailList } from "@poc/ui/components/detail-list";
 import { useOutletContext } from "react-router";
 
 import {
@@ -24,24 +25,26 @@ export default function HolidayDetails() {
 
   return (
     <div className="flex flex-col gap-4">
-      <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-sm">
-        {(Object.keys(fieldLabels) as Field[]).filter(shown).map((field) => (
-          <div key={field} className="contents">
-            <dt className="text-muted-foreground">{fieldLabels[field]}</dt>
-            <dd>
-              {fieldText(holiday, field, regionNames)}
-              {differences.has(field) && (
-                <span className="block text-xs text-muted-foreground">
-                  HolidayAPI: {differences.get(field)}
-                </span>
-              )}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <DetailList
+        details={(Object.keys(fieldLabels) as Field[])
+          .filter(shown)
+          .map((field) => ({
+            label: fieldLabels[field],
+            value: (
+              <>
+                {fieldText(holiday, field, regionNames)}
+                {differences.has(field) && (
+                  <span className="block text-xs text-muted-foreground">
+                    HolidayAPI: {differences.get(field)}
+                  </span>
+                )}
+              </>
+            ),
+          }))}
+      />
       {synced && !synced.listed && (
         <p className="text-sm text-muted-foreground">
-          HolidayAPI no longer lists this holiday
+          HolidayAPI no longer lists this Holiday.
         </p>
       )}
     </div>

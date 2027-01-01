@@ -78,6 +78,8 @@ export interface WorkingWeekChangesPage {
   changes: WorkingWeekChange[];
   page: number;
   pages: number;
+  size: number;
+  total: number;
 }
 
 export const workingWeekChangeColumns = [

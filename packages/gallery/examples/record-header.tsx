@@ -54,3 +54,30 @@ export function WithAWayBack() {
 export function TitleAlone() {
   return <RecordHeader title="Kenji Tanaka" details={[]} />;
 }
+
+/** The buttons go under the title, rather than squeeze it or run off the edge. */
+export function ManyActionsOnAPhone() {
+  return (
+    <RecordHeader
+      title="Day of the Republic and of the Armed Forces"
+      badges={<ArchivedBadge />}
+      actions={
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm">
+            Edit
+          </Button>
+          <Button variant="outline" size="sm">
+            Remove
+          </Button>
+          <Button variant="outline" size="sm">
+            Restore the original
+          </Button>
+          <Button variant="outline" size="sm">
+            Copy to next year
+          </Button>
+        </div>
+      }
+      details={details}
+    />
+  );
+}

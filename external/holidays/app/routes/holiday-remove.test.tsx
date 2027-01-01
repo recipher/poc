@@ -5,7 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DB } from "../../db/types.ts";
 import { createHolidaysData } from "../data/holidays.server";
 import { snapshotsOf } from "../test/outbox";
-import { location, renderAt } from "../test/render";
+import {
+  holidaysColumn,
+  location,
+  openFilters,
+  renderAt,
+  rows,
+} from "../test/render";
+import { expectNoSavedToast, findToast } from "../test/toasts";
 import { networkFailure, serverError } from "../test/server-action";
 
 // The tests Remove and restore Holidays, so they get their own database.
@@ -62,14 +69,6 @@ async function synced(name: string, date: string, country: "GB" | "FR" = "GB") {
 }
 
 const holiday = (name: string) => within(screen.getByRole("article", { name }));
-const holidaysColumn = () =>
-  within(screen.getByRole("region", { name: "United Kingdom" }));
-/** The year's rows, as their text. */
-const rows = () =>
-  holidaysColumn()
-    .queryAllByRole("listitem")
-    .map((row) => row.textContent);
-
 /** The Holiday's Changes, newest first, as kind, Author and fields. */
 async function changes(id: string) {
   const { changes } = await data.listChanges(id);
@@ -115,6 +114,11 @@ describe("removing a Holiday", () => {
     ).not.toBeInTheDocument();
 
     await remove("Christmas Day");
+    expect(
+      within(
+        screen.getByRole("dialog", { name: "Remove Christmas Day?" }),
+      ).getByRole("button", { name: "Remove" }),
+    ).toBeDisabled();
 
     // While the dialog is open, the rest of the page is hidden from queries.
     await waitFor(() =>
@@ -129,10 +133,14 @@ describe("removing a Holiday", () => {
     expect(
       holiday("Christmas Day").queryByRole("button", { name: "Remove" }),
     ).not.toBeInTheDocument();
-    await waitFor(() => expect(rows().join()).not.toContain("Christmas Day"));
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Removed Christmas Day",
+    // Remove went with the dialog that asked, so focus is on the Holiday.
+    await waitFor(() =>
+      expect(
+        screen.getByRole("region", { name: "Selected Holiday" }),
+      ).toHaveFocus(),
     );
+    await waitFor(() => expect(rows().join()).not.toContain("Christmas Day"));
+    expect(await findToast()).toHaveTextContent("Removed Christmas Day");
     expect(location()).toBe(
       `/countries/gb/2026/holidays/${christmas.id}?q=uni`,
     );
@@ -169,9 +177,7 @@ describe("removing a Holiday", () => {
 
     await remove("Boxing Day");
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Removed Boxing Day",
-    );
+    expect(await findToast()).toHaveTextContent("Removed Boxing Day");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect((await changes(boxing.id)).map(({ change }) => change)).toEqual([
       "edited by Bob",
@@ -192,9 +198,7 @@ describe("restoring a Holiday", () => {
       holiday("Easter Monday").getByRole("button", { name: "Restore" }),
     );
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Restored Easter Monday",
-    );
+    expect(await findToast()).toHaveTextContent("Restored Easter Monday");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     await waitFor(() =>
       expect(
@@ -224,9 +228,7 @@ describe("restoring a Holiday", () => {
       holiday("Good Friday").getByRole("button", { name: "Restore" }),
     );
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Restored Good Friday",
-    );
+    expect(await findToast()).toHaveTextContent("Restored Good Friday");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect((await changes(goodFriday.id)).map(({ change }) => change)).toEqual([
       "edited by Bob",
@@ -305,7 +307,7 @@ describe("a Remove or restore that fails unexpectedly", () => {
     ["the network drops", networkFailure],
     ["the server errs", serverError],
   ])(
-    "keeps a Remove's page as it was when %s, with an error toast",
+    "keeps Remove's dialog open when %s, saying so inside, for another try",
     async (_, server) => {
       const burns = await added("Burns Night", "2026-01-25");
       renderAt(`/countries/gb/2026/holidays/${burns.id}`, data, { server });
@@ -313,11 +315,19 @@ describe("a Remove or restore that fails unexpectedly", () => {
 
       await remove("Burns Night");
 
-      expect(await screen.findByRole("alert")).toHaveTextContent(
+      const dialog = within(
+        screen.getByRole("dialog", { name: "Remove Burns Night?" }),
+      );
+      expect(await dialog.findByRole("alert")).toHaveTextContent(
         "Couldn’t remove Burns Night: something went wrong. Try again.",
       );
-      expect(screen.queryByRole("status")).not.toBeInTheDocument();
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expectNoSavedToast();
+      expect(dialog.getByRole("button", { name: "Remove" })).toBeEnabled();
+
+      fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+      await waitFor(() =>
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+      );
       expect(
         holiday("Burns Night").getByRole("button", { name: "Remove" }),
       ).toBeInTheDocument();
@@ -344,7 +354,7 @@ describe("a Remove or restore that fails unexpectedly", () => {
 });
 
 describe("Show removed", () => {
-  it("lists the Removed Holidays too, struck through with their badge, until Hide removed", async () => {
+  it("lists the Removed Holidays too, struck through with their badge, until it's off", async () => {
     const twelfthNight = await added("Twelfth Night", "2027-01-05", 2027);
     await added("Hogmanay", "2027-12-31", 2027);
     await data.removeHoliday(twelfthNight.id);
@@ -352,9 +362,9 @@ describe("Show removed", () => {
     await waitFor(() => expect(rows()).toHaveLength(1));
     expect(rows()[0]).toContain("Hogmanay");
 
-    const show = holidaysColumn().getByRole("link", { name: "Show removed" });
-    expect(show).toHaveAttribute("href", "/countries/gb/2027?q=uni&removed=1");
-    fireEvent.click(show);
+    fireEvent.click(
+      (await openFilters()).getByRole("switch", { name: "Show removed" }),
+    );
 
     await waitFor(() => expect(rows()).toHaveLength(2));
     expect(location()).toBe("/countries/gb/2027?q=uni&removed=1");
@@ -374,9 +384,15 @@ describe("Show removed", () => {
       within(kept).queryByText("Hogmanay", { selector: "s" }),
     ).not.toBeInTheDocument();
     expect(within(kept).queryByText("Removed")).not.toBeInTheDocument();
-    expect(
-      holidaysColumn().getByRole("link", { name: "Hide removed" }),
-    ).toHaveAttribute("href", "/countries/gb/2027?q=uni");
+
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Remove filter: With removed",
+      }),
+    );
+    await waitFor(() => expect(rows()).toHaveLength(1));
+    expect(location()).toBe("/countries/gb/2027?q=uni");
   });
 
   it("opens a Removed Holiday's link, read-only with Restore only", async () => {
@@ -401,7 +417,7 @@ describe("Show removed", () => {
     await screen.findByRole("article", { name: "Battle of the Boyne" });
 
     fireEvent.click(
-      holidaysColumn().getByRole("link", { name: "Show removed" }),
+      (await openFilters()).getByRole("switch", { name: "Show removed" }),
     );
 
     await waitFor(() =>
@@ -436,7 +452,7 @@ describe("Show removed", () => {
     await screen.findByRole("heading", { level: 2, name: "United Kingdom" });
 
     expect(
-      within(screen.getByRole("region", { name: "Holidays" })).getByRole(
+      within(screen.getByRole("region", { name: "Countries" })).getByRole(
         "link",
         { name: /Austria/ },
       ),

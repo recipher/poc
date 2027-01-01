@@ -25,3 +25,6 @@ export function regionsAbbreviated(regions: readonly string[]) {
   const more = regions.length - shown.length;
   return [...shown, ...(more > 0 ? [`+${more}`] : [])].join(", ");
 }
+
+/** In place of a Region's code, for the Holidays the whole Country keeps. */
+export const nationwide = "nationwide";

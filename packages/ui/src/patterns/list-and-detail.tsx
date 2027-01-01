@@ -8,6 +8,7 @@ import { Flag } from "../components/flag";
 import { Pager, PagerStep, type Paging, rangeOf } from "../components/pager";
 import { SearchInput } from "../components/search-input";
 import { Skeleton } from "../components/skeleton";
+import { ViewSwitch } from "../components/view-switch";
 import { BesideListProvider } from "../lib/beside-list";
 import { type Country, countryName } from "../lib/countries";
 import { focusIsNowhere } from "../lib/focus";
@@ -45,6 +46,12 @@ export interface ListRow {
   control?: React.ReactNode;
   /** A heading over this row and those beside it that share its name and `href`. */
   group?: string | ListGroup;
+  /** For one that's gone but still listed. Its badge must say so in words. */
+  struckThrough?: boolean;
+  /** Marked as if pointed at, while what it stands for elsewhere on the page is. */
+  highlighted?: boolean;
+  /** Told `true` as the row is pointed at or focused, and `false` as it's left. */
+  onHighlight?: (on: boolean) => void;
 }
 
 /** The shape of rows that haven't come, drawn in grey until they do. */
@@ -136,6 +143,9 @@ interface ListAndDetailProps {
  * Focus is kept for the App: it follows the record to and from the list on a phone,
  * and moves to what stays when a button goes with its message.
  *
+ * Where the record holds a list of its own, whose records open beside it in turn, draw
+ * an `InnerListAndDetail` as `children`, alone.
+ *
  * A User who may see only one record has no list: use a `ProfileSplit`. For
  * records with no page of their own, use a `Table`.
  */
@@ -164,13 +174,14 @@ function ListAndDetail({
   const open = shows !== "list";
   const first = paging ? (paging.page - 1) * paging.size + 1 : 1;
   const result = (drawn: HTMLElement) =>
-    rows.length === 0
-      ? messageIn(drawn)
-      : paging
-        ? `${rangeOf(paging)} ${noun.many}`
-        : `${rows.length} ${rows.length === 1 ? noun.one : noun.many}`;
+    paging && rows.length > 0
+      ? `${rangeOf(paging)} ${noun.many}`
+      : allOf(noun, rows, drawn);
   return (
-    <main {...watched} className="flex flex-1 flex-col md:flex-row">
+    <main
+      {...watched}
+      className="group/columns flex flex-1 flex-col md:flex-row"
+    >
       <section
         ref={list}
         tabIndex={-1}
@@ -179,6 +190,8 @@ function ListAndDetail({
           // A list column, and the page's edge beside it.
           "flex flex-1 flex-col outline-none md:flex md:w-[calc(var(--container-list-column)+--spacing(6))] md:flex-none md:border-r",
           open && "hidden",
+          // The inner list and its record take both columns.
+          "md:max-lg:group-has-data-[inner=record]/columns:hidden",
         )}
       >
         {(views || search || filters) && (
@@ -233,7 +246,7 @@ function ListAndDetail({
         tabIndex={-1}
         aria-label={`Selected ${noun.one}`}
         className={cn(
-          "min-w-0 flex-1 outline-none md:block",
+          "min-w-0 flex-1 outline-none has-data-inner:flex has-data-inner:flex-col md:block",
           !open && "hidden",
         )}
       >
@@ -247,16 +260,193 @@ function ListAndDetail({
             first={first}
             total={paging?.total ?? rows.length}
             renderLink={renderLink}
+            // An inner record has its own on a phone. Wider, this list is hidden, so
+            // its way back stays, without the steps that would close that record.
+            className={cn(
+              "max-md:group-has-data-[inner=record]/columns:hidden",
+              "md:max-lg:group-has-data-[inner=record]/columns:flex",
+              "md:max-lg:group-has-data-[inner=record]/columns:*:data-[slot=record-steps]:hidden",
+            )}
           />
         )}
         {/* What's focused scrolls clear of the bar. */}
-        <div className="p-6 max-md:**:scroll-mt-16">
+        <div className="p-6 has-data-inner:flex has-data-inner:flex-1 has-data-inner:flex-col has-data-inner:p-0 max-md:**:scroll-mt-16">
           <BesideListProvider value>{children}</BesideListProvider>
         </div>
       </section>
     </main>
   );
 }
+
+interface InnerView {
+  label: string;
+  href: string;
+}
+
+interface InnerListAndDetailProps extends Pick<
+  ListAndDetailProps,
+  "noun" | "label" | "selected" | "backHref" | "empty" | "renderLink"
+> {
+  /** What of this list is open, as for `ListAndDetail`. */
+  shows: ListAndDetailProps["shows"];
+  /** The outer record's name and actions, above the view switch. */
+  header: React.ReactNode;
+  /** Under the view switch, for both views: what narrows them, such as a `YearSelect`. */
+  controls?: React.ReactNode;
+  /**
+   * Below `lg`, which of the two has the list's column. The overview's `label` names
+   * it at every width.
+   */
+  views: {
+    current: "list" | "overview";
+    list: InnerView;
+    overview: InnerView;
+  };
+  /** All of the rows at once, such as a calendar. Give it whatever the view. */
+  overview: React.ReactNode;
+  /** All there are, as it has no pages. */
+  rows: readonly ListRow[];
+  /**
+   * Whether other rows are on their way, such as another year's: these, and the
+   * overview of them, dim. Not for a record opening or a refresh in the background.
+   */
+  loading?: boolean;
+  /** The record or form. Drawn in the overview's place, unless it `shows` the list. */
+  children?: React.ReactNode;
+}
+
+/**
+ * A third column: the one child of a `ListAndDetail` whose record holds a list of its
+ * own, such as a Country's Holidays. It draws that list, and beside it the record
+ * chosen from it or, until one is, an overview of them all. The outer list needs
+ * telling nothing: it still `shows` its own record, and makes room by itself.
+ *
+ * - From `lg`, all three columns show, and both views, whichever the address names.
+ * - From `md` to `lg`, two: the lists, or with a record open, this list and the record,
+ *   under a bar that goes back to the outer list.
+ * - On a phone, one, under its own bar.
+ *
+ * Below `lg` a `ViewSwitch` swaps this list for the overview, so keep the view in the
+ * address, in `backHref` and every row's `href` too. To tie a row to its place on the
+ * overview, use its `highlighted` and `onHighlight`. Focus is kept as in the outer one.
+ */
+function InnerListAndDetail({
+  noun,
+  label = noun.many,
+  shows,
+  selected,
+  backHref,
+  header,
+  controls,
+  views,
+  overview: given,
+  rows,
+  loading = false,
+  empty,
+  renderLink,
+  children,
+}: InnerListAndDetailProps) {
+  const dimmed = isNoticed(useLoadingStage(loading));
+  const { list, detail, ...watched } = useFocusKept(shows, selected);
+  const open = shows !== "list";
+  const overviewChosen = views.current === "overview";
+  const overview = (
+    <div
+      data-dimmed={dimmed || undefined}
+      className="transition-opacity duration-150 data-dimmed:opacity-45"
+    >
+      {given}
+    </div>
+  );
+  return (
+    <div
+      {...watched}
+      data-inner={open ? "record" : "list"}
+      className={cn(
+        "flex flex-1 flex-col",
+        // What's focused scrolls clear of the outer list's bar.
+        open ? "max-lg:**:scroll-mt-16 md:flex-row" : "lg:flex-row",
+      )}
+    >
+      <section
+        ref={list}
+        tabIndex={-1}
+        aria-label={label}
+        className={cn(
+          "flex-col outline-none",
+          open
+            ? "hidden md:flex md:w-[calc(var(--container-list-column)+--spacing(6))] md:flex-none md:border-r"
+            : "flex lg:w-[calc(var(--container-list-column)+--spacing(6))] lg:flex-none lg:border-r",
+        )}
+      >
+        <div className="flex flex-col gap-3 border-b px-6 pt-6 pb-4">
+          {header}
+          <div className="lg:hidden">
+            <ViewSwitch
+              label="View"
+              fill
+              current={views.current}
+              views={[
+                { value: "list", ...views.list },
+                { value: "overview", ...views.overview },
+              ]}
+              renderLink={(props) => renderLink(props, { keepScroll: true })}
+            />
+          </div>
+          {controls}
+        </div>
+        <WhileLoading
+          loading={loading}
+          label={noun.many}
+          result={(drawn) => allOf(noun, rows, drawn)}
+          className={cn(overviewChosen && "max-lg:hidden")}
+        >
+          {rows.length > 0 ? (
+            <Rows rows={rows} selected={selected} renderLink={renderLink} />
+          ) : (
+            empty
+          )}
+        </WhileLoading>
+        {open && overviewChosen && (
+          <div className="p-6 lg:hidden">{overview}</div>
+        )}
+      </section>
+      <section
+        ref={detail}
+        tabIndex={-1}
+        aria-label={open ? `Selected ${noun.one}` : views.overview.label}
+        className={cn(
+          "min-w-0 flex-1 outline-none",
+          !open && !overviewChosen && "max-lg:hidden",
+        )}
+      >
+        {open && (
+          <RecordBar
+            noun={noun}
+            backTo={noun.many}
+            backHref={backHref}
+            rows={shows === "record" ? rows : []}
+            selected={selected}
+            first={1}
+            total={rows.length}
+            renderLink={renderLink}
+          />
+        )}
+        <div className="p-6">{open ? children : overview}</div>
+      </section>
+    </div>
+  );
+}
+
+/** What a list with no pages holds, in words, once it's `drawn`. */
+const allOf = (
+  noun: ListAndDetailProps["noun"],
+  rows: readonly ListRow[],
+  drawn: HTMLElement,
+) =>
+  rows.length === 0
+    ? messageIn(drawn)
+    : `${rows.length} ${rows.length === 1 ? noun.one : noun.many}`;
 
 /** The title of the message in place of rows. An alert says itself. */
 const messageIn = (list: HTMLElement) =>
@@ -323,7 +513,12 @@ function Rows({
       {group && <GroupHeading {...group} renderLink={renderLink} />}
       <ul aria-label={group?.name} className="divide-y border-b">
         {rows.map((row) => (
-          <li key={row.id} data-row={row.id}>
+          <li
+            key={row.id}
+            data-row={row.id}
+            {...highlighting(row)}
+            className="data-highlighted:not-has-[a:hover]:bg-muted/60"
+          >
             <Row
               row={row}
               current={row.id === selected}
@@ -362,6 +557,16 @@ function GroupHeading({
     </h2>
   );
 }
+
+const highlighting = ({ highlighted, onHighlight }: ListRow) => ({
+  "data-highlighted": highlighted || undefined,
+  ...(onHighlight && {
+    onPointerEnter: () => onHighlight(true),
+    onPointerLeave: () => onHighlight(false),
+    onFocus: () => onHighlight(true),
+    onBlur: () => onHighlight(false),
+  }),
+});
 
 /** Consecutive rows that share a group: a list is sorted by it, or has none. */
 function groupsOf(rows: readonly ListRow[]) {
@@ -407,7 +612,13 @@ function Row({
               className="h-4 w-auto shrink-0"
             />
           )}
-          <span className="min-w-0 font-medium wrap-anywhere">{title}</span>
+          <span className="min-w-0 font-medium wrap-anywhere">
+            {row.struckThrough ? (
+              <s className="text-muted-foreground">{title}</s>
+            ) : (
+              title
+            )}
+          </span>
         </span>
         {details.map((detail, at) => (
           <span
@@ -475,6 +686,7 @@ function RecordBar({
   first,
   total,
   renderLink,
+  className,
 }: {
   noun: Pick<Noun, "one" | "many">;
   backTo: string;
@@ -484,12 +696,18 @@ function RecordBar({
   first: number;
   total: number;
   renderLink: RenderLink;
+  className?: string;
 }) {
   const at = rows.findIndex(({ id }) => id === selected);
   const link = (props: ListLinkProps) =>
     renderLink(props, { keepScroll: false });
   return (
-    <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b bg-background px-4 py-2 md:hidden">
+    <div
+      className={cn(
+        "sticky top-0 z-10 flex items-center justify-between gap-3 border-b bg-background px-4 py-2 md:hidden",
+        className,
+      )}
+    >
       <Button
         variant="ghost"
         size="sm"
@@ -507,7 +725,10 @@ function RecordBar({
         })}
       </Button>
       {at >= 0 && (
-        <span className="flex items-center gap-1 text-sm text-muted-foreground tabular-nums">
+        <span
+          data-slot="record-steps"
+          className="flex items-center gap-1 text-sm text-muted-foreground tabular-nums"
+        >
           {/* Focus stays on a step as it's pressed, so this says where it led. */}
           <span aria-live="polite">
             <span className="sr-only">{rows[at]!.title}, </span>
@@ -580,7 +801,7 @@ function useFocusKept(
     ].find(({ dataset }) => moved && dataset.row === was.selected);
     const row = left?.querySelector("a");
     row?.focus();
-    // A row that's hidden, under a phone's own view, doesn't take it.
+    // A row that's hidden, under the overview or a phone's own view, doesn't take it.
     if (!row || document.activeElement !== row)
       list.current?.focus({ preventScroll: true });
   });
@@ -603,4 +824,4 @@ function useFocusKept(
   };
 }
 
-export { ListAndDetail };
+export { InnerListAndDetail, ListAndDetail };

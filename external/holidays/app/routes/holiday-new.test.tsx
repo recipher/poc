@@ -5,10 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createHolidaysData } from "../data/holidays.server";
-import { location, renderAt, shownAt } from "../test/render";
+import { location, renderAt, watchEnabledAgain } from "../test/render";
+import { expectNoToast, findToast } from "../test/toasts";
 import { snapshotsOf } from "../test/outbox";
 import { networkFailure, serverError } from "../test/server-action";
-import { expectNoToast } from "../test/toasts";
 
 // The tests add Holidays, so they get their own database.
 const db = await testDb<DB>();
@@ -29,7 +29,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const form = () => within(screen.getByRole("region", { name: "New holiday" }));
+const form = () => within(screen.getByRole("region", { name: "New Holiday" }));
 const field = (label: RegExp | string) => form().getByLabelText(label);
 
 function type(label: RegExp | string, value: string) {
@@ -52,15 +52,16 @@ const leave = (label: RegExp | string) => fireEvent.focusOut(field(label));
 /** Opens Add for the United Kingdom's 2026, with the Countries' search. */
 async function openAdd(search = "?q=uni") {
   renderAt(`/countries/gb/2026/holidays/new${search}`, data);
-  await screen.findByRole("region", { name: "New holiday" });
+  await screen.findByRole("region", { name: "New Holiday" });
 }
 
 /** The error shown for, and describing, the field labelled `label`. */
 function errorFor(label: RegExp | string) {
   const input = field(label);
   expect(input).toHaveAttribute("aria-invalid", "true");
-  return document.getElementById(input.getAttribute("aria-describedby")!)
-    ?.textContent;
+  // A date picker's description starts with its value.
+  const help = input.getAttribute("aria-describedby")!.split(" ").at(-1)!;
+  return document.getElementById(help)?.textContent;
 }
 
 /** The Holiday whose page is open: its Details' values, by label. */
@@ -84,10 +85,10 @@ describe("adding a Holiday", () => {
     );
     fireEvent.click(add);
 
-    await screen.findByRole("region", { name: "New holiday" });
+    await screen.findByRole("region", { name: "New Holiday" });
     expect(field("Name")).toHaveValue("");
     for (const label of ["Date", /Observed date/]) {
-      expect(field(label)).toHaveTextContent("Pick a date");
+      expect(field(label)).toHaveTextContent("Choose a date");
     }
     // Its Date's calendar offers only the year's days.
     fireEvent.click(field("Date"));
@@ -96,7 +97,7 @@ describe("adding a Holiday", () => {
     });
     expect([...years.options].map((option) => option.value)).toEqual(["2026"]);
     expect(
-      screen.getByRole("region", { name: "United Kingdom" }),
+      screen.getByRole("region", { name: "Holidays" }),
     ).toBeInTheDocument();
   });
 
@@ -108,9 +109,7 @@ describe("adding a Holiday", () => {
     await pickDate(field(/Observed date/), "2026-12-28");
     saveUnchecked();
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Added Christmas Day",
-    );
+    expect(await findToast()).toHaveTextContent("Added Christmas Day");
     expect(await openHoliday("Christmas Day")).toEqual({
       Name: "Christmas Day",
       Date: "25 Dec 2026",
@@ -127,7 +126,7 @@ describe("adding a Holiday", () => {
     ).toBeInTheDocument();
     // It's in the year's list.
     expect(
-      within(screen.getByRole("region", { name: "United Kingdom" })).getByRole(
+      within(screen.getByRole("region", { name: "Holidays" })).getByRole(
         "link",
         { name: /Christmas Day/ },
       ),
@@ -178,19 +177,16 @@ describe("adding a Holiday", () => {
     });
   });
 
-  it("goes back to the year from Cancel and from ←, keeping the search", async () => {
+  it("goes back to the year from Cancel and from Back, keeping the search", async () => {
     await openAdd();
 
     expect(form().getByRole("link", { name: "Cancel" })).toHaveAttribute(
       "href",
       "/countries/gb/2026?q=uni",
     );
-    const back = form().getByRole("link", { name: "United Kingdom 2026" });
-    expect(back).toHaveAttribute("href", "/countries/gb/2026?q=uni");
-    expect(shownAt(back)).toEqual({ sm: true, md: false, lg: false });
-    expect(back.nextElementSibling).toBe(
-      form().getByRole("heading", { name: "New holiday" }),
-    );
+    expect(
+      screen.getByRole("link", { name: "Back to Holidays" }),
+    ).toHaveAttribute("href", "/countries/gb/2026?q=uni");
 
     fireEvent.click(form().getByRole("link", { name: "Cancel" }));
     await waitFor(() => expect(location()).toBe("/countries/gb/2026?q=uni"));
@@ -201,7 +197,7 @@ describe("announcing an Add", () => {
   it("bumps its Country-year and announces it with the Holiday in it", async () => {
     // Ireland's 2026, which no other test here writes to.
     renderAt("/countries/ie/2026/holidays/new", data);
-    await screen.findByRole("region", { name: "New holiday" });
+    await screen.findByRole("region", { name: "New Holiday" });
 
     type("Name", "St Brigid's Day");
     await pickDate(field("Date"), "2026-02-02");
@@ -220,6 +216,19 @@ describe("announcing an Add", () => {
       },
     ]);
   });
+});
+
+it("keeps Save disabled from the press until the Holiday shows", async () => {
+  await openAdd();
+  fireEvent.change(field("Name"), { target: { value: "Burns Night" } });
+  await pickDate(field("Date"), "2026-01-25");
+  const save = form().getByRole("button", { name: "Save" });
+  const watched = watchEnabledAgain(save);
+
+  fireEvent.click(save);
+  await screen.findByRole("article", { name: "Burns Night" });
+
+  expect(watched()).toEqual({ wasDisabled: true, again: false });
 });
 
 describe("Add's validation", () => {
@@ -254,7 +263,7 @@ describe("Add's validation", () => {
     saveUnchecked();
 
     await waitFor(() => expect(errorFor("Date")).toBe("Choose a date"));
-    expect(field("Date")).toHaveTextContent("Pick a date");
+    expect(field("Date")).toHaveTextContent("Choose a date");
     expect(location()).toBe("/countries/gb/2026/holidays/new?q=uni");
     await expectNoToast();
   });
@@ -296,7 +305,7 @@ describe("Add's validation", () => {
     "keeps the form as it was with an error toast when %s",
     async (_, server) => {
       renderAt("/countries/gb/2026/holidays/new", data, { server });
-      await screen.findByRole("region", { name: "New holiday" });
+      await screen.findByRole("region", { name: "New Holiday" });
       type("Name", "Christmas Day");
       await pickDate(field("Date"), "2026-12-25");
 
@@ -315,7 +324,9 @@ describe("Add's inline errors", () => {
   it("shows a field's error in place of its hint once the Administrator leaves it wrong, and the hint once it's fixed", async () => {
     await openAdd();
 
-    expect(field("Date")).toHaveAccessibleDescription("A day in 2026");
+    expect(field("Date")).toHaveAccessibleDescription(
+      "Choose a date A day in 2026",
+    );
     leave("Date");
 
     expect(errorFor("Date")).toBe("Choose a date");
@@ -325,7 +336,9 @@ describe("Add's inline errors", () => {
     await pickDate(field("Date"), "2026-12-25");
     leave("Date");
 
-    expect(field("Date")).toHaveAccessibleDescription("A day in 2026");
+    expect(field("Date")).toHaveAccessibleDescription(
+      "25 Dec 2026 A day in 2026",
+    );
     expect(field("Date")).not.toHaveAttribute("aria-invalid");
   });
 

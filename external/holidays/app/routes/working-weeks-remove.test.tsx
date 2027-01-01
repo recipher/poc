@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { DB } from "../../db/types.ts";
 import { createHolidaysData } from "../data/holidays.server";
 import { renderAt } from "../test/render";
+import { findToast } from "../test/toasts";
 import { listedWeek } from "../test/working-weeks";
 import { networkFailure } from "../test/server-action";
 
@@ -40,6 +41,20 @@ async function listed() {
 /** The Remove button of `country`'s row, by its name. */
 const removeButton = async (country: string) =>
   within(await grid()).getByRole("button", { name: `Remove ${country}` });
+
+/** Clicks `country`'s Remove, and returns the dialog it opens. */
+async function openRemove(country: string) {
+  fireEvent.click(await removeButton(country));
+  return within(
+    await screen.findByRole("dialog", { name: `Remove ${country}?` }),
+  );
+}
+
+/** Clicks `country`'s Remove, then Remove in its dialog. */
+async function remove(country: string) {
+  const dialog = await openRemove(country);
+  fireEvent.click(dialog.getByRole("button", { name: "Remove" }));
+}
 
 /** Lists `country` as `days`, as another Administrator would. */
 async function listedMeanwhile(country: "GB" | "FR", days = [1, 2, 3, 4, 5]) {
@@ -78,15 +93,23 @@ describe("Remove, at the end of each Working weeks row", () => {
     ).toHaveLength(13);
   });
 
-  it("takes the Country off the grid, with a toast, and asks nothing", async () => {
+  it("asks first, then takes the Country off the grid, with a toast", async () => {
     await listedMeanwhile("GB", [1, 2, 3, 4, 7]);
     renderAt("/working-weeks", data);
 
-    fireEvent.click(await removeButton("United Kingdom"));
-
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Removed United Kingdom",
+    const dialog = await openRemove("United Kingdom");
+    expect(screen.getByRole("dialog")).toHaveAccessibleDescription(
+      "It goes back to Monday to Friday, for every day, past and future. You can add it again, then set its days.",
     );
+    fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(await listed()).toContain("United Kingdom");
+
+    await remove("United Kingdom");
+
+    expect(await findToast()).toHaveTextContent("Removed United Kingdom");
     await waitFor(async () =>
       expect(await listed()).not.toContain("United Kingdom"),
     );
@@ -97,9 +120,9 @@ describe("Remove, at the end of each Working weeks row", () => {
     await listedMeanwhile("FR", [1, 2, 3, 4, 7]);
     renderAt("/working-weeks", data);
 
-    fireEvent.click(await removeButton("France"));
+    await remove("France");
 
-    await screen.findByRole("status");
+    await findToast();
     expect((await changesOf("FR"))[0]).toEqual(
       expect.objectContaining({
         kind: "edited",
@@ -113,13 +136,13 @@ describe("Remove, at the end of each Working weeks row", () => {
   it("offers a removed Country to Add, which brings it back at Monday to Friday, its History continuing", async () => {
     await listedMeanwhile("GB", [1, 2, 3, 4, 7]);
     renderAt("/working-weeks", data);
-    fireEvent.click(await removeButton("United Kingdom"));
+    await remove("United Kingdom");
     await waitFor(async () =>
       expect(await listed()).not.toContain("United Kingdom"),
     );
 
     const select = within(
-      await screen.findByRole("form", { name: "Add a country" }),
+      await screen.findByRole("form", { name: "Add a Country" }),
     ).getByRole("combobox", { name: "Country" });
     fireEvent.click(select);
     fireEvent.keyDown(select, { key: "Enter" });
@@ -128,8 +151,8 @@ describe("Remove, at the end of each Working weeks row", () => {
     );
     fireEvent.click(
       within(
-        await screen.findByRole("form", { name: "Add a country" }),
-      ).getByRole("button", { name: "Add" }),
+        await screen.findByRole("form", { name: "Add a Country" }),
+      ).getByRole("button", { name: "Add Country" }),
     );
 
     await waitFor(async () =>
@@ -149,10 +172,10 @@ describe("Remove, at the end of each Working weeks row", () => {
   it("refuses a Country removed since the page opened, with a toast, and shows it gone", async () => {
     await listedMeanwhile("GB");
     renderAt("/working-weeks", data);
-    const button = await removeButton("United Kingdom");
+    const dialog = await openRemove("United Kingdom");
     await data.removeWorkingWeek("GB");
 
-    fireEvent.click(button);
+    fireEvent.click(dialog.getByRole("button", { name: "Remove" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Couldn’t remove United Kingdom: it isn’t listed",
@@ -163,14 +186,19 @@ describe("Remove, at the end of each Working weeks row", () => {
     expect(await changesOf("GB")).toHaveLength(1);
   });
 
-  it("keeps the page as it was when the network fails, with an error toast", async () => {
+  it("keeps its dialog open when the network fails, saying so inside", async () => {
     await listedMeanwhile("FR");
     renderAt("/working-weeks", data, { server: networkFailure });
 
-    fireEvent.click(await removeButton("France"));
+    const dialog = await openRemove("France");
+    fireEvent.click(dialog.getByRole("button", { name: "Remove" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
+    expect(await dialog.findByRole("alert")).toHaveTextContent(
       "Couldn’t remove France: something went wrong. Try again.",
+    );
+    fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
     );
     expect(await listed()).toContain("France");
   });

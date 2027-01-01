@@ -3,7 +3,7 @@ import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Noun } from "../lib/noun";
-import { ListAndDetail } from "./list-and-detail";
+import { InnerListAndDetail, ListAndDetail } from "./list-and-detail";
 import { CouldntLoad, NoMatch, RecordNotFound } from "./empty-state";
 
 const noun: Noun = { one: "Worker", many: "Workers", a: "a", it: "they" };
@@ -295,6 +295,47 @@ describe("ListAndDetail", () => {
     ).toBeDisabled();
   });
 
+  it("strikes a title through, still a link, with its state in words", () => {
+    render(
+      <Page
+        rows={[{ ...rows[0]!, struckThrough: true, badges: "Removed" }]}
+        paging={undefined}
+      />,
+    );
+
+    expect(within(row("Ana Silva")).getByText("Ana Silva").tagName).toBe("S");
+    expect(row("Ana Silva")).toHaveAttribute("href", "/workers/0?page=2");
+    expect(row("Ana Silva")).toHaveAccessibleName(/Removed/);
+  });
+
+  it("says when a row is pointed at or focused, and when it's left", () => {
+    const onHighlight = vi.fn();
+    render(<Page rows={[{ ...rows[0]!, onHighlight }, rows[1]!]} />);
+
+    fireEvent.pointerEnter(row("Ana Silva").closest("li")!);
+    expect(onHighlight).toHaveBeenLastCalledWith(true);
+    fireEvent.pointerLeave(row("Ana Silva").closest("li")!);
+    expect(onHighlight).toHaveBeenLastCalledWith(false);
+    act(() => row("Ana Silva").focus());
+    expect(onHighlight).toHaveBeenLastCalledWith(true);
+    act(() => row("Ben Okafor").focus());
+    expect(onHighlight).toHaveBeenLastCalledWith(false);
+    expect(onHighlight).toHaveBeenCalledTimes(4);
+  });
+
+  it("highlights every row it's asked to", () => {
+    render(
+      <Page
+        rows={rows.map((each, at) => ({ ...each, highlighted: at !== 1 }))}
+      />,
+    );
+
+    const highlighted = list()
+      .getAllByRole("listitem")
+      .map((item) => item.hasAttribute("data-highlighted"));
+    expect(highlighted).toEqual([true, false, true]);
+  });
+
   it("tells a record that isn't found that there's a list beside it", () => {
     render(
       <Page shows="record">
@@ -519,5 +560,221 @@ describe("a ListAndDetail that's loading", () => {
     rerender(<Page />);
     expect(grey()).toHaveLength(0);
     expect(heard()).toBe("4 to 6 of 8 Workers");
+  });
+});
+
+const task: Noun = { one: "Task", many: "Tasks", a: "a", it: "it" };
+const tasks = ["Plaster", "Paint", "Tile"].map((title, at) => ({
+  id: String(at),
+  href: `/workers/1/tasks/${at}`,
+  title,
+}));
+const base = "/workers/1";
+
+/** A Worker's Tasks, a list of its own beside the Workers. */
+function TasksPage({
+  at: start = base,
+  ...props
+}: { at?: string } & Partial<React.ComponentProps<typeof InnerListAndDetail>>) {
+  const [at, setAt] = useState(start);
+  const worker = /^\/workers\/(\d)/.exec(at)?.[1];
+  const selected = /tasks\/(\d)/.exec(at)?.[1];
+  const renderLink = ({ href, ...link }: { href: string }) => (
+    <a
+      {...link}
+      href={href}
+      onClick={(event) => {
+        event.preventDefault();
+        setAt(href);
+      }}
+    />
+  );
+  return (
+    <ListAndDetail
+      noun={noun}
+      shows={worker ? "record" : "list"}
+      selected={worker}
+      backHref="/"
+      rows={rows.map((each) => ({ ...each, href: `/workers/${each.id}` }))}
+      empty={null}
+      renderLink={renderLink}
+    >
+      {worker ? (
+        <InnerListAndDetail
+          noun={task}
+          header={<h2>Ben Okafor</h2>}
+          controls={<button>2027</button>}
+          shows={selected ? "record" : "list"}
+          selected={selected}
+          backHref={base}
+          views={{
+            current: at.includes("calendar") ? "overview" : "list",
+            list: { label: "List", href: base },
+            overview: { label: "Calendar", href: `${base}?view=calendar` },
+          }}
+          overview={<a href="#1-june">1 June</a>}
+          rows={tasks}
+          empty={<p>No Tasks yet</p>}
+          renderLink={renderLink}
+          {...props}
+        >
+          {selected && <h3>{tasks[Number(selected)]!.title}</h3>}
+        </InnerListAndDetail>
+      ) : (
+        <p>Choose a Worker</p>
+      )}
+    </ListAndDetail>
+  );
+}
+
+const region = (name: string) => within(screen.getByRole("region", { name }));
+
+describe("InnerListAndDetail", () => {
+  it("draws its list beside the overview, once, until a record is open", () => {
+    render(<TasksPage />);
+
+    const tasks = region("Tasks");
+    expect(
+      tasks.getByRole("heading", { name: "Ben Okafor" }),
+    ).toBeInTheDocument();
+    expect(tasks.getAllByRole("listitem")).toHaveLength(3);
+    expect(
+      region("Calendar").getByRole("link", { name: "1 June" }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText("1 June")).toHaveLength(1);
+
+    fireEvent.click(tasks.getByRole("link", { name: "Paint" }));
+    expect(
+      region("Selected Task").getByRole("heading", { name: "Paint" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("1 June")).toBeNull();
+    expect(tasks.getByRole("link", { name: "Paint" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+
+  it("links to each view, and marks the one shown", () => {
+    render(<TasksPage at="/workers/1?view=calendar" />);
+
+    const views = within(screen.getByRole("group", { name: "View" }));
+    expect(views.getByRole("link", { name: "List" })).toHaveAttribute(
+      "href",
+      base,
+    );
+    expect(views.getByRole("link", { name: "Calendar" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+
+  it("puts the view switch under the heading, and the controls under that", () => {
+    render(<TasksPage />);
+
+    const tasks = region("Tasks");
+    const inOrder = [
+      tasks.getByRole("heading", { name: "Ben Okafor" }),
+      tasks.getByRole("group", { name: "View" }),
+      tasks.getByRole("button", { name: "2027" }),
+      tasks.getByRole("list"),
+    ];
+    for (const [at, each] of inOrder.slice(1).entries())
+      expect(inOrder[at]!.compareDocumentPosition(each)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+  });
+
+  it("keeps the chosen overview in its column beside a record, once", () => {
+    render(
+      <TasksPage
+        shows="record"
+        selected="1"
+        views={{
+          current: "overview",
+          list: { label: "List", href: base },
+          overview: { label: "Calendar", href: `${base}?view=calendar` },
+        }}
+      />,
+    );
+
+    expect(region("Tasks").getByText("1 June")).toBeInTheDocument();
+    expect(screen.getAllByText("1 June")).toHaveLength(1);
+  });
+
+  it("goes back to its own list, and steps through its own records", () => {
+    render(<TasksPage at="/workers/1/tasks/1" />);
+
+    const record = region("Selected Task");
+    expect(record.getByText("2 of 3")).toBeInTheDocument();
+    expect(record.getByRole("link", { name: "Back to Tasks" })).toHaveAttribute(
+      "href",
+      base,
+    );
+    expect(record.getByRole("link", { name: "Next Task" })).toHaveAttribute(
+      "href",
+      "/workers/1/tasks/2",
+    );
+    expect(
+      screen.getByRole("link", { name: "Back to Workers" }),
+    ).toHaveAttribute("href", "/");
+  });
+
+  it("doesn't step away from a form", () => {
+    render(<TasksPage shows="form" />);
+
+    const form = region("Selected Task");
+    expect(
+      form.getByRole("link", { name: "Back to Tasks" }),
+    ).toBeInTheDocument();
+    expect(form.queryByLabelText("Next Task")).toBeNull();
+  });
+
+  it("shows the message in place of its rows", () => {
+    render(<TasksPage rows={[]} />);
+
+    expect(region("Tasks").getByText("No Tasks yet")).toBeInTheDocument();
+  });
+});
+
+describe("an InnerListAndDetail that's loading", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const after = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+  const dimmed = (element: HTMLElement) =>
+    element.closest("[data-dimmed]") !== null;
+  const heard = () => region("Tasks").getByRole("status").textContent;
+
+  it("dims its rows and its overview after 0.2 seconds, and nothing else", () => {
+    render(<TasksPage loading />);
+    const paint = region("Tasks").getByRole("link", { name: "Paint" });
+
+    after(199);
+    expect(dimmed(paint)).toBe(false);
+    after(1);
+    expect(dimmed(paint)).toBe(true);
+    expect(dimmed(screen.getByText("1 June"))).toBe(true);
+    expect(dimmed(region("Tasks").getByText("Ben Okafor"))).toBe(false);
+    expect(dimmed(screen.getByRole("group", { name: "View" }))).toBe(false);
+    expect(dimmed(row("Ben Okafor"))).toBe(false);
+  });
+
+  it("leaves the record that's open as it is", () => {
+    render(<TasksPage at="/workers/1/tasks/1" loading />);
+    after(1000);
+
+    expect(dimmed(screen.getByRole("heading", { name: "Paint" }))).toBe(false);
+  });
+
+  it("says that it's loading after 1 second, then how many rows came", () => {
+    const { rerender } = render(<TasksPage loading />);
+    after(1000);
+    expect(heard()).toBe("Loading Tasks…");
+
+    rerender(<TasksPage rows={tasks.slice(0, 1)} />);
+    expect(heard()).toBe("1 Task");
   });
 });

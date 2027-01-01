@@ -35,4 +35,5 @@ export const axeExceptions: Record<string, Record<string, string>> = {
   "select/OpenBelow": { "aria-hidden-focus": openMenu },
   "while-loading/NextSection": { "color-contrast": dimmed },
   "while-loading/NextSectionSlow": { "color-contrast": dimmed },
+  "year-select/Open": { "aria-hidden-focus": openMenu },
 };

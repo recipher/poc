@@ -18,6 +18,8 @@ export interface RecordIdentity {
  * hand, whose arrow back sits before the name. Beside a page's own form or tabs, in a
  * `ProfileSplit`, use a `RecordProfile`, which takes the same `RecordIdentity` in a
  * narrow column.
+ *
+ * In a narrow column the `actions` go under the name, and wrap among themselves.
  */
 function RecordHeader({
   title,
@@ -37,8 +39,9 @@ function RecordHeader({
   );
   return (
     <header className="flex flex-col gap-2">
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex flex-col gap-1">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 *:flex-wrap">
+        {/* The name keeps at least this much beside the actions. */}
+        <div className="flex grow basis-40 flex-col gap-1">
           {back ? (
             <div className="flex items-start gap-1">
               {back}

@@ -1,14 +1,17 @@
 import { UsersIcon } from "@heroicons/react/20/solid";
 import { Alert, AlertTitle } from "@poc/ui/components/alert";
+import { Badge } from "@poc/ui/components/badge";
 import { Button } from "@poc/ui/components/button";
 import { Checkbox } from "@poc/ui/components/checkbox";
 import { Count } from "@poc/ui/components/count";
 import { ViewSwitch } from "@poc/ui/components/view-switch";
+import { YearSelect } from "@poc/ui/components/year-select";
 import {
   type LoadingStage,
   LoadingStageProvider,
 } from "@poc/ui/lib/loading-stage";
 import type { Noun } from "@poc/ui/lib/noun";
+import { cn } from "@poc/ui/lib/utils";
 import {
   CouldntLoad,
   NoMatch,
@@ -18,7 +21,10 @@ import {
 } from "@poc/ui/patterns/empty-state";
 import { type Filter, showArchived } from "@poc/ui/patterns/filters";
 import type { FilterValues } from "@poc/ui/patterns/filters";
-import { ListAndDetail } from "@poc/ui/patterns/list-and-detail";
+import {
+  InnerListAndDetail,
+  ListAndDetail,
+} from "@poc/ui/patterns/list-and-detail";
 import type { ListRow } from "@poc/ui/patterns/list-and-detail";
 import { PayRunStatusBadge } from "@poc/ui/patterns/pay-run-status-badge";
 import { RecordHeader } from "@poc/ui/patterns/record-header";
@@ -473,4 +479,304 @@ export function LoadingWithNoRows() {
 
 export function LoadingWithNoRowsSlowlyOnAPhone() {
   return <Loading stage="slow" rows={awaited} paging={undefined} />;
+}
+
+const country: Noun = { one: "Country", many: "Countries", a: "a", it: "it" };
+const holiday: Noun = { one: "Holiday", many: "Holidays", a: "a", it: "it" };
+
+const countries = (
+  [
+    ["fr", "France", "FR"],
+    ["ie", "Ireland", "IE"],
+    ["pt", "Portugal", "PT"],
+    ["gb", "United Kingdom", "GB"],
+  ] as const
+).map(([id, title, country]) => ({ id, href: `#${id}`, title, country }));
+
+interface ExampleHoliday {
+  id: string;
+  name: string;
+  month: number;
+  day: number;
+  regions?: string;
+  removed?: boolean;
+}
+
+const holidays: ExampleHoliday[] = [
+  { id: "new-year", name: "New Year’s Day", month: 0, day: 1 },
+  {
+    id: "patrick",
+    name: "St Patrick’s Day",
+    month: 2,
+    day: 17,
+    regions: "Northern Ireland",
+  },
+  { id: "good-friday", name: "Good Friday", month: 2, day: 26 },
+  { id: "may", name: "Early May Bank Holiday", month: 4, day: 3 },
+  {
+    id: "summer",
+    name: "Summer Bank Holiday",
+    month: 7,
+    day: 30,
+    regions: "England, Wales, Northern Ireland",
+  },
+  { id: "christmas", name: "Christmas Day", month: 11, day: 25 },
+];
+const removed: ExampleHoliday[] = [
+  {
+    id: "battle",
+    name: "Battle of the Boyne",
+    month: 6,
+    day: 12,
+    regions: "Northern Ireland",
+    removed: true,
+  },
+  {
+    id: "gala",
+    name: "Gala Day",
+    month: 7,
+    day: 30,
+    regions: "Scotland",
+    removed: true,
+  },
+];
+
+const months = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+const dateOf = ({ month, day }: ExampleHoliday) => `${day} ${months[month]}`;
+
+/** One Holiday for each day of a month, a Removed one only where there's no other. */
+function daysOf(listed: readonly ExampleHoliday[], month: number) {
+  const days = new Map<number, ExampleHoliday>();
+  for (const each of listed) {
+    if (each.month !== month) continue;
+    if (!days.has(each.day) || !each.removed) days.set(each.day, each);
+  }
+  return [...days.values()];
+}
+
+type Link = (props: {
+  href: string;
+  className?: string;
+  children: React.ReactNode;
+}) => React.ReactElement;
+
+/**
+ * Stands in for Holidays' year calendar, and draws its days as it does: each month,
+ * with only the days that have a Holiday.
+ */
+function Year({
+  listed,
+  lit,
+  onLight,
+  hrefOf,
+  link,
+}: {
+  listed: readonly ExampleHoliday[];
+  lit: string | undefined;
+  onLight: (date: string | undefined) => void;
+  hrefOf: (holiday: ExampleHoliday) => string;
+  link: Link;
+}) {
+  return (
+    <ul className="grid grid-cols-2 gap-3">
+      {months.map((name, month) => (
+        <li key={name} className="min-h-16 rounded-md border p-2 text-xs">
+          {name}
+          <span className="mt-1 flex gap-1">
+            {daysOf(listed, month).map((each) => {
+              const date = dateOf(each);
+              return (
+                <span
+                  key={date}
+                  onPointerEnter={() => onLight(date)}
+                  onPointerLeave={() => onLight(undefined)}
+                  onFocus={() => onLight(date)}
+                  onBlur={() => onLight(undefined)}
+                >
+                  {link({
+                    href: hrefOf(each),
+                    className: cn(
+                      "flex size-6 items-center justify-center rounded-sm",
+                      each.removed
+                        ? "border border-dashed border-muted-foreground text-muted-foreground line-through"
+                        : "day-holiday",
+                      date === lit && "outline-2 outline-ring",
+                    ),
+                    children: (
+                      <>
+                        {each.day}
+                        <span className="sr-only">
+                          {` ${name}${each.removed ? " (Removed)" : ""}`}
+                        </span>
+                      </>
+                    ),
+                  })}
+                </span>
+              );
+            })}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * A Country's Holidays, its own list beside the Countries. Its state stands for the
+ * address: the Country, then the Holiday, then the view.
+ */
+function Countries({
+  opens = "gb",
+  listed = holidays,
+  lights,
+}: {
+  opens?: string;
+  listed?: readonly ExampleHoliday[];
+  lights?: string;
+}) {
+  const [at, setAt] = useState(opens);
+  const [lit, setLit] = useState(lights);
+  const [year, setYear] = useState(2027);
+  const [path = "", view = ""] = at.split("?");
+  const [inCountry, selected] = path.split("/");
+  const search = view && `?${view}`;
+  const open = listed.find(({ id }) => id === selected);
+  const link: Link = ({ href, ...props }) => (
+    <a
+      {...props}
+      href={href}
+      onClick={(event) => {
+        event.preventDefault();
+        setAt(href.slice(1));
+      }}
+    />
+  );
+  const hrefOf = ({ id }: ExampleHoliday) => `#${inCountry}/${id}${search}`;
+  const shown = countries.find(({ id }) => id === inCountry);
+  return (
+    <div className="flex min-h-svh flex-col">
+      <ListAndDetail
+        noun={country}
+        shows={shown ? "record" : "list"}
+        selected={inCountry}
+        backHref="#"
+        search={{ query: "", onSearch: () => {}, placeholder: "Name or code" }}
+        rows={countries}
+        empty={null}
+        renderLink={link}
+      >
+        {shown ? (
+          <InnerListAndDetail
+            noun={holiday}
+            header={
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-xl font-semibold">{shown.title}</h2>
+                <Button size="sm">Add</Button>
+              </div>
+            }
+            controls={
+              <YearSelect
+                year={year}
+                years={[2026, 2027, 2028]}
+                onChoose={setYear}
+              />
+            }
+            shows={open ? "record" : "list"}
+            selected={selected}
+            backHref={`#${inCountry}${search}`}
+            views={{
+              current: view === "calendar" ? "overview" : "list",
+              list: { label: "List", href: `#${path}` },
+              overview: { label: "Calendar", href: `#${path}?calendar` },
+            }}
+            overview={
+              <Year
+                listed={listed}
+                lit={lit}
+                onLight={setLit}
+                hrefOf={hrefOf}
+                link={link}
+              />
+            }
+            rows={listed.map((each) => ({
+              id: each.id,
+              href: hrefOf(each),
+              title: each.name,
+              details: [dateOf(each), ...(each.regions ? [each.regions] : [])],
+              struckThrough: each.removed,
+              badges: each.removed && (
+                <Badge variant="secondary">Removed</Badge>
+              ),
+              highlighted: dateOf(each) === lit,
+              onHighlight: (on) => setLit(on ? dateOf(each) : undefined),
+            }))}
+            empty={null}
+            renderLink={link}
+          >
+            {open && (
+              <RecordHeader
+                title={open.name}
+                actions={
+                  <Button size="sm" variant="outline">
+                    Edit
+                  </Button>
+                }
+                details={[
+                  { label: "Date", value: `${dateOf(open)} 2027` },
+                  { label: "Regions", value: open.regions ?? "All" },
+                ]}
+              />
+            )}
+          </InnerListAndDetail>
+        ) : (
+          <NothingChosen icon={UsersIcon} noun={country} />
+        )}
+      </ListAndDetail>
+    </div>
+  );
+}
+
+export function InnerWithOverview() {
+  return <Countries />;
+}
+
+export function InnerRecordOpen() {
+  return <Countries opens="gb/good-friday" />;
+}
+
+/** Two on one day, both lit as it's pointed at. */
+export function InnerStruckThroughAndHighlighted() {
+  return (
+    <Countries
+      listed={[...holidays, ...removed].sort(
+        (a, b) => a.month - b.month || a.day - b.day,
+      )}
+      lights="30 August"
+    />
+  );
+}
+
+export function InnerListOnAPhone() {
+  return <Countries />;
+}
+
+export function InnerOverviewOnAPhone() {
+  return <Countries opens="gb?calendar" />;
+}
+
+export function InnerRecordOnAPhone() {
+  return <Countries opens="gb/good-friday" />;
 }
