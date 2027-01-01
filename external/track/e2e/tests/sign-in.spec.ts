@@ -92,6 +92,6 @@ test.describe("a Worker, who views neither Entities nor Track", () => {
     await expect(
       page.getByText("You don’t have access to this in Track."),
     ).toBeVisible();
-    await expect(page.getByText("No Pay runs to track yet.")).toHaveCount(0);
+    await expect(page.getByText("No Pay runs yet")).toHaveCount(0);
   });
 });

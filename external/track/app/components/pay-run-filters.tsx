@@ -148,7 +148,8 @@ export const listFilters = (
 /**
  * The filters Progress offers: of the List's, those with a choice to make, and
  * its own, which keeps it to the Pay runs whose next Milestone involves the
- * Account. That's left out when there are none, unless it's on.
+ * Account. That's always there, so the panel is never empty and its button
+ * doesn't come and go with the count.
  */
 export const progressFilters = (
   {
@@ -165,14 +166,10 @@ export const progressFilters = (
   ...(operationsTeams.length > 1 || filters.operationsTeamId
     ? [payrollTeamFilter(operationsTeams)]
     : []),
-  ...(accountPartyCount > 0 || filters.accountIsParty
-    ? [
-        {
-          kind: "switch",
-          name: accountPartyParameter,
-          label: `Account is a Party to the next Milestone (${accountPartyCount})`,
-          chip: "Account is a Party next",
-        } satisfies Filter,
-      ]
-    : []),
+  {
+    kind: "switch",
+    name: accountPartyParameter,
+    label: `Account is a Party to the next Milestone (${accountPartyCount})`,
+    chip: "Account is a Party next",
+  },
 ];

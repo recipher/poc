@@ -1102,14 +1102,14 @@ describe("the Account as a Party filter of Progress", () => {
     return accountId;
   }
 
-  it("is left out when the Account is a Party to no current Pay run's next Milestone", async () => {
+  it("counts none when the Account is a Party to no current Pay run's next Milestone", async () => {
     progressOf(await noneInvolved());
 
-    await waitFor(() => expect(titles()).toEqual(["Provider"]));
-    expect(screen.queryByRole("switch")).toBeNull();
+    expect(await accountPartyFilter(0)).not.toBeChecked();
+    expect(titles()).toEqual(["Provider"]);
   });
 
-  it("stays while ticked with none to count, so it can be unticked with the other filters kept", async () => {
+  it("can be turned off with none to count, the other filters kept", async () => {
     const team = testId("T");
     const accountId = await noneInvolved(team);
     const others = `account=${accountId}&operations-team=${team}&q=prov`;
@@ -1123,10 +1123,10 @@ describe("the Account as a Party filter of Progress", () => {
     fireEvent.click(filter);
     await waitFor(() => expect(titles()).toEqual(["Provider"]));
     expect(location()).toBe(`/pay-runs?${others}`);
-    expect(screen.queryByRole("switch")).toBeNull();
+    expect(await accountPartyFilter(0)).not.toBeChecked();
   });
 
-  it("stays while ticked when nothing matches the search", async () => {
+  it("can be turned off when nothing matches the search", async () => {
     const accountId = await noneInvolved();
     renderAt(`${involved}&q=nobody`, { db, grants: viewerOf(accountId) });
 
@@ -1134,7 +1134,6 @@ describe("the Account as a Party filter of Progress", () => {
     expect(filter).toBeChecked();
 
     fireEvent.click(filter);
-    await waitFor(() => expect(screen.queryByRole("switch")).toBeNull());
     await waitFor(() => expect(location()).toBe("/pay-runs?q=nobody"));
     expect(screen.getByText("No Pay runs match")).toBeVisible();
   });
@@ -1148,7 +1147,7 @@ describe("the Account as a Party filter of Progress", () => {
     );
     await waitFor(() => expect(titles()).toEqual(["Provider"]));
     expect(location()).toBe("/pay-runs");
-    expect(screen.queryByRole("switch")).toBeNull();
+    expect(chips()).toEqual([]);
   });
 });
 

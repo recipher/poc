@@ -114,8 +114,8 @@ describe("the Pay groups list", () => {
     renderAt("/pay-groups", { db });
 
     expect(await listedRows()).toEqual([
-      ["Monthly staff", "Acme Payroll Ltd · Monthly", "Blocked"],
-      ["Weekly crew", "Globex UK Ltd · Weekly", "Not started"],
+      ["Monthly staff", "Acme Payroll Ltd", "Monthly", "Blocked"],
+      ["Weekly crew", "Globex UK Ltd", "Weekly", "Not started"],
     ]);
   });
 
@@ -130,7 +130,8 @@ describe("the Pay groups list", () => {
       expect(await listedRows()).toEqual([
         [
           "Old contractors",
-          "Acme Payroll Ltd · Monthly",
+          "Acme Payroll Ltd",
+          "Monthly",
           "Not started",
           "Archived",
         ],
@@ -165,7 +166,7 @@ describe("the Pay groups list", () => {
     renderAt("/pay-groups?q=globex", { db });
 
     expect(await listedRows()).toEqual([
-      ["Weekly crew", "Globex UK Ltd · Weekly", "Not started"],
+      ["Weekly crew", "Globex UK Ltd", "Weekly", "Not started"],
     ]);
     expect(
       screen.getByRole("searchbox", { name: "Search Pay groups" }),

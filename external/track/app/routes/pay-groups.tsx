@@ -109,7 +109,8 @@ export default function PayGroups({ loaderData }: Route.ComponentProps) {
         href: `/pay-groups/${payGroup.id}${search}`,
         title: payGroup.name,
         details: [
-          `${payGroup.legalEntity?.name ?? "Unknown Legal Entity"} · ${payFrequencyName(payGroup.frequency)}`,
+          payGroup.legalEntity?.name ?? "Unknown Legal Entity",
+          payFrequencyName(payGroup.frequency),
         ],
         badges: (
           <>
