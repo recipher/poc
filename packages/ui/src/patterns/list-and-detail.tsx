@@ -6,10 +6,13 @@ import { Button } from "../components/button";
 import { Flag } from "../components/flag";
 import { PagerStep } from "../components/pager";
 import { SearchInput } from "../components/search-input";
+import { Skeleton } from "../components/skeleton";
 import { BesideListProvider } from "../lib/beside-list";
 import { type Country, countryName } from "../lib/countries";
+import { isNoticed, useLoadingStage } from "../lib/loading-stage";
 import type { Noun } from "../lib/noun";
 import { Filters, type ListFilters, type ListSearch } from "./filters";
+import { WhileLoading } from "./while-loading";
 
 export interface ListRow {
   id: string;
@@ -26,8 +29,21 @@ export interface ListRow {
   group?: string;
 }
 
+/** The shape of rows that haven't come, drawn in grey until they do. */
+export interface AwaitedRows {
+  /** How many a page holds. */
+  count: number;
+  country?: boolean;
+  /** How many lines each has under its title. */
+  details?: number;
+  badges?: boolean;
+}
+
 interface ListPaging {
+  /** The page the rows are. */
   page: number;
+  /** The page on its way, which the buttons step from. */
+  asked?: number;
   pages: number;
   /** How many a full page holds. */
   size: number;
@@ -67,7 +83,13 @@ interface ListAndDetailProps {
   search?: ListSearch;
   /** Beside the search, in a panel one button opens. */
   filters?: ListFilters;
-  rows: readonly ListRow[];
+  /** `AwaitedRows` only when a list opens before its first rows have come. */
+  rows: readonly ListRow[] | AwaitedRows;
+  /**
+   * Whether a search, filter, view or page is on its way, and these rows are the
+   * old ones. Not for a record opening or a refresh in the background.
+   */
+  loading?: boolean;
   /** In place of the rows when there are none: one of `empty-state`'s messages. */
   empty: React.ReactNode;
   /** Leave it out for a list with no pages. */
@@ -89,6 +111,10 @@ interface ListAndDetailProps {
  * `filters`. Put a `RecordHeader` at the
  * top of the record, with no `back`.
  *
+ * While `loading`, the old rows dim and stay usable, as `WhileLoading` says. Give
+ * the search, filters and `paging.asked` what was asked for, so that they change at
+ * once. `useAddressFilters` has it in a React Router App.
+ *
  * Focus is kept for the App: it follows the record to and from the list on a phone,
  * and moves to what stays when a button goes with its message.
  *
@@ -104,15 +130,26 @@ function ListAndDetail({
   views,
   search,
   filters,
-  rows,
+  rows: given,
+  loading = false,
   empty,
   paging,
   renderLink,
   children,
 }: ListAndDetailProps) {
+  const awaited = "count" in given ? given : undefined;
+  const rows = "count" in given ? [] : given;
+  const dimmed = isNoticed(useLoadingStage(loading));
   const { list, detail, ...watched } = useFocusKept(shows, selected);
   const open = shows !== "list";
   const first = paging ? (paging.page - 1) * paging.size + 1 : 1;
+  const range = `${first} to ${first + rows.length - 1} of ${paging?.total}`;
+  const result = (drawn: HTMLElement) =>
+    rows.length === 0
+      ? messageIn(drawn)
+      : paging
+        ? `${range} ${noun.many}`
+        : `${rows.length} ${rows.length === 1 ? noun.one : noun.many}`;
   return (
     <main {...watched} className="flex flex-1 flex-col md:flex-row">
       <section
@@ -142,18 +179,24 @@ function ListAndDetail({
             )}
           </div>
         )}
-        <div className="flex-1">
+        <WhileLoading
+          loading={loading || awaited !== undefined}
+          label={noun.many}
+          result={result}
+          placeholder={awaited && <GreyRows {...awaited} />}
+          className="flex-1"
+        >
           {rows.length > 0 ? (
             <Rows rows={rows} selected={selected} renderLink={renderLink} />
           ) : (
             empty
           )}
-        </div>
+        </WhileLoading>
         {paging && rows.length > 0 && (
           <Paging
             {...paging}
-            first={first}
-            shown={rows.length}
+            range={range}
+            dimmed={dimmed}
             renderLink={renderLink}
           />
         )}
@@ -187,11 +230,66 @@ function ListAndDetail({
   );
 }
 
+/** The title of the message in place of rows. An alert says itself. */
+const messageIn = (list: HTMLElement) =>
+  list.querySelector(":not([role=alert]) > [data-slot=message-title]")
+    ?.textContent ?? "";
+
+function GreyRows({ count, country, details = 0, badges }: AwaitedRows) {
+  return (
+    <div aria-hidden className="divide-y border-b">
+      {Array.from({ length: count }, (_, row) => (
+        <div
+          key={row}
+          data-slot="grey-row"
+          className="flex items-center gap-3 py-3 pr-6 pl-6"
+        >
+          <span className="flex flex-1 flex-col gap-2 py-1">
+            <span className="flex items-center gap-2">
+              {country && <Skeleton className="h-4 w-6 rounded-sm" />}
+              <GreyLine className="h-4" widths={[55, 40, 65, 48]} at={row} />
+            </span>
+            {Array.from({ length: details }, (_, line) => (
+              <GreyLine
+                key={line}
+                className="h-3"
+                widths={[75, 60, 82]}
+                at={row + line}
+              />
+            ))}
+          </span>
+          {badges && <Skeleton className="h-5 w-16 rounded-full" />}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Of uneven widths, in percent, as text is. */
+function GreyLine({
+  widths,
+  at,
+  className,
+}: {
+  widths: readonly number[];
+  at: number;
+  className: string;
+}) {
+  return (
+    <Skeleton
+      className={className}
+      style={{ width: `${widths[at % widths.length]}%` }}
+    />
+  );
+}
+
 function Rows({
   rows,
   selected,
   renderLink,
-}: Pick<ListAndDetailProps, "rows" | "selected" | "renderLink">) {
+}: Pick<ListAndDetailProps, "selected" | "renderLink"> & {
+  rows: readonly ListRow[];
+}) {
   return groupsOf(rows).map(({ group, rows }) => (
     <React.Fragment key={rows[0]!.id}>
       {group && (
@@ -288,13 +386,13 @@ function Row({
 
 function Paging({
   page,
+  asked = page,
   pages,
-  total,
   href,
-  first,
-  shown,
+  range,
+  dimmed,
   renderLink,
-}: ListPaging & { first: number; shown: number; renderLink: RenderLink }) {
+}: ListPaging & { range: string; dimmed: boolean; renderLink: RenderLink }) {
   const step = {
     variant: "ghost" as const,
     renderLink: (props: ListLinkProps) =>
@@ -305,21 +403,24 @@ function Paging({
       aria-label="Pages"
       className="sticky bottom-0 flex items-center justify-between gap-3 border-t bg-background px-6 py-2"
     >
-      <span className="text-sm text-muted-foreground tabular-nums">
-        {first} to {first + shown - 1} of {total}
+      <span
+        data-dimmed={dimmed || undefined}
+        className="text-sm text-muted-foreground tabular-nums transition-opacity duration-150 data-dimmed:opacity-45"
+      >
+        {range}
       </span>
       <span className="flex gap-1">
         <PagerStep
           {...step}
           direction="previous"
           label="Previous page"
-          href={page > 1 ? href(page - 1) : undefined}
+          href={asked > 1 ? href(asked - 1) : undefined}
         />
         <PagerStep
           {...step}
           direction="next"
           label="Next page"
-          href={page < pages ? href(page + 1) : undefined}
+          href={asked < pages ? href(asked + 1) : undefined}
         />
       </span>
     </nav>

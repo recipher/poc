@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Noun } from "../lib/noun";
 import { ListAndDetail } from "./list-and-detail";
-import { RecordNotFound } from "./empty-state";
+import { CouldntLoad, NoMatch, RecordNotFound } from "./empty-state";
 
 const noun: Noun = { one: "Worker", many: "Workers", a: "a", it: "they" };
 const names = ["Ana Silva", "Ben Okafor", "Chloe Martin"];
@@ -295,5 +295,134 @@ describe("ListAndDetail’s focus", () => {
     rerender(<Page shows="list" selected={undefined} />);
 
     expect(document.body).toHaveFocus();
+  });
+});
+
+describe("a ListAndDetail that's loading", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const after = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+  const dimmed = (element: HTMLElement) =>
+    element.closest("[data-dimmed]") !== null;
+  const heard = () => list().getByRole("status").textContent;
+  const paging = { page: 2, pages: 3, size: 3, total: 8 };
+  const href = (page: number) => `/?page=${page}`;
+
+  it("dims the rows and their count after 0.2 seconds, and nothing else", () => {
+    render(<Page loading />);
+
+    after(199);
+    expect(dimmed(row("Ana Silva"))).toBe(false);
+    after(1);
+    expect(dimmed(row("Ana Silva"))).toBe(true);
+    expect(dimmed(list().getByText("4 to 6 of 8"))).toBe(true);
+    expect(dimmed(list().getByRole("searchbox"))).toBe(false);
+    expect(dimmed(list().getByRole("link", { name: "Next page" }))).toBe(false);
+    expect(dimmed(record().getByText("Choose a Worker"))).toBe(false);
+  });
+
+  it("opens an old row", () => {
+    render(<Page loading />);
+    after(1000);
+
+    press(row("Ben Okafor"));
+
+    expect(
+      record().getByRole("heading", { name: "Ben Okafor" }),
+    ).toBeInTheDocument();
+  });
+
+  it("has its paging buttons follow the page asked for, ahead of the rows", () => {
+    const { rerender } = render(
+      <Page loading paging={{ ...paging, asked: 3, href }} />,
+    );
+
+    expect(list().getByText("4 to 6 of 8")).toBeInTheDocument();
+    expect(list().getByRole("link", { name: "Previous page" })).toHaveAttribute(
+      "href",
+      "/?page=2",
+    );
+    expect(list().getByRole("button", { name: "Next page" })).toBeDisabled();
+
+    rerender(<Page loading paging={{ ...paging, asked: 1, href }} />);
+    expect(
+      list().getByRole("button", { name: "Previous page" }),
+    ).toBeDisabled();
+    expect(list().getByRole("link", { name: "Next page" })).toHaveAttribute(
+      "href",
+      "/?page=2",
+    );
+  });
+
+  it("says that it's loading after 1 second, then which rows came", () => {
+    const { rerender } = render(<Page loading />);
+
+    after(999);
+    expect(heard()).toBe("");
+    after(1);
+    expect(heard()).toBe("Loading Workers…");
+
+    rerender(<Page paging={{ ...paging, page: 3, total: 9, href }} />);
+    expect(heard()).toBe("7 to 9 of 9 Workers");
+  });
+
+  it("counts the rows of a list with no pages", () => {
+    const { rerender } = render(<Page loading paging={undefined} />);
+    after(1000);
+
+    rerender(<Page paging={undefined} rows={rows.slice(0, 1)} />);
+    expect(heard()).toBe("1 Worker");
+  });
+
+  it("says the message there is in place of rows, if it doesn't say itself", () => {
+    const noMatch = <NoMatch noun={noun} query="zebra" onClear={() => {}} />;
+    const { rerender } = render(<Page loading />);
+    after(1000);
+    rerender(<Page rows={[]} empty={noMatch} />);
+    expect(heard()).toBe("No Workers match");
+
+    rerender(<Page loading rows={[]} empty={noMatch} />);
+    after(1000);
+    expect(dimmed(list().getByText("No Workers match"))).toBe(true);
+    rerender(
+      <Page rows={[]} empty={<CouldntLoad noun={noun} onRetry={() => {}} />} />,
+    );
+    expect(list().getByRole("alert")).toBeInTheDocument();
+    expect(heard()).toBe("");
+  });
+
+  it("says nothing when it's fast", () => {
+    const { rerender } = render(<Page loading />);
+    after(500);
+    rerender(<Page />);
+    after(10_000);
+    expect(heard()).toBe("");
+  });
+
+  it("draws grey rows, as many as a page holds, only when none have come", () => {
+    const grey = () => document.querySelectorAll("[data-slot=grey-row]");
+    const { rerender } = render(
+      <Page rows={{ count: 4, details: 1 }} paging={undefined} />,
+    );
+
+    after(199);
+    expect(grey()).toHaveLength(0);
+    after(1);
+    expect(grey()).toHaveLength(4);
+    expect(list().queryAllByRole("listitem")).toHaveLength(0);
+    expect(list().getByRole("searchbox")).toBeInTheDocument();
+    after(4800);
+    expect(heard()).toBe("Loading Workers…");
+    expect(
+      list().getByText("This is taking longer than usual…"),
+    ).toBeInTheDocument();
+
+    rerender(<Page />);
+    expect(grey()).toHaveLength(0);
+    expect(heard()).toBe("4 to 6 of 8 Workers");
   });
 });
