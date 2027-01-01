@@ -21,7 +21,6 @@ export const milestoneSetsPath = "/milestones";
 
 export const {
   address: milestoneSetsAddress,
-  searchFor: milestoneSetSearchFor,
   listSearchOf: milestoneSetListSearchOf,
   tabSearchFor: milestoneSetTabSearchFor,
   keepSearch: keepMilestoneSetSearch,
