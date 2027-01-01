@@ -1,4 +1,3 @@
-import { InformationCircleIcon } from "@heroicons/react/16/solid";
 import { recordActions } from "@poc/fga/react-router.server";
 import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import { Pager } from "@poc/ui/components/pager";
@@ -115,7 +114,6 @@ export default function AccountNotes({
         // A `note`, not an `alert`: an empty tab is nothing to interrupt a
         // screen reader for.
         <Alert role="note" className="border-0 bg-transparent px-0">
-          <InformationCircleIcon aria-hidden className="size-4" />
           <AlertTitle>No Notes yet.</AlertTitle>
         </Alert>
       ) : (

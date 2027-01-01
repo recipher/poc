@@ -43,7 +43,7 @@ export function FormField({
     "aria-describedby": help,
     ...(error && { "aria-invalid": true }),
   };
-  const labelClass = cn(error && "text-destructive");
+  const labelClass = cn(error && "text-critical-text");
   return (
     <div data-field={name} className="flex flex-col gap-1.5">
       {field.group ? (
@@ -63,7 +63,7 @@ export function FormField({
         aria-live="polite"
         className={cn(
           "min-h-4 text-xs",
-          error ? "font-medium text-destructive" : "text-muted-foreground",
+          error ? "font-medium text-critical-text" : "text-muted-foreground",
         )}
       >
         {error ?? hint}

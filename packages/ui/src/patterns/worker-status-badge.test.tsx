@@ -5,21 +5,21 @@ import { WorkerStatusBadge } from "./worker-status-badge";
 
 describe("WorkerStatusBadge", () => {
   it.each([
-    ["Active", "secondary"],
-    ["On leave", "outline"],
-    ["Inactive", "destructive"],
-  ])("shows %s as %s", (status, variant) => {
+    ["Active", "neutral"],
+    ["On leave", "progress"],
+    ["Inactive", "neutral"],
+  ])("shows %s as %s", (status, tone) => {
     render(<WorkerStatusBadge status={status} />);
 
-    expect(screen.getByText(status)).toHaveAttribute("data-variant", variant);
+    expect(screen.getByText(status)).toHaveAttribute("data-tone", tone);
   });
 
-  it("shows a status it doesn't know as an outline", () => {
+  it("shows a status it doesn't know as neutral, as it came", () => {
     render(<WorkerStatusBadge status="Seconded" />);
 
     expect(screen.getByText("Seconded")).toHaveAttribute(
-      "data-variant",
-      "outline",
+      "data-tone",
+      "neutral",
     );
   });
 });

@@ -1,4 +1,4 @@
-import { InformationCircleIcon, PlusIcon } from "@heroicons/react/16/solid";
+import { PlusIcon } from "@heroicons/react/16/solid";
 import { newWorkerPage, workerPage } from "@poc/chrome/record-pages";
 import { ShellLink } from "@poc/frame/react-router";
 import { useNudges } from "@poc/nudge/react-router";
@@ -63,7 +63,6 @@ export default function AccountWorkers({ loaderData }: Route.ComponentProps) {
     return (
       <div className="flex flex-col gap-4">
         <Alert role="note" className="border-0 bg-transparent px-0">
-          <InformationCircleIcon aria-hidden className="size-4" />
           <AlertTitle>No Workers for this Account.</AlertTitle>
         </Alert>
         {add}

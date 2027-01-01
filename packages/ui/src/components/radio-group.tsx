@@ -75,7 +75,7 @@ export function RadioGroupItem({
       <RadioGroupPrimitive.Item
         aria-labelledby={`${id}-label`}
         aria-describedby={hint ? `${id}-hint` : undefined}
-        className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border border-input shadow-xs transition-shadow outline-none group-aria-invalid/radio-group:border-destructive focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground dark:bg-input/30 dark:data-[state=checked]:bg-primary"
+        className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border border-input shadow-xs transition-shadow outline-none group-aria-invalid/radio-group:border-critical-mark focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground dark:bg-input/30 dark:data-[state=checked]:bg-primary"
         {...props}
       >
         <RadioGroupPrimitive.Indicator className="size-2 rounded-full bg-current" />

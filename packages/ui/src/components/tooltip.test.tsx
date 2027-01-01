@@ -1,20 +1,20 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import type { Tone } from "../lib/tone";
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
-  type TooltipColour,
 } from "./tooltip";
 
-function open(colour?: TooltipColour) {
+function open(tone?: Tone) {
   render(
     <TooltipProvider>
       <Tooltip open>
         <TooltipTrigger>Mar 2027</TooltipTrigger>
-        <TooltipContent colour={colour}>Live v2</TooltipContent>
+        <TooltipContent tone={tone}>Live v2</TooltipContent>
       </Tooltip>
     </TooltipProvider>,
   );
@@ -44,16 +44,27 @@ describe("TooltipContent", () => {
   });
 
   it.each([
-    ["green", "bg-emerald-50", "fill-emerald-50", "border-emerald-400"],
-    ["amber", "bg-amber-50", "fill-amber-50", "border-amber-400"],
-    ["red", "bg-red-50", "fill-red-50", "border-red-300"],
-    ["plain", "bg-background", "fill-background", "border-border"],
+    ["neutral", "bg-neutral-fill", "fill-neutral-fill", "border-neutral-edge"],
+    [
+      "progress",
+      "bg-progress-fill",
+      "fill-progress-fill",
+      "border-progress-edge",
+    ],
+    ["success", "bg-success-fill", "fill-success-fill", "border-success-edge"],
+    ["warning", "bg-warning-fill", "fill-warning-fill", "border-warning-edge"],
+    [
+      "critical",
+      "bg-critical-fill",
+      "fill-critical-fill",
+      "border-critical-edge",
+    ],
   ] as const)(
     "colours its body and arrow together in %s, the arrow's outer sides bordered as the body is",
-    (colour, background, fill, border) => {
-      const { body, arrow } = open(colour);
+    (tone, background, fill, border) => {
+      const { body, arrow } = open(tone);
 
-      expect(body).toHaveAttribute("data-colour", colour);
+      expect(body).toHaveAttribute("data-tone", tone);
       expect(body).toHaveClass(background, border);
       expect(body).not.toHaveClass("bg-foreground");
       expect(arrow).toHaveClass(

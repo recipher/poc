@@ -108,7 +108,7 @@ function Outcome({ signIn }: { signIn: SignIn }) {
   if (signIn.succeeded) return "Succeeded";
   return (
     <span className="flex flex-wrap items-center gap-2">
-      <Badge variant="destructive">Failed</Badge>
+      <Badge tone="critical">Failed</Badge>
       {signIn.reason && (
         <span className="whitespace-normal">{signIn.reason}</span>
       )}

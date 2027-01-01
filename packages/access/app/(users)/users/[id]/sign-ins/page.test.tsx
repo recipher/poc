@@ -124,7 +124,7 @@ describe("a User's Sign-ins", () => {
     renderAt("/users/auth0%7Calice/sign-ins");
 
     const failed = await screen.findByText("Failed");
-    expect(failed).toHaveAttribute("data-variant", "destructive");
+    expect(failed).toHaveAttribute("data-tone", "critical");
     expect(failed.closest("td")).toHaveTextContent("Faileduser is blocked");
   });
 

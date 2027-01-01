@@ -1,4 +1,3 @@
-import { InformationCircleIcon } from "@heroicons/react/16/solid";
 import { stopsWithinMinutes } from "@poc/gateway/contract";
 import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
@@ -140,7 +139,6 @@ function NoConnections({ gateway }: { gateway: string }) {
       {/* A `note`, not an `alert`: having none is nothing to interrupt a
           screen reader for. */}
       <Alert role="note" className="border-0 bg-transparent px-0">
-        <InformationCircleIcon aria-hidden className="size-4" />
         <AlertTitle>You have no Connections.</AlertTitle>
       </Alert>
       <p>
