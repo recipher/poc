@@ -167,6 +167,7 @@ describe("an Account's Owner, Payroll manager or Account team member", () => {
       payrollProviders: [],
     });
     expect(await viewer.listPayGroups()).toEqual({
+      held: false,
       payGroups: [],
       accounts: [],
       legalEntities: [],

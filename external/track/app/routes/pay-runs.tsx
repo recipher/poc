@@ -1,40 +1,50 @@
+import { ClipboardDocumentCheckIcon } from "@heroicons/react/20/solid";
 import { useNudges } from "@poc/nudge/react-router";
-import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
+import { rangeOf } from "@poc/ui/components/pager";
 import { ViewSwitch } from "@poc/ui/components/view-switch";
 import { formatDate } from "@poc/ui/lib/date";
-import { cn } from "@poc/ui/lib/utils";
+import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
+import { BackLink } from "@poc/ui/patterns/back-link";
+import { NoMatch, NothingYet } from "@poc/ui/patterns/empty-state";
+import { cleared, Filters, inUse } from "@poc/ui/patterns/filters";
+import { ListAndDetail, type ListRow } from "@poc/ui/patterns/list-and-detail";
+import { WhileLoading } from "@poc/ui/patterns/while-loading";
+import { useRef } from "react";
 import {
   Link,
-  NavLink,
   Outlet,
   type ShouldRevalidateFunctionArgs,
   useLocation,
+  useParams,
 } from "react-router";
 
-import { ListPager } from "../components/list-pager";
-import { NoPayRuns } from "../components/no-pay-runs";
-import {
-  PayRunFilterBar,
-  ProgressFilterBar,
-} from "../components/pay-run-filters";
-import { PartiesLine } from "../components/parties";
+import { NoPayRunsHeld } from "../components/nothing-held";
 import { OverdueBadge, PayRunStatusBadge } from "../components/pay-run-badges";
+import {
+  listFilters,
+  progressFilters,
+  usePayRunFilters,
+} from "../components/pay-run-filters";
 import { PayRunsProgressView } from "../components/pay-runs-progress";
 import { PayRunsViewSwitch } from "../components/pay-runs-view-switch";
-import type { PayRunView } from "../data/track.server";
-import { askedPageOf, pageOfList } from "../lib/list-page";
-import { readTrack } from "../lib/track-data.server";
-import { filtersOf, isFiltered } from "../lib/pay-run-filters";
+import type { PayRunListing, PayRunView } from "../data/track.server";
+import { askedPageOf, pageOfList, searchForPage } from "../lib/list-page";
+import { payRunNoun } from "../lib/nouns";
+import { filtersOf, filterValuesOf, isFiltered } from "../lib/pay-run-filters";
 import type { PayRunsProgress } from "../lib/pay-run-progress";
 import {
+  askedOf,
+  isPayRunOpen,
   isProgress,
   listViewOf,
   type ProgressFilters,
   progressFiltersOf,
+  progressValuesOf,
   searchForList,
-  searchWithinList,
+  searchForProgress,
 } from "../lib/pay-run-views";
 import { cycleKindLabels } from "../lib/pay-runs";
+import { readTrack } from "../lib/track-data.server";
 
 import type { Route } from "./+types/pay-runs";
 
@@ -44,20 +54,10 @@ const viewLabels = {
   all: "All",
 } satisfies Record<PayRunView, string>;
 
-// A selected Pay run shows beside the List, whichever view it was opened from.
-const isSelected = (pathname: string) =>
-  pathname.replace(/\/$/, "") !== "/pay-runs";
-
-const showsProgress = ({
-  pathname,
-  search,
-}: Pick<URL, "pathname" | "search">) =>
-  isProgress(search) && !isSelected(pathname);
-
 export async function loader({ url, context }: Route.LoaderArgs) {
-  if (showsProgress(url)) {
-    const filters = progressFiltersOf(url.search);
-    const page = askedPageOf(url.search, "progress-page");
+  const asked = askedOf(url);
+  if (asked.layout === "progress") {
+    const { filters, page } = asked;
     return {
       progress: await readTrack(context, (track) =>
         track.readPayRunsProgress({ page, ...filters }),
@@ -65,18 +65,14 @@ export async function loader({ url, context }: Route.LoaderArgs) {
       filters,
     };
   }
-  const view = listViewOf(url.search);
-  const filters = filtersOf(url.search);
+  const { view, filters } = asked;
   const [found, filterOptions] = await readTrack(context, (track) =>
     Promise.all([
       track.listPayRuns({ view, ...filters }),
       track.listPayRunFilterOptions(),
     ]),
   );
-  const { items: payRuns, ...paged } = pageOfList(
-    found,
-    askedPageOf(url.search),
-  );
+  const { items: payRuns, ...paged } = pageOfList(found, asked.page);
   return { progress: null, view, filters, filterOptions, payRuns, ...paged };
 }
 
@@ -90,7 +86,7 @@ export function shouldRevalidate({
   defaultShouldRevalidate,
 }: ShouldRevalidateFunctionArgs) {
   return (
-    showsProgress(currentUrl) !== showsProgress(nextUrl) ||
+    askedOf(currentUrl).layout !== askedOf(nextUrl).layout ||
     defaultShouldRevalidate
   );
 }
@@ -102,12 +98,33 @@ export function meta() {
 export default function PayRuns({ loaderData }: Route.ComponentProps) {
   // Any Pay run's change may move Progress, the list and the page beside it.
   useNudges({ kinds: ["pay-run"] });
-  return loaderData.progress ? (
+  if (!loaderData.progress) return <List {...loaderData} />;
+  return loaderData.progress.held ? (
     <Progress progress={loaderData.progress} filters={loaderData.filters} />
   ) : (
-    <List {...loaderData} />
+    <NoneHeld />
   );
 }
+
+function NoneHeld() {
+  return (
+    <main className="flex flex-1 flex-col p-6">
+      <NoPayRunsHeld />
+    </main>
+  );
+}
+
+/** Whether another list than the one on show is on its way, `asked` its query. */
+function useIsLoading(asked: string) {
+  const { pathname, search } = useLocation();
+  const listed = (search: string) =>
+    JSON.stringify(askedOf({ pathname, search }));
+  return listed(asked) !== listed(search);
+}
+
+/** The title of the message in place of rows, for a screen reader. */
+const messageIn = (drawn: HTMLElement) =>
+  drawn.querySelector("[data-slot=message-title]")?.textContent ?? "";
 
 function Progress({
   progress,
@@ -116,27 +133,93 @@ function Progress({
   progress: PayRunsProgress;
   filters: ProgressFilters;
 }) {
+  const { search, change } = usePayRunFilters();
+  // Ahead of the rows while they load, which `filters` says.
+  const asked = progressFiltersOf(search);
+  const loading = useIsLoading(search);
+  const offered = progressFilters(progress, asked);
+  const main = useRef<HTMLElement>(null);
   return (
-    <main className="flex flex-1 flex-col gap-6 px-6 py-6">
-      {progress.held ? (
-        <>
-          <PayRunsViewSwitch shown="progress" />
-          <ProgressFilterBar
-            filters={filters}
-            accounts={progress.accounts}
-            operationsTeams={progress.operationsTeams}
-            accountPartyCount={progress.accountPartyCount}
-          />
-          <PayRunsProgressView
-            progress={progress}
-            filtered={isFiltered(filters)}
-          />
-        </>
-      ) : (
-        <NoPayRuns />
-      )}
+    <main
+      ref={main}
+      tabIndex={-1}
+      className="flex flex-1 flex-col gap-6 p-6 outline-none"
+    >
+      <div className="flex max-w-xl flex-col gap-3">
+        <PayRunsViewSwitch
+          shown={isProgress(search) ? "progress" : "list"}
+          search={search}
+        />
+        <Filters
+          noun={payRunNoun}
+          search={{
+            query: asked.search ?? "",
+            onSearch: (typed) => change({ q: typed.trim() }),
+            placeholder: "Pay group or Legal Entity",
+          }}
+          offered={offered}
+          values={progressValuesOf(asked)}
+          onChange={change}
+        />
+      </div>
+      <WhileLoading
+        loading={loading}
+        label={payRunNoun.many}
+        result={(drawn) =>
+          progress.total > 0
+            ? `${rangeOf(progress)} ${payRunNoun.many}`
+            : messageIn(drawn)
+        }
+      >
+        <PayRunsProgressView
+          progress={progress}
+          narrowed={
+            isFiltered(filters)
+              ? {
+                  query: filters.search,
+                  filters: inUse(
+                    progressFilters(progress, filters),
+                    progressValuesOf(filters),
+                  ),
+                  onClear: () => {
+                    change({ q: "", ...cleared(offered) });
+                    // The button goes with its message.
+                    main.current?.focus();
+                  },
+                }
+              : undefined
+          }
+          search={search}
+          asked={loading ? askedPageOf(search, "progress-page") : progress.page}
+        />
+      </WhileLoading>
     </main>
   );
+}
+
+/** One of the List's rows: Progress and its own page say the rest. */
+function rowOf(payRun: PayRunListing, search: string): ListRow {
+  const { payDate, nextMilestone: next } = payRun;
+  return {
+    id: payRun.id,
+    href: `/pay-runs/${payRun.id}${search}`,
+    title: payRun.payGroup.name,
+    details: [
+      payRun.legalEntity?.name,
+      `${cycleKindLabels[payRun.cycleKind]} · ${formatDate(payDate)}`,
+      next &&
+        `Next: ${next.name}, ${formatDate(next.plannedDate, {
+          year: next.plannedDate.slice(0, 4) !== payDate.slice(0, 4),
+        })}`,
+    ].filter(Boolean),
+    badges: (
+      <>
+        <PayRunStatusBadge status={payRun.status} />
+        {payRun.overdue && <OverdueBadge />}
+        {payRun.archived && <ArchivedBadge />}
+      </>
+    ),
+  };
 }
 
 function List({
@@ -150,128 +233,112 @@ function List({
   filterOptions,
 }: Extract<Route.ComponentProps["loaderData"], { progress: null }>) {
   const { payGroupId } = filters;
-  const { pathname, search } = useLocation();
-  const selected = isSelected(pathname);
-  const filtered = isFiltered(filters);
+  const { pathname } = useLocation();
+  const { payRunId } = useParams();
+  const { search, change } = usePayRunFilters();
+  // Ahead of the rows while they load, which `filters` says.
+  const asked = filtersOf(search);
+  const loading = useIsLoading(search);
+  const offered = listFilters(filterOptions, asked, change);
+  const selected = isPayRunOpen(pathname);
+  const { held } = filterOptions;
 
   // A Pay run's address still gets its page, which says it's not found.
-  // With none at all to see, filtered or not, it says nothing of others'.
-  if (!selected && !filterOptions.held) {
-    return (
-      <main className="flex flex-1 flex-col px-6">
-        <NoPayRuns />
-      </main>
-    );
-  }
+  if (!selected && !held) return <NoneHeld />;
 
   return (
-    <main className="flex flex-1 flex-col gap-6 px-6 md:flex-row">
-      <section
-        aria-label="Pay runs"
-        className={cn(
-          "flex flex-col gap-4 py-6 md:flex md:w-list-column md:shrink-0 md:border-r md:pr-6",
-          selected && "hidden",
-        )}
-      >
-        {payGroupId && (
-          <Link
-            to={`/pay-groups/${payGroupId}`}
-            className="text-sm text-muted-foreground underline"
-          >
-            Back to {payRuns[0]?.payGroup.name ?? "the Pay group"}
-          </Link>
-        )}
-        <PayRunsViewSwitch shown="list" />
-        <ViewSwitch
-          label="Pay runs view"
-          current={view}
-          views={(payGroupId
-            ? (["active", "historical", "all"] as const)
-            : (["active", "historical"] as const)
-          ).map((each) => ({
-            value: each,
-            label: viewLabels[each],
-            href: pathname + searchForList(search, each),
-          }))}
-          renderLink={({ href, ...link }) => <Link to={href} {...link} />}
-        />
-        <PayRunFilterBar filters={filters} options={filterOptions} />
-        {total === 0 &&
-          (filtered ? (
-            <p className="text-sm text-muted-foreground">
-              No Pay runs match.{" "}
-              <Link
-                to={{
-                  pathname,
-                  search: searchWithinList(search, { payGroupId }),
-                }}
-                className="text-foreground underline underline-offset-4"
-              >
-                Clear filters
-              </Link>
-            </p>
-          ) : view !== "historical" ? (
-            <NoPayRuns />
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              No historical Pay runs yet.
-            </p>
-          ))}
-        <ul
-          aria-label="Pay runs"
-          className={cn("flex flex-col gap-1", total === 0 && "hidden")}
-        >
-          {payRuns.map((payRun) => (
-            <li key={payRun.id}>
-              <NavLink
-                to={{ pathname: `/pay-runs/${payRun.id}`, search }}
-                className={({ isActive }) =>
-                  cn(
-                    "flex flex-col rounded-md px-3 py-2 hover:bg-muted",
-                    isActive && "bg-muted",
-                  )
-                }
-              >
-                <span data-field className="truncate font-medium">
-                  {payRun.payGroup.name}
-                  {payRun.legalEntity && ` · ${payRun.legalEntity.name}`}
-                </span>
-                <span className="flex gap-3 text-sm text-muted-foreground">
-                  <span data-field>{cycleKindLabels[payRun.cycleKind]}</span>
-                  <span data-field>{formatDate(payRun.payDate)}</span>
-                </span>
-                <span className="flex flex-wrap items-center gap-2">
-                  <PayRunStatusBadge data-field status={payRun.status} />
-                  {payRun.overdue && <OverdueBadge data-field />}
-                  {payRun.archived && <ArchivedBadge data-field />}
-                </span>
-                {payRun.nextMilestone && (
-                  <>
-                    <span data-field className="text-sm text-muted-foreground">
-                      Next: {payRun.nextMilestone.name},{" "}
-                      {formatDate(payRun.nextMilestone.plannedDate)}
-                    </span>
-                    <PartiesLine
-                      data-field
-                      className="text-sm text-muted-foreground"
-                      parties={payRun.nextMilestone.parties}
-                    />
-                  </>
+    <ListAndDetail
+      noun={payRunNoun}
+      shows={selected ? "record" : "list"}
+      selected={payRunId}
+      backHref={`/pay-runs${isProgress(search) ? searchForProgress(search) : search}`}
+      views={
+        held && (
+          <>
+            {payGroupId && (
+              <BackLink
+                place={payRuns[0]?.payGroup.name ?? "the Pay group"}
+                renderLink={(props) => (
+                  <Link to={`/pay-groups/${payGroupId}`} {...props} />
                 )}
-              </NavLink>
-            </li>
-          ))}
-        </ul>
-        {total > 0 && (
-          <ListPager page={page} pages={pages} size={size} total={total} />
-        )}
-      </section>
-      <section
-        aria-label="Selected Pay run"
-        className={cn("min-w-0 flex-1 py-6 md:block", !selected && "hidden")}
-      >
-        <Outlet />
-      </section>
-    </main>
+              />
+            )}
+            <PayRunsViewSwitch
+              shown={isProgress(search) && !selected ? "progress" : "list"}
+              search={search}
+            />
+            <ViewSwitch
+              label="Pay runs view"
+              current={loading ? listViewOf(search) : view}
+              views={(payGroupId
+                ? (["active", "historical", "all"] as const)
+                : (["active", "historical"] as const)
+              ).map((each) => ({
+                value: each,
+                label: viewLabels[each],
+                href: pathname + searchForList(search, each),
+              }))}
+              renderLink={({ href, ...link }) => <Link to={href} {...link} />}
+            />
+          </>
+        )
+      }
+      // With none to see, filtered or not, it says nothing of others'.
+      {...(held && {
+        search: {
+          query: asked.search ?? "",
+          onSearch: (typed: string) => change({ q: typed.trim() }),
+          placeholder: "Pay group or Legal Entity",
+        },
+        filters: {
+          offered,
+          values: filterValuesOf(asked),
+          onChange: change,
+        },
+      })}
+      rows={payRuns.map((payRun) => rowOf(payRun, search))}
+      loading={loading}
+      empty={
+        !held ? (
+          <NoPayRunsHeld />
+        ) : isFiltered(filters) ? (
+          <NoMatch
+            noun={payRunNoun}
+            query={filters.search}
+            filters={inUse(
+              listFilters(filterOptions, filters, change),
+              filterValuesOf(filters),
+            )}
+            onClear={() => change({ q: "", ...cleared(offered) })}
+          />
+        ) : (
+          <NothingYet
+            icon={ClipboardDocumentCheckIcon}
+            {...(view === "active"
+              ? { noun: payRunNoun, waiting: "to track now" }
+              : {
+                  noun:
+                    view === "historical"
+                      ? { ...payRunNoun, many: "historical Pay runs" }
+                      : payRunNoun,
+                })}
+          />
+        )
+      }
+      paging={{
+        page,
+        // Only while it loads: an address past the last page shows the last.
+        asked: loading ? askedPageOf(search) : page,
+        pages,
+        size,
+        total,
+        href: (to) => pathname + searchForPage(search, to),
+      }}
+      renderLink={({ href, ...props }, { keepScroll }) => (
+        <Link to={href} preventScrollReset={keepScroll} {...props} />
+      )}
+    >
+      {(selected || payRuns.length > 0) && <Outlet />}
+    </ListAndDetail>
   );
 }

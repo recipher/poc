@@ -5,10 +5,7 @@ import { formatDate } from "@poc/ui/lib/date";
 import { data, Link } from "react-router";
 
 import { OverdueBadge, PayRunStatusBadge } from "../components/pay-run-badges";
-import {
-  BackToPayGroups,
-  PayGroupNotFound,
-} from "../components/pay-group-not-found";
+import { PayGroupNotFound } from "../components/not-found";
 import {
   AccountLink,
   LegalEntityLink,
@@ -40,7 +37,6 @@ export default function PayGroup({ loaderData }: Route.ComponentProps) {
   return (
     <article className="flex flex-col gap-4">
       <RecordHeader
-        back={<BackToPayGroups />}
         title={payGroup.name}
         badges={payGroup.archived ? <ArchivedBadge /> : undefined}
         details={[

@@ -31,8 +31,11 @@ describe("A Schedule's Pay run", () => {
       await screen.findByRole("heading", { name: "Pay run not found" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("Track has no Pay run for this Schedule yet."),
+      screen.getByText("The link may be wrong, or you may not have access."),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Back to Pay runs" }),
+    ).toHaveAttribute("href", "/pay-runs?view=active");
   });
 
   it("is not found for a User who may not see it", async () => {

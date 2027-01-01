@@ -115,16 +115,18 @@ export interface PayGroupSearch {
   accountId?: string;
   /** Entities' id of the Legal Entity whose Pay groups to list. */
   legalEntityId?: string;
-  /** Whether to list Archived Pay groups too. */
+  /** Whether to list the Archived Pay groups, and only those, or the rest. */
   archived?: boolean;
 }
 
 /**
  * The Pay groups list: the Pay groups matching the search, by name, and
  * the Accounts and Legal Entities its dropdowns offer, by name: those of
- * every Pay group it would list unfiltered.
+ * every Pay group the User may see, Archived or not.
  */
 export interface PayGroupList {
+  /** Whether the User may see any Pay group at all, matching or not. */
+  held: boolean;
   payGroups: PayGroupListing[];
   accounts: Named[];
   legalEntities: Named[];
@@ -246,7 +248,8 @@ export interface TrackData {
   /**
    * The Pay groups Track holds a Pay run of that match `search`, as the
    * Pay groups list shows them, of those the User may see, as
-   * `listPayRuns` sees them. Archived ones only when `search.archived`.
+   * `listPayRuns` sees them: only the Archived when `search.archived`, and
+   * otherwise only the rest.
    */
   listPayGroups(search?: PayGroupSearch): Promise<PayGroupList>;
   /**
@@ -604,14 +607,6 @@ export function createTrackData(
           ).as("matchesAccount"),
         )
         .where(listedFor(viewer, columns))
-        .$if(!archived, (qb) =>
-          qb.where((eb) =>
-            eb.or([
-              eb("payGroupCopies.archived", "is", null),
-              eb("payGroupCopies.archived", "=", false),
-            ]),
-          ),
-        )
         .execute();
       // Each Pay group's Pay run with the latest Pay date, then id.
       const latest = new Map<string, PayRunListing>();
@@ -630,12 +625,14 @@ export function createTrackData(
       );
       const needle = query.trim().toLowerCase();
       const matches = (each: PayGroupListing) =>
+        each.archived === archived &&
         (!needle ||
           each.name.toLowerCase().includes(needle) ||
           (each.legalEntity?.name.toLowerCase().includes(needle) ?? false)) &&
         ofTheAccount.has(each.id) &&
         (legalEntityId === undefined || each.legalEntity?.id === legalEntityId);
       return {
+        held: all.length > 0,
         payGroups: all.filter(matches).sort(byName),
         accounts: await accountsOf(rows, viewer),
         legalEntities: distinct(all.map(({ legalEntity }) => legalEntity)),

@@ -32,21 +32,16 @@ export function payGroupSearchOf(search: string): PayGroupListSearch {
   };
 }
 
-export function payGroupSearchFor({
-  query,
-  archived,
+/** The list's filters by their parameters in the address. */
+export const payGroupFilterValues = ({
   accountId,
   legalEntityId,
-}: PayGroupListSearch) {
-  const params = new URLSearchParams();
-  const q = query.trim();
-  if (q) params.set("q", q);
-  if (accountId) params.set("account", accountId);
-  if (legalEntityId) params.set("legal-entity", legalEntityId);
-  if (archived) params.set("archived", "");
-  const search = params.toString().replace(/archived=(&|$)/, "archived$1");
-  return search ? `?${search}` : "";
-}
+  archived,
+}: PayGroupListSearch) => ({
+  account: accountId,
+  "legal-entity": legalEntityId,
+  archived,
+});
 
 export function payRunInPayGroup(
   payRunId: string,

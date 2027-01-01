@@ -31,6 +31,7 @@ import {
   testId,
 } from "../test/events.ts";
 import { memberOf, viewerOf } from "../test/payroll-teams.ts";
+import { chips, openFilters, pick, rowsIn } from "../test/list.ts";
 import { location, renderAt } from "../test/render";
 
 const db = await testDb<DB>();
@@ -200,7 +201,7 @@ describe("the groups of Progress", () => {
     });
     progressOf(accountId);
 
-    expect(await screen.findByText(/No current Pay runs/)).toBeVisible();
+    expect(await screen.findByText("No Pay runs to track now")).toBeVisible();
     expect(
       screen.getByText(/1 Pay run is planned further ahead/),
     ).toBeVisible();
@@ -219,7 +220,7 @@ describe("the groups of Progress", () => {
     });
     progressOf(accountId);
 
-    expect(await screen.findByText(/No current Pay runs/)).toBeVisible();
+    expect(await screen.findByText("No Pay runs to track now")).toBeVisible();
     expect(screen.queryByText(/further ahead/)).toBeNull();
     expect(screen.queryByRole("link", { name: "Monthly staff" })).toBeNull();
   });
@@ -248,7 +249,7 @@ describe("the groups of Progress", () => {
     );
     progressOf(accountId);
 
-    expect(await screen.findByText(/No current Pay runs/)).toBeVisible();
+    expect(await screen.findByText("No Pay runs to track now")).toBeVisible();
     expect(screen.queryByText(/further ahead/)).toBeNull();
   });
 
@@ -634,7 +635,9 @@ describe("going to and from Progress", () => {
     ).toBeVisible();
     expect(await shown()).toBe("Progress");
     fireEvent.click(screen.getByRole("link", { name: "List" }));
-    expect(await screen.findByRole("list", { name: "Pay runs" })).toBeVisible();
+    expect(
+      await screen.findByRole("region", { name: "Pay runs" }),
+    ).toBeVisible();
     expect(location()).toBe("/pay-runs?view=active");
   });
 
@@ -648,9 +651,9 @@ describe("going to and from Progress", () => {
       await screen.findByRole("table", { name: "Milestones" }),
     ).toBeVisible();
     expect(location()).toBe(`/pay-runs/${id}`);
-    expect(screen.getByRole("list", { name: "Pay runs" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "Pay runs" })).toBeVisible();
 
-    fireEvent.click(screen.getByRole("link", { name: "Back to progress" }));
+    fireEvent.click(screen.getByRole("link", { name: "Back to Pay runs" }));
     expect(
       await screen.findByRole("region", { name: "Starting soon" }),
     ).toBeVisible();
@@ -693,13 +696,6 @@ const titles = () =>
     .queryAllByRole("region")
     .flatMap((region) => within(region).getAllByRole("link"))
     .map(({ textContent }) => textContent);
-
-async function pick(filter: string, option: string) {
-  fireEvent.keyDown(await screen.findByRole("combobox", { name: filter }), {
-    key: "Enter",
-  });
-  fireEvent.click(await screen.findByRole("option", { name: option }));
-}
 
 function searchFor(text: string) {
   const box = screen.getByRole("searchbox", { name: "Search Pay runs" });
@@ -785,7 +781,7 @@ describe("searching and filtering Progress", () => {
     ).toBeVisible();
     expect((await rowOf("Acme weekly"))[0]).toBe("Acme · Acme weekly Ltd");
 
-    await pick("Account", "Account: All");
+    await pick("Account", "All Accounts");
     await waitFor(() => expect(titles()).toHaveLength(3));
   });
 
@@ -797,8 +793,7 @@ describe("searching and filtering Progress", () => {
 
     await waitFor(() => expect(titles()).toEqual(["Cobalt crew"]));
     fireEvent.click(screen.getByRole("link", { name: "List" }));
-    const list = await screen.findByRole("list", { name: "Pay runs" });
-    expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+    expect(await rowsIn("Pay runs")).toHaveLength(1);
     expect(location()).toBe(
       `/pay-runs?q=c&operations-team=${south}&view=active`,
     );
@@ -807,16 +802,14 @@ describe("searching and filtering Progress", () => {
     expect(
       screen.getByRole("searchbox", { name: "Search Pay runs" }),
     ).toHaveValue("c");
-    expect(
-      screen.getByRole("combobox", { name: "Payroll team" }),
-    ).toHaveTextContent("South");
+    expect(chips()).toEqual(["South"]);
   });
 
   it("offers no filter with only one choice", async () => {
     const { acme } = await twoAccounts();
     progressOf(acme);
 
-    expect(await screen.findByRole("searchbox")).toBeVisible();
+    await openFilters();
     expect(screen.queryByRole("combobox")).toBeNull();
   });
 
@@ -827,9 +820,14 @@ describe("searching and filtering Progress", () => {
       grants,
     });
 
-    expect(await screen.findByText(/No current Pay runs match/)).toBeVisible();
+    expect(await screen.findByText("No Pay runs match")).toBeVisible();
     expect(screen.queryByText(/further ahead/)).toBeNull();
-    fireEvent.click(screen.getByRole("link", { name: "Clear filters" }));
+    expect(
+      screen.getByText("You searched for “nobody”, with these filters: Acme."),
+    ).toBeVisible();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Clear search and filters" }),
+    );
 
     await waitFor(() => expect(titles()).toHaveLength(3));
     expect(location()).toBe("/pay-runs");
@@ -894,7 +892,7 @@ describe("the pages of Progress", () => {
 
     await turn("11 to 12 of 12");
     fireEvent.click(screen.getByRole("link", { name: "List" }));
-    await screen.findByRole("list", { name: "Pay runs" });
+    await screen.findByRole("region", { name: "Pay runs" });
     await pageShown("1 to 10 of 12");
     await turn("11 to 12 of 12");
     fireEvent.click(screen.getByRole("link", { name: "Progress" }));
@@ -911,7 +909,7 @@ describe("the pages of Progress", () => {
     fireEvent.click(await screen.findByRole("link", { name: "Next page" }));
     fireEvent.click(await screen.findByRole("link", { name: "Crew 12" }));
 
-    await screen.findByRole("list", { name: "Pay runs" });
+    await screen.findByRole("region", { name: "Pay runs" });
     expect(location()).toMatch(`/pay-runs/${twelfth}?`);
     await pageShown("1 to 10 of 12");
     fireEvent.click(screen.getByRole("link", { name: "Next page" }));
@@ -919,7 +917,8 @@ describe("the pages of Progress", () => {
     fireEvent.click(screen.getByRole("link", { name: "Previous page" }));
     await pageShown("1 to 10 of 12");
 
-    fireEvent.click(screen.getByRole("link", { name: "Back to progress" }));
+    // As on a wide screen, which has no bar over the Pay run.
+    fireEvent.click(screen.getByRole("link", { name: "Progress" }));
     await waitFor(() => expect(titles()).toEqual(["Crew 11", "Crew 12"]));
     await pageShown("11 to 12 of 12");
     expect(screen.getByRole("searchbox")).toHaveValue("crew");
@@ -930,20 +929,23 @@ describe("the pages of Progress", () => {
     progressOf(accountId);
     fireEvent.click(await screen.findByRole("link", { name: "Next page" }));
     fireEvent.click(await screen.findByRole("link", { name: "Crew 12" }));
-    await screen.findByRole("list", { name: "Pay runs" });
+    await screen.findByRole("region", { name: "Pay runs" });
 
     searchFor("crew");
     await waitFor(() => expect(location()).toMatch("q=crew"));
-    fireEvent.click(screen.getByRole("link", { name: "Back to progress" }));
+    fireEvent.click(screen.getByRole("link", { name: "Back to Pay runs" }));
 
     await screen.findByRole("region", { name: "Needs attention" });
     await pageShown("1 to 10 of 12");
   });
 });
 
-const accountPartyFilter = (count: number) => ({
-  name: `Account is a Party to the next Milestone (${count})`,
-});
+async function accountPartyFilter(count: number) {
+  await openFilters();
+  return screen.findByRole("switch", {
+    name: `Account is a Party to the next Milestone (${count})`,
+  });
+}
 
 describe("the Account as a Party filter of Progress", () => {
   const involved = "/pay-runs?account-party=yes";
@@ -999,7 +1001,7 @@ describe("the Account as a Party filter of Progress", () => {
   it("narrows the rows, group counts and pages, but not the summary or its own count", async () => {
     const accountId = await fifteen();
     progressOf(accountId);
-    const filter = await screen.findByRole("checkbox", accountPartyFilter(12));
+    const filter = await accountPartyFilter(12);
     expect(filter).not.toBeChecked();
     expect(headings()).toEqual(["Needs attention 12"]);
     const said = await summary();
@@ -1007,21 +1009,22 @@ describe("the Account as a Party filter of Progress", () => {
     fireEvent.click(screen.getByRole("link", { name: "Next page" }));
     await screen.findByText("11 to 15 of 15");
 
-    fireEvent.click(filter);
+    fireEvent.click(await accountPartyFilter(12));
 
     await waitFor(() => expect(headings()).toEqual(["Needs attention 11"]));
-    expect(location()).toBe(involved);
+    expect(location()).toBe("/pay-runs?account-party");
     expect(screen.getByText("1 to 10 of 12")).toBeVisible();
     expect(titles()).not.toContain("Bank");
     expect(await summary()).toBe(said);
-    expect(screen.getByRole("checkbox", accountPartyFilter(12))).toBeChecked();
+    expect(await accountPartyFilter(12)).toBeChecked();
 
     fireEvent.click(screen.getByRole("link", { name: "Next page" }));
     await screen.findByText("11 to 12 of 12");
     expect(headings()).toEqual(["Needs attention 11", "Starting soon 1"]);
     expect(titles()).toEqual(["Crew 11", "Staff"]);
 
-    fireEvent.click(screen.getByRole("checkbox", accountPartyFilter(12)));
+    expect(chips()).toEqual(["Account is a Party next"]);
+    fireEvent.click(await accountPartyFilter(12));
     await waitFor(() => expect(headings()).toEqual(["Needs attention 12"]));
     expect(location()).toBe("/pay-runs");
   });
@@ -1042,16 +1045,12 @@ describe("the Account as a Party filter of Progress", () => {
       });
     }
     renderAt(involved, { db, grants: viewerOf(...accounts) });
-    await screen.findByRole("checkbox", accountPartyFilter(3));
+    await accountPartyFilter(3);
 
     await pick("Account", "Acme");
-    expect(
-      await screen.findByRole("checkbox", accountPartyFilter(2)),
-    ).toBeChecked();
+    expect(await accountPartyFilter(2)).toBeChecked();
     searchFor("crew");
-    expect(
-      await screen.findByRole("checkbox", accountPartyFilter(1)),
-    ).toBeChecked();
+    expect(await accountPartyFilter(1)).toBeChecked();
     expect(titles()).toEqual(["Acme crew"]);
 
     cleanup();
@@ -1059,7 +1058,7 @@ describe("the Account as a Party filter of Progress", () => {
       db,
       grants: viewerOf(...accounts),
     });
-    await screen.findByRole("checkbox", accountPartyFilter(2));
+    await accountPartyFilter(2);
     expect(titles()).toEqual(["Acme staff", "Cobalt crew"]);
   });
 
@@ -1072,13 +1071,13 @@ describe("the Account as a Party filter of Progress", () => {
 
     fireEvent.click(await screen.findByRole("link", { name: "Crew 11" }));
     fireEvent.click(
-      await screen.findByRole("link", { name: "Back to progress" }),
+      await screen.findByRole("link", { name: "Back to Pay runs" }),
     );
     await waitFor(() => expect(titles()).toEqual(["Crew 11", "Staff"]));
-    expect(location()).toBe(`${involved}&progress-page=2`);
+    expect(location()).toBe("/pay-runs?account-party&progress-page=2");
 
     fireEvent.click(screen.getByRole("link", { name: "List" }));
-    await screen.findByRole("list", { name: "Pay runs" });
+    await screen.findByRole("region", { name: "Pay runs" });
     expect(location()).toBe("/pay-runs?view=active");
   });
 
@@ -1103,63 +1102,64 @@ describe("the Account as a Party filter of Progress", () => {
     return accountId;
   }
 
-  it("is left out when the Account is a Party to no current Pay run's next Milestone", async () => {
+  it("counts none when the Account is a Party to no current Pay run's next Milestone", async () => {
     progressOf(await noneInvolved());
 
-    await waitFor(() => expect(titles()).toEqual(["Provider"]));
-    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(await accountPartyFilter(0)).not.toBeChecked();
+    expect(titles()).toEqual(["Provider"]);
   });
 
-  it("stays while ticked with none to count, so it can be unticked with the other filters kept", async () => {
+  it("can be turned off with none to count, the other filters kept", async () => {
     const team = testId("T");
     const accountId = await noneInvolved(team);
     const others = `account=${accountId}&operations-team=${team}&q=prov`;
     renderAt(`${involved}&${others}`, { db, grants: viewerOf(accountId) });
 
-    const filter = await screen.findByRole("checkbox", accountPartyFilter(0));
+    const filter = await accountPartyFilter(0);
     expect(filter).toBeChecked();
-    expect(screen.getByText(/No current Pay runs match/)).toBeVisible();
+    expect(screen.getByText("No Pay runs match")).toBeVisible();
     expect(await summary()).toContain("Nothing is Blocked or Overdue");
 
     fireEvent.click(filter);
     await waitFor(() => expect(titles()).toEqual(["Provider"]));
     expect(location()).toBe(`/pay-runs?${others}`);
-    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(await accountPartyFilter(0)).not.toBeChecked();
   });
 
-  it("stays while ticked when nothing matches the search", async () => {
+  it("can be turned off when nothing matches the search", async () => {
     const accountId = await noneInvolved();
     renderAt(`${involved}&q=nobody`, { db, grants: viewerOf(accountId) });
 
-    const filter = await screen.findByRole("checkbox", accountPartyFilter(0));
+    const filter = await accountPartyFilter(0);
     expect(filter).toBeChecked();
 
     fireEvent.click(filter);
-    await waitFor(() => expect(screen.queryByRole("checkbox")).toBeNull());
-    expect(location()).toBe("/pay-runs?q=nobody");
-    expect(screen.getByText(/No current Pay runs match/)).toBeVisible();
+    await waitFor(() => expect(location()).toBe("/pay-runs?q=nobody"));
+    expect(screen.getByText("No Pay runs match")).toBeVisible();
   });
 
   it("is cleared with the other filters", async () => {
     const accountId = await noneInvolved();
     renderAt(`${involved}&q=prov`, { db, grants: viewerOf(accountId) });
 
-    fireEvent.click(await screen.findByRole("link", { name: "Clear filters" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Clear search and filters" }),
+    );
     await waitFor(() => expect(titles()).toEqual(["Provider"]));
     expect(location()).toBe("/pay-runs");
-    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(chips()).toEqual([]);
   });
 });
 
 describe("who sees what in Progress", () => {
-  it("shows a User who sees no Pay run no Pay runs to track yet", async () => {
+  it("shows a User who sees no Pay run no Pay runs yet", async () => {
     await aPayRun(await anAccount("Someone else"), {
       payDate: "2027-01-29",
       milestones: [["Inputs due", "2027-01-20"]],
     });
     progressOf(await anAccount());
 
-    expect(await screen.findByText("No Pay runs to track yet.")).toBeVisible();
+    expect(await screen.findByText("No Pay runs yet")).toBeVisible();
     expect(screen.queryByText(/further ahead/)).toBeNull();
   });
 
@@ -1190,6 +1190,6 @@ describe("who sees what in Progress", () => {
     expect(
       await screen.findByRole("heading", { name: "Error page" }),
     ).toBeVisible();
-    expect(screen.queryByText("No Pay runs to track yet.")).toBeNull();
+    expect(screen.queryByText("No Pay runs yet")).toBeNull();
   });
 });

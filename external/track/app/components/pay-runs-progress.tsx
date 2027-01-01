@@ -1,10 +1,16 @@
-import { ChevronDownIcon } from "@heroicons/react/20/solid";
+import {
+  ChevronDownIcon,
+  ClipboardDocumentCheckIcon,
+} from "@heroicons/react/20/solid";
+import { Pager } from "@poc/ui/components/pager";
 import { formatDate } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
 import { useId, useState } from "react";
-import { Link, useLocation } from "react-router";
+import { NoMatch, NothingYet } from "@poc/ui/patterns/empty-state";
+import { Link } from "react-router";
 
-import { searchWith } from "../lib/pay-run-filters";
+import { searchForPage } from "../lib/list-page";
+import { payRunNoun } from "../lib/nouns";
 import {
   doneOf,
   type PayRunProgress,
@@ -15,15 +21,14 @@ import {
   rowPartiesOf,
   troubleOf,
 } from "../lib/pay-run-progress";
-import { searchForAccountParty, searchForList } from "../lib/pay-run-views";
+import { searchForList } from "../lib/pay-run-views";
 import { cycleKindLabels, milestoneStateLabels } from "../lib/pay-runs";
-import { ListPager } from "./list-pager";
 import { PartiesLine } from "./parties";
 
 function fillOf({ state, overdue }: ProgressMilestone) {
   if (state === "completed") return "bg-foreground";
   if (state === "skipped") return "bg-muted-foreground/50";
-  if (state === "blocked" || overdue) return "bg-destructive";
+  if (state === "blocked" || overdue) return "bg-critical-mark";
   if (state === "in-progress") return "bg-foreground/40";
   return "bg-border";
 }
@@ -68,7 +73,7 @@ function Milestones({
           >
             {milestoneStateLabels[milestone.state]}
             {milestone.overdue && (
-              <span className="text-destructive">, Overdue</span>
+              <span className="text-critical-text">, Overdue</span>
             )}
           </span>
           <PartiesLine
@@ -86,16 +91,17 @@ function Row({
   payRun,
   today,
   showAccount,
+  search,
   open,
   onToggle,
 }: {
   payRun: PayRunProgress;
   today: string;
   showAccount: boolean;
+  search: string;
   open: boolean;
   onToggle: () => void;
 }) {
-  const { search } = useLocation();
   const milestonesId = useId();
   const trouble = troubleOf(payRun, today);
   const place = [
@@ -133,7 +139,7 @@ function Row({
           <div className="flex justify-between gap-4 text-sm">
             <span
               data-field
-              className={cn("min-w-0", trouble && "text-destructive")}
+              className={cn("min-w-0", trouble && "text-critical-text")}
             >
               {trouble ?? nextStep(payRun, today)}
             </span>
@@ -192,7 +198,7 @@ function Summary({ counts, nextPay }: PayRunsProgress) {
   return (
     <p className="max-w-2xl text-xl text-balance">
       {counts.attention > 0 ? (
-        <span className="text-destructive">
+        <span className="text-critical-text">
           {counts.attention} {counts.attention === 1 ? "needs" : "need"}{" "}
           attention
         </span>
@@ -211,8 +217,7 @@ function Summary({ counts, nextPay }: PayRunsProgress) {
   );
 }
 
-function Later({ later }: { later: number }) {
-  const { search } = useLocation();
+function Later({ later, search }: { later: number; search: string }) {
   return (
     <p className="text-sm text-muted-foreground">
       {later} Pay {later === 1 ? "run is" : "runs are"} planned further ahead.{" "}
@@ -226,32 +231,24 @@ function Later({ later }: { later: number }) {
   );
 }
 
-function NoneCurrent({ filtered }: { filtered: boolean }) {
-  const { pathname, search } = useLocation();
-  if (!filtered) return <p className="text-xl">No current Pay runs.</p>;
-  return (
-    <p className="text-xl">
-      No current Pay runs match.{" "}
-      <Link
-        to={{
-          pathname,
-          search: searchForAccountParty(searchWith(search, {}), false),
-        }}
-        className="underline underline-offset-4"
-      >
-        Clear filters
-      </Link>
-    </p>
-  );
-}
-
 export function PayRunsProgressView({
   progress,
-  filtered,
+  narrowed,
+  search,
+  asked,
 }: {
   progress: PayRunsProgress;
-  /** Whether a search or filter narrows it. */
-  filtered: boolean;
+  /** What its search and filters say, while any is in use. */
+  narrowed:
+    | Pick<
+        React.ComponentProps<typeof NoMatch>,
+        "query" | "filters" | "onClear"
+      >
+    | undefined;
+  /** The query its links keep. */
+  search: string;
+  /** The page on its way. */
+  asked: number;
 }) {
   const {
     today,
@@ -277,7 +274,16 @@ export function PayRunsProgressView({
   return (
     <div className="flex max-w-5xl flex-col gap-8">
       {matched && <Summary {...progress} />}
-      {payRuns.length === 0 && <NoneCurrent filtered={filtered} />}
+      {payRuns.length === 0 &&
+        (narrowed ? (
+          <NoMatch noun={payRunNoun} {...narrowed} />
+        ) : (
+          <NothingYet
+            icon={ClipboardDocumentCheckIcon}
+            noun={payRunNoun}
+            waiting="to track now"
+          />
+        ))}
       {progressGroups.map((group) => {
         const held = payRuns.filter((payRun) => payRun.group === group.id);
         if (held.length === 0) return null;
@@ -296,6 +302,7 @@ export function PayRunsProgressView({
                   payRun={payRun}
                   today={today}
                   showAccount={accounts.length > 1}
+                  search={search}
                   open={open.has(payRun.id)}
                   onToggle={() => toggle(payRun.id)}
                 />
@@ -304,16 +311,18 @@ export function PayRunsProgressView({
           </section>
         );
       })}
-      {pages > 1 && (
-        <ListPager
-          page={page}
-          pages={pages}
-          size={size}
-          total={total}
-          parameter="progress-page"
-        />
-      )}
-      {later > 0 && <Later later={later} />}
+      <Pager
+        page={page}
+        asked={asked}
+        pages={pages}
+        size={size}
+        total={total}
+        href={(to) => `/pay-runs${searchForPage(search, to, "progress-page")}`}
+        renderLink={({ href, ...props }) => (
+          <Link to={href} preventScrollReset {...props} />
+        )}
+      />
+      {later > 0 && <Later later={later} search={search} />}
     </div>
   );
 }

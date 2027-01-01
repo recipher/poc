@@ -1,3 +1,8 @@
+import { ClipboardDocumentCheckIcon } from "@heroicons/react/20/solid";
+import { NothingChosen } from "@poc/ui/patterns/empty-state";
+
+import { payRunNoun } from "../lib/nouns";
+
 export default function PayRunsIndex() {
-  return <div className="text-sm text-muted-foreground">Select a Pay run</div>;
+  return <NothingChosen icon={ClipboardDocumentCheckIcon} noun={payRunNoun} />;
 }

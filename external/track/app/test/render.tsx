@@ -4,7 +4,7 @@ import type { TrackEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
 import type { Asker } from "@poc/fga";
 import { administratorGrants, fakeAsker, type Grants } from "@poc/fga/testing";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import type { Kysely } from "kysely";
 import { createRoutesStub, RouterContextProvider } from "react-router";
 
@@ -87,6 +87,7 @@ const noPayRuns: TrackData = {
     operationsTeams: [],
   }),
   listPayGroups: async () => ({
+    held: false,
     payGroups: [],
     accounts: [],
     legalEntities: [],
@@ -223,5 +224,8 @@ export function renderAt(url: string, options: RenderOptions = {}) {
   );
   render(<Stub initialEntries={[url]} />);
 }
+
+/** As the browser's own button does. */
+export const goBack = () => fireEvent.click(screen.getByTestId("back"));
 
 export const location = () => screen.getByTestId("location").textContent;

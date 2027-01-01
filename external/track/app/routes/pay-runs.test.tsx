@@ -16,6 +16,7 @@ import {
   scheduleRecord,
   testId,
 } from "../test/events.ts";
+import { fieldsOf, linksIn, rowsIn } from "../test/list.ts";
 import { location, renderAt } from "../test/render";
 
 const db = await testDb<DB>();
@@ -64,48 +65,40 @@ afterEach(() => {
 });
 
 describe("the Pay runs list", () => {
-  it("lists every Pay run to an Administrator, by Pay date, with its Pay group, Legal Entity, Cycle kind and Pay date", async () => {
+  it("lists every Pay run to an Administrator, by Pay date, each with its Pay group, Legal Entity, Cycle kind, Pay date and next Milestone", async () => {
     renderAt("/pay-runs?view=active", { db });
 
-    const list = await screen.findByRole("list", { name: "Pay runs" });
-    expect(
-      within(list)
-        .getAllByRole("listitem")
-        .map((item) =>
-          [...item.querySelectorAll("[data-field]")].map(
-            (field) => field.textContent,
-          ),
-        ),
-    ).toEqual([
+    expect((await rowsIn("Pay runs")).map(fieldsOf)).toEqual([
       [
-        "Monthly staff · Acme Payroll Ltd",
-        "Regular",
-        "29 Jan 2027",
+        "Monthly staff",
+        "Acme Payroll Ltd",
+        "Regular · 29 Jan 2027",
+        "Next: Inputs due, 18 Jan",
         "Not started",
-        "Next: Inputs due, 18 Jan 2027",
       ],
       [
-        "Monthly staff · Acme Payroll Ltd",
-        "Off-cycle",
-        "12 Feb 2027",
+        "Monthly staff",
+        "Acme Payroll Ltd",
+        "Off-cycle · 12 Feb 2027",
+        "Next: Inputs due, 18 Jan",
         "Not started",
-        "Next: Inputs due, 18 Jan 2027",
       ],
     ]);
+    expect(screen.getByText("Choose a Pay run")).toBeVisible();
   });
 
-  it("shows a User who views no Account no Pay runs to track yet", async () => {
+  it("shows a User who views no Account no Pay runs yet", async () => {
     renderAt("/pay-runs?view=active", { db, grants: ownerGrants });
 
-    expect(await screen.findByText("No Pay runs to track yet.")).toBeVisible();
-    expect(screen.queryByRole("list", { name: "Pay runs" })).toBeNull();
+    expect(await screen.findByText("No Pay runs yet")).toBeVisible();
+    expect(screen.queryByRole("region", { name: "Pay runs" })).toBeNull();
   });
 
   it("opens a Pay run from the list", async () => {
     renderAt("/pay-runs?view=active", { db });
 
-    const list = await screen.findByRole("list", { name: "Pay runs" });
-    fireEvent.click(within(list).getAllByRole("link")[0]!);
+    const [first] = await linksIn("Pay runs");
+    fireEvent.click(first!);
 
     expect(
       await screen.findByRole("heading", { level: 2, name: "Monthly staff" }),
@@ -170,6 +163,9 @@ describe("a Pay run's page", () => {
     expect(
       await screen.findByRole("heading", { name: "Pay run not found" }),
     ).toBeVisible();
+    // The list beside it says nothing of the Pay runs they may not see.
+    expect(screen.getByText("No Pay runs yet")).toBeVisible();
+    expect(screen.queryByRole("searchbox")).toBeNull();
   });
 
   it("is not found for a Pay run Track doesn't hold", async () => {

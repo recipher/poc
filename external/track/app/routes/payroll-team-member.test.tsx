@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { memberOf, twoPayrollTeams, viewerOf } from "../test/payroll-teams.ts";
+import { titlesIn } from "../test/list.ts";
 import { contextOf, renderAt } from "../test/render";
 import { action as moveAction } from "./pay-run-milestones";
 import { action as noteAction } from "./pay-run-notes";
@@ -40,13 +41,10 @@ describe("a Payroll team's member", () => {
   it("lists their team's Pay runs alone", async () => {
     renderAt("/pay-runs?view=active", member);
 
-    const list = await screen.findByRole("list", { name: "Pay runs" });
-    expect(
-      within(list)
-        .getAllByRole("listitem")
-        .map((item) => item.querySelector("[data-field]")?.textContent)
-        .sort(),
-    ).toEqual(["Acme monthly · Acme Ltd", "Internal monthly · Internal Ltd"]);
+    expect((await titlesIn("Pay runs")).sort()).toEqual([
+      "Acme monthly",
+      "Internal monthly",
+    ]);
   });
 
   it("works through a Pay run as an Administrator does, with every tab, reason and Author", async () => {
