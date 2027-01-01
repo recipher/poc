@@ -249,6 +249,29 @@ Pay runs and Pay groups use the shared list: one Filter button with chips, short
 
 These are 12 of the 92 pictures after, 72 of them with one before. The rest: [before](1682/before) and [after](1682/after).
 
+## #1683: a Pay run’s pages
+
+The shared status badge, in its colours, and the shared Notes, now paged. Every save shows a toast. A Completed Milestone shows its exact time, not its UTC day. The reason dialog stays open until it’s saved, and says what’s wrong inside it.
+
+| | Before | After |
+| --- | --- | --- |
+| A Pay run’s Milestones | <img src="1683/before/pay-run-desktop-light.png" width="360"> | <img src="1683/after/pay-run-desktop-light.png" width="360"> |
+| A Completed one, in dark | <img src="1683/before/pay-run-completed-desktop-dark.png" width="360"> | <img src="1683/after/pay-run-completed-desktop-dark.png" width="360"> |
+| An earlier version | <img src="1683/before/version-desktop-light.png" width="360"> | <img src="1683/after/version-desktop-light.png" width="360"> |
+| Notes | <img src="1683/before/notes-desktop-light.png" width="360"> | <img src="1683/after/notes-desktop-light.png" width="360"> |
+| No Notes yet, in dark | <img src="1683/before/notes-none-desktop-dark.png" width="360"> | <img src="1683/after/notes-none-desktop-dark.png" width="360"> |
+| The reason dialog | <img src="1683/before/pay-run-reason-desktop-light.png" width="360"> | <img src="1683/after/pay-run-reason-desktop-light.png" width="360"> |
+| The List’s badges | <img src="1683/before/list-desktop-light.png" width="360"> | <img src="1683/after/list-desktop-light.png" width="360"> |
+| A Pay group’s Pay runs | <img src="1683/before/pay-group-desktop-light.png" width="360"> | <img src="1683/after/pay-group-desktop-light.png" width="360"> |
+| Notes, on a phone in dark | <img src="1683/before/notes-phone-dark.png" width="180"> | <img src="1683/after/notes-phone-dark.png" width="180"> |
+| A version, on a phone | <img src="1683/before/version-phone-light.png" width="180"> | <img src="1683/after/version-phone-light.png" width="180"> |
+| A toast after a save, in dark | | <img src="1683/after/pay-run-saved-toast-desktop-dark.png" width="360"> |
+| A reason missing | | <img src="1683/after/pay-run-reason-empty-desktop-light.png" width="360"> |
+| A save that failed, on a phone | | <img src="1683/after/pay-run-reason-failed-phone-light.png" width="180"> |
+| Version not found | | <img src="1683/after/version-not-found-desktop-light.png" width="360"> |
+
+These are 14 of the 88 pictures after, 68 of them with one before. The rest: [before](1683/before) and [after](1683/after). Of the lists’ open filters, only the badges behind them changed.
+
 ## No pictures
 
 #1662, #1668, #1670, #1671 and #1672 change nothing that shows.
