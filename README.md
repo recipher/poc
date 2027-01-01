@@ -46,3 +46,25 @@ Files takes the new snapshot. Everything’s filters stay in its column heads, w
 | Your files, on a phone | <img src="1700/before/your-files-phone-light.png" width="180"> | <img src="1700/after/your-files-phone-light.png" width="180"> |
 
 These are 14 of the 100 pairs. The rest: [before](1700/before) and [after](1700/after).
+
+## #1695: Entities’ records and forms
+
+Legal Entities, Payroll providers, Operations teams and Milestone sets take the shared dialogs, Closures and holidays editor, radios, checkboxes, empty states and back link.
+
+| | Before | After |
+| --- | --- | --- |
+| The Holidays tab: a Closure refused beside its date, and Remove always shown | <img src="1695/before/entity-holidays-error-wide-light.png" width="360"> | <img src="1695/after/entity-holidays-error-wide-light.png" width="360"> |
+| A year of Closures and Worked Holidays, in dark | <img src="1695/before/entity-holidays-wide-dark.png" width="360"> | <img src="1695/after/entity-holidays-wide-dark.png" width="360"> |
+| Archiving asks in the shared words | <img src="1695/before/provider-archive-wide-light.png" width="360"> | <img src="1695/after/provider-archive-wide-light.png" width="360"> |
+| Removing a member: not red, as they can be added again | <img src="1695/before/provider-remove-member-wide-light.png" width="360"> | <img src="1695/after/provider-remove-member-wide-light.png" width="360"> |
+| Errors tied to Kind | <img src="1695/before/provider-new-errors-wide-light.png" width="360"> | <img src="1695/after/provider-new-errors-wide-light.png" width="360"> |
+| Errors tied to a Milestone’s Parties | <img src="1695/before/milestone-set-new-errors-wide-light.png" width="360"> | <img src="1695/after/milestone-set-new-errors-wide-light.png" width="360"> |
+| A Milestone set’s fixed Pay frequency and kind | <img src="1695/before/milestone-set-edit-wide-light.png" width="360"> | <img src="1695/after/milestone-set-edit-wide-light.png" width="360"> |
+| An older version, with its way back | <img src="1695/before/milestone-set-version-wide-light.png" width="360"> | <img src="1695/after/milestone-set-version-wide-light.png" width="360"> |
+| Reverting, in dark | <img src="1695/before/milestone-set-revert-wide-dark.png" width="360"> | <img src="1695/after/milestone-set-revert-wide-dark.png" width="360"> |
+| No Workers yet | <img src="1695/before/entity-workers-wide-light.png" width="360"> | <img src="1695/after/entity-workers-wide-light.png" width="360"> |
+| No members yet, in dark | <img src="1695/before/provider-no-members-wide-dark.png" width="360"> | <img src="1695/after/provider-no-members-wide-dark.png" width="360"> |
+| Closures on a phone | <img src="1695/before/entity-holidays-phone-light.png" width="180"> | <img src="1695/after/entity-holidays-phone-light.png" width="180"> |
+| An older version on a phone, in dark | <img src="1695/before/milestone-set-version-phone-dark.png" width="180"> | <img src="1695/after/milestone-set-version-phone-dark.png" width="180"> |
+
+These are 13 of the 112 pairs. The rest: [before](1695/before) and [after](1695/after).
