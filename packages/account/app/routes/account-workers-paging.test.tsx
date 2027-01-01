@@ -167,13 +167,13 @@ async function names() {
 }
 
 describe("the Workers tab's pages", () => {
-  it("shows the first 10 Workers in use, then Page 1 of 3 with Next to workers-page=2", async () => {
+  it("shows the first 10 Workers in use, then 1 to 10 of 23 with Next to workers-page=2", async () => {
     renderAt(`/accounts/${paged.id}`);
 
     expect(await names()).toEqual(
       Array.from({ length: 10 }, (_, i) => workerName(i)),
     );
-    expect(workersPager().getByText("Page 1 of 3")).toBeInTheDocument();
+    expect(workersPager().getByText("1 to 10 of 23")).toBeInTheDocument();
     expect(
       workersPager().getByRole("button", { name: "Previous page" }),
     ).toBeDisabled();
@@ -188,7 +188,7 @@ describe("the Workers tab's pages", () => {
     expect(await names()).toEqual(
       Array.from({ length: 10 }, (_, i) => workerName(i + 10)),
     );
-    expect(workersPager().getByText("Page 2 of 3")).toBeInTheDocument();
+    expect(workersPager().getByText("11 to 20 of 23")).toBeInTheDocument();
     const base = `/accounts/${paged.id}?q=paged&size=5`;
     expect(
       workersPager().getByRole("link", { name: "Previous page" }),
@@ -200,7 +200,7 @@ describe("the Workers tab's pages", () => {
     fireEvent.click(workersPager().getByRole("link", { name: "Next page" }));
 
     await waitFor(() =>
-      expect(workersPager().getByText("Page 3 of 3")).toBeInTheDocument(),
+      expect(workersPager().getByText("21 to 23 of 23")).toBeInTheDocument(),
     );
     expect(await names()).toEqual([
       workerName(20),
@@ -228,7 +228,7 @@ describe("the Workers tab's pages", () => {
       workerName(21),
       workerName(22),
     ]);
-    expect(workersPager().getByText("Page 3 of 3")).toBeInTheDocument();
+    expect(workersPager().getByText("21 to 23 of 23")).toBeInTheDocument();
     expect(
       workersPager().getByRole("button", { name: "Next page" }),
     ).toBeDisabled();
@@ -243,7 +243,7 @@ describe("the Workers tab's pages", () => {
       renderAt(`/accounts/${paged.id}?workers-page=${page}`);
 
       expect((await names())[0]).toBe(workerName(0));
-      expect(workersPager().getByText("Page 1 of 3")).toBeInTheDocument();
+      expect(workersPager().getByText("1 to 10 of 23")).toBeInTheDocument();
       expect(
         workersPager().getByRole("link", { name: "Next page" }),
       ).toHaveAttribute("href", `/accounts/${paged.id}?workers-page=2`);
@@ -300,7 +300,7 @@ describe("the account pages' other links", () => {
     fireEvent.submit(list().getByRole("search"));
 
     await waitFor(() =>
-      expect(workersPager().getByText("Page 1 of 3")).toBeInTheDocument(),
+      expect(workersPager().getByText("1 to 10 of 23")).toBeInTheDocument(),
     );
     expect(
       workersPager().getByRole("link", { name: "Next page" }),
@@ -339,14 +339,14 @@ describe("the account pages' other links", () => {
   it("start the Workers tab again at page 1 after Notes", async () => {
     renderAt(at);
     await names();
-    expect(workersPager().getByText("Page 2 of 3")).toBeInTheDocument();
+    expect(workersPager().getByText("11 to 20 of 23")).toBeInTheDocument();
 
     fireEvent.click(tabs().getByRole("link", { name: "Notes" }));
     await pane().findByText("No Notes yet.");
     fireEvent.click(tabs().getByRole("link", { name: "Workers" }));
 
     await waitFor(() =>
-      expect(workersPager().getByText("Page 1 of 3")).toBeInTheDocument(),
+      expect(workersPager().getByText("1 to 10 of 23")).toBeInTheDocument(),
     );
   });
 
@@ -370,7 +370,7 @@ describe("the account pages' other links", () => {
     await names();
     fireEvent.click(workersPager().getByRole("link", { name: "Next page" }));
     await waitFor(() =>
-      expect(workersPager().getByText("Page 2 of 3")).toBeInTheDocument(),
+      expect(workersPager().getByText("11 to 20 of 23")).toBeInTheDocument(),
     );
     fireEvent.click(pane().getByRole("button", { name: "Restore" }));
     await waitFor(() =>

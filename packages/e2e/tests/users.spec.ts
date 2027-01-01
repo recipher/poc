@@ -90,7 +90,7 @@ test.describe("the list of Users", () => {
   }) => {
     await page.goto(`${urls.shell}/access?q=member&size=20`);
     const app = appIn(page);
-    await expect(app.getByText("Page 1 of 3")).toBeVisible();
+    await expect(app.getByText("1 to 20 of 60")).toBeVisible();
     await expect(row(app, "Member 01")).toBeVisible();
 
     await app.getByRole("link", { name: "Next page" }).click();
@@ -98,7 +98,7 @@ test.describe("the list of Users", () => {
     await expect(page).toHaveURL(
       `${urls.shell}/access?q=member&page=2&size=20`,
     );
-    await expect(app.getByText("Page 2 of 3")).toBeVisible();
+    await expect(app.getByText("21 to 40 of 60")).toBeVisible();
     await expect(row(app, "Member 21")).toBeVisible();
     await expect(row(app, "Member 01")).toHaveCount(0);
     await expect(rows(app)).toHaveCount(20);
@@ -108,13 +108,13 @@ test.describe("the list of Users", () => {
     await expect(page).toHaveURL(
       `${urls.shell}/access?q=member&page=3&size=20`,
     );
-    await expect(app.getByText("Page 3 of 3")).toBeVisible();
+    await expect(app.getByText("41 to 60 of 60")).toBeVisible();
     await expect(row(app, "Member 60")).toBeVisible();
     await expect(app.getByRole("button", { name: "Next page" })).toBeDisabled();
 
     await page.reload();
 
-    await expect(appIn(page).getByText("Page 3 of 3")).toBeVisible();
+    await expect(appIn(page).getByText("41 to 60 of 60")).toBeVisible();
     await expect(row(appIn(page), "Member 60")).toBeVisible();
 
     await appIn(page).getByRole("link", { name: "Previous page" }).click();
@@ -129,7 +129,7 @@ test.describe("the list of Users", () => {
     await page.goto(`${urls.shell}/access?q=member&page=99`);
     const app = appIn(page);
 
-    await expect(app.getByText("Page 6 of 6")).toBeVisible();
+    await expect(app.getByText("51 to 60 of 60")).toBeVisible();
     await expect(row(app, "Member 60")).toBeVisible();
     await expect(rows(app)).toHaveCount(10);
   });

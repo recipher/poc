@@ -99,8 +99,17 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
 }
 
 export default function WorkerChanges({ loaderData }: Route.ComponentProps) {
-  const { changes, page, pages, accounts, payGroups, viewable, openable } =
-    loaderData;
+  const {
+    changes,
+    page,
+    pages,
+    size,
+    total,
+    accounts,
+    payGroups,
+    viewable,
+    openable,
+  } = loaderData;
   const { pathname, search } = useLocation();
 
   return (
@@ -108,6 +117,8 @@ export default function WorkerChanges({ loaderData }: Route.ComponentProps) {
       changes={changes}
       page={page}
       pages={pages}
+      size={size}
+      total={total}
       fields={fieldsOf({ accounts, payGroups }, viewable, openable)}
       href={(to) =>
         pathname + tabSearchFor(listSearchOf(search), "changes-page", to)

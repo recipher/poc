@@ -52,6 +52,7 @@ export const GET = forAdministrators(async (request, { user, management }) => {
     emails: [],
     page,
     pages,
+    total: found.total,
   } satisfies UserPage);
 });
 

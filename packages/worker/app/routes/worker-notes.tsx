@@ -74,7 +74,7 @@ export default function WorkerNotes({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { notes, page, pages, name, mayAdd } = loaderData;
+  const { notes, page, pages, size, total, name, mayAdd } = loaderData;
   const addingNote = useAddingNote();
   const action = useOwnFormAction();
   const { pathname, search } = useLocation();
@@ -87,6 +87,8 @@ export default function WorkerNotes({
         notes={notes}
         page={page}
         pages={pages}
+        size={size}
+        total={total}
         href={(to) =>
           pathname + tabSearchFor(listSearchOf(search), "notes-page", to)
         }

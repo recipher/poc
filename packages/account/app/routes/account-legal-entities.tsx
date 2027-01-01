@@ -63,7 +63,16 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
 export default function AccountLegalEntities({
   loaderData,
 }: Route.ComponentProps) {
-  const { legalEntities, page, pages, accountId, canOpen, canAdd } = loaderData;
+  const {
+    legalEntities,
+    page,
+    pages,
+    size,
+    total,
+    accountId,
+    canOpen,
+    canAdd,
+  } = loaderData;
   const { pathname, search } = useLocation();
   useNudges({ kinds: ["legal-entity"] });
 
@@ -105,6 +114,8 @@ export default function AccountLegalEntities({
         label="Legal Entities pages"
         page={page}
         pages={pages}
+        size={size}
+        total={total}
         href={(to) =>
           pathname +
           tabSearchFor(listSearchOf(search), "legal-entities-page", to)

@@ -380,13 +380,13 @@ describe("the Legal Entities tab's pages", () => {
     within(pane().getByRole("navigation", { name: "Legal Entities pages" }));
   const base = `/accounts/${paged.id}/legal-entities`;
 
-  it("shows the first 10, then Page 1 of 3 with Next to legal-entities-page=2", async () => {
+  it("shows the first 10, then 1 to 10 of 23 with Next to legal-entities-page=2", async () => {
     renderAt(base);
 
     expect((await rows()).map((row) => row.slice(0, 12))).toEqual(
       Array.from({ length: 10 }, (_, i) => entityName(i + 1).slice(0, 12)),
     );
-    expect(pager().getByText("Page 1 of 3")).toBeInTheDocument();
+    expect(pager().getByText("1 to 10 of 23")).toBeInTheDocument();
     expect(pager().getByRole("link", { name: "Next page" })).toHaveAttribute(
       "href",
       `${base}?legal-entities-page=2`,
@@ -397,7 +397,7 @@ describe("the Legal Entities tab's pages", () => {
     renderAt(`${base}?q=paged&size=5&legal-entities-page=2`);
 
     expect(await list()).toBeInTheDocument();
-    expect(pager().getByText("Page 2 of 3")).toBeInTheDocument();
+    expect(pager().getByText("11 to 20 of 23")).toBeInTheDocument();
     expect(
       pager().getByRole("link", { name: "Previous page" }),
     ).toHaveAttribute("href", `${base}?q=paged&size=5`);
@@ -405,7 +405,7 @@ describe("the Legal Entities tab's pages", () => {
     fireEvent.click(pager().getByRole("link", { name: "Next page" }));
 
     await waitFor(() =>
-      expect(pager().getByText("Page 3 of 3")).toBeInTheDocument(),
+      expect(pager().getByText("21 to 23 of 23")).toBeInTheDocument(),
     );
     expect((await rows()).map((row) => row.slice(0, 12))).toEqual([
       entityName(21).slice(0, 12),

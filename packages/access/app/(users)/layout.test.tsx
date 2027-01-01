@@ -142,7 +142,7 @@ describe("the list's pages", () => {
     renderAt("/?q=user");
 
     const pages = within(await screen.findByRole("navigation"));
-    expect(pages.getByText("Page 1 of 3")).toBeVisible();
+    expect(pages.getByText("1 to 10 of 25")).toBeVisible();
     expect(pages.getByRole("button", { name: "Previous page" })).toBeDisabled();
     expect(pages.getByRole("link", { name: "Next page" })).toHaveAttribute(
       "href",
@@ -155,7 +155,7 @@ describe("the list's pages", () => {
     renderAt("/users/auth0%7C3?page=3");
 
     const pages = within(await screen.findByRole("navigation"));
-    expect(await pages.findByText("Page 3 of 3")).toBeVisible();
+    expect(await pages.findByText("21 to 25 of 25")).toBeVisible();
     expect(pages.getByRole("link", { name: "Previous page" })).toHaveAttribute(
       "href",
       "/users/auth0%7C3?page=2",
@@ -168,7 +168,7 @@ describe("the list's pages", () => {
     renderAt("/?page=9");
 
     const pages = within(await screen.findByRole("navigation"));
-    expect(await pages.findByText("Page 3 of 3")).toBeVisible();
+    expect(await pages.findByText("21 to 25 of 25")).toBeVisible();
     expect(pages.getByRole("link", { name: "Previous page" })).toHaveAttribute(
       "href",
       "/?page=2",
@@ -181,7 +181,7 @@ describe("the list's pages", () => {
     renderAt("/users/auth0%7C3?q=user&size=5");
 
     const pages = within(await screen.findByRole("navigation"));
-    expect(pages.getByText("Page 1 of 5")).toBeVisible();
+    expect(pages.getByText("1 to 5 of 25")).toBeVisible();
     expect(api.requests[0].path).toBe("/api/users?q=user&size=5");
     expect(pages.getByRole("link", { name: "Next page" })).toHaveAttribute(
       "href",
@@ -265,7 +265,7 @@ describe("the Administrators filter", () => {
     renderAt("/?administrators=1&q=user");
 
     const pages = within(await screen.findByRole("navigation"));
-    expect(pages.getByText("Page 1 of 3")).toBeVisible();
+    expect(pages.getByText("1 to 10 of 25")).toBeVisible();
     expect(pages.getByRole("link", { name: "Next page" })).toHaveAttribute(
       "href",
       "/?administrators=1&q=user&page=2",

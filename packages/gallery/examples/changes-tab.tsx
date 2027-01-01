@@ -49,6 +49,7 @@ const changes: ChangeEntry[] = [
 ];
 
 const shared = {
+  size: 4,
   href: (page: number) => `#${page}`,
   renderLink: link,
   fields: {
@@ -59,9 +60,11 @@ const shared = {
 };
 
 export function EveryKind() {
-  return <ChangesTab {...shared} changes={changes} page={1} pages={3} />;
+  return (
+    <ChangesTab {...shared} changes={changes} page={1} pages={3} total={11} />
+  );
 }
 
 export function NoChanges() {
-  return <ChangesTab {...shared} changes={[]} page={1} pages={1} />;
+  return <ChangesTab {...shared} changes={[]} page={1} pages={1} total={0} />;
 }

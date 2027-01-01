@@ -22,7 +22,7 @@ import {
   useSignInsPage,
   useUserId,
 } from "../../../../lib/search";
-import type { SignIn } from "../../../../lib/sign-ins";
+import { type SignIn, signInPageSize } from "../../../../lib/sign-ins";
 
 export default function UserSignInsPage() {
   const id = useUserId();
@@ -87,6 +87,8 @@ export default function UserSignInsPage() {
       <Pager
         page={data.page}
         pages={data.pages}
+        size={signInPageSize}
+        total={data.total}
         label="Sign-ins pages"
         href={(to) => pathname + signInsSearchFor(listSearch, to)}
         renderLink={(props) => <Link scroll={false} {...props} />}

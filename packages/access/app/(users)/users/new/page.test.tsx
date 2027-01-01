@@ -144,7 +144,12 @@ describe("the Invite page", () => {
     fakeApi([]);
     const queryClient = renderAt("/users/new");
     const listKey = usersQuery({ q: "", page: 1, size: pageSize }).queryKey;
-    queryClient.setQueryData(listKey, { users: [], page: 1, pages: 1 });
+    queryClient.setQueryData(listKey, {
+      users: [],
+      page: 1,
+      pages: 1,
+      total: 0,
+    });
 
     invite("dan@example.com", "Dan Day");
     await screen.findByLabelText("Invite link");

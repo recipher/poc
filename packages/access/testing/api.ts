@@ -63,7 +63,8 @@ export function aSignIn(overrides: Partial<SignIn> = {}): SignIn {
 function pageIn<T>(items: T[], asked: string | null, size: number) {
   const pages = Math.max(1, Math.ceil(items.length / size));
   const page = Math.min(pageOf(asked), pages);
-  return { items: items.slice((page - 1) * size, page * size), page, pages };
+  const shown = items.slice((page - 1) * size, page * size);
+  return { items: shown, page, pages, total: items.length };
 }
 
 export function fakeApi(
@@ -149,7 +150,7 @@ export function fakeApi(
         ),
         ...userless.filter((email) => email.includes(q)),
       ];
-      const { items, page, pages } = pageIn(
+      const { items, page, pages, total } = pageIn(
         found,
         url.searchParams.get("page"),
         size,
@@ -159,6 +160,7 @@ export function fakeApi(
         emails: items.filter((item) => typeof item === "string"),
         page,
         pages,
+        total,
         ...(onlyAdministrators ? { canManageAdministrators } : {}),
       } satisfies UserPage);
     }
@@ -214,7 +216,7 @@ export function fakeApi(
       return Response.json({ ...now } satisfies Permissions);
     }
     if (tab) {
-      const { items, page, pages } = pageIn(
+      const { items, page, pages, total } = pageIn(
         signIns[id] ?? [],
         url.searchParams.get("page"),
         signInPageSize,
@@ -223,6 +225,7 @@ export function fakeApi(
         signIns: items,
         page,
         pages,
+        total,
       } satisfies SignInPage);
     }
     if (method === "PATCH") all[index] = { ...all[index], ...body };

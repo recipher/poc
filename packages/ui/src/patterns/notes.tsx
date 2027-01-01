@@ -4,7 +4,7 @@ import * as React from "react";
 import { Button } from "../components/button";
 import { FormField } from "../components/form-field";
 import { Moment } from "../components/moment";
-import { Pager, type PagerLinkProps } from "../components/pager";
+import { Pager, type PagerLinkProps, type Paging } from "../components/pager";
 import { Textarea } from "../components/textarea";
 import { type FieldErrors, useInlineChecks } from "../hooks/use-inline-checks";
 import type { AppFormProps } from "../lib/app-form";
@@ -36,11 +36,8 @@ export interface NoteFormState {
   renderForm: (props: AppFormProps) => React.ReactElement;
 }
 
-interface NotesProps {
+interface NotesProps extends Paging {
   notes: readonly Note[];
-  page: number;
-  pages: number;
-  href: (page: number) => string;
   renderLink: (props: PagerLinkProps) => React.ReactElement;
   form?: NoteFormState;
 }
@@ -64,14 +61,7 @@ const noun: Noun = { one: "Note", many: "Notes", a: "a", it: "it" };
  * As one is sent, focus goes back to the box, and stays there once it's added,
  * unless the User has moved it. The App says how it went in a toast.
  */
-export function Notes({
-  notes,
-  page,
-  pages,
-  href,
-  renderLink,
-  form,
-}: NotesProps) {
+export function Notes({ notes, renderLink, form, ...paging }: NotesProps) {
   return (
     <div className="flex flex-col gap-4">
       {form && <NoteForm {...form} />}
@@ -96,13 +86,7 @@ export function Notes({
               </li>
             ))}
           </ul>
-          <Pager
-            label="Notes pages"
-            page={page}
-            pages={pages}
-            href={href}
-            renderLink={renderLink}
-          />
+          <Pager label="Notes pages" {...paging} renderLink={renderLink} />
         </>
       )}
     </div>

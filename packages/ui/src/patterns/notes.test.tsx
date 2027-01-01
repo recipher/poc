@@ -44,6 +44,8 @@ function Page(props: Partial<Props>) {
       notes={written}
       page={1}
       pages={2}
+      size={10}
+      total={12}
       href={(page) => `/?page=${page}`}
       renderLink={(link) => <a {...link} />}
       {...props}
@@ -81,10 +83,11 @@ describe("the list of Notes", () => {
     expect(
       within(pages).getByRole("link", { name: "Next page" }),
     ).toHaveAttribute("href", "/?page=2");
+    expect(pages).toHaveTextContent("1 to 10 of 12");
   });
 
   it("says there are none yet, in place of the list and its pages", () => {
-    render(<Page notes={[]} pages={1} />);
+    render(<Page notes={[]} pages={1} total={0} />);
 
     expect(screen.getByText("No Notes yet")).toBeInTheDocument();
     expect(screen.queryByRole("list")).toBeNull();

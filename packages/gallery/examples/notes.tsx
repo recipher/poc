@@ -33,6 +33,8 @@ const shared = {
   notes,
   page: 1,
   pages: 3,
+  size: 4,
+  total: 11,
   href: (page: number) => `#${page}`,
   renderLink: (props: PagerLinkProps) => <a {...props} />,
 };
@@ -64,11 +66,11 @@ export function CannotAdd() {
 }
 
 export function NoneYet() {
-  return <Notes {...shared} notes={[]} pages={1} form={form} />;
+  return <Notes {...shared} notes={[]} pages={1} total={0} form={form} />;
 }
 
 export function NoneYetAndCannotAdd() {
-  return <Notes {...shared} notes={[]} pages={1} />;
+  return <Notes {...shared} notes={[]} pages={1} total={0} />;
 }
 
 export function Refused() {

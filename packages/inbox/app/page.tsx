@@ -363,6 +363,8 @@ export default function InboxPage() {
               <Pager
                 page={Math.min(page, pages)}
                 pages={pages}
+                size={pageSize}
+                total={data.total}
                 href={(to) => hrefFor({ page: to })}
                 renderLink={(props) => <Link scroll={false} {...props} />}
               />
