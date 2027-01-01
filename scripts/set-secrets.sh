@@ -80,6 +80,13 @@ if [[ "$stage" == qa || "$stage" == production ]]; then
     FGA_INBOX_CLIENT_SECRET:FgaInboxClientSecret
   )
 fi
+# Only qa has the MCP gateway (gatewayUrl in infra/domain.ts).
+if [[ "$stage" == qa ]]; then
+  secrets+=(
+    FGA_GATEWAY_CLIENT_ID:FgaGatewayClientId
+    FGA_GATEWAY_CLIENT_SECRET:FgaGatewayClientSecret
+  )
+fi
 # An existing SES identity's sending key and address, for a stage whose email
 # is "ses-existing" (infra/novu.ts, ADR 0047). Optional, as a group: set when
 # any of them is in the file, and then all of them are needed.

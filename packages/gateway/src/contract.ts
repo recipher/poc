@@ -3,6 +3,9 @@
 
 export const readScope = "read:tools";
 
+/** The link to the gateway's own FGA client, which only it has (ADR 0101). */
+export const fgaLinkName = "GatewayFga";
+
 /**
  * How long an External agent may go on reading once its Connection has ended:
  * as long as an access token lasts (ADR 0102).

@@ -29,7 +29,7 @@ Fine-grained authorization: what a User may see and do, which FGA alone decides 
 
 ## Reader and writer
 
-`Fga` and `FgaWriter` share a shape but not credentials: Auth0 FGA’s `reader` client may only read and query, its `writer` only write and delete tuples. Distinct TypeScript types enforce the split at compile time (`src/client.test.ts`). Neither retries unless given `maxRetry`. Which server gets which link (and `InboxFga` / `FgaDeploy`) is in `infra/fga.ts`; deployed stages other than `qa` and production have no links.
+`Fga` and `FgaWriter` share a shape but not credentials: Auth0 FGA’s `reader` client may only read and query, its `writer` only write and delete tuples. Distinct TypeScript types enforce the split at compile time (`src/client.test.ts`). Neither retries unless given `maxRetry`. Which server gets which link (and `InboxFga` / `GatewayFga` / `FgaDeploy`) is in `infra/fga.ts`; deployed stages other than `qa` and production have no links.
 
 ## Tuples
 

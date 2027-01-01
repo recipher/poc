@@ -8,7 +8,7 @@ import type { GatewayEnvironment } from "@poc/gateway/stage";
 
 import { gatewayLinks } from "./auth";
 import { appUrls, domain, gatewayUrl, shellUrl } from "./domain";
-import { fgaLinks } from "./fga";
+import { gatewayFgaLinks } from "./fga";
 import { maintenanceServer } from "./maintenance";
 
 /**
@@ -82,7 +82,7 @@ function declare(url: string) {
 
   new sst.aws.Function("GatewayServer", {
     handler: "packages/gateway/src/lambda.handler",
-    link: [...gatewayLinks(), ...fgaLinks("gateway")],
+    link: [...gatewayLinks(), ...gatewayFgaLinks()],
     // Not a link to the table, which would grant `dynamodb:*`.
     permissions: [
       ...maintenanceServer.permissions,

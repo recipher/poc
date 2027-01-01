@@ -27,6 +27,8 @@ npm run secrets:set -- --stage qa      # qa, from .env.qa
 | `FGA_READER_CLIENT_SECRET`    | `FgaReaderClientSecret`     | `qa`, `production`           |
 | `FGA_INBOX_CLIENT_ID`         | `FgaInboxClientId`          | `qa`, `production`           |
 | `FGA_INBOX_CLIENT_SECRET`     | `FgaInboxClientSecret`      | `qa`, `production`           |
+| `FGA_GATEWAY_CLIENT_ID`       | `FgaGatewayClientId`        | `qa`                         |
+| `FGA_GATEWAY_CLIENT_SECRET`   | `FgaGatewayClientSecret`    | `qa`                         |
 | `NOVU_SES_ACCESS_KEY_ID`      | `NovuSesAccessKeyId`        | `qa`, `production`, optional |
 | `NOVU_SES_SECRET_ACCESS_KEY`  | `NovuSesSecretAccessKey`    | `qa`, `production`, optional |
 | `NOVU_SES_FROM`               | `NovuSesFrom`               | `qa`, `production`, optional |
