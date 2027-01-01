@@ -603,10 +603,9 @@ describe("the Changes tab's pages", () => {
       "href",
       `/workers/${paoloId}?q=paolo&size=5`,
     );
-    expect(pane().getByRole("link", { name: "All Workers" })).toHaveAttribute(
-      "href",
-      "/?q=paolo&size=5",
-    );
+    expect(
+      pane().getByRole("link", { name: "Back to Workers" }),
+    ).toHaveAttribute("href", "/?q=paolo&size=5");
   });
 
   it("shows the last page for one past the end", async () => {

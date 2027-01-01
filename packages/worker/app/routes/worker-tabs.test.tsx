@@ -102,7 +102,7 @@ describe("a Worker's tabs", () => {
       `/workers/${sanne.id}?q=visser`,
     );
     expect(
-      within(pane()).getByRole("link", { name: "All Workers" }),
+      within(pane()).getByRole("link", { name: "Back to Workers" }),
     ).toHaveAttribute("href", "/?q=visser");
     expect(within(pane()).getByRole("link", { name: "Edit" })).toHaveAttribute(
       "href",

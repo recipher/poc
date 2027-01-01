@@ -394,7 +394,9 @@ test.describe("a Worker", () => {
     await expect(app.getByRole("region", { name: "Workers" })).toHaveCount(0);
     await expect(app.getByRole("searchbox")).toHaveCount(0);
     await expect(app.getByRole("link", { name: "Add" })).toHaveCount(0);
-    await expect(app.getByRole("link", { name: "All Workers" })).toHaveCount(0);
+    await expect(
+      app.getByRole("link", { name: "Back to Workers" }),
+    ).toHaveCount(0);
   });
 
   // Home's own work section (ADR 0108): with no Accounts beside it, it has no

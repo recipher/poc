@@ -353,7 +353,7 @@ describe("an edit to a Worker Archived since its form opened", () => {
     ).toBeInTheDocument();
     expect(within(pane()).getByText("Archived")).toBeInTheDocument();
     expect(
-      within(pane()).getByRole("link", { name: "All Workers" }),
+      within(pane()).getByRole("link", { name: "Back to Workers" }),
     ).toHaveAttribute("href", "/?q=a");
     // Long enough for a wrong "Saved" toast to have replaced it.
     await new Promise((resolve) => setTimeout(resolve, 100));

@@ -317,9 +317,9 @@ describe("a User who may not view the Worker", () => {
       const { unmount } = renderAt(`/workers/${id}?q=luka`, asOwner);
       await notFound();
       const pane = screen.getByRole("region", { name: "Selected Worker" });
-      said.push(pane.textContent);
+      said.push(within(pane).getByRole("heading").parentElement!.textContent);
       expect(
-        within(pane).getByRole("link", { name: "All Workers" }),
+        within(pane).getByRole("link", { name: "Back to Workers" }),
       ).toHaveAttribute("href", "/?q=luka");
       expect(
         within(screen.getByRole("region", { name: "Workers" })).getByText(

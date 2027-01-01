@@ -93,7 +93,7 @@ function expectNoList() {
     screen.queryByRole("link", { name: "Add Worker" }),
   ).not.toBeInTheDocument();
   expect(
-    screen.queryByRole("link", { name: "All Workers" }),
+    screen.queryByRole("link", { name: "Back to Workers" }),
   ).not.toBeInTheDocument();
 }
 
