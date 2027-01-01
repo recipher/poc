@@ -7,7 +7,7 @@ import { approverKinds, approverNames } from "@poc/fga/approvers";
 import { Button } from "@poc/ui/components/button";
 import { Checkbox } from "@poc/ui/components/checkbox";
 import { Input } from "@poc/ui/components/input";
-import { type ReactNode, useId } from "react";
+import { useId } from "react";
 
 import type { StepWarning } from "../lib/approval-warnings";
 import {
@@ -17,6 +17,7 @@ import {
 } from "../lib/approval-workflow";
 import { sentenceCase } from "../lib/policies";
 import { StepWarningText } from "./approval-step-card";
+import { Tick } from "./policy-dialogs/tick";
 
 /** `chosen` with `one` in or out of it, in `all`'s order. */
 const withOne = <T extends string>(
@@ -25,26 +26,6 @@ const withOne = <T extends string>(
   one: T,
   within: boolean,
 ) => all.filter((each) => (each === one ? within : chosen.includes(each)));
-
-function Tick({
-  checked,
-  onChange,
-  children,
-}: {
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  children: ReactNode;
-}) {
-  return (
-    <label className="flex items-center gap-2">
-      <Checkbox
-        checked={checked}
-        onCheckedChange={(state) => onChange(state === true)}
-      />
-      {children}
-    </label>
-  );
-}
 
 function Problem({ children }: { children: string | undefined }) {
   return (
@@ -98,19 +79,19 @@ export function ApprovalStepEditor({
   return (
     <li className="flex flex-col gap-3 rounded-lg border p-4 text-sm">
       <div className="flex items-center justify-between">
-        <h3 className="font-medium">Step {number}</h3>
+        <h3 className="font-medium">Approval step {number}</h3>
         <span className="flex">
-          <Button {...move(-1)} aria-label={`Move step ${number} up`}>
+          <Button {...move(-1)} aria-label={`Move Approval step ${number} up`}>
             <ArrowUpIcon />
           </Button>
-          <Button {...move(1)} aria-label={`Move step ${number} down`}>
+          <Button {...move(1)} aria-label={`Move Approval step ${number} down`}>
             <ArrowDownIcon />
           </Button>
           <Button
             type="button"
             size="icon-sm"
             variant="ghost"
-            aria-label={`Remove step ${number}`}
+            aria-label={`Remove Approval step ${number}`}
             disabled={count === 1}
             onClick={onRemove}
           >
@@ -126,7 +107,7 @@ export function ApprovalStepEditor({
           <Tick
             key={kind}
             checked={kinds.includes(kind)}
-            onChange={(within) =>
+            onTick={(within) =>
               onChange({
                 ...step,
                 kinds: withOne(approverKinds, kinds, kind, within),
@@ -172,7 +153,7 @@ export function ApprovalStepEditor({
         <Problem>{problems.atLeastDays}</Problem>
         <Tick
           checked={typeIds !== undefined}
-          onChange={(listed) =>
+          onTick={(listed) =>
             onChange({ ...step, typeIds: listed ? [] : undefined })
           }
         >
@@ -188,7 +169,7 @@ export function ApprovalStepEditor({
               <Tick
                 key={type.id}
                 checked={typeIds.includes(type.id)}
-                onChange={(within) =>
+                onTick={(within) =>
                   onChange({
                     ...step,
                     typeIds: withOne(

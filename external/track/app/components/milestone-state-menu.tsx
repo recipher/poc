@@ -9,7 +9,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@poc/ui/components/dropdown-menu";
-import { useRef, useState } from "react";
+import { focusIsNowhere } from "@poc/ui/lib/focus";
+import { useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 
 import {
@@ -38,8 +39,14 @@ export function MilestoneStateMenu({
     state: MilestoneState;
     editing: boolean;
   } | null>(null);
-  const moving = fetcher.formData?.get("state") as MilestoneState | undefined;
-  const shown = moving ?? milestone.state;
+  const saving = fetcher.state !== "idle";
+  const wasSaving = useRef(false);
+  useEffect(() => {
+    // Its button, disabled while it saved, couldn't take focus from the menu.
+    if (wasSaving.current && !saving && focusIsNowhere())
+      trigger.current?.focus();
+    wasSaving.current = saving;
+  }, [saving]);
 
   const choose = (value: string) => {
     const state = value as MilestoneState;
@@ -62,16 +69,19 @@ export function MilestoneStateMenu({
             ref={trigger}
             variant="ghost"
             size="sm"
-            disabled={disabled}
+            disabled={disabled || saving}
             aria-label={`State of ${milestone.name}`}
             className="-ml-2"
           >
-            {milestoneStateLabels[shown]}
+            {milestoneStateLabels[milestone.state]}
             <ChevronDownIcon aria-hidden className="size-4" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="min-w-40">
-          <DropdownMenuRadioGroup value={shown} onValueChange={choose}>
+          <DropdownMenuRadioGroup
+            value={milestone.state}
+            onValueChange={choose}
+          >
             {milestoneStates.map((state) => (
               <DropdownMenuRadioItem key={state} value={state}>
                 {milestoneStateLabels[state]}
@@ -79,11 +89,13 @@ export function MilestoneStateMenu({
               </DropdownMenuRadioItem>
             ))}
           </DropdownMenuRadioGroup>
-          {needsReason(shown) && (
+          {needsReason(milestone.state) && (
             <>
               <DropdownMenuSeparator />
               <DropdownMenuItem
-                onSelect={() => setAsking({ state: shown, editing: true })}
+                onSelect={() =>
+                  setAsking({ state: milestone.state, editing: true })
+                }
               >
                 Edit reason…
               </DropdownMenuItem>

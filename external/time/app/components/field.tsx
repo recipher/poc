@@ -94,6 +94,7 @@ export function HalfDays({
 
 interface EndProps {
   value: string;
+  error?: string | undefined;
   onChange: (value: string) => void;
 }
 

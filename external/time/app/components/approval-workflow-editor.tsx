@@ -119,7 +119,7 @@ export function ApprovalWorkflowEditor({
       </ol>
       {drafts.length < mostSteps && (
         <Button type="button" variant="outline" className="w-fit" onClick={add}>
-          Add a step
+          Add an Approval step
         </Button>
       )}
       {problem && (
@@ -133,7 +133,7 @@ export function ApprovalWorkflowEditor({
         </Alert>
       )}
       <p className="text-sm text-muted-foreground">
-        Requests already made keep the steps they started with.
+        Requests already made keep the Approval steps they started with.
       </p>
       <div className="flex gap-2">
         <Button

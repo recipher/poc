@@ -44,7 +44,7 @@ export function RecordingApproval({
       <p aria-live="polite">{recordingText(recording)}</p>
       {recording.passing.may === "override" && (
         <ReasonField
-          label="Why you’re overriding step 1"
+          label="Why you’re overriding Approval step 1"
           hint={overrideReasonHint(workerName)}
           required
           error={error}

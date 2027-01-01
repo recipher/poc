@@ -105,7 +105,7 @@ afterEach(async () => {
 describe("setting up an Account’s own steps", () => {
   it("starts from a copy of the default, saved together once changed", async () => {
     await open();
-    click("Set up your own steps");
+    click("Set up your own Approval steps");
 
     const [first, ...others] = steps();
     expect(others).toEqual([]);
@@ -122,14 +122,14 @@ describe("setting up an Account’s own steps", () => {
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
     expect(
       screen.getByText(
-        "Requests already made keep the steps they started with.",
+        "Requests already made keep the Approval steps they started with.",
       ),
     ).toBeVisible();
 
     tick(first!, "HR managers");
     tick(first!, "The Account Owner");
     tick(first!, "The HR team");
-    click("Add a step");
+    click("Add an Approval step");
     const second = steps()[1]!;
     tick(second, "HR managers");
     tick(second, /at least/);
@@ -153,21 +153,21 @@ describe("setting up an Account’s own steps", () => {
     expect(steps()[1]).toHaveTextContent(
       /Only for (Study leave or Appointment|Appointment or Study leave), of at least 10 days/,
     );
-    expect(screen.getByText(/has its own steps/)).toBeVisible();
+    expect(screen.getByText(/has its own Approval steps/)).toBeVisible();
   });
 
   it("moves and removes steps, up to five", async () => {
     await saved([managers, hrs, { ...hrs, atLeastDays: 5 }]);
     await open();
-    click("Change the steps");
+    click("Change the Approval steps");
 
-    click("Move step 2 up");
-    click("Remove step 3");
-    while (steps().length < 5) click("Add a step");
+    click("Move Approval step 2 up");
+    click("Remove Approval step 3");
+    while (steps().length < 5) click("Add an Approval step");
     expect(
-      screen.queryByRole("button", { name: "Add a step" }),
+      screen.queryByRole("button", { name: "Add an Approval step" }),
     ).not.toBeInTheDocument();
-    for (const n of [5, 4, 3]) click(`Remove step ${n}`);
+    for (const n of [5, 4, 3]) click(`Remove Approval step ${n}`);
     save();
     await doneEditing();
 
@@ -177,8 +177,8 @@ describe("setting up an Account’s own steps", () => {
   it("leaves everything as it was on Cancel", async () => {
     await saved([managers, hrs]);
     await open();
-    click("Change the steps");
-    click("Remove step 2");
+    click("Change the Approval steps");
+    click("Remove Approval step 2");
     click("Cancel");
 
     expect(steps()).toHaveLength(2);
@@ -187,7 +187,7 @@ describe("setting up an Account’s own steps", () => {
 
   it("warns of the steps as they’re edited, and saves despite it", async () => {
     await open();
-    click("Set up your own steps");
+    click("Set up your own Approval steps");
     const [first] = steps();
     tick(first!, "The HR team");
     tick(first!, "Workforce managers");
@@ -204,8 +204,8 @@ describe("steps that can’t be saved", () => {
   it("say what each needs", async () => {
     await saved([managers]);
     await open();
-    click("Change the steps");
-    click("Add a step");
+    click("Change the Approval steps");
+    click("Add an Approval step");
     const second = steps()[1]!;
     tick(second, /at least/);
     fireEvent.change(within(second).getByRole("spinbutton"), {
@@ -223,12 +223,12 @@ describe("steps that can’t be saved", () => {
   it("are those that each have a condition", async () => {
     await saved([managers]);
     await open();
-    click("Change the steps");
+    click("Change the Approval steps");
     tick(steps()[0]!, /at least/);
     save();
 
     expect(
-      screen.getByText(/^At least one step must have no conditions/),
+      screen.getByText(/^At least one Approval step must have no conditions/),
     ).toBeVisible();
     expect(await kept()).toEqual([managers]);
   });
@@ -236,19 +236,19 @@ describe("steps that can’t be saved", () => {
   it("are those someone else changed meanwhile, whatever the page has read since", async () => {
     await saved([managers]);
     await open();
-    click("Change the steps");
+    click("Change the Approval steps");
     await saved([managers, hrs], hana);
     // As looking away and back does.
     document.dispatchEvent(new Event("visibilitychange"));
     await within(
       screen.getByRole("complementary", { name: "History" }),
-    ).findByText(/^Hana changed the steps/);
+    ).findByText(/^Hana changed the Approval steps/);
     tick(steps()[0]!, "HR managers");
     save();
 
     expect(
       await screen.findByText(
-        /changed these steps since you opened them. Reload/,
+        /changed these Approval steps since you opened them. Reload/,
       ),
     ).toBeVisible();
     expect(await kept()).toEqual([managers, hrs]);
@@ -259,7 +259,7 @@ describe("steps that can’t be saved", () => {
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     const grants = { ...changer };
     await open(grants);
-    click("Set up your own steps");
+    click("Set up your own Approval steps");
     tick(steps()[0]!, "The HR team");
     grants[`account:${acme}`] = sees;
     save();
@@ -273,13 +273,13 @@ describe("steps that can’t be saved", () => {
 
   it("are any once the Account is Archived", async () => {
     await open();
-    click("Set up your own steps");
+    click("Set up your own Approval steps");
     tick(steps()[0]!, "The HR team");
     await setArchived(true);
     save();
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      /is Archived, so nobody can change its steps/,
+      /is Archived, so nobody can change its Approval steps/,
     );
     await expectNoToast();
     expect(await kept()).toBeNull();
@@ -287,10 +287,36 @@ describe("steps that can’t be saved", () => {
 });
 
 describe("going back to the default", () => {
-  it("is offered while the Account has its own", async () => {
+  /** Presses the button, then what its dialog asks. */
+  const goBack = async () => {
+    click("Go back to the default");
+    const asked = await screen.findByRole("dialog", {
+      name: "Go back to the default?",
+    });
+    fireEvent.click(within(asked).getByRole("button", { name: "Go back" }));
+    return asked;
+  };
+
+  it("asks first, saying who would approve, and keeps the steps unless told", async () => {
     await saved([managers, hrs]);
     await open();
     click("Go back to the default");
+
+    const asked = await screen.findByRole("dialog", {
+      name: "Go back to the default?",
+    });
+    expect(asked).toHaveTextContent(
+      /New requests will need one approval, from a Workforce manager, .*or the HR team/,
+    );
+    fireEvent.click(within(asked).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(await kept()).toEqual([managers, hrs]);
+  });
+
+  it("is offered while the Account has its own", async () => {
+    await saved([managers, hrs]);
+    await open();
+    await goBack();
 
     expect(await findToast("status")).toHaveTextContent(
       "Went back to the default",
@@ -302,14 +328,15 @@ describe("going back to the default", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("is refused if someone else changed the steps meanwhile", async () => {
+  it("is refused if someone else changed the Approval steps meanwhile", async () => {
     await saved([managers]);
     await open();
     await saved([managers, hrs], hana);
-    click("Go back to the default");
 
     expect(
-      await screen.findByText(/changed these steps since you opened them/),
+      await within(await goBack()).findByText(
+        /changed these Approval steps since you opened them/,
+      ),
     ).toBeVisible();
     expect(await kept()).toEqual([managers, hrs]);
   });
@@ -334,7 +361,7 @@ describe("who may change them", () => {
     await open(administratorGrants());
 
     expect(
-      screen.getByRole("button", { name: "Set up your own steps" }),
+      screen.getByRole("button", { name: "Set up your own Approval steps" }),
     ).toBeVisible();
   });
 
@@ -360,9 +387,9 @@ it("shows the History beside them, to someone who may only see them", async () =
   ).getAllByRole("listitem");
   expect(lines[0]).toHaveTextContent(/^Priya went back to the default, \d/);
   expect(lines[1]).toHaveTextContent(
-    /^Hana changed the steps, \d+ \w+ \d+, \d\d:\d\d: a Workforce manager$/,
+    /^Hana changed the Approval steps, \d+ \w+ \d+, \d\d:\d\d: a Workforce manager$/,
   );
   expect(lines[2]).toHaveTextContent(
-    /^Priya set up its own steps, \d+ \w+ \d+, \d\d:\d\d: a Workforce manager, then an HR manager \(only for Study leave\)$/,
+    /^Priya set up its own Approval steps, \d+ \w+ \d+, \d\d:\d\d: a Workforce manager, then an HR manager \(only for Study leave\)$/,
   );
 });

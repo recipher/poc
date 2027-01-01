@@ -137,16 +137,32 @@ export const LessThanNote = ({
  * kept in view: down to the dialog's edge, past its padding, over what
  * scrolls under it. In a page, whose own foot has the buttons, it isn't.
  */
-export const StickyFoot = ({ children }: { children: ReactNode }) => (
-  <div
-    className={cn(
-      "flex flex-col gap-4",
-      !useInPage() && "sticky -bottom-6 z-10 -mb-6 bg-popover pt-3 pb-6",
-    )}
-  >
-    {children}
-  </div>
-);
+export function StickyFoot({ children }: { children: ReactNode }) {
+  const inPage = useInPage();
+  const foot = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = foot.current;
+    const dialog = element?.closest<HTMLElement>("[role=dialog]");
+    if (!element || !dialog || inPage) return;
+    // What takes focus scrolls clear of it, however tall its notes make it.
+    const observer = new ResizeObserver(() => {
+      dialog.style.scrollPaddingBottom = `${element.offsetHeight}px`;
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [inPage]);
+  return (
+    <div
+      ref={foot}
+      className={cn(
+        "flex flex-col gap-4",
+        !inPage && "sticky -bottom-6 z-10 -mb-6 bg-popover pt-3 pb-6",
+      )}
+    >
+      {children}
+    </div>
+  );
+}
 
 export function Buttons({
   saving,

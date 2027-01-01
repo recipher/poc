@@ -231,6 +231,13 @@ export function createTypesData(
               ])
               .$castTo<boolean>()
               .as("hasCard"),
+            eb
+              .or([
+                eb("policyTypes.arrivalAllowance", "is not", null),
+                eb("policyTypes.arrivalAllowanceMinutes", "is not", null),
+              ])
+              .$castTo<boolean>()
+              .as("perArrival"),
           ])
           .distinct()
           .where("policies.removed", "=", false)

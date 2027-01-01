@@ -50,6 +50,7 @@ import {
   Buttons,
   FormDialog,
   FormError,
+  StickyFoot,
   HiddenFields,
   LessThanNote,
 } from "./dialog-parts";
@@ -217,7 +218,6 @@ export function CasesForm({
     ...(shown !== undefined && { shown }),
     ...(typedBefore !== undefined && { typedBefore }),
   });
-  const scroll = useDialogScroll("max-h-[55vh] overflow-y-auto");
   const [open, setOpen] = useState<number | undefined>(
     cases.length === 0 ? 0 : undefined,
   );
@@ -313,7 +313,7 @@ export function CasesForm({
       <HiddenFields fields={{ cases: typed.cases }} />
       <ol
         aria-label="Cases"
-        className={cn("-mx-1 flex flex-col gap-2 px-1", scroll)}
+        className="relative -mx-1 flex flex-col gap-2 px-1"
       >
         {edited.map((one, index) => (
           <CaseLine
@@ -375,30 +375,36 @@ export function CasesForm({
         />
       )}
       {above && <LessThanNote name={above.from.name} less={less} />}
-      {[...new Set(elsewhere)].map((message) => (
-        <FormError key={message}>{message}</FormError>
-      ))}
-      <Buttons saving={saving} label={setup ? "Done" : "Save"} onCancel={close}>
-        {onBack && !inPage && (
-          <Button
-            type="button"
-            variant="outline"
-            // In a dialog, nothing asks what's been typed.
-            onClick={() => onBack(false)}
-          >
-            Back
-          </Button>
-        )}
-        {above && aboveList && (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => startAgain(aboveList.cases)}
-          >
-            Start again from {possessive(above.from.name)}
-          </Button>
-        )}
-      </Buttons>
+      <StickyFoot>
+        {[...new Set(elsewhere)].map((message) => (
+          <FormError key={message}>{message}</FormError>
+        ))}
+        <Buttons
+          saving={saving}
+          label={setup ? "Done" : "Save"}
+          onCancel={close}
+        >
+          {onBack && !inPage && (
+            <Button
+              type="button"
+              variant="outline"
+              // In a dialog, nothing asks what's been typed.
+              onClick={() => onBack(false)}
+            >
+              Back
+            </Button>
+          )}
+          {above && aboveList && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => startAgain(aboveList.cases)}
+            >
+              Start again from {possessive(above.from.name)}
+            </Button>
+          )}
+        </Buttons>
+      </StickyFoot>
     </form>
   );
 }

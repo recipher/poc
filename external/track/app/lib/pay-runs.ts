@@ -58,18 +58,21 @@ export const reasonMessages = {
   reasonTooLong: `Keep the reason to ${reasonMaxLength} characters or fewer`,
 } as const;
 
-/**
- * What's wrong with a Blocked or Skipped reason, said in the browser before it's
- * sent. The server checks it again as it moves the Milestone.
- */
+/** What's wrong with a Blocked or Skipped reason, for the browser and the server alike. */
+export function reasonFailure(
+  reason: string,
+): keyof typeof reasonMessages | undefined {
+  const { length } = reason.trim();
+  if (length === 0) return "reasonRequired";
+  return length > reasonMaxLength ? "reasonTooLong" : undefined;
+}
+
+/** The same, in words, said in the browser before it's sent. */
 export function checkReason({ reason = "" }: Record<string, string>): {
   reason?: string;
 } {
-  const length = reason.trim().length;
-  if (length === 0) return { reason: reasonMessages.reasonRequired };
-  return length > reasonMaxLength
-    ? { reason: reasonMessages.reasonTooLong }
-    : {};
+  const failure = reasonFailure(reason);
+  return failure ? { reason: reasonMessages[failure] } : {};
 }
 
 export const isOpen = (state: MilestoneState) =>

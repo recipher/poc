@@ -91,6 +91,7 @@ import {
 import { countsEveryDay } from "../lib/unit-facts";
 import { waitingPeriodNotesIn } from "../lib/waiting-period-note";
 import { CasesRow } from "./cases-row";
+import { HiddenFields } from "./policy-dialogs/dialog-parts";
 import { CasesDialog } from "./policy-dialogs/cases-dialog";
 import { FullTimeWeekDialog } from "./policy-dialogs/full-time-week-dialog";
 import { HolidaysDialog } from "./policy-dialogs/holidays-dialog";
@@ -457,13 +458,11 @@ function TypeHeading({ type, onRename }: { type: Type; onRename: () => void }) {
   );
 }
 
-const typeFields = (intent: string, { id, name }: Type) => (
-  <>
-    <input type="hidden" name="intent" value={intent} />
-    <input type="hidden" name="typeId" value={id} />
-    <input type="hidden" name="name" value={name} />
-  </>
-);
+const typeSent = (intent: string, { id, name }: Type) => ({
+  intent,
+  typeId: id,
+  name,
+});
 
 /** Asks first, as it's the same Type in every Policy, and says why it's refused. */
 function ArchiveType({ type }: { type: Type }) {
@@ -488,7 +487,7 @@ function ArchiveType({ type }: { type: Type }) {
       error={error ?? refusalOf(fetcher.data)}
       renderForm={({ children, ...props }) => (
         <fetcher.Form method="post" {...props}>
-          {typeFields("archive-type", type)}
+          <HiddenFields fields={typeSent("archive-type", type)} />
           {children}
         </fetcher.Form>
       )}
@@ -500,7 +499,7 @@ function RestoreType({ type }: { type: Type }) {
   const fetcher = useFetcher<PolicyFormResult>();
   return (
     <fetcher.Form method="post">
-      {typeFields("restore-type", type)}
+      <HiddenFields fields={typeSent("restore-type", type)} />
       <IconAction
         type="submit"
         disabled={fetcher.state !== "idle"}
@@ -816,10 +815,10 @@ export function PolicyGrid({
                 <PlainHead
                   key={layer.id}
                   scope="col"
-                  // No wider on a phone than the room beside the pinned
-                  // column, which would cover the rest.
+                  // On a phone, all the room beside the pinned column, so that
+                  // no sliver of the one before it shows.
                   className={cn(
-                    "min-w-[min(12rem,100cqw-8rem)] border-b border-l px-3 py-2 align-bottom",
+                    "min-w-[calc(100cqw-8rem)] border-b border-l px-3 py-2 align-bottom sm:min-w-48",
                     column(layer),
                   )}
                 >

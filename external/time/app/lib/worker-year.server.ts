@@ -498,10 +498,6 @@ export async function readWorkerYear(
       ];
     },
   );
-  const shownTypes = new Set([
-    ...offered.map(({ id }) => id),
-    ...standing.map(({ typeId }) => typeId),
-  ]);
   const balances = figures.years.flatMap((figured) =>
     figured.balances.map((balance) => ({
       ...balance,
@@ -646,8 +642,9 @@ export async function readWorkerYear(
       colour: colours[piece.typeId] ?? 0,
     })),
     declinedAndCancelled: settled,
+    // Those the calendar draws, for its key: a card says its own Type's name.
     keyTypes: types
-      .filter(({ id }) => shownTypes.has(id))
+      .filter(({ id }) => standing.some(({ typeId }) => typeId === id))
       .map(({ id, name }) => ({ id, name, colour: colours[id] ?? 0 })),
   };
   // The Effective Policy stays on the server, for what the page works out

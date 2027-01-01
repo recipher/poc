@@ -351,9 +351,9 @@ function Month({
  * colour, and how Requested Time off and a Half day look, then the days.
  */
 export function CalendarKey({
-  types = [],
+  types,
 }: {
-  types?: readonly { id: string; name: string; colour: number }[];
+  types: readonly { id: string; name: string; colour: number }[];
 }) {
   return (
     <section aria-label="Key">
@@ -365,21 +365,16 @@ export function CalendarKey({
             text={type.name}
           />
         ))}
-        {types.length > 0 && (
-          <>
-            <KeyLine
-              swatch={cn(
-                "border border-dashed",
-                categoryColour(types[0]!.colour).pale,
-              )}
-              text="Requested: waiting for a decision"
-            />
-            <li>
-              Half day: the left half for the morning, the right for the
-              afternoon
-            </li>
-          </>
-        )}
+        <KeyLine
+          swatch={cn(
+            "border border-dashed",
+            categoryColour(types[0]?.colour ?? 0).pale,
+          )}
+          text="Requested: waiting for a decision"
+        />
+        <li>
+          Half day: the left half for the morning, the right for the afternoon
+        </li>
         <KeyLine
           swatch={dayClass.weekend}
           text="Weekend, or a day the Working pattern doesn’t work"

@@ -409,12 +409,12 @@ export function Decide({
             variant="outline"
             onClick={() => open("override")}
           >
-            Override the step…
+            Override the Approval step…
           </Button>
         </div>
       ) : passing.may === "override" ? (
         <Why
-          heading={`Override the step for ${approversText(waitsFor)}`}
+          heading={`Override the Approval step for ${approversText(waitsFor)}`}
           label="Reason"
           hint={overrideReasonHint(workerName)}
           onClose={close}

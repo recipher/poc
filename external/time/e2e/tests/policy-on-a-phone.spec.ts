@@ -22,6 +22,8 @@ for (const width of [390, 320]) {
       .boundingBox();
     const column = await own.boundingBox();
     expect(column!.x).toBeGreaterThanOrEqual(pinned!.x + pinned!.width - 1);
+    // Nor a sliver of the column before it.
+    expect(column!.x).toBeLessThanOrEqual(pinned!.x + pinned!.width + 1);
   });
 }
 

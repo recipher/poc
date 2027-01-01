@@ -269,6 +269,33 @@ describe("each day's cell", () => {
   });
 });
 
+describe("the key", () => {
+  const key = async (year: number) => {
+    renderAt(`/my-time-off/${year}`, data, asOliver);
+    return within(await screen.findByRole("region", { name: "Key" }));
+  };
+
+  it("names only the Types drawn in the Leave year", async () => {
+    await add(volunteering, "2027-02-01", "2027-02-01");
+    const lines = (await key(2027)).getAllByRole("listitem");
+
+    const offered = (await policies.listTypes()).map(({ name }) => name);
+    expect(
+      lines
+        .map(({ textContent }) => textContent)
+        .filter((line) => offered.includes(line)),
+    ).toEqual(["Volunteering"]);
+  });
+
+  it("still says how Requested and Half days look in a Leave year with none", async () => {
+    const lines = await key(2028);
+
+    expect(lines.queryByText("Volunteering")).toBeNull();
+    expect(lines.getByText(/^Requested: /)).toBeVisible();
+    expect(lines.getByText(/^Half day: /)).toBeVisible();
+  });
+});
+
 describe("the Time off dialog", () => {
   /** Opens Oliver's Time off with `id` on My time off. */
   const opened = async (id: string) => {
