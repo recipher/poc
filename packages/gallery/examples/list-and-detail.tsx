@@ -1,5 +1,8 @@
 import { UsersIcon } from "@heroicons/react/20/solid";
+import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
+import { Checkbox } from "@poc/ui/components/checkbox";
+import { Count } from "@poc/ui/components/count";
 import { ViewSwitch } from "@poc/ui/components/view-switch";
 import {
   type LoadingStage,
@@ -241,6 +244,100 @@ export function Grouped() {
         group: account,
       }))}
       paging={undefined}
+    />
+  );
+}
+
+/** The first group's rows can be ticked, and its button acts on those that are. */
+export function TickedTogether() {
+  const [ticked, setTicked] = useState<readonly string[]>(["ana"]);
+  const choose = (id: string, on: boolean) =>
+    setTicked(on ? [...ticked, id] : ticked.filter((one) => one !== id));
+  return (
+    <Page
+      noun={{ one: "request", many: "requests" }}
+      notice={
+        <div className="border-b px-6 py-3">
+          <Alert tone="critical">
+            <AlertTitle>
+              Chloe Martin’s request couldn’t be approved.
+            </AlertTitle>
+          </Alert>
+        </div>
+      }
+      rows={workers.slice(0, 4).map(({ id, href, title }, at) => ({
+        id,
+        href,
+        title,
+        details: ["Annual leave, 3 to 5 May 2027", "Acme Construction"],
+        ...(at < 2
+          ? {
+              control: (
+                <Checkbox
+                  aria-label={`Choose ${title}`}
+                  checked={ticked.includes(id)}
+                  onCheckedChange={(on) => choose(id, on === true)}
+                />
+              ),
+              group: {
+                name: "Waiting for you",
+                count: 2,
+                foot: ticked.length > 0 && (
+                  <Button size="sm">Approve {ticked.length}</Button>
+                ),
+              },
+            }
+          : {
+              group: {
+                name: "Brightside Homes",
+                href: "#",
+                linkLabel: "Only Brightside Homes",
+                count: 2,
+              },
+            }),
+      }))}
+      paging={undefined}
+    />
+  );
+}
+
+/** In place of the list, which a wide screen shows beside it. */
+export function PhoneViewOnAPhone() {
+  const [view, setView] = useState("calendar");
+  return (
+    <Page
+      views={
+        <ViewSwitch
+          label="View"
+          fill
+          current={view}
+          views={[
+            { value: "list", label: "Workers" },
+            {
+              value: "calendar",
+              label: (
+                <>
+                  Who’s off
+                  <Count of={2} />
+                </>
+              ),
+            },
+          ]}
+          onChoose={setView}
+        />
+      }
+      phoneView={
+        view === "calendar"
+          ? {
+              name: "Who’s off",
+              content: (
+                <p className="p-6 text-sm">
+                  Ana Silva and Ben Okafor are off this week.
+                </p>
+              ),
+            }
+          : undefined
+      }
     />
   );
 }

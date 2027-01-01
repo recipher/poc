@@ -29,6 +29,21 @@ export function AllDisabled() {
   );
 }
 
+/** Time off has none, so no badge. */
+export function Counts() {
+  return (
+    <TabBar
+      label="Worker"
+      tabs={[
+        { label: "Requests", href: "#requests", current: true, count: 12 },
+        { label: "Time off", href: "#time-off", current: false, count: 0 },
+        { label: "Documents", href: "#documents", current: false, count: 3 },
+      ]}
+      renderLink={link}
+    />
+  );
+}
+
 /** Too many to fit, so they scroll. */
 export function OnAPhone() {
   return <TabBar label="Worker" tabs={tabs} renderLink={link} />;

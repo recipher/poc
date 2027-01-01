@@ -177,6 +177,101 @@ describe("ListAndDetail", () => {
     ).toBeInTheDocument();
   });
 
+  it("links a group's heading, counts it, and ends it with what acts on it", () => {
+    const waiting = {
+      name: "Waits for you",
+      href: "/?group=you",
+      linkLabel: "Only what waits for you",
+      count: 12,
+      foot: <button>Approve 2</button>,
+    };
+    render(
+      <Page
+        rows={[
+          { ...rows[0]!, group: waiting },
+          // As an App makes it, anew for each row.
+          { ...rows[1]!, group: { ...waiting } },
+          { ...rows[2]!, group: "Others" },
+        ]}
+      />,
+    );
+
+    const heading = list().getByRole("heading", { name: /what waits for you/ });
+    expect(heading).toHaveTextContent("Waits for you 12");
+    expect(
+      within(heading).getByRole("link", { name: "Only what waits for you" }),
+    ).toHaveAttribute("href", "/?group=you");
+    const group = list().getByRole("list", { name: "Waits for you" });
+    expect(within(group).getAllByRole("listitem")).toHaveLength(2);
+    expect(
+      group.compareDocumentPosition(
+        list().getByRole("button", { name: "Approve 2" }),
+      ),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it("puts a row's control beside its link, not in it", () => {
+    const onTick = vi.fn();
+    render(
+      <Page
+        rows={[
+          {
+            ...rows[0]!,
+            control: (
+              <input
+                type="checkbox"
+                aria-label="Choose Ana Silva"
+                onChange={onTick}
+              />
+            ),
+          },
+        ]}
+      />,
+    );
+
+    const box = list().getByRole("checkbox", { name: "Choose Ana Silva" });
+    expect(row("Ana Silva")).not.toContainElement(box);
+    fireEvent.click(box);
+    expect(onTick).toHaveBeenCalledOnce();
+    expect(screen.getByText("Choose a Worker")).toBeInTheDocument();
+  });
+
+  it("says what's about the whole list above its rows, or the message in their place", () => {
+    const { rerender } = render(
+      <Page notice={<p>One couldn’t be approved.</p>} />,
+    );
+
+    const notice = list().getByText("One couldn’t be approved.");
+    expect(notice.compareDocumentPosition(row("Ana Silva"))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    rerender(
+      <Page
+        rows={[]}
+        empty={<p>None</p>}
+        notice={<p>One couldn’t be approved.</p>}
+      />,
+    );
+    expect(list().getByText("One couldn’t be approved.")).toBeInTheDocument();
+  });
+
+  it("goes back from a record to the view that takes the list's place on a phone", () => {
+    render(
+      <Page
+        at="/workers/1"
+        phoneView={{ name: "Who’s off", content: <p>Nobody’s off</p> }}
+      />,
+    );
+
+    expect(list().getByText("Nobody’s off")).toBeInTheDocument();
+    expect(
+      record().getByRole("link", { name: "Back to Who’s off" }),
+    ).toHaveAttribute("href", "/?page=2");
+    // The rows aren't what it was opened from.
+    expect(record().queryByText(/ of 8/)).toBeNull();
+    expect(record().queryByLabelText("Next Worker")).toBeNull();
+  });
+
   it("draws a row with no address, such as an invitation, without a link", () => {
     render(
       <Page

@@ -3,6 +3,7 @@ import { cn } from "cn";
 import * as React from "react";
 
 import { Button } from "../components/button";
+import { Count } from "../components/count";
 import { Flag } from "../components/flag";
 import { Pager, PagerStep, type Paging, rangeOf } from "../components/pager";
 import { SearchInput } from "../components/search-input";
@@ -15,6 +16,19 @@ import type { Noun } from "../lib/noun";
 import { Filters, type ListFilters, type ListSearch } from "./filters";
 import { WhileLoading } from "./while-loading";
 
+/** A run of rows under one heading. */
+export interface ListGroup {
+  name: string;
+  /** Links the heading, such as to only this group's rows. */
+  href?: string;
+  /** What the link does, where the name alone doesn't say: "Only Acme Construction". */
+  linkLabel?: string;
+  /** How many it holds, on every page together. */
+  count?: number;
+  /** Under its last row on the page, such as a button for the rows ticked. */
+  foot?: React.ReactNode;
+}
+
 export interface ListRow {
   id: string;
   /** Leave it out for what has no page to open, such as an invitation. */
@@ -26,8 +40,10 @@ export interface ListRow {
   details?: readonly React.ReactNode[];
   /** On the right, one above the other. */
   badges?: React.ReactNode;
-  /** A heading over this row and those beside it that share it. */
-  group?: string;
+  /** Before the title, and no part of the row's link, such as a `Checkbox`. */
+  control?: React.ReactNode;
+  /** A heading over this row and those beside it that share its name and `href`. */
+  group?: string | ListGroup;
 }
 
 /** The shape of rows that haven't come, drawn in grey until they do. */
@@ -45,6 +61,7 @@ export interface ListLinkProps {
   children: React.ReactNode;
   className?: string;
   "aria-current"?: "page";
+  "aria-label"?: string;
 }
 
 /** Must pass on every prop it's given. `keepScroll` is for the router's link. */
@@ -68,9 +85,18 @@ interface ListAndDetailProps {
   backHref: string;
   /** Any `ViewSwitch`, above the search: a view isn't a filter. */
   views?: React.ReactNode;
+  /**
+   * On a phone only, a view that takes the place of the search, filters and rows,
+   * for what a wide screen shows beside them while nothing's open. Give it while
+   * it's the view chosen: a wide screen shows the list all the same. The way back
+   * from a record goes by its `name`.
+   */
+  phoneView?: { name: string; content: React.ReactNode };
   search?: ListSearch;
   /** Beside the search, in a panel one button opens. */
   filters?: ListFilters;
+  /** An `Alert` or a line about the whole list, above its rows or their message. */
+  notice?: React.ReactNode;
   /** `AwaitedRows` only when a list opens before its first rows have come. */
   rows: readonly ListRow[] | AwaitedRows;
   /**
@@ -103,6 +129,9 @@ interface ListAndDetailProps {
  * the search, filters and `paging.asked` what was asked for, so that they change at
  * once. `useAddressFilters` has it in a React Router App.
  *
+ * A row's `control` and its group's `foot` are for what the App does to several rows
+ * at once, as a User ticks them.
+ *
  * Focus is kept for the App: it follows the record to and from the list on a phone,
  * and moves to what stays when a button goes with its message.
  *
@@ -116,8 +145,10 @@ function ListAndDetail({
   selected,
   backHref,
   views,
+  phoneView,
   search,
   filters,
+  notice,
   rows: given,
   loading = false,
   empty,
@@ -152,41 +183,49 @@ function ListAndDetail({
         {(views || search || filters) && (
           <div className="flex flex-col gap-3 border-b px-6 pt-6 pb-4">
             {views}
-            {filters ? (
-              <Filters noun={noun} search={search} {...filters} />
-            ) : (
-              search && (
-                <SearchInput
-                  label={`Search ${noun.many}`}
-                  placeholder={search.placeholder}
-                  value={search.query}
-                  onSearch={search.onSearch}
-                />
-              )
-            )}
+            <div className={cn("contents", phoneView && "max-md:hidden")}>
+              {filters ? (
+                <Filters noun={noun} search={search} {...filters} />
+              ) : (
+                search && (
+                  <SearchInput
+                    label={`Search ${noun.many}`}
+                    placeholder={search.placeholder}
+                    value={search.query}
+                    onSearch={search.onSearch}
+                  />
+                )
+              )}
+            </div>
           </div>
         )}
-        <WhileLoading
-          loading={loading || awaited !== undefined}
-          label={noun.many}
-          result={result}
-          placeholder={awaited && <GreyRows {...awaited} />}
-          className="flex-1"
-        >
-          {rows.length > 0 ? (
-            <Rows rows={rows} selected={selected} renderLink={renderLink} />
-          ) : (
-            empty
-          )}
-        </WhileLoading>
-        {paging && rows.length > 0 && (
-          <Pager
-            {...paging}
-            dimmed={dimmed}
-            renderLink={(props) => renderLink(props, { keepScroll: true })}
-            className="sticky bottom-0 border-t bg-background px-6 py-2"
-          />
+        {phoneView && (
+          <div className="flex-1 md:hidden">{phoneView.content}</div>
         )}
+        <div className={cn("contents", phoneView && "max-md:hidden")}>
+          {notice}
+          <WhileLoading
+            loading={loading || awaited !== undefined}
+            label={noun.many}
+            result={result}
+            placeholder={awaited && <GreyRows {...awaited} />}
+            className="flex-1"
+          >
+            {rows.length > 0 ? (
+              <Rows rows={rows} selected={selected} renderLink={renderLink} />
+            ) : (
+              empty
+            )}
+          </WhileLoading>
+          {paging && rows.length > 0 && (
+            <Pager
+              {...paging}
+              dimmed={dimmed}
+              renderLink={(props) => renderLink(props, { keepScroll: true })}
+              className="sticky bottom-0 border-t bg-background px-6 py-2"
+            />
+          )}
+        </div>
       </section>
       <section
         ref={detail}
@@ -200,8 +239,9 @@ function ListAndDetail({
         {open && (
           <RecordBar
             noun={noun}
+            backTo={phoneView?.name ?? noun.many}
             backHref={backHref}
-            rows={shows === "record" ? rows : []}
+            rows={shows === "record" && !phoneView ? rows : []}
             selected={selected}
             first={first}
             total={paging?.total ?? rows.length}
@@ -279,12 +319,8 @@ function Rows({
 }) {
   return groupsOf(rows).map(({ group, rows }) => (
     <React.Fragment key={rows[0]!.id}>
-      {group && (
-        <h2 className="border-b bg-muted/50 px-6 py-1 text-xs font-medium text-muted-foreground">
-          {group}
-        </h2>
-      )}
-      <ul aria-label={group} className="divide-y border-b">
+      {group && <GroupHeading {...group} renderLink={renderLink} />}
+      <ul aria-label={group?.name} className="divide-y border-b">
         {rows.map((row) => (
           <li key={row.id} data-row={row.id}>
             <Row
@@ -295,17 +331,51 @@ function Rows({
           </li>
         ))}
       </ul>
+      {group?.foot && <div className="border-b px-6 py-3">{group.foot}</div>}
     </React.Fragment>
   ));
 }
 
+function GroupHeading({
+  name,
+  href,
+  linkLabel,
+  count = 0,
+  renderLink,
+}: ListGroup & { renderLink: RenderLink }) {
+  return (
+    <h2 className="border-b bg-muted/50 px-6 py-1 text-xs font-medium text-muted-foreground">
+      {href === undefined
+        ? name
+        : renderLink(
+            {
+              href,
+              children: name,
+              ...(linkLabel ? { "aria-label": linkLabel } : {}),
+              className:
+                "rounded-sm underline-offset-4 outline-offset-2 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring",
+            },
+            { keepScroll: false },
+          )}
+      <Count of={count} />
+    </h2>
+  );
+}
+
 /** Consecutive rows that share a group: a list is sorted by it, or has none. */
 function groupsOf(rows: readonly ListRow[]) {
-  const groups: { group?: string; rows: ListRow[] }[] = [];
+  const groups: { group?: ListGroup; rows: ListRow[] }[] = [];
   for (const row of rows) {
+    const group =
+      typeof row.group === "string" ? { name: row.group } : row.group;
     const last = groups.at(-1);
-    if (last && last.group === row.group) last.rows.push(row);
-    else groups.push({ group: row.group, rows: [row] });
+    if (
+      last &&
+      last.group?.name === group?.name &&
+      last.group?.href === group?.href
+    ) {
+      last.rows.push(row);
+    } else groups.push({ group, rows: [row] });
   }
   return groups;
 }
@@ -319,10 +389,11 @@ function Row({
   current: boolean;
   renderLink: RenderLink;
 }) {
-  const { href, title, country, details = [], badges } = row;
+  const { href, title, country, details = [], badges, control } = row;
+  const mark = current ? "border-l-primary bg-muted" : "border-l-transparent";
   const className = cn(
-    "flex items-center gap-3 border-l-2 py-3 pr-6 pl-5.5",
-    current ? "border-l-primary bg-muted" : "border-l-transparent",
+    "flex items-center gap-3 py-3 pr-6",
+    control ? "min-w-0 flex-1" : ["border-l-2 pl-5.5", mark],
   );
   const content = (
     <>
@@ -354,26 +425,49 @@ function Row({
       )}
     </>
   );
-  if (href === undefined) return <div className={className}>{content}</div>;
-  return renderLink(
-    {
-      href,
-      children: content,
-      ...(current ? { "aria-current": "page" as const } : {}),
-      className: cn(
-        className,
-        // What's focused scrolls clear of the paging.
-        "scroll-mb-16 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
-        !current && "hover:bg-muted/60",
-      ),
-    },
-    { keepScroll: false },
+  const main =
+    href === undefined ? (
+      <div className={className}>{content}</div>
+    ) : (
+      renderLink(
+        {
+          href,
+          children: content,
+          ...(current ? { "aria-current": "page" as const } : {}),
+          className: cn(
+            className,
+            // What's focused scrolls clear of the paging.
+            "scroll-mb-16 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+            !current && !control && "hover:bg-muted/60",
+          ),
+        },
+        { keepScroll: false },
+      )
+    );
+  if (!control) return main;
+  return (
+    <div
+      className={cn(
+        // Space that's not the link's, so that a press beside the control misses it.
+        "flex items-center gap-3 border-l-2 pl-5.5",
+        mark,
+        !current && "has-[a:hover]:bg-muted/60",
+      )}
+    >
+      {control}
+      {main}
+    </div>
   );
 }
+
+/** "requests" as a button's whole text. */
+const capitalised = (text: string) =>
+  text.charAt(0).toUpperCase() + text.slice(1);
 
 /** On a phone, over the record that's in the list's place. */
 function RecordBar({
   noun,
+  backTo,
   backHref,
   rows,
   selected,
@@ -382,6 +476,7 @@ function RecordBar({
   renderLink,
 }: {
   noun: Pick<Noun, "one" | "many">;
+  backTo: string;
   backHref: string;
   rows: readonly ListRow[];
   selected: string | undefined;
@@ -398,14 +493,14 @@ function RecordBar({
         variant="ghost"
         size="sm"
         asChild
-        aria-label={`Back to ${noun.many}`}
+        aria-label={`Back to ${backTo}`}
       >
         {link({
           href: backHref,
           children: (
             <>
               <ArrowLeftIcon aria-hidden className="size-4" />
-              {noun.many}
+              {capitalised(backTo)}
             </>
           ),
         })}
@@ -483,8 +578,10 @@ function useFocusKept(
       ...(list.current?.querySelectorAll<HTMLElement>("[data-row]") ?? []),
     ].find(({ dataset }) => moved && dataset.row === was.selected);
     const row = left?.querySelector("a");
-    if (row) row.focus();
-    else list.current?.focus({ preventScroll: true });
+    row?.focus();
+    // A row that's hidden, under a phone's own view, doesn't take it.
+    if (!row || document.activeElement !== row)
+      list.current?.focus({ preventScroll: true });
   });
 
   const hold = (by: HTMLElement | null) => {
