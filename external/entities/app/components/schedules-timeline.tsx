@@ -19,6 +19,7 @@ import {
   TooltipTrigger,
 } from "@poc/ui/components/tooltip";
 import { formatMonth } from "@poc/ui/lib/date";
+import type { Tone } from "@poc/ui/lib/tone";
 import { cn } from "@poc/ui/lib/utils";
 import { Fragment, useEffect, useRef, useState, type Ref } from "react";
 
@@ -250,7 +251,10 @@ export function TimelineRow({
           focused && "ring-2 ring-ring ring-inset",
         )}
       >
-        <TableCell className="w-8 px-2 align-top">
+        <TableCell className="relative w-8 px-2 align-top">
+          {entry.periodStatus.kind !== "none" && (
+            <StatusStripe tone={statusTone(entry.periodStatus)} />
+          )}
           {choice && (
             <Checkbox
               className="mt-0.5"
@@ -364,6 +368,25 @@ function PayRunLink({ scheduleId }: { scheduleId: string }) {
     >
       Pay run
     </ShellLink>
+  );
+}
+
+const stripes: Record<Tone, string> = {
+  neutral: "bg-neutral-mark",
+  progress: "bg-progress-mark",
+  success: "bg-success-mark",
+  warning: "bg-warning-mark",
+  critical: "bg-critical-mark",
+};
+
+/** A row's left edge, so a long list can be read by status. Its badge says it in words. */
+function StatusStripe({ tone }: { tone: Tone }) {
+  return (
+    <span
+      aria-hidden
+      data-stripe={tone}
+      className={cn("absolute inset-y-0 left-0 w-1", stripes[tone])}
+    />
   );
 }
 

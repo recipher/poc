@@ -46,5 +46,8 @@ test("a Payroll provider abroad with none can't be sent to", async ({
   await expect(page.getByRole("alert")).toContainText(
     "An Administrator can record one.",
   );
-  await expect(page.getByRole("button", { name: "Next" })).toBeDisabled();
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(
+    page.getByRole("radiogroup", { name: "Who to" }),
+  ).toHaveAccessibleDescription("Choose someone you can send to");
 });

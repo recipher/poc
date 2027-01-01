@@ -73,7 +73,7 @@ it("says when nobody there can open files, and starts nothing with a Payroll pro
   });
 
   expect(
-    await screen.findByText("Nobody there can open files yet."),
+    await screen.findByText("Nobody there can open files yet"),
   ).toBeVisible();
   expect(screen.queryByRole("link", { name: "Send files" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Send files" })).toBeNull();
@@ -111,7 +111,9 @@ it.each([
 ])("isn't there for %s", async (_, at) => {
   renderAt(at, staff);
 
-  expect(await screen.findByRole("heading", { name: "404" })).toBeVisible();
+  expect(
+    await screen.findByRole("heading", { name: "Counterparty not found" }),
+  ).toBeVisible();
 });
 
 it("isn't there for the Counterparty itself", async () => {
@@ -122,5 +124,7 @@ it("isn't there for the Counterparty itself", async () => {
     grants: ownGrants("Oliver Bennett"),
   });
 
-  expect(await screen.findByRole("heading", { name: "404" })).toBeVisible();
+  expect(
+    await screen.findByRole("heading", { name: "Counterparty not found" }),
+  ).toBeVisible();
 });

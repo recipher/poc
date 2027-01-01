@@ -20,13 +20,15 @@ export type FileRequestStatus = keyof typeof fileRequestStatuses;
 
 export const newFileRequestPath = "/requests/new";
 export const fileRequestPath = (id: string) => `/requests/${id}`;
+export const editFileRequestPath = (id: string) =>
+  `${fileRequestPath(id)}/edit`;
 
 export const isOverdue = (
   { status, dueOn }: { status: FileRequestStatus; dueOn: string | null },
   now = new Date(),
 ): boolean => status === "open" && dueOn !== null && dueOn < ukDateOf(now);
 
-const wantedSchema = z.object({
+export const wantedSchema = z.object({
   title: z.string().trim().min(1).max(maxTitleLength),
   kinds: z
     .array(z.enum(fileKinds))
@@ -39,17 +41,15 @@ const wantedSchema = z.object({
 
 export type Wanted = z.infer<typeof wantedSchema>;
 
-export const isComplete = ({ title, kinds }: Wanted) =>
-  title.trim() !== "" && kinds.length > 0;
-
 export const askSchema = recipientSchema.and(wantedSchema);
 
 export type AskRequest = z.infer<typeof askSchema>;
 
-export const changeSchema = z.union([
-  z.object({ closeAs: z.enum(["completed", "cancelled"]) }),
-  wantedSchema,
-]);
+export const closeSchema = z.object({
+  closeAs: z.enum(["completed", "cancelled"]),
+});
+
+export type CloseRequest = z.infer<typeof closeSchema>;
 
 export const fileRequestRefusals = {
   notPermitted:

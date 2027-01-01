@@ -1,10 +1,11 @@
 import { Button } from "@poc/ui/components/button";
 import { Combobox } from "@poc/ui/components/combobox";
 import { FormField } from "@poc/ui/components/form-field";
-import { useId } from "react";
 
 import type { Counterparty, Named } from "../data/files.server";
+import type { RecipientField } from "../lib/recipient-checks";
 import { CounterpartyPicker } from "./counterparty-picker";
+import type { FieldOf } from "./save-form";
 
 export interface RecipientChoices {
   legalEntities: readonly Named[];
@@ -32,6 +33,7 @@ const wordsFor = {
 
 export function RecipientFields({
   to = "send",
+  field,
   legalEntities,
   operationsTeams,
   legalEntityId,
@@ -43,13 +45,13 @@ export function RecipientFields({
   onCounterparty,
 }: RecipientChoices & {
   to?: keyof typeof wordsFor;
+  field: FieldOf<RecipientField>;
   onLegalEntity: (id: string | null | undefined) => void;
   operationsTeamId?: string;
   onOperationsTeam: (id: string) => void;
   counterparty?: Counterparty;
   onCounterparty: (chosen: Counterparty) => void;
 }) {
-  const id = useId();
   const without = legalEntityId === null;
   const words = wordsFor[to];
   return (
@@ -57,8 +59,7 @@ export function RecipientFields({
       <div className="flex flex-col gap-2">
         {without ? (
           <FormField
-            name="operations-team"
-            id={`${id}-operations-team`}
+            {...field("operations-team")}
             label="Your Operations team"
             hint={words.teamHint}
           >
@@ -66,6 +67,8 @@ export function RecipientFields({
               <Combobox
                 key="operations-team"
                 {...control}
+                name="operations-team"
+                aria-required
                 className="w-full"
                 options={operationsTeams.map(({ id, name }) => ({
                   value: id,
@@ -79,15 +82,13 @@ export function RecipientFields({
             )}
           </FormField>
         ) : (
-          <FormField
-            name="legal-entity"
-            id={`${id}-legal-entity`}
-            label="Legal Entity"
-          >
+          <FormField {...field("legal-entity")} label="Legal Entity">
             {(control) => (
               <Combobox
                 key="legal-entity"
                 {...control}
+                name="legal-entity"
+                aria-required
                 className="w-full"
                 options={legalEntities.map(({ id, name }) => ({
                   value: id,
@@ -119,14 +120,15 @@ export function RecipientFields({
           <CounterpartyPicker
             // Another Legal Entity's are other choices.
             key={legalEntityId}
+            field={field("counterparty")}
             counterparties={counterparties}
             label={words.who}
             chosen={counterparty}
             onChoose={onCounterparty}
             nobody={
               without
-                ? "Every Worker and Account has a Legal Entity."
-                : "Nobody is Connected to this Legal Entity."
+                ? "Every Worker and Account has a Legal Entity"
+                : "Nobody is Connected to this Legal Entity"
             }
           />
         )

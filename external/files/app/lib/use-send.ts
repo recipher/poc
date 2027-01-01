@@ -5,7 +5,7 @@ import { useFetcher } from "react-router";
 import type { FileKind } from "./file-kinds";
 import { type Ends, sendRefusals, type SendRefusal } from "./sending";
 import { problemInside } from "./problem-inside";
-import { fileProblem, maxFiles } from "./transfers";
+import { fileProblem } from "./transfers";
 import { uploadFile, UploadFailed } from "./upload";
 
 export interface ChosenFile {
@@ -20,11 +20,9 @@ export interface ChosenFile {
   receipt?: string;
 }
 
-export const isReadyToSend = (title: string, files: readonly ChosenFile[]) =>
-  title.trim() !== "" &&
-  files.length > 0 &&
-  files.length <= maxFiles &&
-  files.every((each) => each.kind && !each.problem && !each.checking);
+/** Whether any is still being looked inside, so may yet be refused. */
+export const isChecking = (files: readonly ChosenFile[]) =>
+  files.some(({ checking }) => checking);
 
 export function sendingText(files: readonly ChosenFile[]): string {
   const uploaded = files.filter(({ receipt }) => receipt).length;
@@ -106,9 +104,9 @@ export function useSend(kind?: FileKind) {
     }
   };
 
-  const refused =
-    fetcher.data && fetcher.data !== seen && sendRefusals[fetcher.data.failure];
   const sending = uploading || fetcher.state !== "idle";
+  const failure =
+    sending || fetcher.data === seen ? undefined : fetcher.data?.failure;
   return {
     files,
     add: (added: Iterable<File>) => {
@@ -130,7 +128,8 @@ export function useSend(kind?: FileKind) {
     setKind: (id: number, kind: FileKind) => change(id, { kind }),
     send,
     sending,
-    problem: problem ?? (sending ? undefined : refused || undefined),
+    failure,
+    problem: problem ?? (failure && sendRefusals[failure]),
     forget: () => {
       setProblem(undefined);
       setSeen(fetcher.data);

@@ -1,13 +1,16 @@
+import { InboxArrowDownIcon } from "@heroicons/react/20/solid";
 import { Badge } from "@poc/ui/components/badge";
 import { Button } from "@poc/ui/components/button";
 import { Pager } from "@poc/ui/components/pager";
 import { formatDate } from "@poc/ui/lib/date";
+import { NothingYet } from "@poc/ui/patterns/empty-state";
 import { useId } from "react";
 import { Link } from "react-router";
 
 import type { OwnFileRequest, OwnFileRequestPage } from "../data/files.server";
 import { wantedText } from "../lib/file-requests";
 import { pageSize } from "../lib/list-page";
+import { fileRequestNoun } from "../lib/nouns";
 import { answerPath, ourName, requestsParam } from "../lib/your-files";
 import { ListLoading } from "./list-loading";
 
@@ -27,7 +30,11 @@ export function OwnFileRequests({
         We need from you
       </h2>
       {fileRequests.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nothing at the moment.</p>
+        <NothingYet
+          icon={InboxArrowDownIcon}
+          noun={fileRequestNoun}
+          waiting="to answer"
+        />
       ) : (
         <ListLoading label="We need from you" params={[requestsParam]}>
           {fileRequests.map((each) => (

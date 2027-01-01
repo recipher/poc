@@ -85,9 +85,9 @@ test("a Worker sends us files, which the team downloads, and their Account never
   await expect(paula.getByRole("heading", { name: "For you" })).toBeVisible();
   await expect(paula.getByText(title)).toHaveCount(0);
   await paula.goto(olivia.url());
-  await expect(paula.getByRole("heading", { level: 1 })).toContainText(
-    "Not found",
-  );
+  await expect(
+    paula.getByRole("heading", { name: "Transfer not found" }),
+  ).toBeVisible();
 });
 
 test("a Worker is told why what they sent was Refused, and the team sees that it was", async ({
@@ -98,14 +98,14 @@ test("a Worker is told why what they sent was Refused, and the team sees that it
   await sendToUs(oliver, { title, contents: eicar });
 
   await says(oliver, title, "Refused");
-  await expect(transfer(oliver, title).getByRole("alert")).toContainText(
+  await expect(transfer(oliver, title).getByRole("note")).toContainText(
     "hours.txt: It contains malware.",
   );
 
   const olivia = await pageOf(browser, "olivia");
   await open(olivia, `${filesUrl}/everything`);
   await olivia.getByRole("link", { name: title }).click();
-  await expect(olivia.getByRole("alert")).toContainText(
+  await expect(olivia.getByRole("article").getByRole("note")).toContainText(
     `Ask ${recipient.name} to send them all again`,
   );
 });

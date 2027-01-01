@@ -1,15 +1,18 @@
 import { Alert, AlertDescription, AlertTitle } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
-import { useEffect, useRef, useState } from "react";
+import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 
 import { detailOf } from "../lib/counterparties";
 import { fileKinds } from "../lib/file-kinds";
 import { recipientOf } from "../lib/recipient-address";
+import { recipientErrors, recipientFieldsOf } from "../lib/recipient-checks";
+import { contentsErrors, contentsFields } from "../lib/send-checks";
 import { sendRefusals } from "../lib/sending";
 import { maySend } from "../lib/transfers";
 import { useReview } from "../lib/use-review";
-import { isReadyToSend, sendingText, useSend } from "../lib/use-send";
+import { isChecking, sendingText, useSend } from "../lib/use-send";
 import { FilesField } from "./files-field";
 import { type RecipientChoices, RecipientFields } from "./recipient-fields";
 import { RecordBasisLink } from "./record-basis-link";
@@ -82,8 +85,40 @@ export function SendForm({
         }
       : undefined,
   );
-  const ready =
-    step.name === "files" ? isReadyToSend(title, files) : answer?.ok === true;
+  const id = useId();
+  // Each checks only its own step, as the other's fields aren't there.
+  const who = useInlineChecks({
+    fields: recipientFieldsOf(legalEntityId),
+    check: (values) => {
+      if (step.name !== "who") return {};
+      const errors = recipientErrors(
+        values,
+        legalEntityId,
+        "Choose who to send to",
+      );
+      // The alert beneath says why, and where to put it right.
+      const refused = answer && !answer.ok && answer.failure !== "unanswered";
+      return refused
+        ? { counterparty: "Choose someone you can send to", ...errors }
+        : errors;
+    },
+    idPrefix: `${id}-who`,
+  });
+  const contents = useInlineChecks({
+    fields: contentsFields,
+    check: () => (step.name === "files" ? contentsErrors(title, files) : {}),
+    idPrefix: `${id}-files`,
+  });
+  const checks = { who, files: contents, review: undefined }[step.name];
+  // Waiting for Files, or for its "Try again".
+  const unanswered =
+    recipient !== undefined &&
+    step.name !== "files" &&
+    (!answer || (!answer.ok && answer.failure === "unanswered"));
+  const waits =
+    unanswered ||
+    (step.name === "files" && isChecking(files)) ||
+    (step.name === "review" && !answer?.ok);
 
   const legalEntity = legalEntities.find(({ id }) => id === legalEntityId);
   const team = operationsTeams.find(({ id }) => id === operationsTeamId);
@@ -94,11 +129,14 @@ export function SendForm({
 
   return (
     <form
+      {...checks?.form}
       aria-label="Send files"
       className="flex max-w-2xl flex-col gap-6"
       onSubmit={(event) => {
+        checks?.form.onSubmit(event);
+        if (event.defaultPrevented) return;
         event.preventDefault();
-        if (!ready || !recipient || sending) return;
+        if (waits || !recipient || sending) return;
         if (step.name === "review")
           void send({ ends: recipient, title, message });
         else goTo(at + 1);
@@ -127,6 +165,7 @@ export function SendForm({
       {step.name === "who" && (
         <RecipientFields
           {...choices}
+          field={who.field}
           onLegalEntity={(chosen) => {
             setCounterparty(undefined);
             setOperationsTeam(undefined);
@@ -141,6 +180,7 @@ export function SendForm({
       {step.name === "files" && (
         <>
           <FilesField
+            field={contents.field("files")}
             files={files}
             kinds={kinds}
             onAdd={sender.add}
@@ -149,6 +189,7 @@ export function SendForm({
             sending={sending}
           />
           <WordsFields
+            field={contents.field}
             title={title}
             onTitle={setTitle}
             message={message}
@@ -217,7 +258,7 @@ export function SendForm({
         <Button
           type="submit"
           className="h-auto min-h-9 max-w-xs whitespace-normal"
-          disabled={!ready || sending}
+          disabled={waits || sending}
           // The second click of a double one on Next would land on Send.
           onClick={(event) => event.detail > 1 && event.preventDefault()}
         >

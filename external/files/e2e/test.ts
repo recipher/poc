@@ -1,4 +1,9 @@
-import { test as base, type BrowserContext, type Page } from "@playwright/test";
+import {
+  expect,
+  test as base,
+  type BrowserContext,
+  type Page,
+} from "@playwright/test";
 
 import { stubUrl, type UserName } from "./config.ts";
 
@@ -37,3 +42,12 @@ export async function open(page: Page, url: string) {
   await page.goto(url);
   await page.waitForLoadState("networkidle");
 }
+
+/** Waits for the one toast that says `text`, whole. */
+export const expectToast = (page: Page, text: string) =>
+  expect(
+    page
+      .getByRole("region", { name: /^Notifications/ })
+      .getByRole("status")
+      .filter({ hasText: text }),
+  ).toHaveCount(1);

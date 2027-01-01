@@ -5,11 +5,14 @@ import {
   useRouteError,
 } from "react-router";
 
+import { Toasts } from "../components/toasts";
+
 export function TestRoot() {
   const { pathname, search } = useLocation();
   return (
     <>
       <Outlet />
+      <Toasts />
       <p data-testid="location">{pathname + search}</p>
     </>
   );

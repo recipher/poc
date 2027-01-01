@@ -1,5 +1,7 @@
+import { DocumentIcon } from "@heroicons/react/20/solid";
 import { useNudges } from "@poc/nudge/react-router";
 import { Pager } from "@poc/ui/components/pager";
+import { EmptyState, NothingYet } from "@poc/ui/patterns/empty-state";
 import { Link, useSearchParams } from "react-router";
 
 import { ListLoading } from "../components/list-loading";
@@ -9,6 +11,7 @@ import { OwnTransfer } from "../components/own-transfer";
 import type { OwnTransferPage } from "../data/files.server";
 import { askFiles } from "../lib/files-data.server";
 import { askedPageOf, listPageHref, pageSize } from "../lib/list-page";
+import { transferNoun } from "../lib/nouns";
 import { listParams, requestsParam, yourFilesPath } from "../lib/your-files";
 
 import type { Route } from "./+types/your-files";
@@ -33,9 +36,9 @@ export default function YourFiles({ loaderData }: Route.ComponentProps) {
   const { copies, counterparties, weNeed, forYou, youSent } = loaderData;
   if (counterparties.length === 0) {
     return (
-      <p className="text-sm text-muted-foreground">
-        You don’t exchange files with our Operations teams.
-      </p>
+      <EmptyState icon={DocumentIcon}>
+        You don’t exchange files with our Operations teams
+      </EmptyState>
     );
   }
   const named = counterparties.length > 1;
@@ -83,7 +86,7 @@ function TransferList({
         {heading}
       </h2>
       {transfers.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nothing yet.</p>
+        <NothingYet icon={DocumentIcon} noun={transferNoun} />
       ) : (
         <ListLoading label={heading} params={[param]}>
           {transfers.map((transfer) => (

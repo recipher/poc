@@ -59,7 +59,7 @@ export function OwnTransfer({
         />
       </header>
       {status === "checking" && (
-        <Alert>
+        <Alert role="note">
           <AlertTitle>We’re checking these files</AlertTitle>
           <AlertDescription>
             This takes a few minutes, and you can leave this page.
@@ -67,7 +67,7 @@ export function OwnTransfer({
         </Alert>
       )}
       {status === "refused" && (
-        <Alert tone="critical">
+        <Alert tone="critical" role="note">
           <AlertTitle>These files weren’t accepted</AlertTitle>
           <AlertDescription>
             <ul>
@@ -89,7 +89,7 @@ export function OwnTransfer({
         </Alert>
       )}
       {status === "erased" && (
-        <Alert>
+        <Alert role="note">
           <AlertTitle>This Transfer was Erased</AlertTitle>
           <AlertDescription>
             We removed its files, message, title and file names for good.
@@ -97,7 +97,7 @@ export function OwnTransfer({
         </Alert>
       )}
       {transfer.recall && (
-        <Alert>
+        <Alert role="note">
           <AlertTitle>This Transfer was Recalled</AlertTitle>
           <AlertDescription>
             <p>{recallReasons[transfer.recall.reason]}</p>
@@ -114,7 +114,7 @@ export function OwnTransfer({
       )}
       <Mistake transfer={transfer} us={us} />
       {transfer.needsOverseasBasis && (
-        <Alert>
+        <Alert role="note">
           <AlertTitle>You can’t download these files for now</AlertTitle>
           <AlertDescription>
             {`We have no current legal basis on record for sending files to ${transfer.counterparty.name}, as it’s outside the UK. Ask ${us} about it.`}
@@ -225,7 +225,7 @@ function Mistake({
   return (
     <>
       {reported && report && (
-        <Alert tone={answerable ? "critical" : "warning"}>
+        <Alert tone={answerable ? "critical" : "warning"} role="note">
           <AlertTitle>
             {answerable
               ? `Someone at ${us} says this isn’t for them`
@@ -254,7 +254,7 @@ function Mistake({
         </Alert>
       )}
       {!reported && report?.right && (
-        <Alert>
+        <Alert role="note">
           <AlertTitle>
             {sentBy === null
               ? `${us} says this is right`
@@ -269,7 +269,7 @@ function Mistake({
         </Alert>
       )}
       {sentBy === null && title === null && status !== "erased" && (
-        <Alert>
+        <Alert role="note">
           <AlertTitle>The sender has taken this back</AlertTitle>
           <AlertDescription>
             You can’t download it.
@@ -280,7 +280,7 @@ function Mistake({
       )}
       {/* The notice of its recall says all this, if that was why. */}
       {misdelivery && recall?.reason !== misdelivery.reason && (
-        <Alert>
+        <Alert role="note">
           <AlertTitle>This was a mistake</AlertTitle>
           <AlertDescription>
             <p>{recallReasons[misdelivery.reason]}</p>

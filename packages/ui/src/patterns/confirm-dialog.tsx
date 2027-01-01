@@ -54,6 +54,11 @@ type ConfirmDialogProps = Opening &
     text: React.ReactNode;
     /** The action can't be undone, which makes its button red. */
     irreversible?: boolean;
+    /**
+     * What the button that does nothing says, only where the action is itself a
+     * cancelling, so that one button says "Cancel": "Keep it open".
+     */
+    dismiss?: string;
     /** Anything more to show or fill in, such as a reason: it's in the form. */
     children?: React.ReactNode;
   };
@@ -84,6 +89,7 @@ function ConfirmDialog({
   record,
   text,
   irreversible = false,
+  dismiss = "Cancel",
   running,
   error,
   renderForm,
@@ -161,7 +167,7 @@ function ConfirmDialog({
               <DialogFooter>
                 <DialogClose asChild>
                   <Button type="button" variant="outline" disabled={running}>
-                    Cancel
+                    {dismiss}
                   </Button>
                 </DialogClose>
                 <Button

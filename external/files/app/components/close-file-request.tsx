@@ -1,74 +1,40 @@
 import { Button } from "@poc/ui/components/button";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@poc/ui/components/dialog";
-import { useFetcher } from "react-router";
+import { ConfirmDialog } from "@poc/ui/patterns/confirm-dialog";
 
-import {
-  type FileRequestAnswer,
-  fileRequestRefusals,
-} from "../lib/file-requests";
+import { fileRequestRefusals } from "../lib/file-requests";
+import { useSave } from "../lib/use-save";
 
 const ways = {
-  completed: {
-    label: "Complete",
-    title: "Complete this File request?",
-    variant: "default",
-  },
-  cancelled: {
-    label: "Cancel request",
-    title: "Cancel this File request?",
-    variant: "ghost",
-  },
+  completed: { button: "Complete", verb: "Complete", variant: "default" },
+  cancelled: { button: "Cancel request", verb: "Cancel", variant: "ghost" },
 } as const;
 
 export function CloseFileRequest({ as }: { as: keyof typeof ways }) {
-  const fetcher = useFetcher<FileRequestAnswer>();
-  const { label, title, variant } = ways[as];
-  const closing = fetcher.state !== "idle";
-  const failure = closing ? undefined : fetcher.data?.failure;
+  const save = useSave(fileRequestRefusals);
+  const { button, verb, variant } = ways[as];
   return (
-    <Dialog>
-      <DialogTrigger asChild>
+    <ConfirmDialog
+      trigger={
         <Button size="sm" variant={variant}>
-          {label}
+          {button}
         </Button>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>
-            They can’t answer it after this, and it can’t be opened again. What
-            they’ve sent stays.
-          </DialogDescription>
-        </DialogHeader>
-        <p role="status" className="text-sm text-destructive">
-          {failure && fileRequestRefusals[failure]}
-        </p>
-        <DialogFooter>
-          <DialogClose asChild>
-            <Button variant="outline">Keep it open</Button>
-          </DialogClose>
-          <Button
-            disabled={closing}
-            onClick={() =>
-              void fetcher.submit(JSON.stringify({ closeAs: as }), {
-                method: "post",
-                encType: "application/json",
-              })
-            }
-          >
-            {label}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      }
+      verb={verb}
+      record="this File request"
+      text="They can’t answer it after this, and it can’t be opened again. What they’ve sent stays."
+      irreversible
+      dismiss="Keep it open"
+      running={save.running}
+      error={save.error}
+      renderForm={(props) => (
+        <form
+          {...props}
+          onSubmit={(event) => {
+            event.preventDefault();
+            save.post({ closeAs: as });
+          }}
+        />
+      )}
+    />
   );
 }

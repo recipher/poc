@@ -1,4 +1,5 @@
 import "@testing-library/jest-dom/vitest";
+import { dismissToasts } from "@poc/ui/components/sonner";
 import { cleanup, configure } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
 
@@ -29,4 +30,6 @@ configure({ asyncUtilTimeout: 8000 });
 
 afterEach(() => {
   cleanup();
+  // Toasts outlive their Toaster, and the next test's would show them.
+  dismissToasts();
 });

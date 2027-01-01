@@ -224,7 +224,7 @@ describe("a Transfer's page", () => {
       (await screen.findByText("payslip.pdf")).closest("li")!;
     renderAt(`/transfers/${sent.id}`, { db, storage });
     expect(await row()).toHaveTextContent("Not Collected");
-    expect(screen.getByText("No Downloads yet.")).toBeVisible();
+    expect(screen.getByText("No Downloads yet")).toBeVisible();
 
     await act(async () => {
       await db

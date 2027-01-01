@@ -1,12 +1,16 @@
+import { UserIcon } from "@heroicons/react/20/solid";
 import { useNudges } from "@poc/nudge/react-router";
 import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
 import { Pager } from "@poc/ui/components/pager";
+import { EmptyState } from "@poc/ui/patterns/empty-state";
 import { RecordHeader } from "@poc/ui/patterns/record-header";
 import { data, Link, useLocation } from "react-router";
 
+import { BackToList } from "../components/back-to";
 import { EntriesTable } from "../components/entries-table";
 import { ListLoading } from "../components/list-loading";
 import { NewWith } from "../components/new-with";
+import { CounterpartyNotFound } from "../components/not-found";
 import { OtherAppLink } from "../components/other-app-link";
 import type { CounterpartyPage } from "../data/files.server";
 import { detailOf } from "../lib/counterparties";
@@ -43,6 +47,8 @@ export async function loader({ params, url, context }: Route.LoaderArgs) {
 /** Never its name: the Shell passes the page's title on (ADR 0117). */
 export const meta = () => [{ title: "Counterparty" }];
 
+export const ErrorBoundary = CounterpartyNotFound;
+
 export default function Counterparty({ loaderData }: Route.ComponentProps) {
   // A Nudge never says whose it is (ADR 0117).
   useNudges({ kinds: ["transfer", "file-request"] });
@@ -52,6 +58,7 @@ export default function Counterparty({ loaderData }: Route.ComponentProps) {
   const starts = counterparty.type !== "payroll_provider" || openers.length > 0;
   return (
     <article className="flex flex-col gap-6">
+      <BackToList />
       <RecordHeader
         title={
           <span className="wrap-anywhere">
@@ -123,9 +130,7 @@ function CanOpen({ openers }: Pick<CounterpartyPage, "openers">) {
         Who can open files
       </h3>
       {openers.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          Nobody there can open files yet.
-        </p>
+        <EmptyState icon={UserIcon}>Nobody there can open files yet</EmptyState>
       ) : (
         <ul className="max-w-xl divide-y rounded-md border text-sm">
           {openers.map(({ name, email, role }) => (
