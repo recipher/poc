@@ -1,12 +1,15 @@
 import { toastError, toastSuccess } from "@poc/ui/components/sonner";
 import {
+  keepPreviousData,
   type QueryClient,
   useMutation,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { useState } from "react";
 
 import { api } from "./api";
+import { couldnt } from "./couldnt";
 import type { SignInPage } from "./sign-ins";
 import {
   type AdministratorRequest,
@@ -46,6 +49,21 @@ export function usersQuery({
   };
 }
 
+/**
+ * The list, with the page before it until the one asked for comes. `answered` is
+ * the list that page is of.
+ */
+export function useUsers(list: Required<ListSearch>) {
+  const query = useQuery({
+    ...usersQuery(list),
+    placeholderData: keepPreviousData,
+  });
+  const [answered, setAnswered] = useState(list);
+  const arrived = query.isSuccess && !query.isPlaceholderData;
+  if (arrived && searchFor(answered) !== searchFor(list)) setAnswered(list);
+  return { query, answered };
+}
+
 const administratorsViewKey = [...usersKey, { administrators: true }] as const;
 
 export function administratorPath(email: string) {
@@ -60,10 +78,6 @@ export function useRemoveAdministratorEmail(email: string) {
       toastSuccess(`${email} is no longer an Administrator`);
       await queryClient.invalidateQueries({ queryKey: administratorsViewKey });
     },
-    onError: (error) =>
-      toastError(
-        `Couldn't remove ${email} as an Administrator: ${error.message}`,
-      ),
   });
 }
 
@@ -85,6 +99,15 @@ export function signInsQuery(id: string, page: number) {
     queryKey: ["sign-ins", id, page] as const,
     queryFn: () => api<SignInPage>(signInsPath(id, page)),
   };
+}
+
+/** A page of Sign-ins, with the one before it until it comes, of the same User. */
+export function useSignIns(id: string, page: number) {
+  return useQuery({
+    ...signInsQuery(id, page),
+    placeholderData: (before, query) =>
+      query?.queryKey[1] === id ? before : undefined,
+  });
 }
 
 export function permissionsPath(id: string) {
@@ -121,10 +144,6 @@ export function useSetAdministrator(user: UserDetails) {
           : `${name} is no longer an Administrator`,
       );
     },
-    onError: (error, { administrator }) =>
-      toastError(
-        `Couldn't ${administrator ? "make" : "remove"} ${displayName(user)} ${administrator ? "an" : "as an"} Administrator: ${error.message}`,
-      ),
   });
 }
 
@@ -230,9 +249,7 @@ export function useEndConnections(user: UserDetails) {
       toastSuccess(`Ended ${displayName(user)}’s Connections`);
     },
     onError: (error) =>
-      toastError(
-        `Couldn’t end ${displayName(user)}’s Connections: ${error.message}`,
-      ),
+      toastError(couldnt(`end ${displayName(user)}’s Connections`, error)),
   });
 }
 
@@ -258,9 +275,9 @@ export function useSetBlocked(user: UserDetails) {
       }
       toastSuccess(`${blocked ? "Blocked" : "Unblocked"} ${displayName(user)}`);
     },
-    onError: (error, { blocked }) =>
-      toastError(
-        `Couldn't ${blocked ? "block" : "unblock"} ${displayName(user)}: ${error.message}`,
-      ),
+    onError: (error, { blocked }) => {
+      // Blocking asks in a dialog, which says so itself.
+      if (!blocked) toastError(couldnt(`unblock ${displayName(user)}`, error));
+    },
   });
 }

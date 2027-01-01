@@ -201,6 +201,7 @@ describe("GET /api/users/<id>/permissions", () => {
 
   it("answers 503 when FGA is unavailable", async () => {
     store.refuse = true;
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
 
     const response = await permissionsOf("auth0|bob");
 
@@ -208,6 +209,7 @@ describe("GET /api/users/<id>/permissions", () => {
     expect(await response.json()).toEqual({
       error: "FGA is unavailable: try again in a moment",
     });
+    expect(error).toHaveBeenCalledWith("FGA is unavailable", expect.any(Error));
   });
 
   it("answers 404 for no such User", async () => {
@@ -297,12 +299,14 @@ describe("PATCH /api/users/<id>/permissions", () => {
 
   it("answers 503 when FGA is unavailable", async () => {
     store.refuse = true;
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
 
     const response = await setAdministrator("auth0|bob", {
       administrator: true,
     });
 
     expect(response.status).toBe(503);
+    expect(error).toHaveBeenCalledWith("FGA is unavailable", expect.any(Error));
   });
 
   it("refuses a body that doesn't say which", async () => {

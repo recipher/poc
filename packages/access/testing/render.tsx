@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 
 import { SignedIn } from "../app/components/signed-in";
 import { Toasts } from "../app/components/toasts";
@@ -26,4 +26,10 @@ export function renderPage(
     </SignedIn>,
   );
   return queryClient;
+}
+
+/** The toast showing, with `role`, in the Toaster's corner. */
+export async function toast(role: "status" | "alert") {
+  const toaster = await screen.findByRole("region", { name: /Notifications/ });
+  return within(toaster).findByRole(role);
 }

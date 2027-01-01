@@ -1,10 +1,15 @@
 "use client";
 
-export default function NoUserSelected() {
+import { UsersIcon } from "@heroicons/react/20/solid";
+import { NothingChosen } from "@poc/ui/patterns/empty-state";
+
+import { userNoun } from "../lib/noun";
+
+export default function NoUserChosen() {
   return (
     <>
       <title>Users</title>
-      <p className="text-sm text-muted-foreground">Select a User</p>
+      <NothingChosen icon={UsersIcon} noun={userNoun} />
     </>
   );
 }
