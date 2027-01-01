@@ -1,9 +1,8 @@
 import { Button } from "@poc/ui/components/button";
 import { TimeOffStateBadge } from "@poc/ui/patterns/time-off-state-badge";
-import { DatePicker } from "@poc/ui/components/date-picker";
+import { DateRange } from "@poc/ui/components/date-range";
 import { cn } from "@poc/ui/lib/utils";
-import { useEffect, useId, useState } from "react";
-import { useFetcher } from "react-router";
+import { useState } from "react";
 
 import {
   addsDays,
@@ -42,14 +41,15 @@ import {
   type TimeOffState,
 } from "../lib/time-off";
 import { useCalendarFor } from "../lib/use-calendar-for";
+import { timeOffName, toastFields } from "../lib/time-off-toasts";
 import { useEditPreview } from "../lib/use-edit-preview";
+import { useFocusKept } from "../lib/use-focus-kept";
+import { useSavingFetcher } from "../lib/use-saving-fetcher";
 import type { HistoryLine } from "../lib/time-off-history";
 import {
   notCountedText,
   overrideReasonHint,
   type OfferedType,
-  type TimeOffField,
-  type TimeOffFormResult,
 } from "../lib/time-off-forms";
 import { countsAgainstNothingText } from "../lib/uncounted";
 import { categoryColour } from "../lib/type-colours";
@@ -60,8 +60,9 @@ import { ApprovalSteps } from "./approval-steps";
 import { BrokenLimits } from "./broken-limits";
 import { CancelButton, CancelWithReason } from "./cancel-time-off";
 import { type OpenedWhatFor, WhatForDetail } from "./what-for-detail";
-import { Choice, Field, ReasonField } from "./field";
+import { HalfDays, ReasonField } from "./field";
 import { CorrectOpenStart, EndAbsence } from "./open-absence-forms";
+import { FormError, HiddenFields } from "./policy-dialogs/dialog-parts";
 
 export interface OpenedTimeOff {
   id: string;
@@ -172,6 +173,9 @@ export function TimeOffDetail({
 }) {
   const [changing, setChanging] = useState(false);
   const [ending, setEnding] = useState(false);
+  const section = useFocusKept<HTMLElement>(
+    `${timeOff.state} ${changing || ending ? "changing" : ""}`,
+  );
   const { may } = timeOff;
   const isStanding = ["requested", "approved", "recorded"].includes(
     timeOff.state,
@@ -203,8 +207,10 @@ export function TimeOffDetail({
       : [];
   return (
     <section
+      ref={section}
+      tabIndex={-1}
       aria-label="Opened Time off"
-      className="flex flex-col gap-3 text-sm"
+      className="flex flex-col gap-3 text-sm outline-none"
     >
       <div className="flex items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 font-medium">
@@ -317,6 +323,7 @@ export function TimeOffDetail({
             (ending && approver.may.end ? (
               <EndAbsence
                 timeOff={timeOff}
+                workerName={approver.workerName}
                 calendar={calendar}
                 today={today}
                 onDone={() => setEnding(false)}
@@ -324,6 +331,7 @@ export function TimeOffDetail({
             ) : changing && approver.may.correct && timeOff.lastDay === null ? (
               <CorrectOpenStart
                 timeOff={timeOff}
+                workerName={approver.workerName}
                 today={today}
                 onDone={() => setChanging(false)}
               />
@@ -366,6 +374,7 @@ export function TimeOffDetail({
                 {approver.may.cancel && (
                   <CancelWithReason
                     id={timeOff.id}
+                    typeName={timeOff.typeName}
                     workerName={approver.workerName}
                   />
                 )}
@@ -410,7 +419,13 @@ export function TimeOffDetail({
                 : "Change dates"}
             </Button>
           )}
-          {may.cancel && <CancelButton id={timeOff.id} how={may.cancel} />}
+          {may.cancel && (
+            <CancelButton
+              id={timeOff.id}
+              typeName={timeOff.typeName}
+              how={may.cancel}
+            />
+          )}
         </div>
       ) : (
         <p className="text-xs text-muted-foreground">
@@ -451,15 +466,7 @@ function ChangeDates({
   today: string;
   onDone: () => void;
 }) {
-  const id = useId();
-  const fetcher = useFetcher<TimeOffFormResult>();
-  const result = fetcher.state === "idle" ? fetcher.data : undefined;
-  const saved = result !== undefined && "ok" in result;
-  useEffect(() => {
-    if (saved) onDone();
-  }, [saved, onDone]);
-  const errors: Partial<Record<TimeOffField, string>> =
-    result && "errors" in result ? result.errors : {};
+  const { fetcher, form, errors, saving, saved } = useSavingFetcher(onDone);
 
   const [firstDay, setFirstDay] = useState(timeOff.firstDay);
   const [lastDay, setLastDay] = useState(timeOff.lastDay ?? "");
@@ -506,7 +513,7 @@ function ChangeDates({
     timeOff.state === "requested" && changed && counted && counted.total > 0
       ? { id: timeOff.id, firstDay, lastDay, half, from, to }
       : undefined,
-    fetcher.state !== "idle" || saved,
+    saving || saved,
   );
   const stepsThen =
     editing && editing.outcome !== "approved" ? editing.steps : undefined;
@@ -562,12 +569,16 @@ function ChangeDates({
         })
       : [];
   const within = giveBack
-    ? { min: timeOff.firstDay, max: timeOff.lastDay ?? undefined }
+    ? {
+        min: timeOff.firstDay,
+        ...(timeOff.lastDay !== null && { max: timeOff.lastDay }),
+      }
     : {};
   const unbooks = countable ? unbooksOf(timeOff, calendar, today, span) : [];
 
   return (
     <fetcher.Form
+      ref={form}
       method="post"
       noValidate
       aria-label="Change dates"
@@ -576,71 +587,42 @@ function ChangeDates({
       <input type="hidden" name="intent" value="change-time-off" />
       <input type="hidden" name="id" value={timeOff.id} />
       <input type="hidden" name="shown" value={shown ?? ""} />
-      <div className="grid grid-cols-2 gap-3">
-        <Field id={`${id}-first`} label="First day" error={errors.firstDay}>
-          <DatePicker
-            id={`${id}-first`}
-            name="firstDay"
-            value={firstDay}
-            {...within}
-            onValueChange={(value) => {
-              setFirstDay(value);
-              if (lastDay === "" || lastDay < value) setLastDay(value);
-            }}
-            required
-          />
-        </Field>
-        <Field id={`${id}-last`} label="Last day" error={errors.lastDay}>
-          <DatePicker
-            id={`${id}-last`}
-            name="lastDay"
-            value={lastDay}
-            {...within}
-            min={firstDay || within.min}
-            onValueChange={setLastDay}
-            required
-          />
-        </Field>
-      </div>
-      {everyDay ? null : oneDay ? (
-        <Choice
-          name="half"
-          legend="Half days"
-          value={half}
-          onChange={setHalf}
-          options={[
-            ["all", "All day"],
-            ["morning", "Morning"],
-            ["afternoon", "Afternoon"],
-          ]}
+      <HiddenFields
+        fields={toastFields(
+          giveBack ? "giveBack" : "change",
+          timeOffName(timeOff.typeName, workerName),
+        )}
+      />
+      <DateRange
+        first={{
+          name: "firstDay",
+          label: "First day",
+          ...(errors.firstDay && { error: errors.firstDay }),
+        }}
+        last={{
+          name: "lastDay",
+          label: "Last day",
+          ...(errors.lastDay && { error: errors.lastDay }),
+        }}
+        value={{ first: firstDay, last: lastDay }}
+        onValueChange={({ first, last }) => {
+          setFirstDay(first);
+          setLastDay(last);
+        }}
+        {...within}
+        required
+      />
+      {!everyDay && (
+        <HalfDays
+          oneDay={oneDay}
+          half={[half, setHalf]}
+          from={[from, setFrom]}
+          to={[to, setTo]}
         />
-      ) : (
-        <>
-          <Choice
-            name="from"
-            legend="Starts"
-            value={from}
-            onChange={setFrom}
-            options={[
-              ["morning", "From the morning"],
-              ["afternoon", "From the afternoon"],
-            ]}
-          />
-          <Choice
-            name="to"
-            legend="Ends"
-            value={to}
-            onChange={setTo}
-            options={[
-              ["end", "To the end of the day"],
-              ["midday", "To midday"],
-            ]}
-          />
-        </>
       )}
       <p aria-live="polite">
         {problem ? (
-          <span className="text-destructive">{problem}</span>
+          <span className="text-critical-text">{problem}</span>
         ) : counted ? (
           <>
             Counts <strong>{countedText(counted.total, timeOff.unit)}</strong>
@@ -687,11 +669,7 @@ function ChangeDates({
           error={errors.reason}
         />
       )}
-      {(refused || errors.form) && (
-        <p role="alert" className="text-sm font-medium text-destructive">
-          {refused ? extendingRefusedText : errors.form}
-        </p>
-      )}
+      <FormError>{refused ? extendingRefusedText : errors.form}</FormError>
       {onRecord && extras.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {extras.map((extra) => (
@@ -713,7 +691,7 @@ function ChangeDates({
         <Button
           size="sm"
           type="submit"
-          disabled={fetcher.state !== "idle" || working || loading || refused}
+          disabled={saving || working || loading || refused}
         >
           {giveBack ? "Give back" : "Save"}
         </Button>

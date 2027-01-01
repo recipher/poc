@@ -7,6 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@poc/ui/components/dialog";
+import { toastSubmission } from "@poc/ui/react-router";
 import { useCallback, useState } from "react";
 import { Link, redirect, useSearchParams } from "react-router";
 
@@ -42,6 +43,7 @@ import { workerMay } from "../lib/own-time-off";
 import { rereadUnlessPreviewed } from "../lib/previews";
 import { sectionPaths } from "../lib/sections";
 import { notPermitted, sectionsOf } from "../lib/sections.server";
+import { isTimeOffSaved, timeOffToasts } from "../lib/time-off-toasts";
 import { useMatches, wide } from "../lib/use-matches";
 import { workerYearOf } from "../lib/worker-year.server";
 
@@ -82,6 +84,13 @@ export async function action({ request, context }: Route.ActionArgs) {
   const { myTime } = await sectionsOf(context);
   if (!myTime) notPermitted();
   return ownTimeOffAction(request, context, myTime);
+}
+
+export function clientAction({
+  request,
+  serverAction,
+}: Route.ClientActionArgs) {
+  return toastSubmission(serverAction, request, timeOffToasts, isTimeOffSaved);
 }
 
 export const shouldRevalidate = rereadUnlessPreviewed;
@@ -377,8 +386,8 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
             <DialogHeader>
               <DialogTitle>Request Time off</DialogTitle>
               <DialogDescription>
-                Pick a Type and the days: the form says what they count and what
-                happens next.
+                Choose a Type and the days: the form says what they count and
+                what happens next.
               </DialogDescription>
             </DialogHeader>
             {form}

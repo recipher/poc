@@ -1,5 +1,5 @@
 import { Button } from "@poc/ui/components/button";
-import { useState } from "react";
+import { ConfirmDialog } from "@poc/ui/patterns/confirm-dialog";
 
 import { useDialogForm } from "../lib/dialog-form";
 import {
@@ -8,6 +8,7 @@ import {
   leaveYearHolding,
 } from "../lib/leave-year";
 import { leaveYearDatesText } from "../lib/leave-year-names";
+import { toastFields } from "../lib/time-off-toasts";
 import { type ListedYearlyAddition, noEnd } from "../lib/yearly-additions";
 import {
   earnedForNext,
@@ -90,43 +91,22 @@ export function YearlyAdditionChangeDialog({
   today: string;
   onClose: () => void;
 }) {
-  const [stopping, setStopping] = useState(false);
-  const { workerName, typeName, notCounting } = addition;
+  const { notCounting } = addition;
   const over = notCounting?.why === "stopped" || notCounting?.why === "ended";
-  const title = `${workerName}’s Yearly addition to ${typeName}`;
   const onOpenChange = (open: boolean) => {
     if (!open) onClose();
   };
-  if (stopping) {
-    return (
-      <FormDialog
-        open
-        onOpenChange={onOpenChange}
-        title={`Stop ${title}`}
-        description="For one made by mistake: it stops counting in this Leave year and every later one. To let this one count, choose it as the last Leave year instead."
-      >
-        <StopForm addition={addition} today={today} close={onClose} />
-      </FormDialog>
-    );
-  }
   return (
     <FormDialog
       open
       onOpenChange={onOpenChange}
-      title={`Change ${title}`}
+      title={`Change ${nameOf(addition)}`}
       description="A change reaches this Leave year and every later one, and none that has ended."
     >
       <ChangeForm addition={addition} today={today} close={onClose} />
       {!over && (
         <div className="flex flex-col items-start gap-1.5 border-t pt-4">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setStopping(true)}
-          >
-            Stop it counting
-          </Button>
+          <StopDialog addition={addition} today={today} close={onClose} />
           <p className="text-xs text-muted-foreground">
             For one made by mistake, so that it doesn’t count this Leave year
             either.
@@ -143,6 +123,10 @@ interface ChangingProps {
   close: () => void;
 }
 
+/** As its dialogs and toasts name it. */
+const nameOf = ({ workerName, typeName }: ListedYearlyAddition) =>
+  `${workerName}’s Yearly addition to ${typeName}`;
+
 /** What says which one a form changes, and what of it the form read. */
 const readOf = ({ id, version, unit }: ListedYearlyAddition) => ({
   id,
@@ -151,7 +135,7 @@ const readOf = ({ id, version, unit }: ListedYearlyAddition) => ({
 });
 
 function ChangeForm({ addition, today, close }: ChangingProps) {
-  const { fetcher, saving, errors } = useDialogForm(close);
+  const { fetcher, form, saving, errors } = useDialogForm(close);
   const { unit, amount, first, last, reason, leaveYears } = addition;
   const stopped = addition.notCounting?.why === "stopped";
   const years = yearsFrom(
@@ -171,6 +155,7 @@ function ChangeForm({ addition, today, close }: ChangingProps) {
   );
   return (
     <fetcher.Form
+      ref={form}
       method="post"
       noValidate
       aria-label="Yearly addition"
@@ -181,7 +166,13 @@ function ChangeForm({ addition, today, close }: ChangingProps) {
           It was stopped: saving it makes it count again.
         </WarningNote>
       )}
-      <HiddenFields fields={{ intent: "change-yearly-addition", ...about }} />
+      <HiddenFields
+        fields={{
+          intent: "change-yearly-addition",
+          ...about,
+          ...toastFields("changeAddition", nameOf(addition)),
+        }}
+      />
       <YearlyFields
         workerName={addition.workerName}
         unit={unit}
@@ -197,20 +188,54 @@ function ChangeForm({ addition, today, close }: ChangingProps) {
   );
 }
 
-function StopForm({ addition, today, close }: ChangingProps) {
+/** Asks before stopping it, saying what that comes to, over the dialog that changes it. */
+function StopDialog({ addition, today, close }: ChangingProps) {
   const { fetcher, saving, errors } = useDialogForm(close);
-  const about = readOf(addition);
-  const preview = useYearlyPreview("preview-stopping-yearly-addition", about);
+  const name = nameOf(addition);
   return (
-    <fetcher.Form
-      method="post"
-      aria-label="Stop the Yearly addition"
-      className="flex flex-col gap-4"
+    <ConfirmDialog
+      trigger={
+        <Button type="button" variant="outline" size="sm">
+          Stop it counting
+        </Button>
+      }
+      verb="Stop"
+      record={name}
+      text={
+        <p>
+          For one made by mistake: it stops counting in this Leave year and
+          every later one. Changing it makes it count again. To let this Leave
+          year count, choose it as the last one instead.
+        </p>
+      }
+      running={saving}
+      error={errors.form}
+      renderForm={({ children, ...props }) => (
+        <fetcher.Form method="post" {...props}>
+          <HiddenFields
+            fields={{
+              intent: "stop-yearly-addition",
+              ...readOf(addition),
+              ...toastFields("stop", name),
+            }}
+          />
+          {children}
+        </fetcher.Form>
+      )}
     >
-      <HiddenFields fields={{ intent: "stop-yearly-addition", ...about }} />
-      <ChangeSoFar addition={addition} today={today} preview={preview} />
-      <FormError>{errors.form}</FormError>
-      <Buttons saving={saving} label="Stop it" onCancel={close} />
-    </fetcher.Form>
+      <StoppedSoFar addition={addition} today={today} />
+    </ConfirmDialog>
   );
+}
+
+/** What stopping it comes to, asked once its dialog opens. */
+function StoppedSoFar({
+  addition,
+  today,
+}: Pick<ChangingProps, "addition" | "today">) {
+  const preview = useYearlyPreview(
+    "preview-stopping-yearly-addition",
+    readOf(addition),
+  );
+  return <ChangeSoFar addition={addition} today={today} preview={preview} />;
 }

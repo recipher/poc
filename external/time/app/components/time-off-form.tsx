@@ -1,5 +1,6 @@
-import { Button } from "@poc/ui/components/button";
 import { DatePicker } from "@poc/ui/components/date-picker";
+import { DateRange, type DateRangeValue } from "@poc/ui/components/date-range";
+import { FormField } from "@poc/ui/components/form-field";
 import {
   Select,
   SelectContent,
@@ -9,9 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@poc/ui/components/select";
-import { cn } from "@poc/ui/lib/utils";
-import { useEffect, useId, useState } from "react";
-import { useFetcher } from "react-router";
+import { useId, useState } from "react";
 
 import { Input } from "@poc/ui/components/input";
 
@@ -66,13 +65,13 @@ import {
   notCountedText,
   offeredTypeText,
   type OfferedType,
-  type TimeOffField,
-  type TimeOffFormResult,
 } from "../lib/time-off-forms";
 import { occasionYetToMake, occasionLeavesOf } from "../lib/occasion-figures";
 import type { OccasionShown } from "../lib/occasions";
+import { timeOffName, toastFields } from "../lib/time-off-toasts";
 import { uncountedText } from "../lib/uncounted";
 import { useCalendarFor } from "../lib/use-calendar-for";
+import { useSavingFetcher } from "../lib/use-saving-fetcher";
 import type { WorkingCalendar } from "../lib/working-days";
 import { columnDaysOf, spanDaysOf } from "../lib/day-lengths";
 import { NewArrivalFields, WhichArrival, WhoSees } from "./arrival-fields";
@@ -85,10 +84,16 @@ import {
 import { type ApprovalStep, stepsToSend } from "../lib/approval-steps";
 import { ApprovalSteps } from "./approval-steps";
 import { DayColumns } from "./day-columns";
-import { Choice, Field } from "./field";
+import { HalfDays, Starts } from "./field";
 import { LeavesTable } from "./leaves-table";
 import { RecordingApproval, type RecordingSteps } from "./recording-approval";
 import { WhatItsFor } from "./occasion-choice";
+import {
+  Buttons,
+  FormError,
+  HiddenFields,
+} from "./policy-dialogs/dialog-parts";
+import { Tick } from "./policy-dialogs/tick";
 
 export interface TimeOffDraft {
   firstDay: string;
@@ -143,14 +148,7 @@ export function TimeOffForm({
   start?: TimeOffStart | undefined;
 }) {
   const id = useId();
-  const fetcher = useFetcher<TimeOffFormResult>();
-  const result = fetcher.state === "idle" ? fetcher.data : undefined;
-  const saved = result !== undefined && "ok" in result;
-  useEffect(() => {
-    if (saved) onDone();
-  }, [saved, onDone]);
-  const errors: Partial<Record<TimeOffField, string>> =
-    result && "errors" in result ? result.errors : {};
+  const { fetcher, form, errors, saving } = useSavingFetcher(onDone);
 
   const [chosenType, setChosenType] = useState(start?.typeId);
   const type =
@@ -374,6 +372,17 @@ export function TimeOffForm({
       : 0;
   const shownWeeks =
     spanDays > 0 ? (spanDays % 7 === 0 ? String(spanDays / 7) : "") : weeks;
+  // Leave counted in weeks keeps its length as its first day moves.
+  const changeDays = ({ first, last }: DateRangeValue) =>
+    onDraftChange({
+      firstDay: first,
+      lastDay:
+        first === firstDay || !inWeeks
+          ? last
+          : spanDays > 0
+            ? addDays(first, spanDays - 1)
+            : fromWeeks(first, weeks) || last,
+    });
   const earliest =
     recordingFor !== undefined && type
       ? earliestFirstDay(type.backdating, today)
@@ -412,6 +421,7 @@ export function TimeOffForm({
 
   return (
     <fetcher.Form
+      ref={form}
       method="post"
       // The action is the authority, its errors shown by each field.
       noValidate
@@ -420,96 +430,108 @@ export function TimeOffForm({
       className="flex min-w-0 flex-col gap-4"
     >
       <input type="hidden" name="intent" value="add-time-off" />
-      <div
-        className={cn(
-          "grid gap-3",
-          inWeeks && !open ? "grid-cols-[1fr_5rem_1fr]" : "grid-cols-2",
-        )}
-      >
-        <Field id={`${id}-first`} label="First day" error={errors.firstDay}>
-          <DatePicker
-            id={`${id}-first`}
-            name="firstDay"
-            value={firstDay}
-            min={employed.startDate}
-            max={employed.leavingDate ?? undefined}
-            onValueChange={(value) =>
-              onDraftChange({
-                firstDay: value,
-                lastDay:
-                  inWeeks && (spanDays > 0 || Number(weeks) > 0)
-                    ? spanDays > 0
-                      ? addDays(value, spanDays - 1)
-                      : fromWeeks(value, weeks)
-                    : lastDay === "" || lastDay < value
-                      ? value
-                      : lastDay,
-              })
-            }
-            required
-            aria-invalid={errors.firstDay ? true : undefined}
-          />
-        </Field>
-        {inWeeks && !open && (
-          <Field id={`${id}-weeks`} label="Weeks">
-            <Input
-              id={`${id}-weeks`}
-              type="number"
-              min={1}
-              placeholder={spanDays > 0 ? "–" : ""}
-              value={shownWeeks}
-              onChange={(event) => {
-                setWeeks(event.target.value);
-                const last = fromWeeks(firstDay, event.target.value);
-                if (last) onDraftChange({ firstDay, lastDay: last });
-              }}
-            />
-          </Field>
-        )}
-        {!open && (
-          <Field id={`${id}-last`} label="Last day" error={errors.lastDay}>
+      {type && (
+        <HiddenFields
+          fields={toastFields(
+            recordingFor === undefined && type.approval ? "request" : "record",
+            timeOffName(type.name, recordingFor),
+          )}
+        />
+      )}
+      {open ? (
+        <FormField
+          name="firstDay"
+          id={`${id}-first`}
+          label="First day"
+          {...(errors.firstDay && { error: errors.firstDay })}
+        >
+          {(control) => (
             <DatePicker
-              id={`${id}-last`}
-              name="lastDay"
-              value={lastDay}
-              min={firstDay || employed.startDate}
+              {...control}
+              name="firstDay"
+              value={firstDay}
+              min={employed.startDate}
               max={employed.leavingDate ?? undefined}
-              onValueChange={(value) =>
-                onDraftChange({ firstDay, lastDay: value })
+              onValueChange={(first) =>
+                changeDays({ first, last: first > lastDay ? first : lastDay })
               }
               required
-              aria-invalid={errors.lastDay ? true : undefined}
             />
-          </Field>
+          )}
+        </FormField>
+      ) : (
+        <DateRange
+          first={{
+            name: "firstDay",
+            label: "First day",
+            ...(errors.firstDay && { error: errors.firstDay }),
+          }}
+          last={{
+            name: "lastDay",
+            label: "Last day",
+            ...(errors.lastDay && { error: errors.lastDay }),
+          }}
+          value={{ first: firstDay, last: lastDay }}
+          onValueChange={changeDays}
+          min={employed.startDate}
+          {...(employed.leavingDate && { max: employed.leavingDate })}
+          required
+          between={
+            inWeeks && (
+              <FormField name="weeks" id={`${id}-weeks`} label="Weeks">
+                {(control) => (
+                  <Input
+                    {...control}
+                    type="number"
+                    min={1}
+                    placeholder={spanDays > 0 ? "–" : ""}
+                    value={shownWeeks}
+                    onChange={(event) => {
+                      setWeeks(event.target.value);
+                      const last = fromWeeks(firstDay, event.target.value);
+                      if (last) onDraftChange({ firstDay, lastDay: last });
+                    }}
+                  />
+                )}
+              </FormField>
+            )
+          }
+        />
+      )}
+      <FormField
+        name="typeId"
+        id={`${id}-type`}
+        label="Type"
+        {...(errors.typeId && { error: errors.typeId })}
+      >
+        {(control) => (
+          <>
+            <input type="hidden" name="typeId" value={type?.id ?? ""} />
+            <Select value={type?.id ?? ""} onValueChange={setChosenType}>
+              <SelectTrigger {...control} className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {families.map((family) => {
+                  const ofFamily = types.filter(
+                    (type) => type.family === family,
+                  );
+                  return ofFamily.length === 0 ? null : (
+                    <SelectGroup key={family}>
+                      <SelectLabel>{familyNames[family]}</SelectLabel>
+                      {ofFamily.map((type) => (
+                        <SelectItem key={type.id} value={type.id}>
+                          {offeredTypeText(type)}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  );
+                })}
+              </SelectContent>
+            </Select>
+          </>
         )}
-      </div>
-      <Field id={`${id}-type`} label="Type" error={errors.typeId}>
-        <input type="hidden" name="typeId" value={type?.id ?? ""} />
-        <Select value={type?.id ?? ""} onValueChange={setChosenType}>
-          <SelectTrigger
-            id={`${id}-type`}
-            className="w-full"
-            aria-invalid={errors.typeId ? true : undefined}
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {families.map((family) => {
-              const ofFamily = types.filter((type) => type.family === family);
-              return ofFamily.length === 0 ? null : (
-                <SelectGroup key={family}>
-                  <SelectLabel>{familyNames[family]}</SelectLabel>
-                  {ofFamily.map((type) => (
-                    <SelectItem key={type.id} value={type.id}>
-                      {offeredTypeText(type)}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              );
-            })}
-          </SelectContent>
-        </Select>
-      </Field>
+      </FormField>
       {perArrival && (
         <>
           <WhichArrival
@@ -566,71 +588,28 @@ export function TimeOffForm({
         />
       )}
       {openOffered && (
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            name="open"
-            checked={openChosen}
-            onChange={(event) => setOpenChosen(event.target.checked)}
-          />
+        <Tick name="open" checked={openChosen} onTick={setOpenChosen}>
           {recordingFor === undefined
             ? "I don’t know when I’ll be back"
             : "They don’t know when they’ll be back"}
-        </label>
+        </Tick>
       )}
       {everyDay ? null : open ? (
-        <Choice
-          name="from"
-          legend="Starts"
-          value={from}
-          onChange={setFrom}
-          options={[
-            ["morning", "From the morning"],
-            ["afternoon", "From the afternoon"],
-          ]}
-        />
-      ) : oneDay ? (
-        <Choice
-          name="half"
-          legend="Half days"
-          value={half}
-          onChange={setHalf}
-          options={[
-            ["all", "All day"],
-            ["morning", "Morning"],
-            ["afternoon", "Afternoon"],
-          ]}
-        />
+        <Starts value={from} onChange={setFrom} />
       ) : (
-        <>
-          <Choice
-            name="from"
-            legend="Starts"
-            value={from}
-            onChange={setFrom}
-            options={[
-              ["morning", "From the morning"],
-              ["afternoon", "From the afternoon"],
-            ]}
-          />
-          <Choice
-            name="to"
-            legend="Ends"
-            value={to}
-            onChange={setTo}
-            options={[
-              ["end", "To the end of the day"],
-              ["midday", "To midday"],
-            ]}
-          />
-        </>
+        <HalfDays
+          oneDay={oneDay}
+          half={[half, setHalf]}
+          from={[from, setFrom]}
+          to={[to, setTo]}
+        />
       )}
       <section
         aria-label="What it counts"
         className="flex flex-col gap-1 text-sm"
       >
         {problem ? (
-          <p className="text-destructive">{problem}</p>
+          <p className="text-critical-text">{problem}</p>
         ) : counted ? (
           <>
             <p>
@@ -656,11 +635,7 @@ export function TimeOffForm({
               </p>
             )}
             {daysOffBeside && <p>{daysOffBeside}</p>}
-            {refusal && (
-              <p role="alert" className="font-medium text-destructive">
-                {refusal}
-              </p>
-            )}
+            <FormError>{refusal}</FormError>
             {arrivalLeaves?.leaves.map((sentence) => (
               <p key={sentence} className="text-muted-foreground">
                 {sentence}
@@ -710,7 +685,7 @@ export function TimeOffForm({
           </>
         ) : (
           <p className="text-muted-foreground">
-            Click a first and a last day on the calendar, or pick them here.
+            Click a first and a last day on the calendar, or choose them here.
           </p>
         )}
         {type && !(recordingFor !== undefined && type.approval) && (
@@ -736,22 +711,12 @@ export function TimeOffForm({
           error={errors.reason}
         />
       )}
-      {errors.form && (
-        <p role="alert" className="text-sm font-medium text-destructive">
-          {errors.form}
-        </p>
-      )}
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="ghost" onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button
-          type="submit"
-          disabled={
-            fetcher.state !== "idle" || loading || refusal !== undefined
-          }
-        >
-          {recordingFor !== undefined
+      <FormError>{errors.form}</FormError>
+      <Buttons
+        saving={saving}
+        waiting={loading || refusal !== undefined}
+        label={
+          recordingFor !== undefined
             ? type?.family === "absence"
               ? "Record Absence"
               : "Record Leave"
@@ -759,9 +724,10 @@ export function TimeOffForm({
               ? type.family === "leave"
                 ? "Record Leave"
                 : "Report Absence"
-              : "Request Leave"}
-        </Button>
-      </div>
+              : "Request Leave"
+        }
+        onCancel={onCancel}
+      />
     </fetcher.Form>
   );
 }

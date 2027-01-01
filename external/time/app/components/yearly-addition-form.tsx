@@ -10,6 +10,7 @@ import {
   type WorkerLeaveYears,
 } from "../lib/leave-year";
 import { leaveYearDatesText } from "../lib/leave-year-names";
+import { toastFields } from "../lib/time-off-toasts";
 import { inText } from "../lib/place-names";
 import type { LeaveYearUnit } from "../lib/policies";
 import {
@@ -68,7 +69,7 @@ export function YearlyAdditionForm({
   today: string;
   close: () => void;
 }) {
-  const { fetcher, saving, errors } = useDialogForm(close);
+  const { fetcher, form, saving, errors } = useDialogForm(close);
   const { unit, type, closed } = entitlement;
   // This one, unless its Carry-over is fixed.
   const years = yearsFrom(
@@ -89,6 +90,7 @@ export function YearlyAdditionForm({
 
   return (
     <fetcher.Form
+      ref={form}
       method="post"
       // The action is the authority, its errors shown by each field.
       noValidate
@@ -99,7 +101,16 @@ export function YearlyAdditionForm({
         It counts only while they’re in {inText(countryName(country))}, and
         again if they move away and back.
       </p>
-      <HiddenFields fields={{ intent: "add-yearly-addition", ...about }} />
+      <HiddenFields
+        fields={{
+          intent: "add-yearly-addition",
+          ...about,
+          ...toastFields(
+            "give",
+            `${worker.name} a Yearly addition to ${type.name}`,
+          ),
+        }}
+      />
       <YearlyFields
         workerName={worker.name}
         unit={unit}

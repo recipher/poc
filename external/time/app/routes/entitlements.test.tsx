@@ -32,6 +32,7 @@ import { todayContext } from "../lib/today.server";
 import { location, renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
 import { setUpDay } from "../test/set-up-day.ts";
+import { findToast } from "../test/toasts";
 import { worker } from "../test/worker.ts";
 import { action } from "./entitlements";
 import { expiryDateOf } from "../lib/carry-overs";
@@ -1821,13 +1822,20 @@ describe("Yearly additions in the Entitlements Section", () => {
     await given("Paolo Reyes");
     const form = await changing("Paolo Reyes");
     fireEvent.click(form.getByRole("button", { name: "Stop it counting" }));
-    const stopping = await dialog();
+    const stopping = within(
+      await screen.findByRole("dialog", {
+        name: "Stop Paolo Reyes’s Yearly addition to Annual leave?",
+      }),
+    );
     expect(
       await stopping.findByRole("list", { name: "Entitlement" }),
     ).toHaveTextContent(/30 days → 25 days.*30 days → 25 days/);
-    fireEvent.click(stopping.getByRole("button", { name: "Stop it" }));
+    fireEvent.click(stopping.getByRole("button", { name: "Stop" }));
 
     await closes();
+    expect(await findToast("status")).toHaveTextContent(
+      "Stopped Paolo Reyes’s Yearly addition to Annual leave",
+    );
     await waitFor(async () =>
       expect(await listedYearly()).toEqual([
         expect.stringMatching(/Doesn’t count: it was stopped/),
@@ -2196,7 +2204,7 @@ describe("Adjustments to an Arrival", () => {
     const amount = within(dialog.getByRole("group", { name: "Amount" }));
     expect(amount.queryByRole("spinbutton", { name: "Weeks" })).toBeNull();
     expect(
-      amount.getByText("In whole calendar days, or negative to take away"),
+      dialog.getByText("In whole calendar days, or negative to take away"),
     ).toBeVisible();
     const days = amount.getByRole("spinbutton", { name: "Days" });
     fireEvent.change(days, { target: { value: "1.5" } });

@@ -1,8 +1,7 @@
 import { ArrowDownTrayIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
-import { FormField } from "@poc/ui/components/form-field";
-import { Input } from "@poc/ui/components/input";
-import { useId, useState } from "react";
+import { DateRange } from "@poc/ui/components/date-range";
+import { useState } from "react";
 import { Form } from "react-router";
 
 import { previousMonthOf } from "../lib/timesheet-export";
@@ -52,7 +51,6 @@ function ExportForm({
   today: string;
   close: () => void;
 }) {
-  const id = useId();
   const [range, setRange] = useState(() => previousMonthOf(today));
   return (
     <Form
@@ -66,39 +64,14 @@ function ExportForm({
       {Object.entries(of).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
-      <div className="grid grid-cols-2 gap-3">
-        <FormField name="from" id={`${id}-from`} label="From">
-          {(control) => (
-            <Input
-              {...control}
-              type="date"
-              name="from"
-              required
-              max={today}
-              value={range.from}
-              onChange={(event) =>
-                setRange({ ...range, from: event.target.value })
-              }
-            />
-          )}
-        </FormField>
-        <FormField name="to" id={`${id}-to`} label="To" hint="Today at most">
-          {(control) => (
-            <Input
-              {...control}
-              type="date"
-              name="to"
-              required
-              min={range.from}
-              max={today}
-              value={range.to}
-              onChange={(event) =>
-                setRange({ ...range, to: event.target.value })
-              }
-            />
-          )}
-        </FormField>
-      </div>
+      <DateRange
+        first={{ name: "from", label: "From" }}
+        last={{ name: "to", label: "To", hint: "Today at most" }}
+        value={{ first: range.from, last: range.to }}
+        onValueChange={({ first, last }) => setRange({ from: first, to: last })}
+        max={today}
+        required
+      />
       <Buttons saving={false} label="Export" onCancel={close} />
     </Form>
   );

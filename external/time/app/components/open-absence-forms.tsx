@@ -1,7 +1,7 @@
 import { Button } from "@poc/ui/components/button";
 import { DatePicker } from "@poc/ui/components/date-picker";
-import { useEffect, useId, useState } from "react";
-import { useFetcher } from "react-router";
+import { FormField } from "@poc/ui/components/form-field";
+import { useId, useState } from "react";
 
 import { isIsoDate } from "../lib/days";
 import { daysText } from "../lib/policies";
@@ -11,32 +11,29 @@ import {
   stateNames,
   type TimeOffSpan,
 } from "../lib/time-off";
-import type { TimeOffField, TimeOffFormResult } from "../lib/time-off-forms";
+import { timeOffName, toastFields } from "../lib/time-off-toasts";
 import { countsEveryDay } from "../lib/unit-facts";
+import { useSavingFetcher } from "../lib/use-saving-fetcher";
 import { countedText } from "../lib/units";
 import type { WorkingCalendar } from "../lib/working-days";
-import { Choice, Field } from "./field";
+import { Ends, Starts } from "./field";
+import { FormError, HiddenFields } from "./policy-dialogs/dialog-parts";
 import type { OpenedTimeOff } from "./time-off-detail";
 
 /** Corrects the first day of Open Absence, as an Approver. */
 export function CorrectOpenStart({
   timeOff,
+  workerName,
   today,
   onDone,
 }: {
   timeOff: OpenedTimeOff;
+  workerName?: string | undefined;
   today: string;
   onDone: () => void;
 }) {
   const id = useId();
-  const fetcher = useFetcher<TimeOffFormResult>();
-  const result = fetcher.state === "idle" ? fetcher.data : undefined;
-  const saved = result !== undefined && "ok" in result;
-  useEffect(() => {
-    if (saved) onDone();
-  }, [saved, onDone]);
-  const errors: Partial<Record<TimeOffField, string>> =
-    result && "errors" in result ? result.errors : {};
+  const { fetcher, form, errors, saving } = useSavingFetcher(onDone);
   const [firstDay, setFirstDay] = useState(timeOff.firstDay);
   const [from, setFrom] = useState(
     timeOff.startsAfternoon ? "afternoon" : "morning",
@@ -44,6 +41,7 @@ export function CorrectOpenStart({
 
   return (
     <fetcher.Form
+      ref={form}
       method="post"
       noValidate
       aria-label="Correct first day"
@@ -52,36 +50,36 @@ export function CorrectOpenStart({
       <input type="hidden" name="intent" value="change-time-off" />
       <input type="hidden" name="id" value={timeOff.id} />
       <input type="hidden" name="open" value="on" />
-      <Field id={`${id}-first`} label="First day" error={errors.firstDay}>
-        <DatePicker
-          id={`${id}-first`}
-          name="firstDay"
-          value={firstDay}
-          max={today}
-          onValueChange={setFirstDay}
-          required
-        />
-      </Field>
+      <HiddenFields
+        fields={toastFields(
+          "change",
+          timeOffName(timeOff.typeName, workerName),
+        )}
+      />
+      <FormField
+        name="firstDay"
+        id={`${id}-first`}
+        label="First day"
+        {...(errors.firstDay && { error: errors.firstDay })}
+      >
+        {(control) => (
+          <DatePicker
+            {...control}
+            name="firstDay"
+            value={firstDay}
+            max={today}
+            onValueChange={setFirstDay}
+            required
+          />
+        )}
+      </FormField>
       {!countsEveryDay(timeOff.unit) && (
-        <Choice
-          name="from"
-          legend="Starts"
-          value={from}
-          onChange={setFrom}
-          options={[
-            ["morning", "From the morning"],
-            ["afternoon", "From the afternoon"],
-          ]}
-        />
+        <Starts value={from} onChange={setFrom} />
       )}
       <p>It stays {stateNames[timeOff.state]}, with no last day.</p>
-      {errors.form && (
-        <p role="alert" className="text-sm font-medium text-destructive">
-          {errors.form}
-        </p>
-      )}
+      <FormError>{errors.form}</FormError>
       <div className="flex gap-2">
-        <Button size="sm" type="submit" disabled={fetcher.state !== "idle"}>
+        <Button size="sm" type="submit" disabled={saving}>
           Save
         </Button>
         <Button size="sm" type="button" variant="ghost" onClick={onDone}>
@@ -95,24 +93,19 @@ export function CorrectOpenStart({
 /** Gives Open Absence its last day. */
 export function EndAbsence({
   timeOff,
+  workerName,
   calendar,
   today,
   onDone,
 }: {
   timeOff: OpenedTimeOff;
+  workerName?: string | undefined;
   calendar: WorkingCalendar;
   today: string;
   onDone: () => void;
 }) {
   const id = useId();
-  const fetcher = useFetcher<TimeOffFormResult>();
-  const result = fetcher.state === "idle" ? fetcher.data : undefined;
-  const saved = result !== undefined && "ok" in result;
-  useEffect(() => {
-    if (saved) onDone();
-  }, [saved, onDone]);
-  const errors: Partial<Record<TimeOffField, string>> =
-    result && "errors" in result ? result.errors : {};
+  const { fetcher, form, errors, saving } = useSavingFetcher(onDone);
 
   const [lastDay, setLastDay] = useState(
     today < timeOff.firstDay ? timeOff.firstDay : today,
@@ -132,38 +125,38 @@ export function EndAbsence({
 
   return (
     <fetcher.Form
+      ref={form}
       method="post"
       noValidate
       aria-label="End Absence"
       className="flex flex-col gap-3 rounded-md border bg-muted/40 p-3"
     >
       <input type="hidden" name="intent" value="end-time-off" />
+      <HiddenFields
+        fields={toastFields("end", timeOffName(timeOff.typeName, workerName))}
+      />
       <input type="hidden" name="id" value={timeOff.id} />
-      <Field id={`${id}-last`} label="Last day" error={errors.lastDay}>
-        <DatePicker
-          id={`${id}-last`}
-          name="lastDay"
-          value={lastDay}
-          min={timeOff.firstDay}
-          onValueChange={setLastDay}
-          required
-        />
-      </Field>
-      {!countsEveryDay(timeOff.unit) && (
-        <Choice
-          name="to"
-          legend="Ends"
-          value={to}
-          onChange={setTo}
-          options={[
-            ["end", "To the end of the day"],
-            ["midday", "To midday"],
-          ]}
-        />
-      )}
+      <FormField
+        name="lastDay"
+        id={`${id}-last`}
+        label="Last day"
+        {...(errors.lastDay && { error: errors.lastDay })}
+      >
+        {(control) => (
+          <DatePicker
+            {...control}
+            name="lastDay"
+            value={lastDay}
+            min={timeOff.firstDay}
+            onValueChange={setLastDay}
+            required
+          />
+        )}
+      </FormField>
+      {!countsEveryDay(timeOff.unit) && <Ends value={to} onChange={setTo} />}
       <p aria-live="polite">
         {problem ? (
-          <span className="text-destructive">{problem}</span>
+          <span className="text-critical-text">{problem}</span>
         ) : counted ? (
           <>
             Counts{" "}
@@ -176,13 +169,9 @@ export function EndAbsence({
           </>
         ) : null}
       </p>
-      {errors.form && (
-        <p role="alert" className="text-sm font-medium text-destructive">
-          {errors.form}
-        </p>
-      )}
+      <FormError>{errors.form}</FormError>
       <div className="flex gap-2">
-        <Button size="sm" type="submit" disabled={fetcher.state !== "idle"}>
+        <Button size="sm" type="submit" disabled={saving}>
           Save
         </Button>
         <Button size="sm" type="button" variant="ghost" onClick={onDone}>

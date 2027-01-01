@@ -12,7 +12,7 @@ const whatFor = "Death of a spouse, partner, parent or sibling";
 test.describe(`${users.lea.name}, after a death`, () => {
   test.use({ user: "lea" });
 
-  test("asks for Leave for something new, sara approves it, and the Bus hears nothing of what it was for", async ({
+  test("asks for Leave for something new, sara approves it, she cancels it, and the Bus hears nothing of what it was for", async ({
     page,
     browser,
   }) => {
@@ -29,6 +29,10 @@ test.describe(`${users.lea.name}, after a death`, () => {
     await page.getByRole("option", { name: "Family-event leave" }).click();
     const what = asking.getByRole("combobox", { name: "What is it for?" });
     await expect(what).toContainText("Choose");
+    // What's missing is said beside its field, which takes the focus.
+    await asking.getByRole("button", { name: "Request Leave" }).click();
+    await expect(asking).toContainText("Say what it’s for");
+    await expect(what).toBeFocused();
     await what.click();
     await page.getByRole("option", { name: whatFor }).click();
     await pickDate(page, asking, "The day it happens or began", "2026-06-12");
@@ -102,5 +106,22 @@ test.describe(`${users.lea.name}, after a death`, () => {
     expect(sent).not.toMatch(/case/i);
     expect(sent).not.toMatch(/death|parent|sibling/i);
     expect(sent).not.toContain("2026-06-12");
+
+    // Cancelling what's Approved asks first, in place, and a toast says it's done.
+    await page
+      .getByRole("button", { name: /^Monday 22 June 2026:.*\(Approved\)/ })
+      .click();
+    const opened = page.getByRole("region", { name: "Opened Time off" });
+    await opened.getByRole("button", { name: "Cancel Time off" }).click();
+    const question = opened.getByRole("group", {
+      name: "Cancel Family-event leave?",
+    });
+    await expect(question).toBeFocused();
+    await question.getByRole("button", { name: "Cancel it" }).click();
+    await expect(
+      page.getByRole("region", { name: /^Notifications/ }).getByRole("status"),
+    ).toHaveText("Cancelled Family-event leave");
+    await expect(opened).toBeFocused();
+    await expect(opened).toContainText("Cancelled by");
   });
 });

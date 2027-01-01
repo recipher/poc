@@ -18,11 +18,14 @@ import { whatForHeading, whatForText } from "../lib/occasions";
 import { spanText } from "../lib/time-off";
 import { DayColumns } from "./day-columns";
 import { ReasonField } from "./field";
+import { FormError, HiddenFields } from "./policy-dialogs/dialog-parts";
+import { errorsOf } from "../lib/use-saving-fetcher";
 import { Undecided } from "./undecided";
 import {
   overrideReasonHint,
   type TimeOffFormResult,
 } from "../lib/time-off-forms";
+import { timeOffName, toastFields } from "../lib/time-off-toasts";
 import { categoryColour } from "../lib/type-colours";
 
 function Asked({ request }: { request: RequestToDecideView }) {
@@ -326,7 +329,10 @@ export function Decide({
   occasionVersion,
   workerName,
 }: {
-  requests: readonly Pick<RequestToDecideCard, "id" | "shown" | "deciding">[];
+  requests: readonly Pick<
+    RequestToDecideCard,
+    "id" | "typeName" | "shown" | "deciding"
+  >[];
   all?: boolean;
   occasionVersion?: number | undefined;
   workerName: string;
@@ -335,7 +341,7 @@ export function Decide({
   const fetcher = useFetcher<TimeOffFormResult>(
     several ? { key: decideAllKey } : undefined,
   );
-  const { step, waitsFor, passing } = requests[0]!.deciding;
+  const { step, last, waitsFor, passing } = requests[0]!.deciding;
   // The form open, for the step it was opened at alone: once that's passed,
   // the next has its own.
   const [opened, setOpened] = useState<{
@@ -345,8 +351,7 @@ export function Decide({
   const form = opened?.step === step ? opened?.form : undefined;
   const open = (form: "decline" | "override") => setOpened({ form, step });
   const close = () => setOpened(undefined);
-  const result = fetcher.state === "idle" ? fetcher.data : undefined;
-  const error = result && "errors" in result ? result.errors.form : undefined;
+  const error = errorsOf(fetcher).form;
   const busy = fetcher.state !== "idle";
   const which = several ? (all ? " all" : ` ${requests.length}`) : "";
   return (
@@ -373,16 +378,22 @@ export function Decide({
           )}
         </>
       )}
+      <HiddenFields
+        fields={
+          several
+            ? toastFields("approve", `${requests.length} requests`)
+            : toastFields(
+                last ? "approve" : "approveStep",
+                timeOffName(requests[0]!.typeName, workerName),
+              )
+        }
+      />
       <input
         type="hidden"
         name="shown"
         value={requests.map(({ shown }) => shown).join(",")}
       />
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
+      <FormError>{error}</FormError>
       {passing.may === "nothing" ? (
         <p className="text-xs text-muted-foreground">
           {whyNotText(passing.why, waitsFor)}

@@ -36,6 +36,7 @@ import { dialogClosed, dialogOpened } from "../test/dialog";
 import { contextOf, location, renderAt as renderPage } from "../test/render";
 import { chooseOption } from "../test/select";
 import { setUpDay } from "../test/set-up-day.ts";
+import { findToast } from "../test/toasts";
 import { worker } from "../test/worker.ts";
 import { action as teamWorkerAction } from "./team-worker-time-off";
 import { doesNotCount, noCarryOver } from "../lib/policies";
@@ -1401,6 +1402,9 @@ describe("deciding requests", () => {
     const [card] = await cards();
     fireEvent.click(within(card!).getByRole("button", { name: "Approve" }));
     await cardGone(card!);
+    expect(await findToast("status")).toHaveTextContent(
+      `Approved ${paolo.name}’s Annual leave`,
+    );
 
     expect(
       await screen.findByLabelText(
@@ -1446,6 +1450,9 @@ describe("deciding requests", () => {
     );
     expect(opened.getByText(/^Declined by Tom Owner/)).toBeVisible();
     expect(opened.getByText("“We're short that week”")).toBeVisible();
+    expect(await findToast("status")).toHaveTextContent(
+      `Declined ${paolo.name}’s Annual leave`,
+    );
   });
 
   it.each<[string, string, string, [string, string], string]>([
@@ -2551,6 +2558,9 @@ describe("recording, correcting, cancelling and ending", () => {
 
     expect(await shown.findByText(/^Cancelled by Tom Owner/)).toBeVisible();
     expect(shown.getByText("“Booked in error”")).toBeVisible();
+    expect(await findToast("status")).toHaveTextContent(
+      `Cancelled ${hector.name}’s Annual leave`,
+    );
   });
 
   it("ends Open Absence, and points to the Leave it runs into", async () => {
@@ -3123,10 +3133,9 @@ describe("deciding a request for an Arrival", () => {
     const form = within(await screen.findByRole("form", { name: "Time off" }));
     await chooseOption(form, "Type", /^Paternity leave \(in /);
     fireEvent.click(
-      within(form.getByRole("group", { name: "Which Arrival?" })).getByRole(
-        "radio",
-        { name: "A new one" },
-      ),
+      within(
+        form.getByRole("radiogroup", { name: "Which Arrival?" }),
+      ).getByRole("radio", { name: "A new one" }),
     );
     expect(
       form.getByText(
