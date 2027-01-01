@@ -1,0 +1,31 @@
+# @poc/gallery
+
+Examples of the shared parts in `@poc/ui`, each drawn in its states with made-up data. They feed a local page, for people, and picture checks, for CI. The package is never vendored into an External App or deployed, so its examples add nothing to any App’s CSS.
+
+| From the root              | What it does                                                     |
+| -------------------------- | ---------------------------------------------------------------- |
+| `npm run gallery`          | Opens the page: every example, with a light and dark switch      |
+| `npm run gallery:check`    | Compares every example with its picture, as CI does (Docker)     |
+| `npm run gallery:pictures` | Makes the pictures that are missing or have changed (Docker too) |
+
+## Writing an example
+
+An example is a component exported from `examples/<part>.tsx`, where `<part>` is the part’s file name in `packages/ui`. Every export is an example, so leave helpers unexported. It’s found by its file and export, `button/Variants`, with nothing else to register.
+
+- **Everything is fixed**: made-up names, dates written out. The checks stop the page’s clock at 15 March 2027, 10:00 UTC, and run it for one second, so a part that reads the time or waits before it shows is safe to draw.
+- **It shows its state by itself**: a dialog is open from the start, a toast is asked for in an effect. Nothing clicks.
+- **It gets the `theme`** it’s drawn in as a prop, for parts that need telling, such as the `Toaster`.
+
+## When a picture changes
+
+The check fails, and the report shows the old picture, the new one and the difference: `npx playwright show-report packages/gallery/playwright-report`, or the `gallery-report` artifact of the CI run.
+
+- **Not meant**: fix the code.
+- **Meant**: run `npm run gallery:pictures`, commit the new pictures in the same pull request, and say there which changed and why. They’re approved by looking, before the merge.
+
+## Things the code won’t tell you
+
+- **The browser runs in Playwright’s Docker image**, on a Mac as in CI, because a Mac draws text differently. The gallery itself is built and served outside it. The image follows the installed `@playwright/test`, so upgrading that can change pictures.
+- **The `threshold` is 0.05** because Playwright’s own, 0.2, doesn’t see red turn to orange. A test turns the `Button`’s red to orange and expects the check to notice.
+- **No retries.** A picture that matches only sometimes is a fault in its example, or in the part. To look for one, run `npm run gallery:check -- --repeat-each=10`.
+- **Animations are stopped by Playwright**: one that ends is shown at its end, and one that repeats, such as the `Spinner`, at its start.
