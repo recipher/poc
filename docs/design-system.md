@@ -14,6 +14,7 @@ Import each from `@poc/ui/patterns/<name>`.
 
 - **`archived-badge`**: marks an Archived record
 - **`changes-tab`**: a record’s History, paged
+- **`confirm-dialog`**: asks “are you sure?” about one action on one record, with the standard words for archiving
 - **`empty-state`**: the messages where there’s nothing to show: no match, nothing yet, nothing chosen, couldn’t load and not found
 - **`filters`**: a list’s search beside one Filter button, with a chip for each filter in use
 - **`list-and-detail`**: a list with its search, filters, rows and paging, and the record chosen beside it, or in its place on a phone
@@ -22,6 +23,7 @@ Import each from `@poc/ui/patterns/<name>`.
 - **`pay-run-status-badge`**: a Pay run’s status
 - **`record-header`**: a record’s name, badges, actions and details, across the top
 - **`record-profile`**: the same, in a narrow column beside the record’s tabs or form
+- **`restore-button`**: restores an Archived record, without asking
 - **`time-off-state-badge`**: the state of a piece of time off
 - **`while-loading`**: dims what’s there while what replaces it loads, such as an App’s next Section
 - **`worker-status-badge`**: a Worker’s status
@@ -36,16 +38,18 @@ Import each from `@poc/ui/patterns/<name>`.
 
 Ask “are you sure?” when an action can’t easily be undone, or when it affects other people. Restoring and unblocking go ahead without asking, unless they would lose edits.
 
-- **Title**: the action and the record, as a question: “Remove ana@example.com?” With no name to give, “Recall this Transfer?”
+[The `confirm-dialog` Pattern](#patterns) asks: it writes the title and buttons, waits, shows what went wrong and holds the wording for archiving. An App writes the rest:
+
+- **The verb and the record**, which make the title a question: “Remove ana@example.com?” With no name to give, “Recall this Transfer?” The button says the verb.
 - **Text**: what will happen, then whether it can be undone: “You can add them again.” or “You can’t undo this.”
-- **Buttons**: “Cancel”, then the title’s verb: “Remove”. The second is `destructive` only when the action can’t be undone.
-- **While it runs**, the dialog stays open with that button disabled. It shows an error inside itself, and closes with a toast once it works.
+- **Whether it’s `irreversible`**, which makes the button red: only when it can’t be undone.
+- **A toast** once it works.
 
 ## Saving
 
 - **The button** is disabled while it saves, and keeps its label.
 - **When it works**, a toast says so, after every save by the User.
-- **What the User can fix**, such as invalid input or an email that’s already taken, shows beside its field, never in a toast. A failure nobody expected is an error toast.
+- **What the User can fix**, such as invalid input or an email that’s already taken, shows beside its field, never in a toast. A failure nobody expected is an error toast, or shows in the dialog that asked, which would hide one.
 - **Only the User’s own saves show a toast**, and in the Shell a new Notification. A Nudge never does.
 
 **The frame that submitted shows the toast.** On React Router, `toastSubmission` from `@poc/ui/react-router` does it in the route’s `clientAction`. Elsewhere, call `toastSuccess` and `toastError` where the outcome is known. Carry nothing across the redirect: cookies are fragile in cross-origin frames, and a query parameter would reach the Shell’s address bar, so a reload or a shared link would show the toast again.

@@ -639,7 +639,7 @@ describe("a save that fails unexpectedly", () => {
       save();
 
       expect(await findToast("alert")).toHaveTextContent(
-        "Couldn't save Luka K.: something went wrong. Try again.",
+        "Couldn’t save Luka K.: something went wrong. Try again.",
       );
       expect(queryToast("status")).not.toBeInTheDocument();
       expect(
@@ -666,7 +666,7 @@ describe("a save that fails unexpectedly", () => {
     save();
 
     expect(await findToast("alert")).toHaveTextContent(
-      "Couldn't save Mia Novak: something went wrong. Try again.",
+      "Couldn’t save Mia Novak: something went wrong. Try again.",
     );
     expect(screen.getByRole("heading", { name: "New Worker" })).toBeVisible();
     expect(field("Name")).toHaveValue("Mia Novak");

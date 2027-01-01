@@ -121,6 +121,9 @@ describe("archiving a Worker", () => {
     const dialog = await screen.findByRole("dialog", {
       name: "Archive Tendai Moyo?",
     });
+    expect(dialog).toHaveAccessibleDescription(
+      "They leave the list of Workers, but their link still works. To restore them, turn on Show Archived under Filter.",
+    );
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await waitFor(() =>
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
@@ -158,23 +161,24 @@ describe("an Archive or restore that fails unexpectedly", () => {
     ["the network drops", networkFailure],
     ["the server errs", serverError],
   ])(
-    "keeps an Archive's page as it was when %s, with an error toast",
+    "says so in the Archive dialog when %s, which stays open to try again",
     async (_, server) => {
       renderAt(`/workers/${seeded("Sanne Visser").id}`, server);
       await screen.findByRole("heading", { name: "Sanne Visser" });
 
       fireEvent.click(within(pane()).getByRole("button", { name: "Archive" }));
-      fireEvent.click(
-        within(await screen.findByRole("dialog")).getByRole("button", {
-          name: "Archive",
-        }),
-      );
+      const dialog = await screen.findByRole("dialog");
+      fireEvent.click(within(dialog).getByRole("button", { name: "Archive" }));
 
-      expect(await screen.findByRole("alert")).toHaveTextContent(
-        "Couldn't archive Sanne Visser: something went wrong. Try again.",
+      expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+        "Couldn’t archive Sanne Visser: something went wrong. Try again.",
       );
-      expect(queryToast("status")).not.toBeInTheDocument();
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(
+        within(dialog).getByRole("button", { name: "Archive" }),
+      ).toBeEnabled();
+      fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+      await waitFor(() => expect(dialog).not.toBeInTheDocument());
+      await expectNoToast();
       expect(within(pane()).queryByText("Archived")).not.toBeInTheDocument();
       expect(
         within(pane()).getByRole("button", { name: "Archive" }),
@@ -191,7 +195,7 @@ describe("an Archive or restore that fails unexpectedly", () => {
     fireEvent.click(within(pane()).getByRole("button", { name: "Restore" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn't restore Sefo Tuilagi: something went wrong. Try again.",
+      "Couldn’t restore Sefo Tuilagi: something went wrong. Try again.",
     );
     expect(queryToast("status")).not.toBeInTheDocument();
     expect(within(pane()).getByText("Archived")).toBeInTheDocument();
@@ -271,6 +275,11 @@ describe("restoring a Worker", () => {
 
     fireEvent.click(within(pane()).getByRole("button", { name: "Restore" }));
 
+    await waitFor(() =>
+      expect(
+        within(pane()).getByRole("button", { name: "Restore" }),
+      ).toBeDisabled(),
+    );
     await waitFor(() =>
       expect(listed().join()).toContain("Valentina Rodríguez"),
     );
@@ -360,7 +369,7 @@ describe("an edit to a Worker Archived since its form opened", () => {
     // Long enough for a wrong "Saved" toast to have replaced it.
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Couldn't save Andrés Paredes: it was Archived by someone else",
+      "Couldn’t save Andrés Paredes: it was Archived by someone else",
     );
     expect(queryToast("status")).not.toBeInTheDocument();
     expect(await data.findWorker(andres.id)).toMatchObject({

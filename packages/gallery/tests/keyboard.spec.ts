@@ -433,3 +433,79 @@ test("a Note is typed and sent with Tab and Enter, and one refused goes back to 
   await expect(box).toBeFocused();
   await expect(box).toHaveAccessibleDescription("Enter a Note");
 });
+
+test("a confirm dialog starts on Cancel, keeps Tab and focus while it runs, and leaves focus on the record", async ({
+  mount,
+  page,
+}) => {
+  await mount("confirm-dialog/ArchiveClosed");
+  const trigger = page.getByRole("button", { name: "Archive" });
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Archive Ana Silva?" });
+  const cancel = dialog.getByRole("button", { name: "Cancel" });
+  await expect(cancel).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await expect(cancel).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(dialog.getByRole("button", { name: "Archive" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Archived")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Ana Silva" })).toBeFocused();
+});
+
+test("a confirm dialog that’s running can’t be closed or left, and one that fails is ready to try again", async ({
+  mount,
+  page,
+}) => {
+  await mount("confirm-dialog/Running");
+  const dialog = page.getByRole("dialog", { name: "Archive Ana Silva?" });
+  const archive = dialog.getByRole("button", { name: "Archive" });
+  await expect(archive).toBeDisabled();
+  await expect(dialog).toBeFocused();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Tab");
+  await expect(dialog).toBeFocused();
+
+  await mount("confirm-dialog/Failed");
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await archive.focus();
+  await page.keyboard.press("Enter");
+  await expect(archive).toBeDisabled();
+  await expect(archive).toBeFocused();
+  await expect(archive).toBeEnabled();
+});
+
+test("a confirm dialog that a menu opened gives focus back to the menu’s button", async ({
+  mount,
+  page,
+}) => {
+  await mount("confirm-dialog/FromAMenuClosed");
+  const menu = page.getByRole("button", { name: "Actions" });
+  await menu.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "Archive" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", {
+    name: "Archive Brightside Monthly?",
+  });
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(menu).toBeFocused();
+});
+
+test("restoring leaves focus on the record", async ({ mount, page }) => {
+  await mount("restore-button/Ready");
+  const restore = page.getByRole("button", { name: "Restore" });
+  await restore.focus();
+  await page.keyboard.press("Enter");
+  const record = page.getByRole("region", { name: "Ana Silva" });
+  await expect(record).toBeFocused();
+  await expect(page.getByText("Restored")).toBeVisible();
+  await expect(record).toBeFocused();
+});

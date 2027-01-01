@@ -7,8 +7,8 @@ import { XMarkIcon } from "@heroicons/react/16/solid";
 
 /**
  * A box over the page that holds the User until they answer it or close it: to
- * confirm an action, or edit something with no page of its own.
- * `docs/design-system.md` says when that's a page instead.
+ * edit something with no page of its own, say. `docs/design-system.md` says when
+ * that's a page instead. To ask "are you sure?", use `ConfirmDialog`.
  *
  * `DialogContent` always needs a `DialogTitle`, which names it. Put its buttons
  * in `DialogFooter`, Cancel first. For something that stays beside the page use a

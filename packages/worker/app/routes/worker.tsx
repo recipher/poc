@@ -1,18 +1,24 @@
-import { ArrowUturnLeftIcon, PencilIcon } from "@heroicons/react/16/solid";
+import { PencilIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
 import { ProfileSplit } from "@poc/ui/components/profile-split";
+import { ArchiveDialog } from "@poc/ui/patterns/confirm-dialog";
 import { RecordHeader } from "@poc/ui/patterns/record-header";
 import { RecordProfile } from "@poc/ui/patterns/record-profile";
+import { RestoreButton } from "@poc/ui/patterns/restore-button";
 import { TabBar } from "@poc/ui/components/tab-bar";
 import { useNudges } from "@poc/nudge/react-router";
 import { askFga, recordActions } from "@poc/fga/react-router.server";
-import { toastSubmission, useOneRecord } from "@poc/ui/react-router";
+import {
+  toastSubmission,
+  useOneRecord,
+  useSubmission,
+} from "@poc/ui/react-router";
 import { data, Form, Link, Outlet, useLocation } from "react-router";
 
-import { ArchiveWorker } from "../components/archive-worker";
 import { workerIdentity } from "../components/worker-identity";
 import { WorkerNotFound } from "../components/worker-not-found";
 import { workerDataContext } from "../data/workers.server";
+import { workerNoun } from "../lib/noun";
 import { useListSearch } from "../lib/search";
 import {
   isAdministrator,
@@ -84,6 +90,8 @@ export default function Worker({ loaderData }: Route.ComponentProps) {
   const path = useLocation().pathname.replace(/\/+$/, "");
   const search = useListSearch();
   const oneWorker = useOneRecord();
+  const archiving = useSubmission({ intent: "archive" });
+  const restoring = useSubmission({ intent: "restore" });
   const base = `/workers/${worker.id}`;
   useNudges({ kinds: ["worker"], id: worker.id });
 
@@ -98,16 +106,7 @@ export default function Worker({ loaderData }: Route.ComponentProps) {
         may.can_archive && (
           <Form method="post">
             <input type="hidden" name="name" value={worker.name} />
-            <Button
-              type="submit"
-              name="intent"
-              value="restore"
-              variant="outline"
-              size="sm"
-            >
-              <ArrowUturnLeftIcon aria-hidden className="size-4" />
-              Restore
-            </Button>
+            <RestoreButton saving={restoring.running} />
           </Form>
         )
       : (may.can_edit || may.can_archive) && (
@@ -120,7 +119,20 @@ export default function Worker({ loaderData }: Route.ComponentProps) {
                 </Link>
               </Button>
             )}
-            {may.can_archive && <ArchiveWorker name={worker.name} />}
+            {may.can_archive && (
+              <ArchiveDialog
+                noun={workerNoun}
+                name={worker.name}
+                {...archiving}
+                renderForm={({ children, ...props }) => (
+                  <Form method="post" {...props}>
+                    <input type="hidden" name="intent" value="archive" />
+                    <input type="hidden" name="name" value={worker.name} />
+                    {children}
+                  </Form>
+                )}
+              />
+            )}
           </div>
         ),
   };
