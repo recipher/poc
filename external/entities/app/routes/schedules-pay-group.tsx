@@ -226,7 +226,7 @@ export default function SchedulesPayGroup({
                 {
                   label: "Milestone set",
                   value: !milestoneSet ? (
-                    "None"
+                    "None yet"
                   ) : (
                     <OptionalLink
                       to={`${milestoneSetsPath}/${milestoneSet.id}`}

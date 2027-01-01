@@ -1,17 +1,22 @@
+import { Badge } from "@poc/ui/components/badge";
+import { Moment } from "@poc/ui/components/moment";
+import { NothingYet } from "@poc/ui/patterns/empty-state";
 import { Link } from "react-router";
 
+import { BulkGenerationIcon } from "../components/record-icons";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { requireManagedTeams } from "../lib/legal-entity-access.server";
+import { bulkGenerationNoun } from "../lib/nouns";
 import {
   bulkGenerationPageAt,
   useScheduleSearch,
 } from "../lib/schedule-search";
 import {
+  bulkGenerationStateTones,
   bulkGenerationStateWords,
   monthsWords,
   scopeWords,
 } from "../lib/schedules/bulk-generation-words";
-import { whenFormat } from "../lib/when-format";
 
 import type { Route } from "./+types/schedules-bulk-generations";
 
@@ -37,18 +42,15 @@ export default function SchedulesBulkGenerations({
       aria-labelledby="bulk-generations-heading"
       className="flex max-w-xl flex-col gap-4"
     >
-      <header className="flex items-start gap-1">
-        <h2
-          id="bulk-generations-heading"
-          className="text-xl leading-9 font-semibold"
-        >
-          Recent Bulk generations
-        </h2>
-      </header>
+      <h2 id="bulk-generations-heading" className="text-xl font-semibold">
+        Recent Bulk generations
+      </h2>
       {bulkGenerations.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          No Bulk generations yet.
-        </p>
+        <NothingYet
+          icon={BulkGenerationIcon}
+          noun={bulkGenerationNoun}
+          line="They appear here once Schedules are generated for more than one Cycle at a time."
+        />
       ) : (
         <ul
           aria-labelledby="bulk-generations-heading"
@@ -60,13 +62,15 @@ export default function SchedulesBulkGenerations({
                 to={bulkGenerationPageAt(each.id, search)}
                 className="flex flex-col px-2 py-3 hover:bg-muted/50"
               >
-                <span className="font-medium">{scopeWords(each.scope)}</span>
-                <span>
-                  {monthsWords(each.fromMonth, each.toMonth)} ·{" "}
-                  {bulkGenerationStateWords[each.state]}
+                <span className="flex items-start justify-between gap-2">
+                  <span className="font-medium">{scopeWords(each.scope)}</span>
+                  <Badge tone={bulkGenerationStateTones[each.state]}>
+                    {bulkGenerationStateWords[each.state]}
+                  </Badge>
                 </span>
+                <span>{monthsWords(each.fromMonth, each.toMonth)}</span>
                 <span className="text-muted-foreground">
-                  {each.startedBy.name}, {whenFormat.format(each.startedAt)}
+                  {each.startedBy.name}, <Moment at={each.startedAt} />
                 </span>
               </Link>
             </li>

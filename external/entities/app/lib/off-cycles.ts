@@ -37,4 +37,4 @@ export function cycleNameTaken(
 
 /** Why an Off-cycle whose picked Pay date is past can't be generated. */
 export const payDatePastRefusal =
-  "Its Pay date has passed: pick a new one to generate";
+  "Its Pay date has passed: choose a new one to generate";

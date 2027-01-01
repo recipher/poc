@@ -210,25 +210,46 @@ async function showArchived() {
 }
 
 describe("Show Archived", () => {
-  it("shows the Archived Cycles, marked Archived, hidden at first", async () => {
+  it("shows only the Archived Cycles, marked Archived, hidden at first", async () => {
     const { legalEntityId } = await addWithCycles();
     renderAt(`/entities/${legalEntityId}/supplementary-cycles`, data);
     expect((await groups())[0]).toHaveLength(3);
 
     await showArchived();
 
-    const [monthly] = await groups();
-    expect(monthly!.slice(1).map((line) => line!.split(" | ")[0])).toEqual([
-      "Annual bonus",
-      "Quarterly bonus",
+    const shown = await groups();
+    expect(shown.map(([payGroup]) => payGroup)).toEqual(["Monthly"]);
+    expect(shown[0]!.slice(1).map((line) => line!.split(" | ")[0])).toEqual([
       "Old bonus",
     ]);
     expect(
       within(await cycleRow("Old bonus")).getByText("Archived"),
     ).toBeInTheDocument();
+  });
+
+  it("shows an Archived Pay group's Cycles there too, and only there", async () => {
+    const { legalEntityId, payGroupId } = await addWithCycles();
+    await data.archivePayGroup(legalEntityId, payGroupId);
+    renderAt(`/entities/${legalEntityId}/supplementary-cycles`, data);
+    expect(await groups()).toEqual([["Weekly"]]);
+
+    await showArchived();
+
+    const shown = await groups();
+    expect(shown.map(([payGroup]) => payGroup)).toEqual(["Monthly"]);
+    expect(shown[0]).toHaveLength(4);
+  });
+
+  it("says when none are Archived, with the way back", async () => {
+    const { legalEntityId } = await addSchedulablePayGroup(owner, data, "MT");
+    renderAt(`/entities/${legalEntityId}/supplementary-cycles`, data);
+    await showArchived();
+
     expect(
-      within(await cycleRow("Annual bonus")).queryByText("Archived"),
-    ).toBeNull();
+      await screen.findByText("No Archived Supplementary cycles"),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(await groups()).toEqual([["Monthly"]]);
   });
 });
 
@@ -357,8 +378,8 @@ describe("archiving and restoring a Cycle", () => {
     const dialog = await screen.findByRole("dialog", {
       name: "Archive Bonus?",
     });
-    expect(dialog).toHaveTextContent(
-      "It discards its 2 Draft Schedules, which restoring won’t bring back.",
+    expect(dialog).toHaveAccessibleDescription(
+      "It leaves this tab and its Pay group’s Schedules. It discards its 2 Draft Schedules, which restoring won’t bring back. To restore it, turn on Show Archived.",
     );
     fireEvent.click(within(dialog).getByRole("button", { name: "Archive" }));
 
@@ -403,11 +424,10 @@ describe("archiving and restoring a Cycle", () => {
 
     expect(await findToast("status")).toHaveTextContent("Restored Bonus");
     expect(screen.queryByRole("dialog")).toBeNull();
-    await waitFor(async () =>
-      expect(
-        within(await cycleRow("Bonus")).queryByText("Archived"),
-      ).toBeNull(),
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Clear filters" }),
     );
+    expect(within(await cycleRow("Bonus")).queryByText("Archived")).toBeNull();
     expect(
       (await data.listCycleSchedules(cycle)).filter(({ draft }) => draft),
     ).toEqual([]);

@@ -2,8 +2,8 @@ import { Button } from "@poc/ui/components/button";
 import { FormSection } from "@poc/ui/components/form-section";
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
 import type { Country } from "@poc/ui/lib/countries";
-import { useLeaveUnsaved } from "@poc/ui/react-router";
-import { Form, Link, useNavigation } from "react-router";
+import { useLeaveUnsaved, useSubmission } from "@poc/ui/react-router";
+import { Form, Link } from "react-router";
 
 import {
   checkPayGroup,
@@ -47,7 +47,7 @@ export function PayGroupForm({
 }: PayGroupFormProps) {
   const search = useListSearch();
   useLeaveUnsaved();
-  const saving = useNavigation().state === "submitting";
+  const { running: saving } = useSubmission({});
   const checks = useInlineChecks<PayGroupField>({
     fields: payGroupFields,
     check: checkPayGroup,
@@ -58,6 +58,7 @@ export function PayGroupForm({
   return (
     <Form
       method="post"
+      aria-label={title}
       className="flex max-w-2xl flex-col gap-6"
       {...checks.form}
     >

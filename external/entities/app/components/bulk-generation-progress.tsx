@@ -1,14 +1,18 @@
+import { Badge } from "@poc/ui/components/badge";
 import { cn } from "@poc/ui/lib/utils";
 
 import type { BulkGeneration } from "../data/bulk-generations.server";
 import type { BulkGenerationState } from "../lib/schedules/bulk-generations";
-import { bulkGenerationStateWords } from "../lib/schedules/bulk-generation-words";
+import {
+  bulkGenerationStateTones,
+  bulkGenerationStateWords,
+} from "../lib/schedules/bulk-generation-words";
 
-/** The bar's colour by how it stands, as Holidays' Sync has its own. */
+/** The bar's colour: its state's Tone. Holidays' Sync has a bar of its own. */
 const barColours: Record<BulkGenerationState, string> = {
-  running: "bg-amber-600 dark:bg-amber-500",
-  finished: "bg-green-600 dark:bg-green-500",
-  stopped: "bg-destructive",
+  running: "bg-progress-mark",
+  finished: "bg-success-mark",
+  stopped: "bg-critical-mark",
 };
 
 /** How a Bulk generation stands, and how many of its Cycles are done. */
@@ -19,8 +23,10 @@ export function BulkGenerationProgress({
 }) {
   return (
     <div className="flex flex-col gap-2 text-sm">
-      <p role="status" className="font-medium">
-        {bulkGenerationStateWords[state]}
+      <p role="status">
+        <Badge tone={bulkGenerationStateTones[state]}>
+          {bulkGenerationStateWords[state]}
+        </Badge>
       </p>
       <div
         role="progressbar"

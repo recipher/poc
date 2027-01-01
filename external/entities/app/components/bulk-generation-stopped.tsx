@@ -33,6 +33,11 @@ export function BulkGenerationStopped({
       {mine && left > 0 && (
         <Form method="post" preventScrollReset>
           <input type="hidden" name="intent" value="generate-rest" />
+          <input
+            type="hidden"
+            name="generatingFor"
+            value="the rest of the Schedules"
+          />
           <Button type="submit" disabled={submitting}>
             Generate the rest
           </Button>

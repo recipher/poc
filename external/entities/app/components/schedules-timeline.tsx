@@ -1,3 +1,4 @@
+import { Moment } from "@poc/ui/components/moment";
 import { scheduledPayRunPage } from "@poc/chrome/record-pages";
 import { ShellLink } from "@poc/frame/react-router";
 import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
@@ -79,7 +80,9 @@ export interface TimelineEntry {
     number: number;
     payRun?: string | undefined;
     state: string;
-    approved: string;
+    /** Left out for a Payroll provider's members. */
+    approvedBy: string | undefined;
+    approvedAt: Date;
     cells: Record<string, TimelineCell>;
   }[];
 }
@@ -340,7 +343,9 @@ export function TimelineRow({
                   Version {version.number}{" "}
                   <span className="text-muted-foreground">{version.state}</span>
                   <span className="block text-xs text-muted-foreground">
-                    {version.approved}
+                    Approved{" "}
+                    {version.approvedBy && `by ${version.approvedBy}, `}
+                    <Moment at={version.approvedAt} show="day" />
                   </span>
                   {version.payRun && <PayRunLink scheduleId={version.payRun} />}
                 </div>

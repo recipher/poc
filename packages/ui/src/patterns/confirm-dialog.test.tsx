@@ -225,6 +225,25 @@ it.each([
   ).toHaveAccessibleDescription(text);
 });
 
+it("leaves out Filter where Show Archived is on the page itself", () => {
+  render(
+    <ArchiveDialog
+      noun={{ one: "Pay group", many: "Pay groups", a: "a", it: "it" }}
+      name="Monthly"
+      leaves="It leaves the Pay groups tab."
+      switchOnPage
+      running={false}
+      renderForm={(props) => <form {...props} />}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+  expect(
+    screen.getByRole("dialog", { name: "Archive Monthly?" }),
+  ).toHaveAccessibleDescription(
+    "It leaves the Pay groups tab. To restore it, turn on Show Archived.",
+  );
+});
+
 it("takes another first sentence and more effects, opened from elsewhere", async () => {
   function PayGroup() {
     const [asking, setAsking] = useState(false);

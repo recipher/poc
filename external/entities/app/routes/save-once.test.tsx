@@ -12,7 +12,11 @@ import { addMilestoneSet } from "../test/milestone-sets";
 import { ukPayrollTeam } from "../test/operations-teams";
 import { recipherPayroll } from "../test/payroll-providers";
 import { renderAt } from "../test/render";
-import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules";
+import {
+  addSchedulablePayGroup,
+  addSupplementaryCycle,
+  holdCountryYears,
+} from "../test/schedules";
 
 const db = await testDb<DB>();
 const data = createEntitiesData(
@@ -22,6 +26,9 @@ const data = createEntitiesData(
   { ownDomains: ["ours.test"] },
 );
 const owner = await testDb<DB>({ owner: true });
+const paid = await addSchedulablePayGroup(owner, data, "IS");
+const { cycleId } = await addSupplementaryCycle(owner, data, paid);
+const itsPayGroup = `/entities/${paid.legalEntityId}/pay-groups/${paid.payGroupId}`;
 const milestoneSet = await addMilestoneSet(owner, {
   name: "Saved once",
 });
@@ -45,6 +52,11 @@ describe("Save, until the saved page shows", () => {
     ["a Payroll provider", `/providers/${recipherPayroll}/edit`],
     ["an Operations team", `/teams/${ukPayrollTeam}/edit`],
     ["a Milestone set", `/milestones/${milestoneSet}/edit`],
+    ["a Pay group", `${itsPayGroup}/edit`],
+    [
+      "a Supplementary cycle",
+      `${itsPayGroup}/supplementary-cycles/${cycleId}/edit`,
+    ],
   ])("can't be pressed again on %s", async (_, url) => {
     renderAt(url, data);
     const save = await screen.findByRole("button", { name: "Save" });
@@ -103,15 +115,10 @@ describe("Save, until the saved page shows", () => {
       "button",
       { name: "Approve" },
     );
-    const pressable: boolean[] = [];
-    const watching = new MutationObserver(() =>
-      pressable.push(!open.hasAttribute("disabled")),
-    );
-    watching.observe(open, { attributeFilter: ["disabled"] });
-    fireEvent.click(approve);
-    await waitFor(() => expect(open).not.toBeInTheDocument());
-    watching.disconnect();
-    expect(pressable).toEqual([false]);
+
+    expect(
+      await pressedOnce(approve, () => expect(open).not.toBeInTheDocument()),
+    ).toEqual([false]);
   });
 
   it("nor can a member's Add", async () => {

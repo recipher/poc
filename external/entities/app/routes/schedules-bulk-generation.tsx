@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { toastSubmission } from "@poc/ui/react-router";
 import {
   createPath,
   data,
@@ -9,7 +10,7 @@ import {
 
 import { BulkGenerationProgress } from "../components/bulk-generation-progress";
 import { BulkGenerationResults } from "../components/bulk-generation-results";
-import { BulkGenerationScope } from "../components/bulk-generation-scope";
+import { BulkGenerationHeader } from "../components/bulk-generation-header";
 import { BulkGenerationStopped } from "../components/bulk-generation-stopped";
 import { BulkGenerationTotals } from "../components/bulk-generation-totals";
 import { BulkGenerationNotFound } from "../components/not-found";
@@ -21,7 +22,7 @@ import {
   keepScheduleSearch,
 } from "../lib/schedule-search";
 import { bulkGenerationResultsOf } from "../lib/schedules/bulk-generation-results";
-import { toastSubmission } from "../lib/submission-toast";
+import { recordToasts } from "../lib/record-toasts";
 
 import type { Route } from "./+types/schedules-bulk-generation";
 
@@ -76,11 +77,7 @@ export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  return toastSubmission(
-    serverAction,
-    request,
-    () => "the rest of the Schedules",
-  );
+  return toastSubmission(serverAction, request, recordToasts);
 }
 
 export function meta() {
@@ -101,18 +98,10 @@ export default function SchedulesBulkGeneration({
 
   return (
     <article
-      aria-labelledby="bulk-generation-heading"
+      aria-label="Bulk generation"
       className="flex max-w-xl flex-col gap-6"
     >
-      <header className="flex items-start gap-1">
-        <h2
-          id="bulk-generation-heading"
-          className="text-xl leading-9 font-semibold"
-        >
-          Bulk generation
-        </h2>
-      </header>
-      <BulkGenerationScope bulkGeneration={bulkGeneration} />
+      <BulkGenerationHeader bulkGeneration={bulkGeneration} />
       <BulkGenerationProgress bulkGeneration={bulkGeneration} />
       {state === "stopped" && (
         <BulkGenerationStopped

@@ -135,3 +135,7 @@ export function draftedSummary(
     ? "Nothing generated"
     : `Generated ${runs.map(({ first, last }) => shortSpan(first, last, frequency)).join(", ")}`;
 }
+
+/** What archiving a Pay group or Cycle does to its Drafts. */
+export const draftsDiscarded = (drafts: number) =>
+  `It discards its ${drafts} Draft ${drafts === 1 ? "Schedule" : "Schedules"}, which restoring won’t bring back.`;

@@ -11,6 +11,11 @@ interface Verbs {
   asks?: true;
 }
 
+function draftsIn(submitted: FormData, noun: string) {
+  const count = submitted.getAll("draft").length;
+  return `${count} ${count === 1 ? noun : `${noun}s`}`;
+}
+
 const verbs = {
   save: { failed: "save", done: (name) => `Saved ${name}` },
   add: { failed: "save", done: (name) => `Added ${name}` },
@@ -55,6 +60,33 @@ const verbs = {
       `Reverted ${name} to version ${String(submitted.get("version"))}`,
     asks: true,
   },
+  // Approving and discarding submit each chosen Draft as `draft`.
+  approve: {
+    failed: "approve Schedules for",
+    done: (name, submitted) =>
+      `Approved ${draftsIn(submitted, "Schedule")} for ${name}`,
+    asks: true,
+  },
+  discard: {
+    failed: "discard Drafts of",
+    done: (name, submitted) =>
+      `Discarded ${draftsIn(submitted, "Draft")} of ${name}`,
+    asks: true,
+  },
+  generate: {
+    failed: "generate Schedules for",
+    done: (name) => `Generated Schedules for ${name}`,
+  },
+  // Starts a Bulk generation, which makes them in the background.
+  "generate-all": {
+    failed: "start generating Schedules for",
+    done: (name) => `Started generating Schedules for ${name}`,
+  },
+  // Launches a stopped Bulk generation again.
+  "generate-rest": {
+    failed: "start generating",
+    done: (name) => `Started generating ${name}`,
+  },
 } satisfies Record<string, Verbs>;
 
 function verbsFor(submitted: FormData): Verbs {
@@ -76,6 +108,11 @@ const nameFields = [
   "payrollProviderName",
   "operationsTeamName",
   "milestoneSetName",
+  "payGroupName",
+  "cycleName",
+  // Whatever Schedules are generated for, and an Off-cycle.
+  "generatingFor",
+  "name",
 ] as const;
 export type NameField = (typeof nameFields)[number];
 
@@ -92,8 +129,7 @@ export const recordFailure = (submitted: FormData) =>
   `Couldn’t ${verbsFor(submitted).failed} ${nameIn(submitted)}`;
 
 /**
- * What Entities' toasts say about a form of a Legal Entity, Payroll provider,
- * Operations team or Milestone set: what its `intent` did, and the record it
+ * What Entities' toasts say about a form: what its `intent` did, and the record it
  * names. What asks first says its own failure, in its dialog.
  */
 export function recordToasts(submitted: FormData): SubmissionMessages {
@@ -108,7 +144,7 @@ export function recordToasts(submitted: FormData): SubmissionMessages {
 }
 
 /**
- * What a server action returns for a save refused because its record was Archived
+ * What a server action returns for a save, or generating, refused because its record was Archived
  * since the form opened: the record's name, and its page, to leave for, as it's
  * read-only now.
  */
@@ -124,18 +160,19 @@ export function isArchivedMeanwhile(
 }
 
 /**
- * `toastSubmission` for a form that edits a record, which someone else's Archive can
+ * `toastSubmission` for a form that edits a record, or generates its Schedules, which someone else's Archive can
  * overtake: if the server action says so (`ArchivedMeanwhile`), it shows the record's
- * page, with an error toast. What was typed is lost.
+ * page, with an error toast naming what the form did. What was typed is lost.
  */
 export async function toastSaveUnlessArchived<T>(
   serverAction: () => Promise<T>,
   request: Request,
 ) {
+  const { failed } = verbsFor(await request.clone().formData());
   const saved = await toastSubmission(serverAction, request, recordToasts);
   if (isArchivedMeanwhile(saved)) {
     return leaveUnsaved(
-      `Couldn’t save ${saved.archivedName}: it was Archived by someone else`,
+      `Couldn’t ${failed} ${saved.archivedName}: it was Archived by someone else`,
       saved.page,
     );
   }
