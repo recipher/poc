@@ -159,7 +159,7 @@ const amber = (form: ReturnType<typeof within>) =>
   [
     ...form
       .getByRole("region", { name: "What it counts" })
-      .querySelectorAll(".text-amber-700"),
+      .querySelectorAll(".text-warning-text"),
   ].map(({ textContent }) => textContent);
 
 describe("notice on the card", () => {
@@ -168,7 +168,7 @@ describe("notice on the card", () => {
 
     renderAt(`/my-time-off/2026`, data, ownerOf);
     const [limits] = await limitsOnCard();
-    expect(within(limits!).getByText(short)).toHaveClass("text-amber-700");
+    expect(within(limits!).getByText(short)).toHaveClass("text-warning-text");
     cleanup();
     renderAt(`/my-time-off/2026?timeoff=${piece.id}`, data, ownerOf);
     expect(
@@ -260,7 +260,7 @@ describe("notice in the warnings", () => {
       [
         ...screen
           .getByRole("form", { name: "Change dates" })
-          .querySelectorAll(".text-amber-700"),
+          .querySelectorAll(".text-warning-text"),
       ].map(({ textContent }) => textContent),
     ).toEqual([
       "The 2 days added, 6–7 Jul, are asked for 3 weeks ahead, less than 1 month’s notice.",
@@ -293,7 +293,7 @@ describe("notice in the warnings", () => {
     expect(
       screen
         .getByRole("form", { name: "Change dates" })
-        .querySelectorAll(".text-amber-700"),
+        .querySelectorAll(".text-warning-text"),
     ).toHaveLength(0);
   });
 });

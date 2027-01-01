@@ -57,6 +57,7 @@ import {
   StickyFoot,
   HiddenFields,
   Suggestion,
+  WarningNote,
 } from "./dialog-parts";
 import {
   amountOf,
@@ -493,14 +494,10 @@ export function TypeSettingsForm({
         {counts !== "none" && (
           <div
             data-testid={restating ? "restating" : undefined}
-            className={cn(
-              "flex flex-col gap-4",
-              restating &&
-                "rounded-md border border-amber-300 bg-amber-50 p-3 dark:bg-amber-950/30",
-            )}
+            className="flex flex-col gap-4"
           >
             {restating && (
-              <p className="text-sm">
+              <WarningNote>
                 {above
                   ? `${atStart(inText(above.from.name))} gives`
                   : "Now it gives"}{" "}
@@ -528,7 +525,7 @@ export function TypeSettingsForm({
                   ? "Allowance and Carry-over cap"
                   : "Allowance"}
                 {above ? "" : " afresh"}.
-              </p>
+              </WarningNote>
             )}
             {counts === "leaveYear" && (
               <>

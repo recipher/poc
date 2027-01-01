@@ -1,4 +1,5 @@
 import { PlusIcon } from "@heroicons/react/16/solid";
+import { Badge } from "@poc/ui/components/badge";
 import { Button } from "@poc/ui/components/button";
 import {
   Dialog,
@@ -390,12 +391,9 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
                       )}
                     </span>
                     {policy.newerTemplate && (
-                      <span
-                        aria-hidden
-                        className="ml-auto shrink-0 rounded bg-amber-100 px-1 text-[11px] font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200"
-                      >
+                      <Badge tone="warning" aria-hidden className="ml-auto">
                         Newer template
-                      </span>
+                      </Badge>
                     )}
                     <span
                       aria-hidden
@@ -432,15 +430,15 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
             aria-label={`Workers with no Region, ${withoutRegion}`}
             className={({ isActive }) =>
               cn(
-                "flex items-center justify-between gap-2 rounded-md border border-amber-300 px-2.5 py-2 text-sm hover:bg-muted/60",
+                "flex items-center justify-between gap-2 rounded-md border px-2.5 py-2 text-sm hover:bg-muted/60",
                 isActive && "bg-muted font-medium",
               )
             }
           >
             Workers with no Region
-            <span aria-hidden className="text-xs text-muted-foreground">
+            <Badge tone="warning" aria-hidden className="tabular-nums">
               {withoutRegion}
-            </span>
+            </Badge>
           </NavLink>
         )}
         <div className="flex flex-wrap gap-2">

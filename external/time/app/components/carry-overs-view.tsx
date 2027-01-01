@@ -32,7 +32,7 @@ import { WorkerPlace } from "./worker-place";
 
 const th = "py-2 pr-4 font-medium whitespace-nowrap";
 const td = "py-2 pr-4 align-top tabular-nums";
-const amber = "text-amber-700 dark:text-amber-400";
+const amber = "text-warning-text";
 
 const leftCell = (left: number, unit: LeaveYearUnit) =>
   left < 0 ? `${potAmountText(-left, unit)} over` : potAmountText(left, unit);

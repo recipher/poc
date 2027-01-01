@@ -6,11 +6,7 @@ import { sentenceCase } from "../lib/policies";
 
 /** Needs putting right: amber, as Time's other warnings are. */
 export function ApprovalWarning({ children }: { children: string }) {
-  return (
-    <p className="text-sm font-medium text-amber-700 dark:text-amber-400">
-      {children}
-    </p>
-  );
+  return <p className="text-sm font-medium text-warning-text">{children}</p>;
 }
 
 /** Of an Account whose steps need more people than hold their roles. */

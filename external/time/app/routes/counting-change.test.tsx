@@ -183,7 +183,7 @@ describe("the Type's dialog", () => {
     const unused = await dialogOf();
     chooses(unused, /^Hours/);
     await screen.findByRole("dialog");
-    expect(unused.queryByRole("note")).toBeNull();
+    expect(unused.queryByRole("note", { name: /^If you save/ })).toBeNull();
 
     await asked("2026-07-06", "2026-06-05");
     const form = await dialogOf();

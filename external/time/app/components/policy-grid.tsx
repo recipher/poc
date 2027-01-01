@@ -212,10 +212,7 @@ function EntryCell({
               <ProRateLine proRate={proRate} setHere={setHere} />
             )}
             {changes.map((change) => (
-              <span
-                key={change}
-                className="block text-xs text-amber-700 dark:text-amber-400"
-              >
+              <span key={change} className="block text-xs text-warning-text">
                 {change}
               </span>
             ))}

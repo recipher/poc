@@ -5,7 +5,7 @@ import {
   notesTitles,
 } from "../../lib/country-templates/template";
 import { listed } from "../../lib/listed";
-import { AmberNote } from "../policy-dialogs/dialog-parts";
+import { WarningNote } from "../policy-dialogs/dialog-parts";
 import { Listed, NotReviewed, TemplateSources } from "../template-parts";
 
 export function TemplateNotes({
@@ -26,12 +26,12 @@ export function TemplateNotes({
           : "Once added, the Policy is yours to change and to keep up with the law."}
       </NotReviewed>
       {archived.length > 0 && (
-        <AmberNote>
+        <WarningNote>
           {listed(archived)} {is} Archived, so{" "}
           {comparing
             ? `${it === "it" ? "it isn’t" : "they aren’t"} compared. To compare ${it}, restore ${it} first.`
             : `this leaves ${it} out. To have ${it}, restore ${it} first, then set the Policy up again.`}
-        </AmberNote>
+        </WarningNote>
       )}
       <p>
         {gradeTexts[template.grade]}

@@ -20,11 +20,7 @@ export function BrokenLimits({
       {limits.map(({ line, agreed }) => (
         <li
           key={line}
-          className={cn(
-            agreed
-              ? "text-muted-foreground"
-              : "text-amber-700 dark:text-amber-400",
-          )}
+          className={cn(agreed ? "text-muted-foreground" : "text-warning-text")}
         >
           {line}
           {approving && !agreed && (

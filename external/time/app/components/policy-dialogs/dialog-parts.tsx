@@ -1,3 +1,4 @@
+import { Alert, AlertDescription } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
 import {
   Dialog,
@@ -116,7 +117,7 @@ export const LessThanNote = ({
   less: readonly string[];
 }) =>
   less.length > 0 && (
-    <p className="text-xs font-medium text-amber-700">
+    <p className="text-xs font-medium text-warning-text">
       Less than {inText(name)} gives: {less.join("; ")}. Allowed, but is it
       meant?
     </p>
@@ -258,28 +259,22 @@ export const HiddenFields = ({ fields }: { fields: Record<string, string> }) =>
     <input key={field} type="hidden" name={field} value={value} />
   ));
 
-export function AmberNote({
+/** A warning that's there as the page or dialog opens, or as it's filled in. */
+export const WarningNote = ({
   label,
   className,
   children,
 }: {
   label?: string;
   className?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div
-      role="note"
-      aria-label={label}
-      className={cn(
-        "rounded-md border border-amber-300 bg-amber-50 p-3 text-xs dark:bg-amber-950/30",
-        className,
-      )}
-    >
+  children: ReactNode;
+}) => (
+  <Alert tone="warning" role="note" aria-label={label} className={className}>
+    <AlertDescription className="[&_p:not(:last-child)]:mb-1">
       {children}
-    </div>
-  );
-}
+    </AlertDescription>
+  </Alert>
+);
 
 export function TypeNotReachedNote({
   accounts,
@@ -288,10 +283,10 @@ export function TypeNotReachedNote({
 }) {
   if (accounts.length === 0) return null;
   return (
-    <AmberNote label="Accounts it won’t reach">
+    <WarningNote label="Accounts it won’t reach">
       Setting it here won’t reach the Workers of {accounts.join(", ")}:{" "}
       {accounts.length === 1 ? "its own Policy sets" : "their own Policies set"}{" "}
       this Type for the whole Country.
-    </AmberNote>
+    </WarningNote>
   );
 }

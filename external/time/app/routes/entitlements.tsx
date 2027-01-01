@@ -1,3 +1,4 @@
+import { Badge } from "@poc/ui/components/badge";
 import { Pager } from "@poc/ui/components/pager";
 import { SearchInput } from "@poc/ui/components/search-input";
 import { ViewSwitch } from "@poc/ui/components/view-switch";
@@ -367,12 +368,13 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                   Carry-overs
                   {wantLook > 0 && (
                     <>
-                      <span
+                      <Badge
+                        tone="warning"
                         aria-hidden
-                        className="rounded-full bg-amber-100 px-1.5 text-xs text-amber-900 tabular-nums dark:bg-amber-950 dark:text-amber-200"
+                        className="tabular-nums"
                       >
                         {wantLook}
-                      </span>
+                      </Badge>
                       <span className="sr-only">, {wantLook} want a look</span>
                     </>
                   )}
@@ -526,7 +528,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                                   className={cn(
                                     "block text-xs whitespace-nowrap",
                                     status.amber
-                                      ? "text-amber-700 dark:text-amber-400"
+                                      ? "text-warning-text"
                                       : "text-muted-foreground",
                                   )}
                                 >

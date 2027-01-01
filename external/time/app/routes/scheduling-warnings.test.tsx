@@ -136,7 +136,7 @@ async function pick(first: string, last: string) {
 const warnings = (form: ReturnType<typeof within>) =>
   form
     .getByRole("region", { name: "What it counts" })
-    .querySelectorAll(".text-amber-700");
+    .querySelectorAll(".text-warning-text");
 
 describe("booking", () => {
   it("lists a Limit the Time off asked for breaks by touching an existing Block, and still requests it", async () => {

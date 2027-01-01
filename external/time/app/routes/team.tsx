@@ -1,4 +1,5 @@
 import { useNudges } from "@poc/nudge/react-router";
+import { Badge } from "@poc/ui/components/badge";
 import { Flag } from "@poc/ui/components/flag";
 import { Pager } from "@poc/ui/components/pager";
 import { SearchInput } from "@poc/ui/components/search-input";
@@ -518,14 +519,14 @@ export default function Team({ loaderData }: Route.ComponentProps) {
                                 <OffTodayMark off={worker.offToday} />
                               )}
                               {worker.toDecide > 0 && (
-                                <span className="shrink-0 rounded-full bg-amber-500 px-1.5 text-xs text-white">
+                                <Badge tone="warning">
                                   {worker.toDecide} to decide
-                                </span>
+                                </Badge>
                               )}
                               {worker.missing > 0 && (
-                                <span className="shrink-0 rounded-full bg-rose-600 px-1.5 text-xs text-white">
+                                <Badge tone="warning">
                                   {worker.missing} Missing
-                                </span>
+                                </Badge>
                               )}
                             </span>
                             {/* Under the marks, so none cuts its date off. */}

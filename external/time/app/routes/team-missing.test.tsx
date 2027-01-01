@@ -84,7 +84,9 @@ describe("Missing days on Team's list", () => {
   it("says how many each Worker has in the last 4 weeks, and how many in all", async () => {
     renderAt("/team", data, approver);
 
-    expect(within(await row(inigo.name)).getByText("5 Missing")).toBeVisible();
+    expect(
+      within(await row(inigo.name)).getByText("5 Missing"),
+    ).toHaveAttribute("data-tone", "warning");
     expect(within(await row(kenji.name)).getByText("5 Missing")).toBeVisible();
     expect(
       within(await row(sanne.name)).queryByText(/Missing/),

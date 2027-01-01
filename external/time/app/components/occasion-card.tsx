@@ -73,7 +73,7 @@ function Row({
         <strong
           className={cn(
             "shrink-0 font-semibold tabular-nums",
-            over && "text-destructive",
+            over && "text-warning-text",
             (!left || (takesNoMore && !over)) &&
               "font-normal text-muted-foreground",
           )}
@@ -92,10 +92,7 @@ function Row({
           .join(" · ")}
       </span>
       {row.warnings.map((warning) => (
-        <span
-          key={warning}
-          className="text-xs text-amber-700 dark:text-amber-400"
-        >
+        <span key={warning} className="text-xs text-warning-text">
           {warning}
         </span>
       ))}

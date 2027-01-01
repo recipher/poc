@@ -7,6 +7,7 @@ import type { RequestGroup } from "../lib/open-requests.server";
 import { requestAddress } from "../lib/search";
 import type { TimeOffFormResult } from "../lib/time-off-forms";
 import { typeColour } from "../lib/type-colours";
+import { Undecided } from "./undecided";
 
 type Row = RequestGroup["rows"][number];
 
@@ -43,16 +44,7 @@ export function TeamRequests({
     setTicked((others) => ({ ...others, [id]: on ? shown : "" }));
   return (
     <div className="flex flex-col gap-4">
-      {undecided.length > 0 && (
-        <div
-          role="status"
-          className="rounded-md border border-amber-500/50 bg-amber-500/5 p-3 text-sm font-medium text-amber-700 dark:text-amber-400"
-        >
-          {undecided.map((line, index) => (
-            <p key={index}>{line}</p>
-          ))}
-        </div>
-      )}
+      <Undecided lines={undecided} />
       {groups.length === 0 ? (
         <p className="text-sm text-muted-foreground">{emptyMessage}</p>
       ) : (

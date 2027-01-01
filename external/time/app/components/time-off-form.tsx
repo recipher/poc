@@ -703,10 +703,7 @@ export function TimeOffForm({
                 : []),
               ...brokenLimits,
             ].map((warning) => (
-              <p
-                key={warning}
-                className="font-medium text-amber-700 dark:text-amber-400"
-              >
+              <p key={warning} className="font-medium text-warning-text">
                 {warning}
               </p>
             ))}

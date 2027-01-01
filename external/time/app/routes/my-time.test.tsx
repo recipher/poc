@@ -827,7 +827,7 @@ describe("what a Worker does to their Time off", () => {
 
     const [badge] = await (await opened()).findAllByText("Declined");
     expect(badge).toBeVisible();
-    expect(badge).toHaveClass("bg-red-100");
+    expect(badge).toHaveAttribute("data-tone", "critical");
   });
 });
 
@@ -1300,7 +1300,7 @@ describe("Balances with a Carry-over", () => {
     expect(balance.getByText("of 30 days")).toBeVisible();
     expect(balance.getByText("Carried from 2025")).toBeVisible();
     expect(balance.getByText("3 of 5 left")).toBeVisible();
-    expect(balance.getByText("use by 31 Mar")).toHaveClass("text-amber-700");
+    expect(balance.getByText("use by 31 Mar")).toHaveClass("text-warning-text");
     expect(balance.getByText("This year’s")).toBeVisible();
     expect(balance.getByText("25 of 25 left")).toBeVisible();
     expect(screen.queryByText(/Only an Administrator/)).toBeNull();
@@ -1313,7 +1313,7 @@ describe("Balances with a Carry-over", () => {
     });
 
     expect((await card()).getByText("use by 31 Mar, 8 days to go")).toHaveClass(
-      "text-amber-700",
+      "text-warning-text",
     );
   });
 
@@ -1328,7 +1328,7 @@ describe("Balances with a Carry-over", () => {
     expect(balance.getByText("of 27 days")).toBeVisible();
     expect(balance.getByText("0 of 5 left")).toBeVisible();
     expect(balance.getByText("3 days lapsed on 31 Mar")).not.toHaveClass(
-      "text-amber-700",
+      "text-warning-text",
     );
     expect(balance.getByText("25 of 25 left")).toBeVisible();
   });
@@ -1340,7 +1340,9 @@ describe("Balances with a Carry-over", () => {
     });
     let balance = await card();
     expect(balance.getByText("0 of 5 left")).toBeVisible();
-    expect(balance.getByText("all in use")).not.toHaveClass("text-amber-700");
+    expect(balance.getByText("all in use")).not.toHaveClass(
+      "text-warning-text",
+    );
     cleanup();
 
     renderAt("/my-time-off/2026", data, {
@@ -1367,7 +1369,9 @@ describe("Balances with a Carry-over", () => {
 
     const balance = await card();
     expect(balance.getByText("4 of 4 left")).toBeVisible();
-    expect(balance.getByText("never expire")).not.toHaveClass("text-amber-700");
+    expect(balance.getByText("never expire")).not.toHaveClass(
+      "text-warning-text",
+    );
   });
 
   it("has no row for a deficit carried over: This year's says it", async () => {
@@ -1468,7 +1472,7 @@ describe("Balances with a Carry-over", () => {
         within(asking).getByText(
           "1 day carried from 2025 will lapse after 31 Mar 2026.",
         ),
-      ).toHaveClass("text-amber-700");
+      ).toHaveClass("text-warning-text");
       expect(asking).not.toHaveTextContent(/Leaves .* of Annual leave/);
     });
 
@@ -2627,12 +2631,12 @@ describe("an Arrival's cards", () => {
       within(counts).getByText(
         "That’s 1 week more than the 2 weeks for this Arrival, to take by 1 Nov 2026.",
       ),
-    ).toHaveClass("text-amber-700");
+    ).toHaveClass("text-warning-text");
     expect(
       within(counts).getByText(
         "That makes 2 Blocks of Paternity leave, and the Policy expects one.",
       ),
-    ).toHaveClass("text-amber-700");
+    ).toHaveClass("text-warning-text");
     expect(asking.getByRole("button", { name: "Request Leave" })).toBeEnabled();
   });
 

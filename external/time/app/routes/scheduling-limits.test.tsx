@@ -141,7 +141,7 @@ describe("a broken Limit", () => {
     renderAt(`/my-time-off/2026`, data, ownerOf);
     const [limits] = await limitsOn("Annual leave");
     const shown = within(limits!).getByText(line);
-    expect(shown).toHaveClass("text-amber-700");
+    expect(shown).toHaveClass("text-warning-text");
     expect(await limitsOn("Volunteering")).toEqual([]);
     cleanup();
     renderAt(`/my-time-off/2026?timeoff=${approved.id}`, data, ownerOf);
