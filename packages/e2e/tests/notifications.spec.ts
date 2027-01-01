@@ -232,7 +232,7 @@ test.describe("the Inbox", () => {
       await expect(link).not.toHaveAttribute("aria-current");
     }
     await expect(
-      inbox.getByRole("region", { name: "Notifications" }),
+      inbox.getByRole("region", { name: "Notifications", exact: true }),
     ).toHaveAttribute("data-connected", "true", novuDelivery);
 
     const accountId = await addAccountFor(
@@ -296,7 +296,7 @@ test.describe("the Inbox", () => {
     await page.goto(`${urls.shell}/inbox?unread=true`);
     const inbox = appIn(page);
     await expect(
-      inbox.getByRole("region", { name: "Notifications" }),
+      inbox.getByRole("region", { name: "Notifications", exact: true }),
     ).toHaveAttribute("data-connected", "true", novuDelivery);
     await addAccountFor(browser, "alice", name, user("bob").email);
 
@@ -353,7 +353,7 @@ test.describe("the Inbox", () => {
     // compile of the page then can't eat into the wait for delivery.
     await page.goto(`${isolatedInboxUrl}/`);
     await expect(
-      page.getByRole("region", { name: "Notifications" }),
+      page.getByRole("region", { name: "Notifications", exact: true }),
     ).toHaveAttribute("data-connected", "true", novuDelivery);
     await addAccountFor(browser, "alice", name, user("bob").email);
 

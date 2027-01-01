@@ -34,6 +34,9 @@ export function folderFrom(
   };
 }
 
+/** The same for two Folders that show the same page of the same rows. */
+export const folderKey = (folder: Folder) => folderHref("", folder);
+
 export function folderHref(pathname: string, folder: Folder) {
   const params = new URLSearchParams();
   if (folder.done) params.set("done", "true");

@@ -12,8 +12,16 @@ export function useConversationList(
 ): {
   list: ConversationList | "failed" | undefined;
   drop: (id: string) => void;
+  retrying: boolean;
+  retry: () => void;
 } {
   const [list, setList] = useState<ConversationList | "failed">();
+  const [attempt, setAttempt] = useState(0);
+  const [retrying, setRetrying] = useState(false);
+  const retry = useCallback(() => {
+    setRetrying(true);
+    setAttempt((last) => last + 1);
+  }, []);
   const drop = useCallback((id: string) => {
     setList((last) =>
       typeof last === "object"
@@ -41,14 +49,16 @@ export function useConversationList(
       } catch (error) {
         console.warn("The Assistant's Conversations didn't load:", error);
         if (current) setList((last) => last ?? "failed");
+      } finally {
+        if (current) setRetrying(false);
       }
     })();
     return () => {
       current = false;
     };
-  }, [open, replying]);
+  }, [open, replying, attempt]);
 
-  return { list, drop };
+  return { list, drop, retrying, retry };
 }
 
 export const limitReached = (dailyLimit: DailyLimit | undefined) =>

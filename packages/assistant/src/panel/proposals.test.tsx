@@ -104,7 +104,13 @@ function stubRoutes(detail?: ConversationDetail) {
       }
       return Response.json({
         conversations: detail
-          ? [{ id: detail.id, title: detail.title, updated: "" }]
+          ? [
+              {
+                id: detail.id,
+                title: detail.title,
+                updated: "2026-12-10T09:00:00.000Z",
+              },
+            ]
           : [],
         dailyLimit: { percentUsed: 0, resetsAt: "" },
         deletable: true,

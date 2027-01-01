@@ -102,6 +102,7 @@ export function Name({
     <NameForm
       Form={fetcher.Form}
       name={shown}
+      saving={fetcher.state !== "idle"}
       refused={refused}
       onSubmit={setSubmitted}
       onCancel={() => setChanging(false)}
@@ -115,12 +116,14 @@ const nameHint =
 function NameForm({
   Form,
   name,
+  saving,
   refused,
   onSubmit,
   onCancel,
 }: {
   Form: FetcherWithComponents<unknown>["Form"];
   name: string;
+  saving: boolean;
   refused: InlineRefusal<NameField> | undefined;
   onSubmit: (name: string) => void;
   onCancel: () => void;
@@ -156,7 +159,13 @@ function NameForm({
         )}
       </FormField>
       <div className="flex gap-2">
-        <Button type="submit" name="intent" value="rename" size="sm">
+        <Button
+          type="submit"
+          name="intent"
+          value="rename"
+          size="sm"
+          disabled={saving}
+        >
           {checks.toFix ? `Save (${checks.toFix} to fix)` : "Save"}
         </Button>
         <Button type="button" variant="outline" size="sm" onClick={onCancel}>

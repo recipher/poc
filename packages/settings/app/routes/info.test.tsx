@@ -62,9 +62,11 @@ describe("My Information's name", () => {
     await user.type(field, "Augusta Ada King");
     await user.click(within(form).getByRole("button", { name: "Save" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Saved your name. It shows from your next sign-in.",
-    );
+    expect(
+      await screen.findByText(
+        "Saved your name. It shows from your next sign-in.",
+      ),
+    ).toHaveRole("status");
     expect(auth0.users[0].name).toBe("Augusta Ada King");
   });
 
@@ -278,9 +280,11 @@ describe("My Information's email", () => {
 
     await startChange(user, "ben.new@example.com");
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "We've sent a link to ben.new@example.com. Follow it within 24 hours to change your email.",
-    );
+    expect(
+      await screen.findByText(
+        "We’ve sent a link to ben.new@example.com. Follow it within 24 hours to change your email.",
+      ),
+    ).toHaveRole("status");
     const info = await myInformation();
     const pending = await within(info).findByRole("group", {
       name: "Pending email change",

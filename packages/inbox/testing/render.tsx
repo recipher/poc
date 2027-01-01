@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
 
 import { InboxSetup } from "../app/components/inbox-setup";
+import { Toasts } from "../app/components/toasts";
 
 export const settings: NotificationsSettings = {
   subscriberId: "bob@example.com",
@@ -42,6 +43,7 @@ export function renderPage(
       visibleApps={setup.visibleApps ?? ["worker", "account"]}
     >
       <QueryClientProvider client={testQueryClient()}>{ui}</QueryClientProvider>
+      <Toasts />
     </InboxSetup>,
   );
 }

@@ -9,7 +9,6 @@ import {
   useNotifications,
   usePreferences,
 } from "@poc/notifications";
-import { Button } from "@poc/ui/components/button";
 import { toastError, toastSuccess } from "@poc/ui/components/sonner";
 import { Switch } from "@poc/ui/components/switch";
 import {
@@ -20,6 +19,7 @@ import {
   TableHeader,
   TableRow,
 } from "@poc/ui/components/table";
+import { CouldntLoad } from "@poc/ui/patterns/empty-state";
 import { useRevalidator, useRouteLoaderData } from "react-router";
 
 import type { loader as rootLoader } from "../root";
@@ -66,15 +66,16 @@ export default function Notifications() {
     );
   const { revalidate, state } = useRevalidator();
   const client = useNotifications(settings);
-  const { preferences, error, updatePreference } = usePreferences(
-    client,
-    workflows,
-  );
+  const { preferences, error, retrying, retry, updatePreference } =
+    usePreferences(client, workflows);
 
   function save(key: Row["key"], channel: Channel, enabled: boolean) {
     updatePreference(key, channel, enabled).then(
       () => toastSuccess("Saved"),
-      (failure: Error) => toastError(`Couldn't save: ${failure.message}`),
+      (failure: unknown) => {
+        console.error(failure);
+        toastError("Couldn’t save your Notification preferences. Try again.");
+      },
     );
   }
 
@@ -102,24 +103,20 @@ export default function Notifications() {
             </p>
           )}
           {visibleApps === "unavailable" && (
-            <div className="flex items-center gap-4">
-              <p className="text-sm text-muted-foreground">
-                Couldn’t check which Apps you see, so none are listed.
-              </p>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={state === "loading"}
-                onClick={() => void revalidate()}
-              >
-                Try again
-              </Button>
-            </div>
+            <CouldntLoad
+              part
+              noun={{ many: "your Apps" }}
+              retrying={state === "loading"}
+              onRetry={() => void revalidate()}
+            />
           )}
           {error && (
-            <p role="alert" className="text-sm text-destructive">
-              Couldn’t load your Notification preferences: {error.message}
-            </p>
+            <CouldntLoad
+              part
+              noun={{ many: "your Notification preferences" }}
+              retrying={retrying}
+              onRetry={retry}
+            />
           )}
           <Table aria-label="Notification preferences" className="max-w-xl">
             <TableHeader>

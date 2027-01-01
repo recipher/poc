@@ -51,7 +51,13 @@ function stubRoutes(detail?: () => ConversationDetail) {
       }
       return Response.json({
         conversations: opened
-          ? [{ id: opened.id, title: opened.title, updated: "" }]
+          ? [
+              {
+                id: opened.id,
+                title: opened.title,
+                updated: "2026-12-10T09:00:00.000Z",
+              },
+            ]
           : [],
         dailyLimit: { percentUsed: 0, resetsAt: "" },
         deletable: true,

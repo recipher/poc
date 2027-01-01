@@ -213,8 +213,28 @@ describe("the Assistant's Conversations", () => {
     );
 
     expect(
-      await within(panel).findByText("No Conversations yet."),
+      await within(panel).findByText("No Conversations yet"),
     ).toBeInTheDocument();
+  });
+
+  it("says when they couldn't be loaded, and tries again", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { fetch } = stubRoutes();
+    fetch.mockImplementationOnce(
+      async () => new Response(null, { status: 500 }),
+    );
+    const { user, panel } = await openPanel();
+    await user.click(
+      within(panel).getByRole("button", { name: "Conversations" }),
+    );
+
+    const alert = await within(panel).findByRole("alert");
+    expect(alert).toHaveTextContent("Couldn’t load Conversations");
+    expect(warn).toHaveBeenCalledOnce();
+    await user.click(within(alert).getByRole("button", { name: "Try again" }));
+
+    expect(await within(panel).findAllByRole("listitem")).toHaveLength(2);
+    expect(within(panel).queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("says how long Conversations are kept while there are none, too", async () => {
@@ -227,7 +247,7 @@ describe("the Assistant's Conversations", () => {
       within(panel).getByRole("button", { name: "Conversations" }),
     );
 
-    const none = await within(panel).findByText("No Conversations yet.");
+    const none = await within(panel).findByText("No Conversations yet");
     const line = within(panel).getByText(
       "Conversations are deleted 90 days after their last message.",
     );
@@ -263,7 +283,9 @@ describe("the Assistant's Conversations", () => {
       within(panel).getByRole("button", { name: "Conversations" }),
     );
 
-    await user.click(within(panel).getByRole("button", { name: "Back" }));
+    await user.click(
+      within(panel).getByRole("button", { name: "Back to the Conversation" }),
+    );
 
     expect(title(panel)).toHaveTextContent("Assistant");
     expect(
@@ -449,6 +471,9 @@ describe("deleting a Conversation", () => {
       name: "Delete Conversation",
     });
 
+  const confirmDelete = () =>
+    within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" });
+
   async function toList(
     user: ReturnType<typeof userEvent.setup>,
     panel: HTMLElement,
@@ -467,9 +492,11 @@ describe("deleting a Conversation", () => {
     );
     await user.click(trash(panel, "Adding a Worker"));
     expect(routes.deletes()).toEqual([]);
-    expect(row(panel, "Delete for good?")).toBeInTheDocument();
+    expect(
+      screen.getByRole("dialog", { name: "Delete “Adding a Worker”?" }),
+    ).toHaveTextContent("You can’t undo this.");
 
-    await user.click(within(panel).getByRole("button", { name: "Delete" }));
+    await user.click(confirmDelete());
 
     expect(routes.deletes()).toEqual(["/assistant/conversations/c1"]);
     await vi.waitFor(() =>
@@ -480,7 +507,9 @@ describe("deleting a Conversation", () => {
       ).toEqual(["Booking a holiday5 minutes ago"]),
     );
 
-    await user.click(within(panel).getByRole("button", { name: "Back" }));
+    await user.click(
+      within(panel).getByRole("button", { name: "Back to the Conversation" }),
+    );
     await user.click(
       within(panel).getByRole("button", { name: "Conversations" }),
     );
@@ -495,7 +524,7 @@ describe("deleting a Conversation", () => {
     const { routes, user, panel } = await showList();
 
     await user.click(trash(panel, "Adding a Worker"));
-    await user.click(within(panel).getByRole("button", { name: "Cancel" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
 
     expect(routes.deletes()).toEqual([]);
     expect(trash(panel, "Adding a Worker")).toBeInTheDocument();
@@ -511,11 +540,13 @@ describe("deleting a Conversation", () => {
     await toList(user, panel);
 
     await user.click(trash(panel, "Booking a holiday"));
-    await user.click(within(panel).getByRole("button", { name: "Delete" }));
+    await user.click(confirmDelete());
     await vi.waitFor(() =>
       expect(within(panel).getAllByRole("listitem")).toHaveLength(1),
     );
-    await user.click(within(panel).getByRole("button", { name: "Back" }));
+    await user.click(
+      within(panel).getByRole("button", { name: "Back to the Conversation" }),
+    );
 
     expect(title(panel)).toHaveTextContent("Assistant");
     expect(panel).toHaveTextContent("Ask the Assistant anything.");
@@ -535,11 +566,13 @@ describe("deleting a Conversation", () => {
     await toList(user, panel);
 
     await user.click(trash(panel, "Adding a Worker"));
-    await user.click(within(panel).getByRole("button", { name: "Delete" }));
+    await user.click(confirmDelete());
     await vi.waitFor(() =>
       expect(within(panel).getAllByRole("listitem")).toHaveLength(1),
     );
-    await user.click(within(panel).getByRole("button", { name: "Back" }));
+    await user.click(
+      within(panel).getByRole("button", { name: "Back to the Conversation" }),
+    );
 
     expect(title(panel)).toHaveTextContent("Booking a holiday");
     expect(panel).toHaveTextContent("How do I book a holiday?");
@@ -587,11 +620,13 @@ describe("deleting a Conversation", () => {
     const { user, panel } = await showList({ deleted: 409 });
 
     await user.click(trash(panel, "Adding a Worker"));
-    await user.click(within(panel).getByRole("button", { name: "Delete" }));
+    await user.click(confirmDelete());
 
-    expect(await within(panel).findByRole("alert")).toHaveTextContent(
-      "The Conversation couldn’t be deleted.",
+    const dialog = screen.getByRole("dialog");
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "Couldn’t delete the Conversation. Try again.",
     );
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     expect(trash(panel, "Adding a Worker")).toBeInTheDocument();
     expect(warn).toHaveBeenCalledWith(
       "The Assistant's Conversation wasn't deleted:",
