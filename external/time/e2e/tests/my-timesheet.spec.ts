@@ -120,9 +120,11 @@ test.describe("a Correction", () => {
     );
     await enterTime(opened.getByLabel("End"), "17:30");
     await opened.getByRole("button", { name: "Save" }).click();
-    await expect(opened.getByRole("alert")).toHaveText(
-      "Say why you’re changing this day.",
+    const why = opened.getByLabel("Why");
+    await expect(why).toHaveAccessibleDescription(
+      /Say why you’re changing this day\./,
     );
+    await expect(why).toBeFocused();
 
     await opened.getByLabel("Why").fill("Stayed late to finish the pour.");
     await opened.getByRole("button", { name: "Save" }).click();
