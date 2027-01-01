@@ -37,6 +37,11 @@ test("an Approver adds a Working pattern, sees what it does, and saves it", asyn
   await expect(save).toBeEnabled();
   await save.click();
   await expect(dialog).toBeHidden();
+  await expect(
+    page.getByText(
+      `Added ${patternedWorker.name}’s Working pattern from 15 Jun 2026`,
+    ),
+  ).toBeVisible();
 
   const added = page
     .getByRole("list", { name: "Working patterns" })

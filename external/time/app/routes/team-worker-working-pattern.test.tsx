@@ -13,6 +13,8 @@ import { createTimeData } from "../data/workers.server";
 import { createWorkingPatternsData } from "../data/working-patterns.server";
 import { contextOf, renderAt } from "../test/render";
 import { setUpDay } from "../test/set-up-day.ts";
+import { reading } from "../test/said";
+import { findToast } from "../test/toasts";
 import { action } from "./team-worker-working-pattern";
 
 // A Worker's Working pattern tab in Team: what an Approver sees and
@@ -126,7 +128,9 @@ describe("the Working pattern tab", () => {
     ).toHaveTextContent(/^Week 1/);
     // A Change is dated when it's written, by the database's clock.
     expect(
-      within(items[2]!).getByText(/Added by Tom Owner, \d{1,2} \w+ \d{4}/),
+      within(items[2]!).getByText(
+        reading(/^Added by Tom Owner, \d{1,2} \w+ \d{4}, \d\d:\d\d$/),
+      ),
     ).toBeInTheDocument();
     expect(items[3]).toHaveTextContent(
       "Before 5 Jan 2026: their Country’s Working week, Mon–Fri, 8h a day · 40h a week.",
@@ -135,11 +139,13 @@ describe("the Working pattern tab", () => {
       screen.getByRole("button", { name: "Add a Working pattern" }),
     ).toBeVisible();
     expect(
-      within(items[0]!).getByRole("button", { name: "Edit" }),
+      within(items[0]!).getByRole("button", {
+        name: "Edit the Working pattern from 4 Jan 2027",
+      }),
     ).toBeVisible();
   });
 
-  it("lists what's wrong with a pattern as it's typed, and saves none while anything is", async () => {
+  it("says what's wrong with a pattern beside its field, and goes no further while anything is", async () => {
     renderAt(`/team/${inigo.id}/working-pattern`, data, approverOf(inigo.id));
 
     fireEvent.click(
@@ -149,29 +155,32 @@ describe("the Working pattern tab", () => {
     fireEvent.change(dialog.getByLabelText("Week 1, Mon"), {
       target: { value: "25h" },
     });
+    const next = dialog.getByRole("button", { name: "See what it does" });
+    fireEvent.click(next);
     expect(
-      dialog.getByText(/Give each day a length such as 7h30/),
+      await dialog.findByText(/Give each day a length such as 7h30/),
     ).toBeVisible();
-    expect(
-      dialog.getByRole("button", { name: "See what it does" }),
-    ).toBeDisabled();
+    expect(dialog.getByText("Step 1 of 2")).toBeVisible();
 
     for (const day of ["Mon", "Tue", "Wed", "Thu", "Fri"]) {
       fireEvent.change(dialog.getByLabelText(`Week 1, ${day}`), {
         target: { value: "" },
       });
     }
-    expect(dialog.getByText(/At least one day needs a length/)).toBeVisible();
+    expect(
+      await dialog.findByText(/At least one day needs a length/),
+    ).toBeVisible();
 
     fireEvent.change(dialog.getByLabelText("Week 1, Tue"), {
       target: { value: "7:30" },
     });
-    fireEvent.click(dialog.getByRole("button", { name: "2 weeks" }));
+    fireEvent.click(dialog.getByRole("radio", { name: "2 weeks" }));
     expect(dialog.getByLabelText("Week 2, Tue")).toHaveValue("7:30");
-    expect(dialog.queryByRole("list", { name: "Problems" })).toBeNull();
-    expect(
-      dialog.getByRole("button", { name: "See what it does" }),
-    ).toBeEnabled();
+    await waitFor(() =>
+      expect(dialog.queryByText(/At least one day needs a length/)).toBeNull(),
+    );
+    fireEvent.click(next);
+    expect(await dialog.findByText("Step 2 of 2")).toBeVisible();
   });
 
   it("says which pattern runs on in a removed one's place, and that its History is kept", async () => {
@@ -180,11 +189,11 @@ describe("the Working pattern tab", () => {
     const item = within(
       await screen.findByRole("listitem", { name: "From 7 Sep 2026" }),
     );
-    fireEvent.click(item.getByRole("button", { name: "Remove" }));
+    fireEvent.click(item.getByRole("button", { name: /^Remove/ }));
 
     expect(
       await screen.findByText(
-        "The one from 5 Jan 2026 runs on in its place: Mon–Fri, 8h a day · 40h a week. Its History is kept.",
+        "The one from 5 Jan 2026 runs on in its place: Mon–Fri, 8h a day · 40h a week. Its History is kept, and you can add it again.",
       ),
     ).toBeVisible();
   });
@@ -253,7 +262,7 @@ describe("the Working pattern tab", () => {
     expect(
       screen.queryByRole("button", { name: "Add a Working pattern" }),
     ).toBeNull();
-    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Edit/ })).toBeNull();
     await expect(
       post(
         kenji.id,
@@ -286,7 +295,7 @@ describe("the Working pattern tab", () => {
     expect(
       screen.queryByRole("button", { name: "Add a Working pattern" }),
     ).toBeNull();
-    expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull();
   });
 
   it("is Not found for a Worker whose time the User doesn't manage", async () => {
@@ -400,6 +409,9 @@ describe("what a change to a Worker's pattern does", () => {
     fireEvent.click(save);
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(await findToast("status")).toHaveTextContent(
+      `Added ${philippines.name}’s Working pattern from 21 Dec 2026`,
+    );
     expect(await patterns.patternsOf(philippines.id)).toMatchObject([
       { from: "2026-12-21", minutes: [480, 480, 480, 480, 0, 0, 0] },
     ]);
@@ -419,7 +431,7 @@ describe("what a change to a Worker's pattern does", () => {
     const item = within(
       await screen.findByRole("listitem", { name: "From 7 Dec 2026" }),
     );
-    fireEvent.click(item.getByRole("button", { name: "Remove" }));
+    fireEvent.click(item.getByRole("button", { name: /^Remove/ }));
     const dialog = within(await screen.findByRole("dialog"));
 
     expect(
@@ -439,6 +451,9 @@ describe("what a change to a Worker's pattern does", () => {
     expect(remove).toBeEnabled();
     fireEvent.click(remove);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(await findToast("status")).toHaveTextContent(
+      `Removed ${nepal.name}’s Working pattern from 7 Dec 2026`,
+    );
     expect(await patterns.patternsOf(nepal.id)).toEqual([]);
   });
 

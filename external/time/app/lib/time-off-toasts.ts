@@ -23,6 +23,8 @@ const doing = {
   approveStep: ["Approved a step of", "approve a step of"],
   decline: ["Declined", "decline"],
   save: ["Saved", "save"],
+  add: ["Added", "add"],
+  remove: ["Removed", "remove"],
   adjust: ["Adjusted", "adjust"],
   extend: ["Extended the use-by date of", "extend the use-by date of"],
   give: ["Gave", "give"],
@@ -33,7 +35,7 @@ const doing = {
 type Doing = keyof typeof doing;
 
 /**
- * What a form of Time off, or of what adds to it, says of itself for its toast:
+ * What a form of Time off, of what adds to it, or of a Working pattern, says of itself for its toast:
  * what it does, and the `name` of what it does it to. Hidden fields the action
  * doesn't read.
  */
