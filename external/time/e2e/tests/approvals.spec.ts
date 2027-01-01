@@ -34,14 +34,16 @@ test("takes a request through an Account’s own two steps, with two people", as
   await expect(
     page.getByText(`${ownStepsAccount.name} follows the default`),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Set up your own steps" }).click();
+  await page
+    .getByRole("button", { name: "Set up your own Approval steps" })
+    .click();
   const steps = page
     .getByRole("list", { name: "Approval steps" })
     .getByRole("listitem");
   for (const kind of ["HR managers", "The Account Owner", "The HR team"]) {
     await steps.first().getByRole("checkbox", { name: kind }).uncheck();
   }
-  await page.getByRole("button", { name: "Add a step" }).click();
+  await page.getByRole("button", { name: "Add an Approval step" }).click();
   await steps.nth(1).getByRole("checkbox", { name: "HR managers" }).check();
   await steps.nth(1).getByRole("checkbox", { name: "It’s at least" }).check();
   await steps.nth(1).getByRole("spinbutton", { name: "Days" }).fill("3");
@@ -49,16 +51,16 @@ test("takes a request through an Account’s own two steps, with two people", as
   // In development a toast shows only while the App and `@poc/ui` share Sonner.
   await expect(
     page.getByRole("region", { name: /^Notifications/ }).getByRole("status"),
-  ).toContainText("Saved the steps");
+  ).toContainText("Saved the Approval steps");
   await expect(
-    page.getByText(`${ownStepsAccount.name} has its own steps`),
+    page.getByText(`${ownStepsAccount.name} has its own Approval steps`),
   ).toBeVisible();
   await expect(steps.nth(1)).toContainText(
     "Only for requests of at least 3 days",
   );
   await expect(
     page.getByRole("complementary", { name: "History" }),
-  ).toContainText(`${users.mei.name} set up its own steps`);
+  ).toContainText(`${users.mei.name} set up its own Approval steps`);
   const accepted = await page.request.get(`${stubUrl}/__test/events`);
   expect(await accepted.json()).toContainEqual(
     expect.objectContaining({

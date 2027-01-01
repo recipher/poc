@@ -86,7 +86,8 @@ export function FormField({
         id={help}
         aria-live="polite"
         className={cn(
-          hiddenLabel ? "empty:hidden" : "min-h-4",
+          // Out of the way, not `hidden`, so that the error it's given is announced.
+          hiddenLabel ? "empty:absolute" : "min-h-4",
           "text-xs",
           error ? "font-medium text-critical-text" : "text-muted-foreground",
         )}

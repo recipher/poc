@@ -5,12 +5,13 @@
  * Time off or a change would break, worked out when read. None ever
  * refuses Time off. Pure and client-safe: today is always an argument.
  */
+import { formatDateRange } from "@poc/ui/lib/date";
+
 import { type Block, blocksOf } from "./blocks.ts";
 import type { DayCount } from "./day-counts.ts";
 import {
   addDays,
   addMonths,
-  datesText,
   type DaySpan,
   dayNumber,
   overlaps,
@@ -188,7 +189,7 @@ function limitsOfBlock(
     return [
       {
         rule,
-        line: `${datesText(block.firstDay, block.lastDay)} is ${length} in one Block, ${than} than ${ruleLengthText(rule.length, dayCount !== undefined)}${agreed ? `, ${agreedText}` : ""}`,
+        line: `${formatDateRange(block.firstDay, block.lastDay)} is ${length} in one Block, ${than} than ${ruleLengthText(rule.length, dayCount !== undefined)}${agreed ? `, ${agreedText}` : ""}`,
       },
     ];
   });
@@ -274,7 +275,7 @@ function workingDaysIn(
 /** Days as one group: "22–23 Jun", "5 Jun and 22–23 Jun". */
 const groupText = (runs: readonly DaySpan[]) => {
   const said = runs.map(({ firstDay, lastDay }) =>
-    datesText(firstDay, lastDay),
+    formatDateRange(firstDay, lastDay),
   );
   return said.length <= 1
     ? (said[0] ?? "")

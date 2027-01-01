@@ -38,6 +38,7 @@ import { chooseOption } from "../test/select";
 import { setUpDay } from "../test/set-up-day.ts";
 import { findToast } from "../test/toasts";
 import { worker } from "../test/worker.ts";
+import { reading } from "../test/said";
 import { action as teamWorkerAction } from "./team-worker-time-off";
 import { doesNotCount, noCarryOver } from "../lib/policies";
 
@@ -592,14 +593,16 @@ describe("a Worker's page in Team", () => {
     await waitFor(() => expect(location()).toBe("/team?q=s&page=2"));
   });
 
-  it("has a way back to who's off, beside the list, from md up", async () => {
+  it("has no way back of its own, as the list and the Team tab are beside it", async () => {
     renderAt(`/team/${sanne.id}?q=s`, data, approverOf(sanne.id));
 
-    const back = await (
-      await page()
-    ).findByRole("link", { name: "Back to Who’s off" });
-    expect(back).toHaveAttribute("href", "/team?q=s");
-    expect(back.parentElement).toHaveClass("max-md:hidden");
+    await (await page()).findByRole("heading", { name: sanne.name });
+    // The one a phone's bar has, hidden from md up.
+    expect(
+      screen
+        .getAllByRole("link", { name: /^Back to / })
+        .map(({ textContent }) => textContent),
+    ).toEqual(["Workers"]);
   });
 
   it("opens for an Archived Worker", async () => {
@@ -780,7 +783,7 @@ describe("a Worker's year in Team", () => {
   });
 
   it("shows the Worker's Carry-over as the Worker sees it, rows and sentences", async () => {
-    // 5 days carried of 7.5 left, to use by 31 March 2026; 19 January
+    // 5 days carried of 7.5 left, to use by 31 Mar 2026; 19 January
     // uses 1 of them.
     const camille = worker("Camille Lefèvre");
     await owner
@@ -911,7 +914,9 @@ describe("a Worker's year in Team", () => {
 
     expect(
       await screen.findByText(
-        /^Alice added 3 days on \d+ \w+ \d{4}: “Carried over from last year”\.$/,
+        reading(
+          /^Alice added 3 days on \d+ \w+ \d{4}: “Carried over from last year”\.$/,
+        ),
       ),
     ).toBeVisible();
   });
@@ -1017,7 +1022,7 @@ describe("a Worker's year in Team", () => {
     expect(shown.getByText("Recorded")).toBeVisible();
     expect(
       within(shown.getByRole("region", { name: "History" })).getByText(
-        /^Recorded by Tom Owner, \d+ \w+ \d{4}$/,
+        reading(/^Recorded by Tom Owner, \d+ \w+ \d{4}, \d\d:\d\d$/),
       ),
     ).toBeVisible();
     expect(location()).toMatch(
@@ -1604,11 +1609,13 @@ describe("deciding requests", () => {
     const card = within((await cards())[0]!);
     expect(
       card.getByText(
-        "Only a Workforce manager, an HR manager, the Account Owner or the HR team can decide this step.",
+        "Only a Workforce manager, an HR manager, the Account Owner or the HR team can decide this Approval step.",
       ),
     ).toBeVisible();
     expect(card.queryByRole("button", { name: "Approve" })).toBeNull();
-    fireEvent.click(card.getByRole("button", { name: "Override the step…" }));
+    fireEvent.click(
+      card.getByRole("button", { name: "Override the Approval step…" }),
+    );
     expect(
       card.getByText(
         "Paolo Reyes will read it, as will everyone who sees the Time off.",
@@ -1657,7 +1664,7 @@ describe("deciding requests", () => {
 
     expect(decided).toMatchObject({
       undecided: [
-        "Annual leave, 17 Aug 2026 wasn’t decided. Only a Workforce manager, an HR manager, the Account Owner or the HR team can decide this step.",
+        "Annual leave, 17 Aug 2026 wasn’t decided. Only a Workforce manager, an HR manager, the Account Owner or the HR team can decide this Approval step.",
       ],
     });
   });
@@ -1676,7 +1683,7 @@ describe("deciding requests", () => {
       await screen.findByRole("region", { name: "Opened Time off" }),
     );
     expect(
-      opened.queryByRole("button", { name: "Override the step…" }),
+      opened.queryByRole("button", { name: "Override the Approval step…" }),
     ).toBeNull();
     fireEvent.click(opened.getByRole("button", { name: "Approve" }));
     const history = within(opened.getByRole("region", { name: "History" }));
@@ -1710,7 +1717,9 @@ describe("deciding requests", () => {
       fireEvent.click(card.getByRole("button", { name: "Approve" }));
 
       expect(
-        await card.findByText("Only an HR manager can decide this step."),
+        await card.findByText(
+          "Only an HR manager can decide this Approval step.",
+        ),
       ).toBeVisible();
       expect(card.queryByRole("button", { name: "Approve" })).toBeNull();
     });
@@ -1739,7 +1748,7 @@ describe("deciding requests", () => {
       ]);
       expect(
         form.getByText(
-          "Recording it approves step 1. It then waits for an HR manager.",
+          "Recording it approves Approval step 1. It then waits for an HR manager.",
         ),
       ).toBeVisible();
       expect(form.queryByRole("textbox")).toBeNull();
@@ -1757,7 +1766,7 @@ describe("deciding requests", () => {
       const form = await recordingOn("Wednesday 19 August 2026");
       expect(
         form.getByText(
-          "You can’t approve the first step, so it waits for a Workforce manager.",
+          "You can’t approve the first Approval step, so it waits for a Workforce manager.",
         ),
       ).toBeVisible();
     });
@@ -1769,14 +1778,17 @@ describe("deciding requests", () => {
       const form = await recordingOn("Thursday 20 August 2026");
       expect(
         form.getByText(
-          "Recording it overrides step 1. It then waits for an HR manager.",
+          "Recording it overrides Approval step 1. It then waits for an HR manager.",
         ),
       ).toBeVisible();
       fireEvent.click(form.getByRole("button", { name: "Record Leave" }));
       expect(await form.findByText("Give a reason.")).toBeVisible();
-      fireEvent.change(form.getByLabelText("Why you’re overriding step 1"), {
-        target: { value: "Their manager is away" },
-      });
+      fireEvent.change(
+        form.getByLabelText("Why you’re overriding Approval step 1"),
+        {
+          target: { value: "Their manager is away" },
+        },
+      );
       fireEvent.click(form.getByRole("button", { name: "Record Leave" }));
       await dialogClosed();
       expect(
@@ -1822,7 +1834,7 @@ describe("deciding requests", () => {
       fireEvent.click(within(grid).getByRole("button", { name: / 27 / }));
 
       expect(await correcting.findByRole("alert")).toHaveTextContent(
-        /^These days are already Approved, and more need every step again\./,
+        /^These days are already Approved, and more need every Approval step again\./,
       );
       expect(correcting.getByRole("button", { name: "Save" })).toBeDisabled();
       fireEvent.click(
@@ -1837,7 +1849,9 @@ describe("deciding requests", () => {
       expect(form.getByLabelText("First day")).toHaveTextContent("27");
       expect(form.getByLabelText("Last day")).toHaveTextContent("27");
       expect(
-        form.getByText(/^Recording it approves step 1\. It then waits/),
+        form.getByText(
+          /^Recording it approves Approval step 1\. It then waits/,
+        ),
       ).toBeVisible();
 
       // The server says so too, whatever the page allowed.
@@ -1887,7 +1901,9 @@ describe("deciding requests", () => {
         "Priya approved it meanwhile. It now waits for an HR manager.",
       );
       expect(
-        await opened.findByText("Only an HR manager can decide this step."),
+        await opened.findByText(
+          "Only an HR manager can decide this Approval step.",
+        ),
       ).toBeVisible();
     });
 
@@ -1897,7 +1913,7 @@ describe("deciding requests", () => {
       expect(
         within(
           await screen.findByRole("region", { name: "Opened Time off" }),
-        ).getByText("Only a Workforce manager can decide this step."),
+        ).getByText("Only a Workforce manager can decide this Approval step."),
       ).toBeVisible();
     });
   });
@@ -2289,6 +2305,27 @@ describe("who's off", () => {
       expect(previous).toBeDisabled();
     });
 
+    it("opens this week at a weekend on today, a day of its own, with the days gone after it", async () => {
+      renderAt("/team?list=off", data, { ...tom, today: "2026-06-20" });
+      const shown = await view();
+
+      expect(shown.getByText("15–21 Jun 2026")).toBeVisible();
+      expect(headings(shown)).toEqual([
+        "Sat 20 Jun Nobody off",
+        "Mon 15 Jun",
+        "Tue 16 Jun",
+        "Wed 17 Jun Nobody off",
+        "Thu 18 Jun Nobody off",
+        "Fri 19 Jun Nobody off",
+      ]);
+      expect(shown.getByText("Sat 20 Jun")).toHaveClass("day-today");
+      expect(shown.getByText("Earlier this week")).toBeVisible();
+
+      fireEvent.click(shown.getByRole("button", { name: "Next week" }));
+      expect(shown.getByText("22–26 Jun 2026")).toBeVisible();
+      expect(shown.queryByText(/Sat/)).toBeNull();
+    });
+
     it("lists a Worker off all week once, above the days, which say who else is off", async () => {
       const { id } = await held(
         nimal,
@@ -2345,8 +2382,7 @@ describe("who's off", () => {
         expect(location()).toBe(`/team/${esther.id}?list=off`),
       );
       fireEvent.click(
-        // Above the one a wide screen has on the Worker's page.
-        (await screen.findAllByRole("link", { name: "Back to Who’s off" }))[0]!,
+        await screen.findByRole("link", { name: "Back to Who’s off" }),
       );
 
       await waitFor(() => expect(location()).toBe("/team?list=off"));
@@ -2597,6 +2633,45 @@ describe("recording, correcting, cancelling and ending", () => {
     fireEvent.click(ending.getByRole("button", { name: "Save" }));
     expect(await ending.findByText(/cancel or cut that first/)).toBeVisible();
     expect(leave).toBeTruthy();
+  });
+
+  it("says at the choice that Open Absence can't end at the midday it starts, as the server does", async () => {
+    const added = await timeOff.addOpenAbsence(
+      {
+        workerId: brice.id,
+        typeId: sickness.id,
+        firstDay: "2026-09-17",
+        startsAfternoon: true,
+      },
+      "2026-09-17",
+      { recording: true },
+    );
+    if (!added.ok) throw new Error(`Refused: ${added.failure}`);
+    renderAt(`/team/${brice.id}/2026?timeoff=${added.value.id}`, data, {
+      ...approverOf(brice.id),
+      today: "2026-09-17",
+    });
+    fireEvent.click((await opened()).getByRole("button", { name: "End it" }));
+    const ending = within(
+      await screen.findByRole("form", { name: "End Absence" }),
+    );
+    const wrong = "It starts that afternoon, so it can’t end at midday";
+    const ends = ending.getByRole("radiogroup", { name: "Ends" });
+
+    fireEvent.click(ending.getByRole("radio", { name: "To midday" }));
+    expect(ends).toHaveAccessibleDescription(wrong);
+    fireEvent.click(ending.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(ending.getByRole("button", { name: "Save" })).toBeEnabled(),
+    );
+    expect(ends).toHaveAccessibleDescription(wrong);
+    expect(ends).toBeInvalid();
+    expect(ending.getByRole("button", { name: /^Last day/ })).toBeValid();
+
+    fireEvent.click(
+      ending.getByRole("radio", { name: "To the end of the day" }),
+    );
+    expect(ends).toBeValid();
   });
 
   it("offers no recording on an Archived Worker's page, but correcting, only to cut, and cancelling", async () => {

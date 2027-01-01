@@ -11,6 +11,7 @@ import { type ApproverRoles, currentStepOf } from "../lib/approval-steps.ts";
 import { addDays } from "../lib/days.ts";
 import { doesNotCount, noCarryOver } from "../lib/policies.ts";
 import { historyLines } from "../lib/time-off-history.ts";
+import { readIn } from "../test/said.ts";
 import {
   hr,
   manager,
@@ -152,7 +153,7 @@ const waitsFor = async (request: Asked) => {
 /** What its History says, newest first, without the dates. */
 const history = async (request: Asked) =>
   historyLines((await read(request)).history).map(({ words, reason }) => [
-    words.replace(/,? \d+ \w+ \d{4}/, ""),
+    readIn(words).replace(/,? \d+ \w+ \d{4}, \d\d:\d\d/, ""),
     ...(reason ? [reason] : []),
   ]);
 

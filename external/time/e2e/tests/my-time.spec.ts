@@ -61,7 +61,7 @@ test("requests Annual leave, Requested with her Balance reduced, then reports Si
   await expect(annual).toContainText("This year’s22 of 27 left");
   // The extra days last, outlasting the year.
   await expect(annual).toContainText(
-    "Carried from 2025 use by 31 December 20307 of 7 left",
+    "Carried from 2025 use by 31 Dec 20307 of 7 left",
   );
 
   // Monday 7 to Friday 11 September, five Working days to come.

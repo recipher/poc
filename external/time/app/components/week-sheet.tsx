@@ -2,6 +2,14 @@ import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/20/solid";
 import { DocumentDuplicateIcon, XMarkIcon } from "@heroicons/react/16/solid";
 import { Badge } from "@poc/ui/components/badge";
 import { Button } from "@poc/ui/components/button";
+import { FormField } from "@poc/ui/components/form-field";
+import { Moment } from "@poc/ui/components/moment";
+import {
+  Table,
+  TableBody,
+  TableFooter,
+  TableHeader,
+} from "@poc/ui/components/table";
 import {
   TimePicker,
   TimePickerContent,
@@ -15,8 +23,16 @@ import {
   TooltipTrigger,
 } from "@poc/ui/components/tooltip";
 import { ViewSwitch } from "@poc/ui/components/view-switch";
+import { formatDate, formatMonth, isoDay } from "@poc/ui/lib/date";
+import { focusIsNowhere } from "@poc/ui/lib/focus";
 import { cn } from "@poc/ui/lib/utils";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { Link, useFetcher } from "react-router";
 
 import type {
@@ -24,13 +40,7 @@ import type {
   SaveDayFormResult,
 } from "../data/timesheet-actions.server";
 import type { CorrectionOfDay, TimesheetDay } from "../data/timesheet.server";
-import {
-  addDays,
-  dayMonthText,
-  monthText,
-  shortDayText,
-  weekdayShortText,
-} from "../lib/days";
+import { addDays } from "../lib/days";
 import {
   breaksOf,
   durationText,
@@ -45,12 +55,11 @@ import {
   totalWorked,
 } from "../lib/timesheet";
 import { timeOffText } from "../lib/timesheet-export";
+import { useGoToWrong } from "../lib/use-saving-fetcher";
+import { PlainCell, PlainHead, PlainRow } from "./plain-table";
+import { FormError } from "./policy-dialogs/dialog-parts";
 
-function deviceToday() {
-  const now = new Date();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
+const deviceToday = () => isoDay(new Date());
 
 /** Nothing to subscribe to: the day is read afresh on each render. */
 const unchanging = () => () => {};
@@ -99,11 +108,7 @@ function sameAsSources(days: TimesheetDay[]) {
   return sources;
 }
 
-/** "Filled 2 days.", or that Copy last week found none. */
-const filledText = (filled: number) =>
-  filled === 0
-    ? "No empty days to fill from last week."
-    : `Filled ${filled} ${filled === 1 ? "day" : "days"}.`;
+const cell = "px-2 py-2 align-middle";
 
 /**
  * A Worker's Week sheet (ADR 0077): a row per day of the `period`, a Week
@@ -141,6 +146,12 @@ export function WeekSheet({
 }) {
   const todayHere = useDeviceToday(today);
   const [opened, setOpened] = useState<string | null>(null);
+  // Whose button takes focus back, once its row has closed.
+  const [closed, setClosed] = useState<string | null>(null);
+  const open = (date: string) => {
+    setClosed(null);
+    setOpened(date);
+  };
   const openable = (day: TimesheetDay) =>
     writable && day.employed && day.date <= todayHere;
   const total = totalWorked(days.flatMap(({ stretches }) => stretches));
@@ -167,8 +178,8 @@ export function WeekSheet({
           </Button>
           <h2 className="text-base font-medium">
             {period.view === "week"
-              ? `${dayMonthText(period.monday)} – ${shortDayText(addDays(period.monday, 6))}`
-              : monthText(`${period.month}-01`)}
+              ? `${formatDate(period.monday, { year: false })} – ${formatDate(addDays(period.monday, 6))}`
+              : formatMonth(`${period.month}-01`)}
           </h2>
           <Button asChild variant="ghost" size="icon">
             <Link
@@ -195,37 +206,41 @@ export function WeekSheet({
             <CopyLastWeek monday={period.monday} today={todayHere} />
           )}
         </div>
-        <table className="w-full text-sm">
-          <thead className="text-left text-muted-foreground">
-            <tr>
-              <th scope="col" className="w-28 py-2 font-medium">
+        <Table>
+          <TableHeader>
+            <PlainRow>
+              <PlainHead scope="col" className={cn(cell, "w-28")}>
                 Day
-              </th>
-              <th scope="col" className="py-2 font-medium">
+              </PlainHead>
+              <PlainHead scope="col" className={cell}>
                 Worked
-              </th>
-              <th scope="col" className="w-20 py-2 text-right font-medium">
+              </PlainHead>
+              <PlainHead scope="col" className={cn(cell, "w-20 text-right")}>
                 Total
-              </th>
-              <th scope="col" className="w-24 py-2 text-right font-medium">
+              </PlainHead>
+              <PlainHead scope="col" className={cn(cell, "w-24 text-right")}>
                 Expected
-              </th>
-            </tr>
-          </thead>
-          <tbody>
+              </PlainHead>
+            </PlainRow>
+          </TableHeader>
+          <TableBody>
             {days.map((day) =>
               day.date === opened ? (
                 <OpenRow
                   key={day.date}
                   day={day}
                   now={now}
-                  onClose={() => setOpened(null)}
+                  onClose={() => {
+                    setClosed(day.date);
+                    setOpened(null);
+                  }}
                 />
               ) : (
                 <DayRow
                   key={day.date}
                   day={day}
-                  onOpen={openable(day) ? () => setOpened(day.date) : undefined}
+                  onOpen={openable(day) ? () => open(day.date) : undefined}
+                  closed={closed === day.date}
                   sameAs={
                     openable(day) &&
                     isEmpty(day) &&
@@ -237,30 +252,31 @@ export function WeekSheet({
                 />
               ),
             )}
-          </tbody>
-          <tfoot>
-            <tr className="border-t">
-              <th scope="row" className="py-2 text-left font-medium">
+          </TableBody>
+          <TableFooter>
+            <PlainRow>
+              <PlainHead scope="row" className={cell}>
                 Total
-              </th>
-              <td />
-              <td className="py-2 text-right font-medium">
+              </PlainHead>
+              <PlainCell />
+              <PlainCell className={cn(cell, "text-right tabular-nums")}>
                 {durationText(total)}
-              </td>
-              <td className="py-2 text-right font-medium text-muted-foreground tabular-nums">
+              </PlainCell>
+              <PlainCell
+                className={cn(
+                  cell,
+                  "text-right text-muted-foreground tabular-nums",
+                )}
+              >
                 {durationText(expected)}
-              </td>
-            </tr>
-          </tfoot>
-        </table>
+              </PlainCell>
+            </PlainRow>
+          </TableFooter>
+        </Table>
       </section>
     </TooltipProvider>
   );
 }
-
-/** Who made a Correction, and when, as its hover says: "Ana Pérez, 2 Jun". */
-const correctedByText = ({ by, at }: CorrectionOfDay) =>
-  `${by.name}, ${dayMonthText(at.slice(0, 10))}`;
 
 /**
  * A Corrected day's Changed marker: hovered or focused, each Correction,
@@ -282,7 +298,9 @@ function ChangedMarker({ corrections }: { corrections: CorrectionOfDay[] }) {
             <li key={correction.at} className="flex flex-col">
               <span>Was {recordText(correction.before)}</span>
               <span className="text-foreground">“{correction.reason}”</span>
-              <span>{correctedByText(correction)}</span>
+              <span>
+                {correction.by.name}, <Moment at={correction.at} />
+              </span>
             </li>
           ))}
         </ul>
@@ -299,18 +317,15 @@ function DayTags({ day }: { day: TimesheetDay }) {
     ...day.timeOff.map(timeOffText),
   ];
   return tags.map((tag) => (
-    <span
-      key={tag}
-      className="rounded-sm bg-muted px-1.5 py-0.5 text-xs text-muted-foreground"
-    >
+    <Badge key={tag} variant="secondary">
       {tag}
-    </span>
+    </Badge>
   ));
 }
 
 /**
  * Copy last week into empty days, for the week from `monday`, to the
- * device's `today`, saying what it filled.
+ * device's `today`, saying when there was nothing to fill.
  */
 function CopyLastWeek({ monday, today }: { monday: string; today: string }) {
   const fetcher = useFetcher<CopyLastWeekFormResult>();
@@ -320,17 +335,12 @@ function CopyLastWeek({ monday, today }: { monday: string; today: string }) {
       <input type="hidden" name="intent" value="copyLastWeek" />
       <input type="hidden" name="monday" value={monday} />
       <input type="hidden" name="today" value={today} />
-      {answer && (
-        <p
-          role={answer.ok ? "status" : "alert"}
-          className={cn(
-            "text-sm",
-            answer.ok ? "text-muted-foreground" : "text-destructive",
-          )}
-        >
-          {answer.ok ? filledText(answer.filled.length) : answer.error}
+      {answer?.ok && answer.filled.length === 0 && (
+        <p role="status" className="text-sm text-muted-foreground">
+          No empty days to fill from last week.
         </p>
       )}
+      <FormError>{answer?.ok === false ? answer.error : undefined}</FormError>
       <Button
         type="submit"
         variant="outline"
@@ -345,43 +355,58 @@ function CopyLastWeek({ monday, today }: { monday: string; today: string }) {
 }
 
 /**
- * A day's row, read-only: clicking it opens it when `onOpen` is given, and
+ * A day's row, read-only: clicking it, or the button its date is, opens it when
+ * `onOpen` is given, and
  * with `sameAs`, it offers Same as that day, saving it so in one click.
  */
 function DayRow({
   day,
   onOpen,
+  closed,
   sameAs,
 }: {
   day: TimesheetDay;
   onOpen: (() => void) | undefined;
+  /** It was open until just now, so its button takes focus. */
+  closed: boolean;
   sameAs: string | undefined;
 }) {
   const fetcher = useFetcher<SaveDayFormResult>();
   const answer = fetcher.state === "idle" ? fetcher.data : undefined;
   const working = day.day.kind === "working";
   const breaks = breaksOf(day.stretches);
+  const date = formatDate(day.date, { weekday: true, year: false });
+  const opener = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (closed && focusIsNowhere()) opener.current?.focus();
+  }, [closed]);
   return (
-    <tr
+    <PlainRow
       data-working={working}
       onClick={onOpen}
-      onKeyDown={(event) => {
-        if (onOpen && (event.key === "Enter" || event.key === " ")) {
-          event.preventDefault();
-          onOpen();
-        }
-      }}
-      tabIndex={onOpen ? 0 : undefined}
       className={cn(
-        "border-t align-middle",
-        !working && "bg-muted/50 text-muted-foreground",
+        !working && "bg-muted/50 text-muted-foreground hover:bg-muted/50",
         onOpen && "cursor-pointer hover:bg-accent",
       )}
     >
-      <th scope="row" className="py-2 text-left font-medium">
-        {weekdayShortText(day.date)}
-      </th>
-      <td className="py-2">
+      <PlainHead
+        scope="row"
+        className={cn(cell, !working && "text-muted-foreground")}
+      >
+        {onOpen ? (
+          // The row's own click opens it, this one's too.
+          <button
+            ref={opener}
+            type="button"
+            className="cursor-pointer rounded-sm text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            {date}
+          </button>
+        ) : (
+          date
+        )}
+      </PlainHead>
+      <PlainCell className={cell}>
         {/* At least the Same as button's height, so every day's row is as tall
             whether it shows or not. */}
         <div className="flex min-h-8 flex-wrap items-center gap-2">
@@ -413,26 +438,25 @@ function DayRow({
                   { method: "post" },
                 );
               }}
-              onKeyDown={(event) => event.stopPropagation()}
             >
               <DocumentDuplicateIcon className="size-4" />
-              Same as {weekdayShortText(sameAs)}
+              Same as {formatDate(sameAs, { weekday: true, year: false })}
             </Button>
           )}
-          {answer && !answer.ok && (
-            <span role="alert" className="text-sm text-destructive">
-              {answer.error}
-            </span>
-          )}
+          <FormError>
+            {answer?.ok === false ? answer.error : undefined}
+          </FormError>
         </div>
-      </td>
-      <td className="py-2 text-right tabular-nums">
+      </PlainCell>
+      <PlainCell className={cn(cell, "text-right tabular-nums")}>
         {day.stretches.length > 0 && durationText(totalWorked(day.stretches))}
-      </td>
-      <td className="py-2 text-right text-muted-foreground tabular-nums">
+      </PlainCell>
+      <PlainCell
+        className={cn(cell, "text-right text-muted-foreground tabular-nums")}
+      >
         {day.expected !== null && durationText(day.expected)}
-      </td>
-    </tr>
+      </PlainCell>
+    </PlainRow>
   );
 }
 
@@ -464,9 +488,20 @@ function OpenRow({
   );
   const askWhy =
     correction || (answer?.ok === false && answer.failure === "reasonNeeded");
+  const saved = answer?.ok === true;
+  const close = useEffectEvent(onClose);
   useEffect(() => {
-    if (answer?.ok) onClose();
-  }, [answer, onClose]);
+    if (saved) close();
+  }, [saved]);
+  const unreasoned =
+    answer?.ok === false && answer.failure === "reasonNeeded"
+      ? answer.error
+      : undefined;
+  const form = useGoToWrong(saved ? undefined : answer);
+  // The button that opened it went with its row.
+  useEffect(() => {
+    if (focusIsNowhere()) form.current?.focus({ preventScroll: true });
+  }, [form]);
   const filled = draft.stretches.filter(
     ({ start, end }) => isClockTime(start) && isClockTime(end),
   );
@@ -480,12 +515,18 @@ function OpenRow({
     }));
 
   return (
-    <tr className="border-t bg-accent/40 align-top">
-      <th scope="row" className="py-2 text-left font-medium">
-        {weekdayShortText(day.date)}
-      </th>
-      <td className="py-2" colSpan={3}>
-        <fetcher.Form method="post" className="flex flex-col gap-2">
+    <PlainRow className="bg-accent/40 hover:bg-accent/40">
+      <PlainHead scope="row" className="px-2 py-2">
+        {formatDate(day.date, { weekday: true, year: false })}
+      </PlainHead>
+      <PlainCell className="px-2 py-2" colSpan={3}>
+        <fetcher.Form
+          ref={form}
+          method="post"
+          tabIndex={-1}
+          aria-label={formatDate(day.date, { weekday: true })}
+          className="flex flex-col gap-2 outline-none"
+        >
           <input type="hidden" name="date" value={day.date} />
           <input type="hidden" name="version" value={day.version} />
           <input
@@ -553,7 +594,9 @@ function OpenRow({
               {breaks.map((gap, i) => (
                 <span
                   key={i}
-                  className={cn(gap === "overlaps" && "text-destructive")}
+                  className={cn(
+                    gap === "overlaps" && "font-medium text-critical-text",
+                  )}
                 >
                   {breakText(gap)}
                 </span>
@@ -561,16 +604,20 @@ function OpenRow({
             </p>
           )}
           {askWhy && (
-            <label className="flex flex-col gap-1 text-sm">
-              Why
-              <Textarea name="reason" className="max-w-md" rows={2} />
-            </label>
+            <div className="max-w-md">
+              <FormField
+                name="reason"
+                id={`${day.date}-reason`}
+                label="Why"
+                {...(unreasoned && { error: unreasoned })}
+              >
+                {(control) => <Textarea {...control} name="reason" rows={2} />}
+              </FormField>
+            </div>
           )}
-          {answer && !answer.ok && (
-            <p role="alert" className="text-sm text-destructive">
-              {answer.error}
-            </p>
-          )}
+          <FormError>
+            {answer?.ok === false && !unreasoned ? answer.error : undefined}
+          </FormError>
           <div className="flex flex-wrap gap-2">
             <Button
               type="button"
@@ -607,7 +654,7 @@ function OpenRow({
             </Button>
           </div>
         </fetcher.Form>
-      </td>
-    </tr>
+      </PlainCell>
+    </PlainRow>
   );
 }

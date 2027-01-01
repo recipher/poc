@@ -1,6 +1,6 @@
+import { formatDate } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
 
-import { shortDayText } from "../lib/days";
 import {
   deadlineRowText,
   type OccasionCard as OccasionCardFigures,
@@ -69,7 +69,7 @@ function Row({
   return (
     <li aria-label={whatForText(row)} className="flex flex-col gap-1">
       <span className="flex items-baseline justify-between gap-3">
-        <span>{caseName ?? shortDayText(row.date)}</span>
+        <span>{caseName ?? formatDate(row.date)}</span>
         <strong
           className={cn(
             "shrink-0 font-semibold tabular-nums",
@@ -84,7 +84,7 @@ function Row({
       <FiguresBar figures={row} of={row.entitlement} colour={colour} />
       <span className="text-xs text-muted-foreground">
         {[
-          caseName !== undefined && shortDayText(row.date),
+          caseName !== undefined && formatDate(row.date),
           occasionTotalsText(row),
           deadlineRowText(row),
         ]

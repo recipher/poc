@@ -53,13 +53,13 @@ export function workflowProblem(
   steps: readonly ApprovalStep[],
 ): string | undefined {
   if (steps.length > mostSteps)
-    return `There can be ${mostSteps} steps at most.`;
+    return `There can be ${mostSteps} Approval steps at most.`;
   return steps.some(
     ({ typeIds, atLeastDays }) =>
       typeIds === undefined && atLeastDays === undefined,
   )
     ? undefined
-    : "At least one step must have no conditions, so that every request is approved by someone.";
+    : "At least one Approval step must have no conditions, so that every request is approved by someone.";
 }
 
 export const maySaveSteps = (steps: readonly ApprovalStep[]) =>
@@ -71,8 +71,8 @@ export interface ApprovalWorkflowChange {
   id: string;
   /** Whoever made it, by name alone. */
   by: string;
-  /** The day, `YYYY-MM-DD`, in UTC. */
-  on: string;
+  /** An ISO timestamp. */
+  at: string;
   did: "setUp" | "changed" | "wentBack";
   /** The steps it left, `null` for the default's. */
   steps: readonly ApprovalStep[] | null;
@@ -145,8 +145,10 @@ export const workflowToasts = (submitted: FormData): SubmissionMessages =>
         saved: "Went back to the default",
         failed:
           "Couldn’t go back to the default: something went wrong. Try again.",
+        failedIn: "dialog",
       }
     : {
-        saved: "Saved the steps",
-        failed: "Couldn’t save the steps: something went wrong. Try again.",
+        saved: "Saved the Approval steps",
+        failed:
+          "Couldn’t save the Approval steps: something went wrong. Try again.",
       };

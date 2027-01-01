@@ -36,3 +36,17 @@ export const templateNoun: Noun = {
   a: "a",
   it: "it",
 };
+
+export const yearlyAdditionNoun: Noun = {
+  one: "Yearly addition",
+  many: "Yearly additions",
+  a: "a",
+  it: "it",
+};
+
+export const carryOverNoun: Noun = {
+  one: "Carry-over",
+  many: "Carry-overs",
+  a: "a",
+  it: "it",
+};

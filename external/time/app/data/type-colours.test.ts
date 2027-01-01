@@ -41,3 +41,47 @@ it("parts the Category colours of two Types once one Country’s Policies offer 
   expect(after[last]).not.toBe(after[first]);
   expect(after[first]).toBe(before[first]);
 });
+
+const perArrival: TypeSettings = {
+  ...settings,
+  counting: {
+    per: "arrival",
+    unit: "weeks",
+    allowance: 2,
+    allowanceForSeveral: null,
+    window: { opensWeeksBefore: 0, closes: { count: 1, unit: "years" } },
+    mostBlocks: null,
+  },
+};
+
+it("parts the Category colours of the Types one Arrival can offer, though six others come first", async () => {
+  const country = "SE";
+  const policy = await data.addPolicy({
+    country,
+    region: null,
+    accountId: null,
+  });
+  if (!policy.ok) throw new Error(`Refused: ${policy.failure}`);
+  const added = async (name: string, settings: TypeSettings) => {
+    const type = await data.addType({ name, family: "leave" });
+    if (!type.ok) throw new Error("A Type was refused");
+    const set = await data.setPolicyType(
+      policy.value.id,
+      type.value.id,
+      settings,
+      setUpDay,
+    );
+    if (!set.ok) throw new Error(`Refused: ${JSON.stringify(set)}`);
+    return type.value.id;
+  };
+  for (const name of ["A", "B", "C", "D", "E", "F"])
+    await added(name, settings);
+  const ofAnArrival = [
+    await added("Maternity", perArrival),
+    await added("Adoption", perArrival),
+    await added("Shared parental", perArrival),
+  ];
+
+  const colours = await data.typeColours();
+  expect(new Set(ofAnArrival.map((id) => colours[id])).size).toBe(3);
+});

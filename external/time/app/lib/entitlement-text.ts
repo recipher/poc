@@ -3,6 +3,9 @@
  * same to the Worker, their Approver and an Administrator. Worked out by
  * `entitlementOf`. Pure and client-safe.
  */
+import { formatDate } from "@poc/ui/lib/date";
+
+import { onDay, type Said, said } from "./said.ts";
 import {
   type Adjustment,
   type Entitlement,
@@ -23,7 +26,7 @@ import {
   unusedEndsText,
   wontLapseText,
 } from "./carry-overs.ts";
-import { addDays, shortDayText } from "./days.ts";
+import { addDays } from "./days.ts";
 import type { EarnedForNextYear } from "./for-next-year.ts";
 import { lateStartText, leavesOfYearText } from "./late-start-text.ts";
 import type { WorkerLeaveYear } from "./leave-year.ts";
@@ -147,16 +150,13 @@ export const forNextYearEarnedText = (
 ) =>
   `The ${amountText(shownIn(unit)(days), unit)} this Leave year earns can be taken only from the next, so ${
     onLeaving
-      ? `none of it counts here until the Leaving date, ${shortDayText(usableFrom)}`
-      : `it counts there, from ${shortDayText(usableFrom)}, and not here`
+      ? `none of it counts here until the Leaving date, ${formatDate(usableFrom)}`
+      : `it counts there, from ${formatDate(usableFrom)}, and not here`
   }.`;
-
-/** When an Adjustment was made, as its sentence says it: "2 Mar 2026". */
-const madeAtText = (madeAt: string) => shortDayText(madeAt.slice(0, 10));
 
 /** One Adjustment in a sentence: who added or took away what, when and why. */
 const adjustmentText = (adjustment: Adjustment) =>
-  `${adjustment.madeBy.name} ${adjustment.days < 0 ? "took away" : "added"} ${amountText(Math.abs(adjustment.days), adjustment.unit ?? "days")} on ${madeAtText(adjustment.madeAt)}: “${adjustment.reason}”.`;
+  said`${adjustment.madeBy.name} ${adjustment.days < 0 ? "took away" : "added"} ${amountText(Math.abs(adjustment.days), adjustment.unit ?? "days")} on ${onDay(adjustment.madeAt)}: “${adjustment.reason}”.`;
 
 const yearlyAdditionText = (
   { days, reason }: CountedAddition,
@@ -178,7 +178,7 @@ export function cutDownText(entitlement: Entitlement, unit: LeaveYearUnit) {
   const { waitingPeriod, proRated } = entitlement;
   if (!givesSome(entitlement)) return undefined;
   if (waitingPeriod?.cutShortBy) {
-    return `The Leaving date, ${shortDayText(waitingPeriod.cutShortBy)}, comes before the Waiting period is over on ${shortDayText(addDays(waitingPeriod.yoursFrom, -1))}, so none of it became theirs.`;
+    return `The Leaving date, ${formatDate(waitingPeriod.cutShortBy)}, comes before the Waiting period is over on ${formatDate(addDays(waitingPeriod.yoursFrom, -1))}, so none of it became theirs.`;
   }
   return proRated && proRatedText(proRated, proRatedDaysOf(entitlement), unit);
 }
@@ -209,7 +209,7 @@ export function madeUpText(
     partUses,
   } = entitlement;
   const days = proRatedDaysOf(entitlement);
-  const sentences = [
+  const sentences: Said[] = [
     allowance === 0
       ? `The Policy gives no ${typeName} a Leave year.`
       : `The Policy gives ${amountText(allowance, unit)} of ${typeName} a Leave year.`,
@@ -258,7 +258,7 @@ export function pausedText(
   const { runs, days, cut, roundedUp } = paused;
   const each = runs.map(
     ({ from, to, typeName }) =>
-      `${typeName} from ${shortDayText(from)} to ${shortDayText(to)}`,
+      `${typeName} from ${formatDate(from)} to ${formatDate(to)}`,
   );
   const listed =
     each.length === 1
@@ -293,12 +293,12 @@ const wholeFromText = (entitlement: Entitlement) =>
   entitlement.waitingPeriod?.cutShortBy ||
   !givesSome(entitlement)
     ? undefined
-    : `The Policy gives joiners the whole first Leave year, so the Start date, ${shortDayText(entitlement.wholeFrom)}, doesn’t cut it down.`;
+    : `The Policy gives joiners the whole first Leave year, so the Start date, ${formatDate(entitlement.wholeFrom)}, doesn’t cut it down.`;
 
 export const wholeToText = (entitlement: Entitlement) =>
   entitlement.wholeTo === undefined || !givesSome(entitlement)
     ? undefined
-    : `The Policy gives leavers the whole last Leave year, so the Leaving date, ${shortDayText(entitlement.wholeTo)}, doesn’t cut it down.`;
+    : `The Policy gives leavers the whole last Leave year, so the Leaving date, ${formatDate(entitlement.wholeTo)}, doesn’t cut it down.`;
 
 /** Why the Start date, the Leaving date or both don't cut an Entitlement down. */
 export const givenWholeTexts = (entitlement: Entitlement) =>
@@ -329,7 +329,7 @@ function carriedText(carryOver: CarryOver, use: CarriedUse | undefined) {
   const { days, leftOver, rule, yearLastDay } = carryOver;
   // Its amounts in its unit: in hours, minutes.
   const daysText = amountsTextOf(carryOver);
-  const from = `the Leave year to ${shortDayText(yearLastDay)}`;
+  const from = `the Leave year to ${formatDate(yearLastDay)}`;
   if (carryOver.expected) {
     return days === 0
       ? []
@@ -380,15 +380,15 @@ function usedText(carryOver: CarryOver, use: CarriedUse | undefined) {
   } else if (expired) {
     sentences.push(
       unused > 0
-        ? `They could be used until ${shortDayText(expiryDate)}. ${used === 0 ? "None" : daysText(used)} ${used === 1 ? "was" : "were"} used by then, so ${unusedEndsText(use, daysText)}.`
-        : `They could be used until ${shortDayText(expiryDate)}, and all were.`,
+        ? `They could be used until ${formatDate(expiryDate)}. ${used === 0 ? "None" : daysText(used)} ${used === 1 ? "was" : "were"} used by then, so ${unusedEndsText(use, daysText)}.`
+        : `They could be used until ${formatDate(expiryDate)}, and all were.`,
     );
   } else if (use.keptOnLeaving && unused > 0) {
     sentences.push(
       `Carried-over days are used first. ${keptText(use, use.keptOnLeaving, daysText)}`,
     );
   } else {
-    const first = `Carried-over days are used first, until ${shortDayText(expiryDate)}.`;
+    const first = `Carried-over days are used first, until ${formatDate(expiryDate)}.`;
     sentences.push(
       unused === 0
         ? `${first} Time off up to then uses them all, so none will lapse.`
@@ -417,8 +417,8 @@ function protectedText(
   // Its amounts in its unit: in hours, minutes.
   const daysText = amountsTextOf(carryOver);
   if (part.days <= 0) return [];
-  const from = `the Leave year to ${shortDayText(yearLastDay)}`;
-  const sentences = [
+  const from = `the Leave year to ${formatDate(yearLastDay)}`;
+  const sentences: Said[] = [
     carryOver.expected
       ? `${daysText(part.days)} ${partSourceText(part, carryOver)}, as ${from} ends.`
       : part.passing
@@ -436,8 +436,8 @@ function protectedText(
   } else if (expired) {
     sentences.push(
       unused > 0
-        ? `They could be used until ${shortDayText(expiryDate)}. ${used === 0 ? "None" : daysText(used)} ${used === 1 ? "was" : "were"} used by then, so ${unusedEndsText(use, daysText)}.`
-        : `They could be used until ${shortDayText(expiryDate)}, and all were.`,
+        ? `They could be used until ${formatDate(expiryDate)}. ${used === 0 ? "None" : daysText(used)} ${used === 1 ? "was" : "were"} used by then, so ${unusedEndsText(use, daysText)}.`
+        : `They could be used until ${formatDate(expiryDate)}, and all were.`,
     );
   } else if (use.keptOnLeaving && unused > 0) {
     sentences.push(
@@ -445,14 +445,14 @@ function protectedText(
     );
   } else if (expiryDate > ownLastTo && use.protected) {
     sentences.push(
-      `They’re used after this year’s own, until ${shortDayText(expiryDate)}: ${unusedEndsText(use, daysText, " unless taken by then")}.`,
+      `They’re used after this year’s own, until ${formatDate(expiryDate)}: ${unusedEndsText(use, daysText, " unless taken by then")}.`,
     );
   } else if (expiryDate > ownLastTo) {
     sentences.push(
-      `They’re used after this year’s own, and what’s left of them carries over, to use by ${shortDayText(expiryDate)}.`,
+      `They’re used after this year’s own, and what’s left of them carries over, to use by ${formatDate(expiryDate)}.`,
     );
   } else {
-    const first = `They’re used before this year’s own, until ${shortDayText(expiryDate)}`;
+    const first = `They’re used before this year’s own, until ${formatDate(expiryDate)}`;
     sentences.push(
       unused === 0
         ? `${first}, and Time off up to then uses them all.`
@@ -468,7 +468,7 @@ function protectedText(
  * Policy or another Country or Account, so it says only what's true of all.
  */
 export const cutDownYearText = (start: string, forApprover: boolean) =>
-  `When the start of ${forApprover ? "their" : "your"} Leave year moved, this Leave year was cut down to start the day after the last one that had ended, ${shortDayText(start)}. That leaves part of the Allowance.`;
+  `When the start of ${forApprover ? "their" : "your"} Leave year moved, this Leave year was cut down to start the day after the last one that had ended, ${formatDate(start)}. That leaves part of the Allowance.`;
 
 const fullMonthsText = (months: number) =>
   `${months} full ${months === 1 ? "month" : "months"}`;
@@ -507,7 +507,7 @@ function proRatedByMonthText(
   const { amount, most, months, cutsAdditions } = byMonth;
   const between = [
     ...(from ? [` from ${lateStartText(from)}`] : []),
-    ...(to === undefined ? [] : [` to the Leaving date, ${shortDayText(to)}`]),
+    ...(to === undefined ? [] : [` to the Leaving date, ${formatDate(to)}`]),
   ].join("");
   const gives = `In their first Leave year, the Policy gives joiners ${byMonthText(byMonth, unit)}${between}${
     amount * months > most ? `, up to ${amountText(most, unit)}` : ""
@@ -542,7 +542,7 @@ export function proRatedText(
     const rates = periods.map(
       (period, index) =>
         `${Math.round(period.ratio * 100)}% from ${
-          index === 0 && from ? lateStartText(from) : shortDayText(period.from)
+          index === 0 && from ? lateStartText(from) : formatDate(period.from)
         }`,
     );
     const listed =
@@ -554,13 +554,13 @@ export function proRatedText(
       return proRatedByMonthText(proRated, byMonth, patterned, days, unit);
     }
     const leaving =
-      to === undefined ? "" : ` to the Leaving date, ${shortDayText(to)}`;
+      to === undefined ? "" : ` to the Leaving date, ${formatDate(to)}`;
     return `${patterned}${leaving}, it comes to ${amountText(days, unit)}, rounded up once to the nearest ${roundedToText(unit)}.`;
   }
   if (of_ === 0) {
     return from
       ? `${sentenceCase(lateStartText(from))}, is after this Leave year, so there’s none of it.`
-      : `The Leaving date, ${shortDayText(to!)}, is before this Leave year, so there’s none of it.`;
+      : `The Leaving date, ${formatDate(to!)}, is before this Leave year, so there’s none of it.`;
   }
   if (byMonth) {
     return proRatedByMonthText(proRated, byMonth, undefined, days, unit);

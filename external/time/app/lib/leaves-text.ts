@@ -1,3 +1,5 @@
+import { formatDate } from "@poc/ui/lib/date";
+
 import {
   expectedText,
   notKnownText,
@@ -16,7 +18,7 @@ import {
   toLapse,
   wontLapseText,
 } from "./carry-overs.ts";
-import { dayBesideText, dayMonthText, shortDayText } from "./days.ts";
+import { dayBesideText } from "./days.ts";
 import { leaveYearDatesText } from "./leave-year-names.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
 import { amountText, type LeaveYearUnit } from "./policies.ts";
@@ -42,7 +44,7 @@ function noneUntilText(
     : earnedMonthly
       ? `, when ${amount} start to be earned month by month`
       : `, when ${amount} ${are} ${forApprover ? "theirs" : "yours"}`;
-  return `No ${typeName} until ${shortDayText(from)}${when}.`;
+  return `No ${typeName} until ${formatDate(from)}${when}.`;
 }
 
 /**
@@ -150,7 +152,7 @@ export function carriedUsedText(
     return saved.flatMap(({ days, expiryDate, source }) =>
       days > 0
         ? [
-            `Uses ${daysText(days)} ${source}, which lapse after ${shortDayText(expiryDate)}.`,
+            `Uses ${daysText(days)} ${source}, which lapse after ${formatDate(expiryDate)}.`,
           ]
         : [],
     );
@@ -269,7 +271,7 @@ export function leavesTableOf(
         leaveYear: leaveYearDatesText(bounds),
         has: beforeText(entry),
         ...(stepToCome && {
-          stepToCome: `${serviceText(stepToCome.months)} on ${shortDayText(stepToCome.reachedOn)}`,
+          stepToCome: `${serviceText(stepToCome.months)} on ${formatDate(stepToCome.reachedOn)}`,
         }),
         ...(entry.expected && { expected: true as const }),
         takes: leftOrOverText(days, unit),
@@ -318,16 +320,16 @@ function stepToComeText(
   if (!stepToCome) return [];
   const { allowance, months, reachedOn, proRated } = stepToCome;
   const year = named
-    ? `The Leave year to ${shortDayText(bounds.end)}`
+    ? `The Leave year to ${formatDate(bounds.end)}`
     : "That Leave year";
   return [
-    `${year} has ${amountText(allowance, unit)} throughout${proRated ? ", before pro-rating" : ""}, for the ${serviceOfText(months)} reached on ${shortDayText(reachedOn)}.`,
+    `${year} has ${amountText(allowance, unit)} throughout${proRated ? ", before pro-rating" : ""}, for the ${serviceOfText(months)} reached on ${formatDate(reachedOn)}.`,
   ];
 }
 
 /** Names a Leave year by its last day. */
 const inYearText = ({ bounds }: Pick<Leaves, "bounds">) =>
-  ` in the Leave year to ${shortDayText(bounds.end)}`;
+  ` in the Leave year to ${formatDate(bounds.end)}`;
 
 /** Names `entry`'s Leave year when `leaves` cross one; nothing otherwise. */
 const whichYearText = (entry: Leaves, leaves: readonly Leaves[]) =>
@@ -338,7 +340,7 @@ export const beforeEarnedText = (typeName: string, leaves: readonly Leaves[]) =>
   leaves.flatMap(({ beforeEarned, expected, unit = "days" }) =>
     beforeEarned
       ? [
-          `That’s ${amountText(beforeEarned.more, unit)} more ${typeName} than ${expected ? "is expected to be usable" : beforeEarned.forNextYear ? "can be taken" : "will have been earned"} by ${dayMonthText(beforeEarned.on)}.`,
+          `That’s ${amountText(beforeEarned.more, unit)} more ${typeName} than ${expected ? "is expected to be usable" : beforeEarned.forNextYear ? "can be taken" : "will have been earned"} by ${formatDate(beforeEarned.on, { year: false })}.`,
         ]
       : [],
   );
@@ -421,10 +423,7 @@ const potsText = (
         ]),
     ...outlasting.map(potText),
   ];
-  return [
-    `In the Leave year to ${shortDayText(bounds.end)}: ${first!}`,
-    ...rest,
-  ];
+  return [`In the Leave year to ${formatDate(bounds.end)}: ${first!}`, ...rest];
 };
 
 /**
@@ -441,6 +440,6 @@ const lapsingText = ({ carried }: Pots, unit: LeaveYearUnit) =>
     if (lapsing <= 0) return [];
     const source = sourceText(pot);
     return [
-      `${afterExpiry ? `Days after ${dayMonthText(expiryDate)} can’t come from those ${source}: ` : ""}${amountText(lapsing, unit)} ${source}${pot.protectedBy === undefined ? "" : ","} will lapse after ${shortDayText(expiryDate)}.`,
+      `${afterExpiry ? `Days after ${formatDate(expiryDate, { year: false })} can’t come from those ${source}: ` : ""}${amountText(lapsing, unit)} ${source}${pot.protectedBy === undefined ? "" : ","} will lapse after ${formatDate(expiryDate)}.`,
     ];
   });

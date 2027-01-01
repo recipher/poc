@@ -17,6 +17,7 @@ import {
   type OccasionEntitlement,
 } from "../lib/occasion-figures.ts";
 import { takingMoreBy } from "../lib/occasions.ts";
+import type { Paged } from "../lib/paged.ts";
 import {
   workingCalendarOf,
   type WorkingCalendarInput,
@@ -63,16 +64,12 @@ export type CalendarInputOf = (
   years: readonly number[],
 ) => Promise<WorkingCalendarInput | undefined>;
 
-export interface EntitlementsPageData {
+export interface EntitlementsPageData extends Paged {
   types: Pick<Type, "id" | "name">[];
   rows: EntitlementsRow[];
   anyArrivals: boolean;
   anyOccasions: boolean;
   anyRolling: boolean;
-  page: number;
-  pages: number;
-  size: number;
-  total: number;
   made: { adjustments: MadeAdjustment[]; more: boolean };
   yearly: { additions: ListedYearlyAddition[]; more: boolean };
 }

@@ -393,7 +393,7 @@ function SchedulingRulesForm({
           </div>
         </div>
         {requirements.length === 0 ? (
-          <p className="text-xs text-muted-foreground">None.</p>
+          <p className="text-xs text-muted-foreground">None yet</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {requirements.map((rule) => (
@@ -448,7 +448,7 @@ function SchedulingRulesForm({
           </div>
         </div>
         {limits.length === 0 ? (
-          <p className="text-xs text-muted-foreground">None.</p>
+          <p className="text-xs text-muted-foreground">None yet</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {limits.map((rule) => (

@@ -6,6 +6,7 @@
  */
 import { pageSize } from "@poc/db/paging";
 import type { Country } from "@poc/ui/lib/countries";
+import type { Filter } from "@poc/ui/patterns/filters";
 
 import type { Adjustment } from "./balances.ts";
 import {
@@ -185,6 +186,21 @@ export const carryOverFilters = [
 ] as const;
 
 export type CarryOverFilter = (typeof carryOverFilters)[number]["key"];
+
+/** The view's one filter, each choice with how many of `rows` it leaves. */
+export const carryOverFiltersOf = (rows: readonly CarryOverRow[]) =>
+  [
+    {
+      kind: "select",
+      name: "filter",
+      label: "Show",
+      all: "All Carry-overs",
+      options: carryOverFilters.map(({ key, name, test }) => ({
+        value: key,
+        label: `${name} (${rows.filter(test).length})`,
+      })),
+    },
+  ] as const satisfies readonly Filter[];
 
 export const isCarryOverFilter = (value: unknown): value is CarryOverFilter =>
   carryOverFilters.some(({ key }) => key === value);

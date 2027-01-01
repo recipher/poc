@@ -5,12 +5,14 @@
  * year (ADR 0106), and one may be cut down, so each is named by its dates.
  * Pure and client-safe.
  */
+import { formatDate } from "@poc/ui/lib/date";
+
 import type { CarryOver, CarryOverPart } from "./carry-overs.ts";
-import { lastDayWithin, partsOf, shortDayText } from "./days.ts";
+import { lastDayWithin, partsOf } from "./days.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
 
 export const leaveYearDatesText = ({ start, end }: LeaveYearBounds) =>
-  `${shortDayText(start)} – ${shortDayText(end)}`;
+  `${formatDate(start)} – ${formatDate(end)}`;
 
 /** The calendar year a Leave year from 1 January to 31 December is. */
 const calendarYearOf = ({ start, end }: LeaveYearBounds) => {
@@ -44,7 +46,7 @@ export function leaveYearsText(shown: readonly LeaveYearBounds[]) {
  * Start date, 15 Jan 2024".
  */
 export const byStartDateText = (startDate: string, forApprover: boolean) =>
-  `${forApprover ? "Their Leave year goes by their" : "Your Leave year goes by your"} Start date, ${shortDayText(startDate)}`;
+  `${forApprover ? "Their Leave year goes by their" : "Your Leave year goes by your"} Start date, ${formatDate(startDate)}`;
 
 /**
  * The Leave year the days of `part` of `carryOver` were left in: the one
@@ -74,4 +76,4 @@ export function carriedYearOf(
  * 2027". The Inbox words the reminder the same.
  */
 export const carriedYearText = (leftIn: LeaveYearBounds) =>
-  calendarYearOf(leftIn) ?? `the year to ${shortDayText(leftIn.end)}`;
+  calendarYearOf(leftIn) ?? `the year to ${formatDate(leftIn.end)}`;

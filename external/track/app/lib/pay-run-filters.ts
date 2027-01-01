@@ -21,7 +21,8 @@ export interface PayRunFilters {
   payDateTo?: string;
 }
 
-const parameters = {
+/** Each filter's name in the address, for the list of Pay groups too. */
+export const parameters = {
   search: "q",
   accountId: "account",
   legalEntityId: "legal-entity",

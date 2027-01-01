@@ -143,8 +143,8 @@ export type StepShown = {
 } & (
   | {
       standing: "passed";
-      /** By name alone, and on which day. */
-      passed: { by: string; on: string; overrode?: { reason: string } };
+      /** By name alone, and when. */
+      passed: { by: string; at: string; overrode?: { reason: string } };
     }
   | {
       /** `toCome` before it's sent, when it waits at none. */
@@ -179,7 +179,7 @@ export function stepsShownOf(
             standing: "passed",
             passed: {
               by: by.name,
-              on: at.slice(0, 10),
+              at,
               ...(overrode && { overrode }),
             },
           },
@@ -309,14 +309,14 @@ export function recordingText({ first, passing, waitsAt }: Recording): string {
   switch (passing.may) {
     case "pass":
       return waits
-        ? `Recording it approves step 1. It then waits for ${waits}.`
+        ? `Recording it approves Approval step 1. It then waits for ${waits}.`
         : "Recording it approves it.";
     case "override":
       return waits
-        ? `Recording it overrides step 1. It then waits for ${waits}.`
-        : "Recording it overrides its only step, and approves it.";
+        ? `Recording it overrides Approval step 1. It then waits for ${waits}.`
+        : "Recording it overrides its only Approval step, and approves it.";
     case "nothing":
-      return `You can’t approve the first step, so it waits for ${waits}.`;
+      return `You can’t approve the first Approval step, so it waits for ${waits}.`;
   }
 }
 
@@ -347,7 +347,7 @@ export function extendingOf(
 
 /** Why Approved Time off can't gain or move days, and what to do instead. */
 export const extendingRefusedText =
-  "These days are already Approved, and more need every step again. Record the extra days on their own, or cancel this and record it again to move it.";
+  "These days are already Approved, and more need every Approval step again. Record the extra days on their own, or cancel this and record it again to move it.";
 
 /** A request's current step, and what a User may do with it. */
 export interface Deciding {
@@ -570,8 +570,8 @@ export function whyNotText(
     case "own":
       return "It’s yours, so another Approver decides it.";
     case "passedEarlier":
-      return "You approved an earlier step, so someone else decides this one.";
+      return "You approved an earlier Approval step, so someone else decides this one.";
     case "notNamed":
-      return `Only ${approversText(kinds)} can decide this step.`;
+      return `Only ${approversText(kinds)} can decide this Approval step.`;
   }
 }

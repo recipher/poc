@@ -1,7 +1,9 @@
+import { approversText } from "@poc/fga/approvers";
 import { askFga } from "@poc/fga/react-router.server";
-import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
-import { toastSubmission } from "@poc/ui/react-router";
+import { Moment } from "@poc/ui/components/moment";
+import { ConfirmDialog } from "@poc/ui/patterns/confirm-dialog";
+import { submissionOf, toastSubmission } from "@poc/ui/react-router";
 import { useCallback, useState } from "react";
 import { data, useFetcher } from "react-router";
 import { z } from "zod";
@@ -12,9 +14,11 @@ import {
 } from "../components/approval-step-card";
 import { ApprovalWorkflowEditor } from "../components/approval-workflow-editor";
 import { AccountNotFound } from "../components/not-found";
+import { HiddenFields } from "../components/policy-dialogs/dialog-parts";
 import { approvalsDataContext } from "../data/approvals.server";
 import { policiesDataContext } from "../data/policies.server";
 import { accountApproversOf } from "../lib/approval-access.server";
+import { approverKindsOf, defaultSteps } from "../lib/approval-steps";
 import { stepWarningOf, tooFewPeople } from "../lib/approval-warnings";
 import {
   type SaveWorkflowFormResult,
@@ -22,7 +26,6 @@ import {
   type ApprovalWorkflowChange,
   workflowToasts,
 } from "../lib/approval-workflow";
-import { shortDayText } from "../lib/days";
 import { notPermitted } from "../lib/sections.server";
 
 import type { Route } from "./+types/approvals-account";
@@ -106,9 +109,9 @@ const saving = z.discriminatedUnion("intent", [
 
 const refusals = {
   archived:
-    "This Account is Archived, so nobody can change its steps until it’s restored.",
+    "This Account is Archived, so nobody can change its Approval steps until it’s restored.",
   changed:
-    "Someone else changed these steps since you opened them. Reload this page to see their change, then make yours.",
+    "Someone else changed these Approval steps since you opened them. Reload this page to see their change, then make yours.",
 } as const;
 
 export async function action({ request, params, context }: Route.ActionArgs) {
@@ -156,8 +159,8 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 const didText: Record<ApprovalWorkflowChange["did"], string> = {
-  setUp: "set up its own steps",
-  changed: "changed the steps",
+  setUp: "set up its own Approval steps",
+  changed: "changed the Approval steps",
   wentBack: "went back to the default",
 };
 
@@ -172,12 +175,12 @@ function History({
     <aside aria-label="History" className="w-full lg:w-64 lg:shrink-0">
       <h3 className="mb-2 text-sm font-medium">History</h3>
       {changes.length === 0 ? (
-        <p className="text-xs text-muted-foreground">No changes yet.</p>
+        <p className="text-xs text-muted-foreground">None yet</p>
       ) : (
         <ol className="flex flex-col gap-2 border-l pl-3 text-xs text-muted-foreground">
-          {changes.map(({ id, by, on, did, steps }) => (
+          {changes.map(({ id, by, at, did, steps }) => (
             <li key={id}>
-              {by} {didText[did]}, {shortDayText(on)}
+              {by} {didText[did]}, <Moment at={at} />
               {steps && `: ${stepsText(steps, typeNames)}`}
             </li>
           ))}
@@ -187,26 +190,38 @@ function History({
   );
 }
 
-function GoBackToDefault({ version }: { version: number }) {
+function GoBackToDefault({
+  accountName,
+  version,
+}: {
+  accountName: string;
+  version: number;
+}) {
   const fetcher = useFetcher<SaveWorkflowFormResult>();
-  const result = fetcher.state === "idle" ? fetcher.data : undefined;
+  const { running, error: failed } = submissionOf(fetcher);
+  const refused =
+    fetcher.data && "error" in fetcher.data ? fetcher.data.error : undefined;
   return (
-    <fetcher.Form method="post" className="contents">
-      <input type="hidden" name="intent" value="use-default" />
-      <input type="hidden" name="version" value={version} />
-      <Button
-        type="submit"
-        variant="outline"
-        disabled={fetcher.state !== "idle"}
-      >
-        Go back to the default
-      </Button>
-      {result && "error" in result && (
-        <Alert tone="critical" className="basis-full">
-          <AlertTitle>{result.error}</AlertTitle>
-        </Alert>
+    <ConfirmDialog
+      trigger={
+        <Button type="button" variant="outline">
+          Go back to the default
+        </Button>
+      }
+      verb="Go back"
+      record="to the default"
+      text={`New requests will need one approval, from ${approversText(defaultSteps.flatMap(approverKindsOf))}. ${accountName}’s own Approval steps go, though requests already made keep them. You can set them up again.`}
+      running={running}
+      error={refused ?? failed}
+      renderForm={({ children, ...props }) => (
+        <fetcher.Form method="post" {...props}>
+          <HiddenFields
+            fields={{ intent: "use-default", version: String(version) }}
+          />
+          {children}
+        </fetcher.Form>
       )}
-    </fetcher.Form>
+    />
   );
 }
 
@@ -234,9 +249,9 @@ function ApprovalWorkflow({
           <h2 className="text-lg font-semibold">Who approves requests</h2>
           <p className="text-sm text-muted-foreground">
             {account.archived
-              ? `${account.name} is Archived, so its Workers follow the default: one approval, from any of these.${own ? " Its own steps apply again if it’s restored." : ""}`
+              ? `${account.name} is Archived, so its Workers follow the default: one approval, from any of these.${own ? " Its own Approval steps apply again if it’s restored." : ""}`
               : own
-                ? `${account.name} has its own steps. Each request passes them in order.`
+                ? `${account.name} has its own Approval steps. Each request passes them in order.`
                 : `${account.name} follows the default: one approval, from any of these.`}
           </p>
         </div>
@@ -270,9 +285,16 @@ function ApprovalWorkflow({
             {mayChange ? (
               <div className="flex flex-wrap gap-2">
                 <Button type="button" onClick={() => setEditing(true)}>
-                  {own ? "Change the steps" : "Set up your own steps"}
+                  {own
+                    ? "Change the Approval steps"
+                    : "Set up your own Approval steps"}
                 </Button>
-                {own && <GoBackToDefault version={version} />}
+                {own && (
+                  <GoBackToDefault
+                    accountName={account.name}
+                    version={version}
+                  />
+                )}
               </div>
             ) : (
               !account.archived && (

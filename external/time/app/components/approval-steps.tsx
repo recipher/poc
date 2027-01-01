@@ -3,15 +3,16 @@ import { CheckIcon, XMarkIcon } from "@heroicons/react/16/solid";
 import { cn } from "@poc/ui/lib/utils";
 
 import { type StepShown } from "../lib/approval-steps";
-import { shortDayText } from "../lib/days";
 import { sentenceCase } from "../lib/policies";
+import { onDay, type Said as Words, said } from "../lib/said";
+import { Said } from "./said";
 
 /** What became of a step, or is to. */
-function standingText(step: StepShown) {
+function standingText(step: StepShown): Words {
   switch (step.standing) {
     case "passed": {
-      const { overrode, by, on } = step.passed;
-      return `${overrode ? "Overridden" : "Approved"} by ${by}, ${shortDayText(on)}`;
+      const { overrode, by, at } = step.passed;
+      return said`${overrode ? "Overridden" : "Approved"} by ${by}, ${onDay(at)}`;
     }
     case "recording":
       return `You ${step.does} it by recording it`;
@@ -22,7 +23,7 @@ function standingText(step: StepShown) {
     case "declined":
       return "Declined";
     case "toCome":
-      return undefined;
+      return "";
   }
 }
 
@@ -75,7 +76,7 @@ export function ApprovalSteps({
             </span>
             {step.standing !== "toCome" && (
               <span className="text-xs text-muted-foreground">
-                {standingText(step)}
+                <Said words={standingText(step)} />
               </span>
             )}
             {step.passed?.overrode && (

@@ -2,7 +2,9 @@ import { Button } from "@poc/ui/components/button";
 import { DialogFooter } from "@poc/ui/components/dialog";
 import { FormField } from "@poc/ui/components/form-field";
 import { Input } from "@poc/ui/components/input";
+import { Moment } from "@poc/ui/components/moment";
 import { Textarea } from "@poc/ui/components/textarea";
+import { formatDate } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
 import { useId, useState } from "react";
 
@@ -30,7 +32,6 @@ import {
   type EmployedDates,
 } from "../lib/carry-overs-explained";
 import { partLabelOf } from "../lib/carry-overs";
-import { shortDayText } from "../lib/days";
 import type { TypeEntitlement } from "../lib/entitlements";
 import type { LeaveYearBounds } from "../lib/leave-year";
 import { leaveYearDatesText } from "../lib/leave-year-names";
@@ -55,6 +56,7 @@ import {
   HiddenFields,
 } from "./policy-dialogs/dialog-parts";
 import { RecordBadge } from "./record-badge";
+import { Said } from "./said";
 import { YearlyAdditionForm, type YearlyGiving } from "./yearly-addition-form";
 
 export interface AdjustedCell {
@@ -306,7 +308,7 @@ function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
             }
             days="–"
           >
-            {none ?? "None."}
+            {none ?? "Nothing carried over."}
           </Entry>
         ) : (
           carryOvers.flatMap((carryOver, index) => {
@@ -332,9 +334,9 @@ function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
                   history,
                   typeName,
                   partUses?.[index],
-                ).map((sentence) => (
-                  <span key={sentence} className="block">
-                    {sentence}
+                ).map((sentence, index) => (
+                  <span key={index} className="block">
+                    <Said words={sentence} />
                   </span>
                 ))}
               </Entry>,
@@ -342,7 +344,7 @@ function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
                 ? [
                     <Entry
                       key={`${carryOver.id}-lapse`}
-                      label={`Lapsed on ${shortDayText(use.expiryDate)}`}
+                      label={`Lapsed on ${formatDate(use.expiryDate)}`}
                       days={signed(-use.lapse)}
                     />,
                   ]
@@ -362,7 +364,7 @@ function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
                     ? [
                         <Entry
                           key={`${carryOver.id}-part-${partIndex}-lapse`}
-                          label={`Lapsed on ${shortDayText(partUse.expiryDate)}`}
+                          label={`Lapsed on ${formatDate(partUse.expiryDate)}`}
                           days={signed(-partUse.lapse)}
                         />,
                       ]
@@ -379,8 +381,7 @@ function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
               <>
                 <RecordBadge kind="adjustment" />
                 <span className="text-xs text-muted-foreground">
-                  {adjustment.madeBy.name},{" "}
-                  {shortDayText(adjustment.madeAt.slice(0, 10))}
+                  {adjustment.madeBy.name}, <Moment at={adjustment.madeAt} />
                 </span>
               </>
             }
@@ -402,7 +403,7 @@ function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
 function nextYearText({ entitlement, current }: AdjustedCell) {
   const { forecast, endsCarryingNothing } = entitlement;
   if (endsCarryingNothing) return undefined;
-  const fixed = `Next Leave year’s Carry-over is fixed when this one ends, on ${shortDayText(current.end)}.`;
+  const fixed = `Next Leave year’s Carry-over is fixed when this one ends, on ${formatDate(current.end)}.`;
   const end = forecast && yearEndText(forecast, entitlement.unit);
   const forecastText = end
     ? ` ${end.when} ${end.what}${end.detail ? `, ${end.detail}` : ""}.`
@@ -503,7 +504,7 @@ function AdjustmentForm({
         ]}
         hint={
           carriedIn &&
-          `The Leave year to ${shortDayText(carriedIn.yearLastDay)} has ended and takes no Adjustments.`
+          `The Leave year to ${formatDate(carriedIn.yearLastDay)} has ended and takes no Adjustments.`
         }
       />
       {closed ? (

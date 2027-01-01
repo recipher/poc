@@ -3,8 +3,10 @@
  * start chosen (ADR 0104). It reads the functions a Worker's real figures
  * come from, and works nothing out beside them. Pure and client-safe.
  */
+import { formatDate } from "@poc/ui/lib/date";
+
 import { entitlementOf } from "./balances.ts";
-import { isIsoDate, shortDayText } from "./days.ts";
+import { isIsoDate } from "./days.ts";
 import { type PolicyLayer, resolveType } from "./effective-policy.ts";
 import { byMonthText } from "./entitlement-text.ts";
 import { partYearText } from "./late-start-text.ts";
@@ -124,7 +126,7 @@ function whyOf(
         : []),
     ...(wholeFrom !== undefined ? ["a part year, given whole"] : []),
     ...(newly
-      ? [`${serviceText(newly.months)} on ${shortDayText(newly.reachedOn)}`]
+      ? [`${serviceText(newly.months)} on ${formatDate(newly.reachedOn)}`]
       : []),
   ];
   return reasons.length > 0 ? { why: reasons.join(" · ") } : {};

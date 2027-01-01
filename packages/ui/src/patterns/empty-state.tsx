@@ -276,9 +276,18 @@ function RecordNotFound({
   );
 }
 
+/**
+ * The title of the message drawn in place of a list's rows, for a `WhileLoading`'s
+ * `result`, or "" where there's none. An alert, as `CouldntLoad` is, says itself.
+ */
+const messageIn = (drawn: HTMLElement) =>
+  drawn.querySelector(":not([role=alert]) > [data-slot=message-title]")
+    ?.textContent ?? "";
+
 export {
   CouldntLoad,
   EmptyState,
+  messageIn,
   NoMatch,
   NothingChosen,
   NothingYet,

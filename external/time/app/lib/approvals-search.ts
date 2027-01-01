@@ -1,5 +1,7 @@
-import { pageOf, pagesOf, shownPage } from "@poc/db/paging";
+import { pageOf } from "@poc/db/paging";
 import { searchOf } from "@poc/ui/lib/search-string";
+
+import { pageBeside } from "./paged.ts";
 
 /** What Approvals lists: the Accounts matching `query`, in use or Archived. */
 export interface ApprovalsSearch {
@@ -28,8 +30,6 @@ export function approvalsSearchFor({ query, archived, page }: ApprovalsSearch) {
   return searchOf(params);
 }
 
-const perPage = 10;
-
 /**
  * The page of `accounts` a search asks for (the last, if past it), or, where it
  * names none, the one with the Account `open`, if it's listed.
@@ -47,17 +47,10 @@ export function accountsPage<
       account.archived === archived &&
       account.name.toLowerCase().includes(wanted),
   );
-  const pages = pagesOf(found.length, perPage);
-  const openAt = found.findIndex(({ id }) => id === open);
-  const shown = shownPage(
-    page ?? Math.floor(Math.max(openAt, 0) / perPage) + 1,
-    pages,
+  const { items, ...paged } = pageBeside(
+    found,
+    page,
+    found.findIndex(({ id }) => id === open),
   );
-  return {
-    accounts: found.slice((shown - 1) * perPage, shown * perPage),
-    page: shown,
-    pages,
-    size: perPage,
-    total: found.length,
-  };
+  return { accounts: items, ...paged };
 }
