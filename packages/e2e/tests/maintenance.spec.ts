@@ -278,6 +278,10 @@ test.describe("Planned Maintenance announced while the Shell is open", () => {
   // its way to the page, as if an operator had just run `announce`.
   const home = /^Home will be under Maintenance from /;
   const suite = /^Pock will be under Maintenance from /;
+  // In Tokyo's time only once the Shell has hydrated, and so is polling: its
+  // server draws the moment in UTC, hidden and unlabelled.
+  const suiteHydrated =
+    /^Pock will be under Maintenance from 2 Jan 2099, 03:00 /;
   const homeAnnouncement = { at: "2099-01-01T12:00:00Z" };
 
   /**
@@ -310,9 +314,7 @@ test.describe("Planned Maintenance announced while the Shell is open", () => {
     const poll = await routePoll(page);
     await page.clock.install();
     await page.goto(`${maintenanceUrls.shell}/home`);
-    // Hydrated, and so polling, once the banner leaves UTC for Tokyo time.
-    await expect(page.getByText(suite)).toBeVisible();
-    await expect(page.getByText(suite)).not.toContainText("UTC");
+    await expect(page.getByText(suiteHydrated)).toBeVisible();
     await expect(page.getByText(home)).toHaveCount(0);
 
     poll.announced = true;
@@ -344,7 +346,7 @@ test.describe("Planned Maintenance announced while the Shell is open", () => {
     await expect(
       app.getByRole("heading", { level: 1, name: "Account" }),
     ).toBeVisible();
-    await expect(core.getByText(suite)).not.toContainText("UTC");
+    await expect(core.getByText(suiteHydrated)).toBeVisible();
 
     poll.announced = true;
     // Shown again: the tab is visible, as a headless one always is. Again
