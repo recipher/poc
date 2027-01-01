@@ -17,7 +17,7 @@ import {
   RouterContextProvider,
   useRouteError,
 } from "react-router";
-import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 
 import { workers } from "../../db/seed.ts";
 import type { DB } from "../../db/types.ts";
@@ -30,8 +30,10 @@ import {
   workforceManagerOf,
 } from "../test/fga";
 import { TestRoot } from "../test/test-root";
+import { withServer } from "../test/server-action";
 import Worker, {
   action as workerAction,
+  clientAction as workerClientAction,
   ErrorBoundary as WorkerError,
   loader as workerLoader,
 } from "./worker";
@@ -132,7 +134,7 @@ function renderAt(url: string, asking: Asking) {
                 path: "/workers/:id",
                 Component: Worker,
                 loader: workerLoader,
-                action: workerAction,
+                action: withServer(workerClientAction, workerAction),
                 ErrorBoundary: WorkerError,
                 children: [
                   {
@@ -336,38 +338,27 @@ describe("a User who may not view the Worker", () => {
   });
 
   it("isn't told a Worker is missing when it's their Archive that's refused", async () => {
-    // React logs an error one boundary passes on to the next.
-    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     const seen = ownerOf([brightside.id]);
     renderAt(`/workers/${luka.id}`, {
       grants: { ...seen, [`worker:${luka.id}`]: ["can_view"] },
       stale: seen,
     });
     fireEvent.click(await screen.findByRole("button", { name: "Archive" }));
-    fireEvent.click(
-      within(await screen.findByRole("dialog")).getByRole("button", {
-        name: "Archive",
-      }),
-    );
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Archive" }));
 
-    expect(
-      await screen.findByRole("heading", { name: "Error 403" }),
-    ).toBeInTheDocument();
-    expect(logged).toHaveBeenCalled();
-    logged.mockRestore();
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      `You no longer have permission to archive ${luka.name}.`,
+    );
   });
 
-  it("is pointed at no list when they see one Worker, or none", async () => {
-    const causes =
-      "Worker not foundThe link may be wrong, or you may not have access.";
-    for (const [asking, text] of [
-      [asWorker, causes],
-      // With no Workers yet, it's a full page, so it has a way back.
-      [{ grants: ownerOf([]) }, `Back to Workers${causes}`],
-    ] as const) {
+  it("gets a full page with a way back, and no list to choose from, when they see one Worker, or none", async () => {
+    for (const asking of [asWorker, { grants: ownerOf([]) }]) {
       const { unmount } = renderAt(`/workers/${luka.id}`, asking);
       await notFound();
-      expect(screen.getByRole("main").textContent).toBe(text);
+      expect(screen.getByRole("main").textContent).toBe(
+        "Back to WorkersWorker not foundThe link may be wrong, or you may not have access.",
+      );
       unmount();
     }
   });
