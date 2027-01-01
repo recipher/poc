@@ -38,6 +38,7 @@ import { chooseOption } from "../test/select";
 import { setUpDay } from "../test/set-up-day.ts";
 import { findToast } from "../test/toasts";
 import { worker } from "../test/worker.ts";
+import { reading } from "../test/said";
 import { action as teamWorkerAction } from "./team-worker-time-off";
 import { doesNotCount, noCarryOver } from "../lib/policies";
 
@@ -780,7 +781,7 @@ describe("a Worker's year in Team", () => {
   });
 
   it("shows the Worker's Carry-over as the Worker sees it, rows and sentences", async () => {
-    // 5 days carried of 7.5 left, to use by 31 March 2026; 19 January
+    // 5 days carried of 7.5 left, to use by 31 Mar 2026; 19 January
     // uses 1 of them.
     const camille = worker("Camille Lefèvre");
     await owner
@@ -911,7 +912,9 @@ describe("a Worker's year in Team", () => {
 
     expect(
       await screen.findByText(
-        /^Alice added 3 days on \d+ \w+ \d{4}: “Carried over from last year”\.$/,
+        reading(
+          /^Alice added 3 days on \d+ \w+ \d{4}: “Carried over from last year”\.$/,
+        ),
       ),
     ).toBeVisible();
   });
@@ -1017,7 +1020,7 @@ describe("a Worker's year in Team", () => {
     expect(shown.getByText("Recorded")).toBeVisible();
     expect(
       within(shown.getByRole("region", { name: "History" })).getByText(
-        /^Recorded by Tom Owner, \d+ \w+ \d{4}$/,
+        reading(/^Recorded by Tom Owner, \d+ \w+ \d{4}, \d\d:\d\d$/),
       ),
     ).toBeVisible();
     expect(location()).toMatch(

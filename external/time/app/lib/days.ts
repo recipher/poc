@@ -1,8 +1,10 @@
 /**
- * ISO `YYYY-MM-DD` dates as whole days, in UTC, with no time zone and no
- * dependency: Entities' Schedule arithmetic (`app/lib/schedules/days.ts`
- * there), and how Time's pages word a day. Client-safe.
+ * ISO `YYYY-MM-DD` dates as whole days, in UTC, with no time zone:
+ * Entities' Schedule arithmetic (`app/lib/schedules/days.ts`
+ * there), and what Time's pages say of them that `@poc/ui/lib/date`
+ * doesn't. Client-safe.
  */
+import { formatDate, formatDateRange } from "@poc/ui/lib/date";
 import type { IsoWeekday } from "@poc/ui/lib/working-weeks";
 
 export interface DaySpan {
@@ -81,51 +83,6 @@ export const isIsoDate = (value: string) =>
   !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) &&
   isoOf(dayNumber(value)) === value;
 
-const formatted = (options: Intl.DateTimeFormatOptions) => {
-  const format = new Intl.DateTimeFormat("en-GB", {
-    ...options,
-    timeZone: "UTC",
-  });
-  // en-GB writes September in short as "Sept"; Time writes "Sep", as a
-  // Season does.
-  return (iso: string) =>
-    format
-      .formatToParts(Date.parse(`${iso}T00:00:00Z`))
-      .map(({ type, value }) =>
-        type === "month" && value === "Sept" ? "Sep" : value,
-      )
-      .join("");
-};
-
-const weekdayText = formatted({ weekday: "long" });
-/** A day in full without its weekday: "31 December 2027". */
-export const fullDayText = formatted({
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-});
-
-/** A day as the pages say it in full: "Friday 25 December 2026". */
-export const dayText = (iso: string) =>
-  `${weekdayText(iso)} ${fullDayText(iso)}`;
-
-/** A month and its year, as a calendar heads it: "December 2026". */
-export const monthText = formatted({ month: "long", year: "numeric" });
-
-/** A day in short: "25 Dec 2026". */
-export const shortDayText = formatted({
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-});
-
-/** A day's weekday in short: "Wed". */
-export const shortWeekdayText = formatted({ weekday: "short" });
-/** A day's month in short: "Aug". */
-export const shortMonthText = formatted({ month: "short" });
-/** A day in short without its year: "31 Mar". */
-export const dayMonthText = formatted({ day: "numeric", month: "short" });
-
 /**
  * A day in short beside a year from `start` to `end`: without its own year
  * where that can only be one, in a year within one calendar year.
@@ -135,29 +92,8 @@ export const dayBesideText = (
   { start, end }: { start: string; end: string },
 ) =>
   iso > end || start.slice(0, 4) !== end.slice(0, 4)
-    ? shortDayText(iso)
-    : dayMonthText(iso);
-
-/** A day with its weekday, in short and without its year: "Wed 26 Aug". */
-export const weekdayShortText = (iso: string) =>
-  `${shortWeekdayText(iso)} ${dayMonthText(iso)}`;
-
-/**
- * Dates from `firstDay` to `lastDay` in short: "4 Aug", "4–29 Aug", "28
- * Jul – 4 Aug", or across a year "28 Dec 2026 – 4 Jan 2027".
- */
-export function datesText(firstDay: string, lastDay: string) {
-  if (firstDay === lastDay) return dayMonthText(firstDay);
-  const first = partsOf(firstDay);
-  const last = partsOf(lastDay);
-  if (first.year !== last.year) {
-    return `${shortDayText(firstDay)} – ${shortDayText(lastDay)}`;
-  }
-  if (first.month !== last.month) {
-    return `${dayMonthText(firstDay)} – ${dayMonthText(lastDay)}`;
-  }
-  return `${first.day}–${dayMonthText(lastDay)}`;
-}
+    ? formatDate(iso)
+    : formatDate(iso, { year: false });
 
 /** Months as the pages say them: "1 month", "3 months". */
 export const monthsText = (months: number) =>
@@ -174,8 +110,8 @@ export function datesNamed(dates: readonly string[]) {
   return runs
     .map(({ first, last }) =>
       partsOf(first).year === partsOf(last).year
-        ? `${datesText(first, last)} ${partsOf(last).year}`
-        : datesText(first, last),
+        ? `${formatDateRange(first, last)} ${partsOf(last).year}`
+        : formatDateRange(first, last),
     )
     .join(", ");
 }

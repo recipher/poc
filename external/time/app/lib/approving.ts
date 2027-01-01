@@ -1,3 +1,5 @@
+import { formatDate } from "@poc/ui/lib/date";
+
 import { arrivalLeavesOf } from "./arrivals";
 import {
   beforeAndAfterText,
@@ -6,7 +8,6 @@ import {
   toComeText,
 } from "./leaves-text";
 import type { Leaves } from "./leaves";
-import { shortDayText } from "./days";
 import {
   type OccasionAsked,
   type OccasionCounted,
@@ -124,7 +125,7 @@ export function approvingForArrival({
   return {
     agrees,
     left: [
-      `Left of ${countedText(allowance, unit)}, to take by ${shortDayText(window.last)}: ${fromToAmounts(before, before - asking, unit)}`,
+      `Left of ${countedText(allowance, unit)}, to take by ${formatDate(window.last)}: ${fromToAmounts(before, before - asking, unit)}`,
     ],
     notes: [],
   };

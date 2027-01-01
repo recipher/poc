@@ -3,10 +3,11 @@
  * year's end does to it (ADR 0073). Worked out by `balancesOf`. Pure and
  * client-safe.
  */
+import { formatDate } from "@poc/ui/lib/date";
+
 import type { Balance } from "./balances.ts";
 import { wontLapseText, type YearEnd } from "./carry-overs.ts";
 import type { Expected } from "./expected-carry-over.ts";
-import { dayMonthText, shortDayText } from "./days.ts";
 import { carriedYearText } from "./leave-year-names.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
 import type { NoneYet } from "./none-yet.ts";
@@ -25,8 +26,8 @@ export const noneYetText = (
   unit: LeaveYearUnit,
 ) =>
   amountUntold
-    ? `from ${shortDayText(from)}`
-    : `${amountText(days, unit)} from ${shortDayText(from)}${earnedMonthly ? ", earned monthly" : ""}`;
+    ? `from ${formatDate(from)}`
+    : `${amountText(days, unit)} from ${formatDate(from)}${earnedMonthly ? ", earned monthly" : ""}`;
 
 /**
  * What Team's list says of a Worker by the first `balance` on their cards,
@@ -43,7 +44,7 @@ export function balanceLineText({
   return `${type.name}: ${
     noneYet && left === 0
       ? `None yet, ${noneYetText(noneYet, unit)}`
-      : `${leftText(left, unit)} to ${shortDayText(bounds.end)}`
+      : `${leftText(left, unit)} to ${formatDate(bounds.end)}`
   }`;
 }
 
@@ -86,17 +87,19 @@ export function forNextYearText(
   const figure = (amount: number) => figureText(shown(amount), unit);
   const next = shares.find(({ on, amount }) => on > today && amount > 0);
   return [
-    `${onLeaving ? "Earned this Leave year" : `Earned for the Leave year from ${shortDayText(yearStart)}`}: ${
+    `${onLeaving ? "Earned this Leave year" : `Earned for the Leave year from ${formatDate(yearStart)}`}: ${
       next ? `${inUnit(earned)} so far, of ${figure(days)}` : inUnit(days)
     }`,
     ...(next
-      ? [`${figure(next.amount)} more on ${dayMonthText(next.on)}`]
+      ? [
+          `${figure(next.amount)} more on ${formatDate(next.on, { year: false })}`,
+        ]
       : []),
     ...(onLeaving
-      ? [`usable on the Leaving date, ${shortDayText(usableFrom)}`]
+      ? [`usable on the Leaving date, ${formatDate(usableFrom)}`]
       : usableFrom > yearStart
         ? [
-            `usable from ${shortDayText(usableFrom)}, once the Waiting period is over`,
+            `usable from ${formatDate(usableFrom)}, once the Waiting period is over`,
           ]
         : []),
     ...(early > 0 ? [`${inUnit(early)} of it used early`] : []),
@@ -118,7 +121,7 @@ export const expectedText = (
 
 /** That what a Leave year after the next has can't be known before `from`. */
 export const notKnownText = ({ end }: LeaveYearBounds, from: string) =>
-  `What there’ll be to take in the Leave year to ${shortDayText(end)} isn’t known until ${shortDayText(from)}.`;
+  `What there’ll be to take in the Leave year to ${formatDate(end)} isn’t known until ${formatDate(from)}.`;
 
 /**
  * A Leave year's end as its card's row says it: when (`when`), what
@@ -149,7 +152,7 @@ export function yearEndText(
   const inUnit = (amount: number) => amountText(amount, unit);
   const when = ended
     ? "When the year ended:"
-    : `On ${dayMonthText(yearEnd.lastDay)}:`;
+    : `On ${formatDate(yearEnd.lastDay, { year: false })}:`;
   if (left < 0) {
     const over = overText(-left, unit);
     const what = ended
@@ -180,7 +183,7 @@ export function yearEndText(
           .filter((tier) => tier.carried > 0)
           .map(
             (tier) =>
-              `${inUnit(tier.carried)} ${ended ? "carried over" : "will carry over"}${tier.keptOnLeaving ? `, and ${wontLapseText(tier.keptOnLeaving)}` : tier.expiryDate === null ? " for good" : ` to ${shortDayText(tier.expiryDate)}`}`,
+              `${inUnit(tier.carried)} ${ended ? "carried over" : "will carry over"}${tier.keptOnLeaving ? `, and ${wontLapseText(tier.keptOnLeaving)}` : tier.expiryDate === null ? " for good" : ` to ${formatDate(tier.expiryDate)}`}`,
           )
       : carried > 0
         ? [`${inUnit(carried)} ${ended ? "carried over" : "will carry over"}`]
@@ -204,8 +207,8 @@ export function yearEndText(
           : keptOnLeaving
             ? `${cutDown ? `${allThatsLeft(lapse)}, ` : ""}${stands}; those carried ${wontLapseText(keptOnLeaving)}`
             : cutDown
-              ? `${allThatsLeft(lapse)}, usable to ${shortDayText(expiryDate)}, ${stands}`
-              : `usable to ${dayMonthText(expiryDate)}, ${stands}`,
+              ? `${allThatsLeft(lapse)}, usable to ${formatDate(expiryDate)}, ${stands}`
+              : `usable to ${formatDate(expiryDate, { year: false })}, ${stands}`,
   };
 }
 

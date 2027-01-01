@@ -3,6 +3,7 @@ import { Checkbox } from "@poc/ui/components/checkbox";
 import { Flag } from "@poc/ui/components/flag";
 import { Label } from "@poc/ui/components/label";
 import { Table, TableBody, TableHeader } from "@poc/ui/components/table";
+import { formatDate } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
 import { BackLink } from "@poc/ui/patterns/back-link";
 import { NoMatch } from "@poc/ui/patterns/empty-state";
@@ -21,7 +22,6 @@ import {
   templateTypeKeys,
   templateTypes,
 } from "../lib/country-templates/template";
-import { shortDayText } from "../lib/days";
 import { templateNoun } from "../lib/nouns";
 import { possessive } from "../lib/place-names";
 import { policyHref } from "../lib/policies";
@@ -173,7 +173,7 @@ export default function Templates({ loaderData }: Route.ComponentProps) {
           Templates
         </h2>
         <p className="max-w-2xl text-sm text-muted-foreground">
-          {`The least the law gives in ${groups.length} Countries and ${all.length - groups.length} of their Regions, as of ${shortDayText(lawAsOf)}. ${count(({ hasPolicy }) => hasPolicy)} have a Policy, and ${count(({ grade }) => grade === "workaround")} need a workaround. Nobody has reviewed them legally.`}
+          {`The least the law gives in ${groups.length} Countries and ${all.length - groups.length} of their Regions, as of ${formatDate(lawAsOf)}. ${count(({ hasPolicy }) => hasPolicy)} have a Policy, and ${count(({ grade }) => grade === "workaround")} need a workaround. Nobody has reviewed them legally.`}
         </p>
       </header>
       <div className="max-w-md">

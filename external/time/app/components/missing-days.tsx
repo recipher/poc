@@ -1,7 +1,6 @@
 import { Alert, AlertDescription, AlertTitle } from "@poc/ui/components/alert";
+import { formatDate } from "@poc/ui/lib/date";
 import { Link } from "react-router";
-
-import { weekdayShortText } from "../lib/days";
 
 export function MissingDays({
   missing,
@@ -25,7 +24,9 @@ export function MissingDays({
         <ul className="flex flex-wrap gap-x-3 gap-y-1">
           {missing.map((date) => (
             <li key={date}>
-              <Link to={hrefOf(date)}>{weekdayShortText(date)}</Link>
+              <Link to={hrefOf(date)}>
+                {formatDate(date, { weekday: true, year: false })}
+              </Link>
             </li>
           ))}
         </ul>

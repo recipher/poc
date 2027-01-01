@@ -6,6 +6,8 @@
  */
 import type { Author } from "@poc/db";
 
+import { formatDate } from "@poc/ui/lib/date";
+
 import { isSameCase, type OneAmountSetting } from "./cases.ts";
 import {
   type CountedIn,
@@ -13,7 +15,7 @@ import {
   dayCountOf,
   dayCountText,
 } from "./day-counts.ts";
-import { lastDayWithin, shortDayText } from "./days.ts";
+import { lastDayWithin } from "./days.ts";
 import { blocksText, type Deadline, deadlineText } from "./deadlines.ts";
 import {
   amountText,
@@ -44,14 +46,14 @@ export interface WhatFor {
 
 export const whatForText = ({ caseName, date }: WhatFor) =>
   caseName === undefined
-    ? shortDayText(date)
-    : `${caseName}, ${shortDayText(date)}`;
+    ? formatDate(date)
+    : `${caseName}, ${formatDate(date)}`;
 
 /** As `whatForText`, where it stands alone: "Death of a parent · 2 Nov 2026". */
 export const whatForHeading = (what: WhatFor) =>
   what.caseName === undefined
-    ? `For what happens or began on ${shortDayText(what.date)}`
-    : `${what.caseName} · ${shortDayText(what.date)}`;
+    ? `For what happens or began on ${formatDate(what.date)}`
+    : `${what.caseName} · ${formatDate(what.date)}`;
 
 /**
  * Whether two of a Type may be for one thing: they have the same Case,

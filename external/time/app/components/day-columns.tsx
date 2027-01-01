@@ -1,15 +1,15 @@
+import { formatDate } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
 
 import { dayCostText, type SpanDay } from "../lib/day-lengths";
-import { weekdayShortText } from "../lib/days";
 import { hoursText } from "../lib/policies";
 import { categoryColour } from "../lib/type-colours";
 import type { Unit } from "../lib/unit-facts";
 
 const columnLabel = (day: SpanDay, unit: Unit) =>
   day.notCounted
-    ? `${weekdayShortText(day.date)}: not counted, ${day.notCounted}`
-    : `${weekdayShortText(day.date)}: ${dayCostText(day, unit)}${day.half ? ` (${day.half})` : ""} of ${hoursText(day.length)}`;
+    ? `${formatDate(day.date, { weekday: true, year: false })}: not counted, ${day.notCounted}`
+    : `${formatDate(day.date, { weekday: true, year: false })}: ${dayCostText(day, unit)}${day.half ? ` (${day.half})` : ""} of ${hoursText(day.length)}`;
 
 /**
  * Time off's days as columns, one a day, each as tall as the day's length
@@ -35,7 +35,10 @@ export function DayColumns({
     <div className="overflow-x-auto">
       <ul aria-label="Each day" className="flex items-end gap-1 pb-1">
         {days.map((day) => {
-          const [weekday, ...date] = weekdayShortText(day.date).split(" ");
+          const [weekday, ...date] = formatDate(day.date, {
+            weekday: true,
+            year: false,
+          }).split(" ");
           return (
             <li
               key={day.date}

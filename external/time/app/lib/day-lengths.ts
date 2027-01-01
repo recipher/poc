@@ -4,10 +4,11 @@
  * columns draw it, and the sentence the Time off dialog says it in. Pure
  * and client-safe.
  */
+import { formatDate } from "@poc/ui/lib/date";
 import { isoWeekdays } from "@poc/ui/lib/working-weeks";
 
 import { restDayName } from "./day-counts.ts";
-import { addDays, dayNumber, isoWeekdayOf, weekdayShortText } from "./days.ts";
+import { addDays, dayNumber, isoWeekdayOf } from "./days.ts";
 import { daysText, hoursText } from "./policies.ts";
 import { halvesOn, type CountedDay, type TimeOffSpan } from "./time-off.ts";
 import { byUnit, type Unit } from "./unit-facts.ts";
@@ -89,7 +90,8 @@ export const columnDaysOf = (
     ({ date, notCounted }) => !notCounted || !isWeekend(calendar, date),
   );
 
-const weekdayOf = (date: string) => weekdayShortText(date).split(" ")[0]!;
+const weekdayOf = (date: string) =>
+  formatDate(date, { weekday: true, year: false }).split(" ")[0]!;
 
 export function daysSentence(
   typeName: string,
@@ -126,10 +128,11 @@ function leftOutSentence(calendar: WorkingCalendar, days: readonly SpanDay[]) {
     const its = others.filter(({ date }) => isoWeekdayOf(date) === weekday);
     return its.length > 1
       ? [`${its.length} ${restDayName(weekday)}s`]
-      : its.map(({ date }) => weekdayShortText(date));
+      : its.map(({ date }) => formatDate(date, { weekday: true, year: false }));
   });
   const named = holidays.map(
-    ({ date, name }) => `${weekdayShortText(date)} (${name})`,
+    ({ date, name }) =>
+      `${formatDate(date, { weekday: true, year: false })} (${name})`,
   );
   return `Not counted: ${[...byWeekday, ...named].join(", ")}.`;
 }
@@ -157,7 +160,8 @@ function hoursSentence(calendar: WorkingCalendar, days: readonly SpanDay[]) {
     ? `${each}.`
     : `${each}. Not counted: ${skipped
         .map(
-          ({ date, notCounted }) => `${weekdayShortText(date)}, ${notCounted}`,
+          ({ date, notCounted }) =>
+            `${formatDate(date, { weekday: true, year: false })}, ${notCounted}`,
         )
         .join("; ")}.`;
 }

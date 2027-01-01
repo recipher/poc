@@ -143,8 +143,8 @@ export type StepShown = {
 } & (
   | {
       standing: "passed";
-      /** By name alone, and on which day. */
-      passed: { by: string; on: string; overrode?: { reason: string } };
+      /** By name alone, and when. */
+      passed: { by: string; at: string; overrode?: { reason: string } };
     }
   | {
       /** `toCome` before it's sent, when it waits at none. */
@@ -179,7 +179,7 @@ export function stepsShownOf(
             standing: "passed",
             passed: {
               by: by.name,
-              on: at.slice(0, 10),
+              at,
               ...(overrode && { overrode }),
             },
           },

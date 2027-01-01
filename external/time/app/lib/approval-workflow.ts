@@ -71,8 +71,8 @@ export interface ApprovalWorkflowChange {
   id: string;
   /** Whoever made it, by name alone. */
   by: string;
-  /** The day, `YYYY-MM-DD`, in UTC. */
-  on: string;
+  /** An ISO timestamp. */
+  at: string;
   did: "setUp" | "changed" | "wentBack";
   /** The steps it left, `null` for the default's. */
   steps: readonly ApprovalStep[] | null;

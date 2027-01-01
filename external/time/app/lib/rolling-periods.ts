@@ -5,6 +5,8 @@
  * disagree; and the setting in words. Nothing is stored. Pure and
  * client-safe.
  */
+import { formatDate } from "@poc/ui/lib/date";
+
 import type { StandingDay } from "./balances.ts";
 import {
   comparesWith,
@@ -14,7 +16,7 @@ import {
   dayCountOf,
   dayCountText,
 } from "./day-counts.ts";
-import { addDays, addMonths, dayNumber, shortDayText } from "./days.ts";
+import { addDays, addMonths, dayNumber } from "./days.ts";
 import { type EffectivePolicy, proRateByOf } from "./effective-policy.ts";
 import { amountText, type Family, type LeaveYearUnit } from "./policies.ts";
 import {
@@ -655,7 +657,7 @@ export const noneOpenText = (length: RollingSetting["length"]) =>
 
 /** A period's dates: "8 Jun 2026 – 7 Jun 2027". */
 export const periodDatesText = ({ start, end }: RollingPeriod) =>
-  `${shortDayText(start)} – ${shortDayText(end)}`;
+  `${formatDate(start)} – ${formatDate(end)}`;
 
 /** The day the dialog's example is worked out from. */
 const exampleDate = "2027-03-10";
@@ -670,8 +672,8 @@ export const rollingExampleText = ({
   runs,
 }: Pick<RollingSetting, "length" | "runs">) =>
   runs === "forward"
-    ? `First taken on ${shortDayText(exampleDate)}: that period runs to ${shortDayText(forwardPeriodOf(exampleDate, length).end)}. The next starts with the first day taken after that.`
-    : `A day taken on ${shortDayText(exampleDate)} is counted with everything taken since ${shortDayText(backwardPeriodOf(exampleDate, length).start)}.`;
+    ? `First taken on ${formatDate(exampleDate)}: that period runs to ${formatDate(forwardPeriodOf(exampleDate, length).end)}. The next starts with the first day taken after that.`
+    : `A day taken on ${formatDate(exampleDate)} is counted with everything taken since ${formatDate(backwardPeriodOf(exampleDate, length).start)}.`;
 
 /** What pro-rating a Rolling period's Allowance gives, as `oneDayProRateExample`. */
 export const rollingProRateExample = ({

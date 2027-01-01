@@ -19,6 +19,7 @@ import {
 } from "../lib/approval-steps.ts";
 import { noCarryOver, type TypeSettings } from "../lib/policies.ts";
 import { historyLines } from "../lib/time-off-history.ts";
+import { readIn } from "../test/said.ts";
 import { byHr, byManager, hr, manager, person } from "../test/approvers.ts";
 import { setApprovalWorkflow } from "../test/approval-workflow.ts";
 import { setUpDay } from "../test/set-up-day.ts";
@@ -189,7 +190,7 @@ async function waitsFor(request: Asked) {
 /** What its History says, newest first, without the dates it was said on. */
 const history = async (request: Asked) =>
   historyLines((await read(request)).history).map(({ words }) =>
-    words.replace(/, \d+ \w+ \d{4}/, ""),
+    readIn(words).replace(/, \d+ \w+ \d{4}, \d\d:\d\d/, ""),
   );
 /** The one Event since `from`, with all it says of the request's approval. */
 async function announcedOnce(from: number) {

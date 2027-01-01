@@ -1,12 +1,13 @@
+import { formatDate } from "@poc/ui/lib/date";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { shortDayText } from "../lib/days";
 import type { OccasionSetting, TypeSettings } from "../lib/policies";
 import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
 import { pagesOf, saysNeither } from "../test/occasion-pages";
 import { toolFixtures, type Worker } from "../test/tool-fixtures";
+import { reading } from "../test/said";
 import { decideAsShown } from "../../db/decide-as-shown.ts";
 
 // Asking for, recording and deciding leave for an Occasion (ADR 0103) on
@@ -319,7 +320,9 @@ describe("what's asked for", () => {
       ).toBeVisible();
       expect(
         itsFor.getByText(
-          new RegExp(`^Added with the date 2 May 2026, by ${worker.name}, `),
+          reading(
+            new RegExp(`^Added with the date 2 May 2026, by ${worker.name}, `),
+          ),
         ),
       ).toBeVisible();
       saysNeither();
@@ -370,7 +373,7 @@ describe("what's asked for", () => {
     const cards = await screen.findByRole("region", { name: "To decide" });
     for (const date of ["2026-05-02", "2026-05-03"]) {
       expect(cards).toHaveTextContent(
-        `For what happens or began on ${shortDayText(date)}`,
+        `For what happens or began on ${formatDate(date)}`,
       );
     }
     expect(cards).toHaveTextContent("1 week");

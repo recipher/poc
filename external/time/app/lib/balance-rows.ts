@@ -3,6 +3,8 @@
  * pot of carried days and This year's, and the Time off beyond what's
  * earned. Pure and client-safe; today is always an argument.
  */
+import { formatDate } from "@poc/ui/lib/date";
+
 import type { Share } from "./accrual.ts";
 import { forNextYearText, potAmountText } from "./balance-text.ts";
 import {
@@ -21,14 +23,7 @@ import {
   toLapse,
   wontLapseText,
 } from "./carry-overs.ts";
-import {
-  dayBesideText,
-  dayMonthText,
-  dayNumber,
-  fullDayText,
-  shortDayText,
-  endless,
-} from "./days.ts";
+import { dayBesideText, dayNumber, endless } from "./days.ts";
 import {
   amountText,
   daysText,
@@ -113,7 +108,7 @@ function accrualRowOf(
   const shown = shownIn(balance.unit);
   const figure = (amount: number) => figureText(shown(amount), balance.unit);
   const moreOn = ({ on, amount }: Share) =>
-    `${figure(amount)} more on ${dayMonthText(on)}${
+    `${figure(amount)} more on ${formatDate(on, { year: false })}${
       on === balance.entitlement.leavingDate ? ", your Leaving date" : ""
     }`;
   let more = next ? ` · ${moreOn(next)}` : "";
@@ -126,7 +121,7 @@ function accrualRowOf(
       : balance.entitlement.shares?.find(
           ({ on, amount }) => on > allYoursOn && amount > 0,
         );
-    more = ` · ${all ? "All " : ""}${figure(next.amount)} is yours on ${shortDayText(allYoursOn)}, once the Waiting period is over${
+    more = ` · ${all ? "All " : ""}${figure(next.amount)} is yours on ${formatDate(allYoursOn)}, once the Waiting period is over${
       after ? `, then ${moreOn(after)}` : ""
     }`;
   }
@@ -229,7 +224,7 @@ export function balanceRowsOf(
             use,
             today,
             (day) =>
-              outlastsYear ? fullDayText(day) : dayBesideText(day, bounds),
+              outlastsYear ? formatDate(day) : dayBesideText(day, bounds),
             balance.unit,
           ),
           // It has a whole Leave year to be used in yet.
@@ -247,7 +242,7 @@ export function balanceRowsOf(
         label: partLabelOf(carryOver, part),
         days: part.days,
         left: partUse.expired ? 0 : partUse.unused,
-        ...carriedDateOf(partUse, today, fullDayText, balance.unit),
+        ...carriedDateOf(partUse, today, formatDate, balance.unit),
         ...(carryOver.expected && { warn: false }),
       };
       // A second Tier's kept for good go as the first's do.
@@ -279,7 +274,7 @@ export function balanceRowsOf(
   const usedThisYear = taken + booked + awaiting - used;
   const accrual = accrualRowOf(balance, today, counted, usedThisYear);
   const beyondEarned = beyondEarnedOf(balance, timeOff, today).map((piece) => ({
-    line: `${dayMonthText(piece.firstDay)} – ${dayMonthText(piece.lastDay)} (${pieceStateText(piece, today)}): ${potAmountText(piece.more, balance.unit)} more than ${balance.forNextYear ? "can be taken" : "will have been earned"} by ${dayMonthText(piece.lastDay)}`,
+    line: `${formatDate(piece.firstDay, { year: false })} – ${formatDate(piece.lastDay, { year: false })} (${pieceStateText(piece, today)}): ${potAmountText(piece.more, balance.unit)} more than ${balance.forNextYear ? "can be taken" : "will have been earned"} by ${formatDate(piece.lastDay, { year: false })}`,
     awaiting: piece.state === "requested",
   }));
   return {

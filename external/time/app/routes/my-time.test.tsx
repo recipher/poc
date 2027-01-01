@@ -10,7 +10,15 @@ import {
   within,
 } from "@testing-library/react";
 import { useNudges } from "@poc/nudge/react-router";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 import { seededAccount } from "../../db/seeded-accounts.ts";
 import { seededWorkers } from "../../db/seeded-workers.ts";
@@ -29,6 +37,7 @@ import { pickDate } from "@poc/ui/testing";
 import { expiryDateOf } from "../lib/carry-overs";
 import { doesNotCount, noCarryOver } from "../lib/policies";
 import { worker } from "../test/worker.ts";
+import { reading } from "../test/said";
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -668,9 +677,48 @@ describe("?timeoff", () => {
     expect(shown.getByText(/3 days/)).toBeVisible();
     expect(
       within(shown.getByRole("region", { name: "History" })).getByText(
-        /^Requested by Sanne Visser, \d+ \w+ \d{4}$/,
+        reading(/^Requested by Sanne Visser, \d+ \w+ \d{4}, \d\d:\d\d$/),
       ),
     ).toBeVisible();
+  });
+
+  describe("near midnight", () => {
+    const { TZ } = process.env;
+    afterEach(() => {
+      if (TZ === undefined) delete process.env.TZ;
+      else process.env.TZ = TZ;
+    });
+
+    it("says when it was asked for in the reader's zone, and the days off as they are", async () => {
+      const requested = await held(sanne, "2026-06-30", "2026-07-01");
+      await owner
+        .updateTable("history")
+        .set({ at: new Date("2026-06-30T23:30:00Z") })
+        .where("recordId", "=", requested.id)
+        .execute();
+
+      for (const [zone, at] of [
+        ["Pacific/Auckland", "1 Jul 2026, 11:30"],
+        ["America/New_York", "30 Jun 2026, 19:30"],
+      ] as const) {
+        process.env.TZ = zone;
+        renderAt(
+          `/my-time-off/2026?timeoff=${requested.id}`,
+          data,
+          ownerOf(sanne),
+        );
+
+        const shown = await opened();
+        expect(
+          within(shown.getByRole("region", { name: "History" })).getByText(
+            reading(new RegExp(`^Requested by Sanne Visser, ${at}$`)),
+          ),
+        ).toBeVisible();
+        expect(shown.getByText(/30 Jun 2026 – 1 Jul 2026/)).toBeVisible();
+        expect(shown.getByText(/2 days/)).toBeVisible();
+        cleanup();
+      }
+    });
   });
 
   it("drops an id the User may not see, quietly", async () => {
@@ -734,7 +782,9 @@ describe("what a Worker does to their Time off", () => {
     const shown = await opened();
     expect(await shown.findByText("Cancelled")).toBeVisible();
     expect(
-      shown.getByText(/^Withdrawn by Sanne Visser, \d+ \w+ \d{4}$/),
+      shown.getByText(
+        reading(/^Withdrawn by Sanne Visser, \d+ \w+ \d{4}, \d\d:\d\d$/),
+      ),
     ).toBeVisible();
     fireEvent.click(shown.getByRole("button", { name: "Close" }));
     const list = await screen.findByRole("region", {
@@ -1034,7 +1084,9 @@ describe("Balances", () => {
 
     expect(
       await screen.findByText(
-        /^Alice added 3 days on \d+ \w+ \d{4}: “Carried over from last year”\.$/,
+        reading(
+          /^Alice added 3 days on \d+ \w+ \d{4}: “Carried over from last year”\.$/,
+        ),
       ),
     ).toBeVisible();
   });
@@ -2384,10 +2436,10 @@ describe("Balances with Protected days", () => {
       "Protected by Sickness, from 2025",
     ]);
     expect(balance.getByText("3 of 5 left")).toBeVisible();
-    expect(balance.getByText("use by 30 June 2026")).toBeVisible();
+    expect(balance.getByText("use by 30 Jun 2026")).toBeVisible();
     expect(balance.getByText("25 of 25 left")).toBeVisible();
     expect(balance.getByText("20 of 20 left")).toBeVisible();
-    expect(balance.getByText("use by 31 December 2027")).toBeVisible();
+    expect(balance.getByText("use by 31 Dec 2027")).toBeVisible();
   });
 
   it("forecasts the year's end with the Protected days that outlast it, leaving out those that lapsed", async () => {
@@ -2415,7 +2467,7 @@ describe("Balances with days carried that outlast the year", () => {
         .getByText("Annual leave")
         .closest("li")!,
     );
-  // 5 days carried for 18 months, to use by 30 June 2027 (ADR 0088); Time
+  // 5 days carried for 18 months, to use by 30 Jun 2027 (ADR 0088); Time
   // off on 19 and 20 January uses 2 of the year's own.
   const catalina = worker("Catalina Muñoz");
 
@@ -2440,7 +2492,7 @@ describe("Balances with days carried that outlast the year", () => {
     expect(labels).toEqual(["This year’s", "Carried from 2025"]);
     expect(balance.getByText("23 of 25 left")).toBeVisible();
     expect(balance.getByText("5 of 5 left")).toBeVisible();
-    expect(balance.getByText("use by 30 June 2027")).toBeVisible();
+    expect(balance.getByText("use by 30 Jun 2027")).toBeVisible();
   }
 
   it("are a row after This year's, with what's left and its use-by date, used last", async () => {
@@ -2480,7 +2532,7 @@ describe("Balances with days carried from more than one year", () => {
         .getByText("Annual leave")
         .closest("li")!,
     );
-  // 5 days carried out of 2025 for 18 months, to use by 30 June 2027, and
+  // 5 days carried out of 2025 for 18 months, to use by 30 Jun 2027, and
   // 3 carried out of 2024 passing through with them (ADR 0088), to use by
   // 30 June 2026; Time off on 19 and 20 January uses 2 of 2024's.
   const sofia = worker("Sofía Morales");
@@ -2529,10 +2581,10 @@ describe("Balances with days carried from more than one year", () => {
       "Carried from 2025",
     ]);
     expect(balance.getByText("1 of 3 left")).toBeVisible();
-    expect(balance.getByText("use by 30 June 2026")).toBeVisible();
+    expect(balance.getByText("use by 30 Jun 2026")).toBeVisible();
     expect(balance.getByText("25 of 25 left")).toBeVisible();
     expect(balance.getByText("5 of 5 left")).toBeVisible();
-    expect(balance.getByText("use by 30 June 2027")).toBeVisible();
+    expect(balance.getByText("use by 30 Jun 2027")).toBeVisible();
   }
 
   it("have a row for each year's, labelled by it, the headline their total", async () => {

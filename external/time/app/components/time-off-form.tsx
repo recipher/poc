@@ -10,6 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@poc/ui/components/select";
+import { formatDate } from "@poc/ui/lib/date";
 import { useId, useState } from "react";
 
 import { Input } from "@poc/ui/components/input";
@@ -41,7 +42,7 @@ import type { Balance } from "../lib/balances";
 import { leavesOf } from "../lib/leaves";
 import { leavesTableOf, leavesText } from "../lib/leaves-text";
 import { daysOffBesideText, type HeldTimeOff } from "../lib/days-off-beside";
-import { addDays, dayNumber, isIsoDate, shortDayText } from "../lib/days";
+import { addDays, dayNumber, isIsoDate } from "../lib/days";
 import { families, familyNames } from "../lib/policies";
 import {
   countedTotal,
@@ -407,7 +408,7 @@ export function TimeOffForm({
       : [];
   const backdated =
     earliest !== undefined && isIsoDate(firstDay) && firstDay < earliest
-      ? `${recordingFor} couldn’t have entered this themself: ${type!.name} can’t start before ${shortDayText(earliest)}.`
+      ? `${recordingFor} couldn’t have entered this themself: ${type!.name} can’t start before ${formatDate(earliest)}.`
       : undefined;
 
   if (types.length === 0) {
