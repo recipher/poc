@@ -44,12 +44,12 @@ describe("NoMatch", () => {
     ],
     [
       "only Show Archived",
-      { archived: true },
+      { filters: ["Archived"] },
       ["No Archived Workers", "Clear filters"],
     ],
     [
       "Show Archived with a search and a filter",
-      { query: "smith", filters: ["EOR"], archived: true },
+      { query: "smith", filters: ["EOR", "Archived"] },
       [
         "No Workers match",
         "You searched for “smith”, with these filters: EOR, Archived.",

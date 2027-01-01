@@ -1,3 +1,4 @@
+export { useAddressFilters } from "./filters";
 export { oneRecordOutlet, useOneRecord } from "./one-record";
 export {
   invalidIn,

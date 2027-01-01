@@ -15,7 +15,8 @@ Import each from `@poc/ui/patterns/<name>`.
 - **`archived-badge`**: marks an Archived record
 - **`changes-tab`**: a record’s History, paged
 - **`empty-state`**: the messages where there’s nothing to show: no match, nothing yet, nothing chosen, couldn’t load and not found
-- **`list-and-detail`**: a list with its search, rows and paging, and the record chosen beside it, or in its place on a phone
+- **`filters`**: a list’s search beside one Filter button, with a chip for each filter in use
+- **`list-and-detail`**: a list with its search, filters, rows and paging, and the record chosen beside it, or in its place on a phone
 - **`owner-change-dialog`**: asks whether a new Owner email is a New Owner or the Same person
 - **`pay-run-status-badge`**: a Pay run’s status
 - **`record-header`**: a record’s name, badges, actions and details, across the top
