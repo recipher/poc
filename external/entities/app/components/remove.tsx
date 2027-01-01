@@ -8,7 +8,8 @@ import type { NameField } from "../lib/record-toasts";
 
 /**
  * A button that asks before it takes `record` away: its form submits `intent`, and
- * `value` as its `field`. None of them is red, as each can be added again.
+ * `value` as its `field`. Its button is red only when it's `irreversible`: most can
+ * be added again.
  */
 export function Remove({
   button = "Remove",
@@ -17,6 +18,7 @@ export function Remove({
   value = record,
   intent,
   text,
+  irreversible,
   className,
 }: {
   button?: string;
@@ -25,6 +27,7 @@ export function Remove({
   value?: string;
   intent: string;
   text: ReactNode;
+  irreversible?: boolean;
   className?: string;
 }) {
   const removing = useSubmission({ intent, [field]: value });
@@ -43,6 +46,7 @@ export function Remove({
       verb="Remove"
       record={record}
       text={<p>{text}</p>}
+      irreversible={irreversible}
       {...removing}
       renderForm={({ children, ...props }) => (
         <Form method="post" {...props}>

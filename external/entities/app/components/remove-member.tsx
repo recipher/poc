@@ -24,6 +24,7 @@ export function RemoveDomain({
       record={domain}
       field="domain"
       intent="remove-domain"
+      irreversible={members > 0}
       text={
         members === 0
           ? "No member is at it. Nobody at it can be added until you add it again."
