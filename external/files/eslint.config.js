@@ -88,20 +88,29 @@ export default defineConfig([
     rules: { "poc/typographic-quotes": "error" },
   },
   {
-    // The design system's. Still to come, with the pages that use them: no-palette,
-    // no-raw-radio, no-date-format and no-match-text.
+    // The design system's.
     files: ["**/*.{ts,tsx}"],
     ignores: ["**/*.test.{ts,tsx}"],
     plugins: { poc },
     rules: {
+      "poc/no-palette": "error",
       "poc/no-type-size": "error",
       "poc/no-wrapped-import": "error",
       "poc/no-raw-table": "error",
       "poc/no-raw-checkbox": "error",
       "poc/no-raw-date-input": "error",
+      "poc/no-raw-radio": "error",
+      "poc/no-date-format": "error",
       "poc/name-icon-button": "error",
       "poc/no-list-column": "error",
+      "poc/no-match-text": "error",
     },
+  },
+  {
+    // Still to come, with the forms.
+    files: ["app/components/{reasons,counterparty-picker}.tsx"],
+    plugins: { poc },
+    rules: { "poc/no-raw-radio": "off" },
   },
   {
     // SST loads its global types through this reference.

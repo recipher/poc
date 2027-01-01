@@ -1,3 +1,4 @@
+import { Moment } from "@poc/ui/components/moment";
 import {
   Table,
   TableBody,
@@ -15,7 +16,6 @@ import {
   type FilteredColumn,
 } from "../lib/everything";
 import { counterpartyTypes } from "../lib/transfers";
-import { ukTimeText } from "../lib/uk-time";
 import { CounterpartyLink, EntryLink } from "./record-link";
 import { StatusBadges } from "./status-badge";
 
@@ -34,7 +34,7 @@ export function EntriesTable({
     <Table aria-label={label}>
       <TableHeader>
         <TableRow>
-          <TableHead>Date</TableHead>
+          <TableHead>Date (UK time)</TableHead>
           <TableHead>{head("types")}</TableHead>
           <TableHead>Title</TableHead>
           {who && <TableHead>{head("who")}</TableHead>}
@@ -45,7 +45,9 @@ export function EntriesTable({
       <TableBody>
         {entries.map((entry) => (
           <TableRow key={entry.id}>
-            <TableCell>{ukTimeText(entry.at)}</TableCell>
+            <TableCell>
+              <Moment at={entry.at} uk="unlabelled" />
+            </TableCell>
             <TableCell className="text-muted-foreground">
               {entryTypes[entry.type]}
             </TableCell>

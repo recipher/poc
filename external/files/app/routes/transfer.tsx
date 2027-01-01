@@ -1,6 +1,7 @@
 import { DocumentIcon } from "@heroicons/react/16/solid";
 import { useNudges } from "@poc/nudge/react-router";
 import { Alert, AlertDescription, AlertTitle } from "@poc/ui/components/alert";
+import { Moment } from "@poc/ui/components/moment";
 import { formatDate } from "@poc/ui/lib/date";
 import { data } from "react-router";
 
@@ -38,7 +39,6 @@ import {
   type TransferStatus,
   transferStatuses,
 } from "../lib/transfers";
-import { ukTimeText } from "../lib/uk-time";
 
 import type { Route } from "./+types/transfer";
 
@@ -148,7 +148,7 @@ export default function Transfer({ loaderData }: Route.ComponentProps) {
             </span>
           </Fact>
           <Fact label="Sent">
-            {ukTimeText(transfer.sentAt)} by {transfer.sentBy.name}
+            <Moment at={transfer.sentAt} uk /> by {transfer.sentBy.name}
           </Fact>
           {transfer.fileRequest && (
             <Fact label="Answers">
@@ -244,9 +244,11 @@ function Reported({
         <AlertDescription>
           <Written note={report.note} />
           <p>
+            {direction === "out" ? "Reported" : `${report.by.name} reported it`}{" "}
+            <Moment at={report.at} uk />.{" "}
             {direction === "out"
-              ? `Reported ${ukTimeText(report.at)}. ${counterparty.name} can’t download it until it’s answered. A mistake may have to be reported within 72 hours.`
-              : `${report.by.name} reported it ${ukTimeText(report.at)}. Our side can’t download it until ${counterparty.name} answers.`}
+              ? `${counterparty.name} can’t download it until it’s answered. A mistake may have to be reported within 72 hours.`
+              : `Our side can’t download it until ${counterparty.name} answers.`}
           </p>
           {answerable && (
             <div className="mt-2 text-foreground">
@@ -269,7 +271,7 @@ function Reported({
       <AlertDescription>
         <Written note={report.answer.note} />
         <p>
-          {report.by.name} had reported it {ukTimeText(report.at)}.
+          {report.by.name} had reported it <Moment at={report.at} uk />.
         </p>
         <Written note={report.note} />
       </AlertDescription>
@@ -306,7 +308,7 @@ function Marked({
         <p>{recallReasons[misdelivery.reason]}</p>
         <Written note={misdelivery.note} />
         <p>
-          Marked {ukTimeText(misdelivery.at)} by {misdelivery.by.name}.
+          Marked <Moment at={misdelivery.at} uk /> by {misdelivery.by.name}.
         </p>
       </AlertDescription>
     </Alert>
@@ -485,7 +487,14 @@ function collectedText(
   { status }: TransferRecord,
   { collectedAt }: TransferRecord["files"][number],
 ) {
-  if (collectedAt) return ` · Collected ${ukTimeText(collectedAt)}`;
+  if (collectedAt) {
+    return (
+      <>
+        {" "}
+        · Collected <Moment at={collectedAt} uk />
+      </>
+    );
+  }
   return status === "available" || status === "expired"
     ? " · Not Collected"
     : "";
@@ -510,7 +519,7 @@ function Downloads({ transfer }: { transfer: TransferRecord }) {
                 <span className="min-w-0 break-words">
                   {by.name} downloaded {names.get(fileId) ?? "a file"}
                 </span>
-                <span className="text-muted-foreground">{ukTimeText(at)}</span>
+                <Moment at={at} uk className="text-muted-foreground" />
               </span>
               <span className="block text-muted-foreground">
                 {by.email} ·{" "}
@@ -541,9 +550,7 @@ function WhatHappened({ transfer }: { transfer: TransferRecord }) {
       <ol className="flex flex-col gap-2 border-l pl-4 text-sm">
         {[...transfer.changes].reverse().map((change) => (
           <li key={change.id} className="flex flex-wrap gap-x-3">
-            <span className="w-40 text-muted-foreground">
-              {ukTimeText(change.at)}
-            </span>
+            <Moment at={change.at} uk className="w-52 text-muted-foreground" />
             {whatChanged(change)}
           </li>
         ))}

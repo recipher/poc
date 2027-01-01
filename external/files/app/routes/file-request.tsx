@@ -1,6 +1,7 @@
 import { useNudges } from "@poc/nudge/react-router";
 import { Alert, AlertDescription, AlertTitle } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
+import { Moment } from "@poc/ui/components/moment";
 import { formatDate } from "@poc/ui/lib/date";
 import { data, Link } from "react-router";
 
@@ -32,7 +33,6 @@ import {
   newTransferPath,
   transferPath,
 } from "../lib/transfers";
-import { ukTimeText } from "../lib/uk-time";
 
 import type { Route } from "./+types/file-request";
 
@@ -125,7 +125,7 @@ export default function FileRequest({ loaderData }: Route.ComponentProps) {
             )}
           </Fact>
           <Fact label="Asked">
-            {ukTimeText(fileRequest.askedAt)} by {fileRequest.askedBy.name}
+            <Moment at={fileRequest.askedAt} uk /> by {fileRequest.askedBy.name}
           </Fact>
           <Fact label="Wanted">{wantedText(fileRequest.kinds)}</Fact>
           <Fact label="Due">
@@ -167,12 +167,8 @@ function Received({
                   {answer.title ?? kindsText(answer.kinds)}
                 </RecordLink>
                 <span className="block text-muted-foreground">
-                  {[
-                    answer.title !== null && kindsText(answer.kinds),
-                    ukTimeText(answer.sentAt),
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
+                  {answer.title !== null && `${kindsText(answer.kinds)} · `}
+                  <Moment at={answer.sentAt} uk />
                 </span>
               </span>
               <TransferStatusBadge
@@ -202,9 +198,7 @@ function WhatHappened({
       <ol className="flex flex-col gap-2 border-l pl-4 text-sm">
         {[...changes].reverse().map((change) => (
           <li key={change.id} className="flex flex-wrap gap-x-3">
-            <span className="w-40 text-muted-foreground">
-              {ukTimeText(change.at)}
-            </span>
+            <Moment at={change.at} uk className="w-52 text-muted-foreground" />
             <span className="min-w-0 flex-1 break-words">
               {whatChanged(change)}
             </span>

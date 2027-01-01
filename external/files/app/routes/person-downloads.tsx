@@ -1,9 +1,9 @@
 import { ArrowDownTrayIcon } from "@heroicons/react/20/solid";
 import { Button } from "@poc/ui/components/button";
-import { DatePicker } from "@poc/ui/components/date-picker";
-import { EmptyState } from "@poc/ui/patterns/empty-state";
+import { DateRange } from "@poc/ui/components/date-range";
 import { FormField } from "@poc/ui/components/form-field";
 import { Input } from "@poc/ui/components/input";
+import { Moment } from "@poc/ui/components/moment";
 import { Pager } from "@poc/ui/components/pager";
 import {
   Table,
@@ -13,20 +13,23 @@ import {
   TableHeader,
   TableRow,
 } from "@poc/ui/components/table";
-import { useId } from "react";
+import { formatDate } from "@poc/ui/lib/date";
+import { NoMatch, NothingYet } from "@poc/ui/patterns/empty-state";
+import { useId, useRef } from "react";
 import { data, Form, Link, redirect, useNavigate } from "react-router";
 
+import { ListLoading } from "../components/list-loading";
 import type { PersonDownloads as Found } from "../data/files.server";
 import { permitted, refuse } from "../lib/administrators.server";
 import { askFiles } from "../lib/files-data.server";
 import { pageSize } from "../lib/list-page";
+import { downloadNoun } from "../lib/nouns";
 import {
   askedOf,
   personDownloadsHref,
   type PersonDownloadsAsked,
 } from "../lib/person-downloads";
 import { counterpartyTypes, transferPath } from "../lib/transfers";
-import { ukTimeText } from "../lib/uk-time";
 
 import type { Route } from "./+types/person-downloads";
 
@@ -130,6 +133,13 @@ function Which({
   );
 }
 
+const datesText = ({ from, to }: PersonDownloadsAsked) =>
+  from && to
+    ? `${formatDate(from)} to ${formatDate(to)}`
+    : from
+      ? `from ${formatDate(from)}`
+      : `to ${formatDate(to!)}`;
+
 function Theirs({
   found: { person, downloads, page, pages, total },
   asked,
@@ -138,13 +148,19 @@ function Theirs({
   asked: PersonDownloadsAsked;
 }) {
   const navigate = useNavigate();
+  const section = useRef<HTMLElement>(null);
   const { from, to } = asked;
   const change = (changed: PersonDownloadsAsked) =>
     navigate(personDownloadsHref({ ...asked, page: undefined, ...changed }), {
       preventScrollReset: true,
     });
   return (
-    <section aria-labelledby="person" className="flex flex-col gap-4">
+    <section
+      ref={section}
+      aria-labelledby="person"
+      tabIndex={-1}
+      className="flex flex-col gap-4 outline-none"
+    >
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h2 id="person" className="text-xl font-semibold">
@@ -152,38 +168,45 @@ function Theirs({
           </h2>
           <p className="text-sm text-muted-foreground">{person.email}</p>
         </div>
-        <div className="flex gap-2">
-          <DatePicker
-            name="from"
-            aria-label="From"
-            placeholder="From"
-            value={from ?? ""}
-            max={to}
-            onValueChange={(day) => change({ from: day || undefined })}
-          />
-          <DatePicker
-            name="to"
-            aria-label="To"
-            placeholder="To"
-            value={to ?? ""}
-            min={from}
-            onValueChange={(day) => change({ to: day || undefined })}
+        <div className="w-80 max-w-full">
+          <DateRange
+            size="sm"
+            first={{
+              name: "from",
+              label: "Downloads from",
+              placeholder: "From",
+            }}
+            last={{ name: "to", label: "Downloads to", placeholder: "To" }}
+            value={{ first: from ?? "", last: to ?? "" }}
+            onValueChange={({ first, last }) =>
+              change({ from: first || undefined, to: last || undefined })
+            }
           />
         </div>
       </header>
       {downloads.length === 0 ? (
-        <EmptyState icon={ArrowDownTrayIcon}>
-          {from || to ? "No Downloads between these dates." : "No Downloads."}
-        </EmptyState>
+        from || to ? (
+          <NoMatch
+            noun={downloadNoun}
+            filters={[datesText({ from, to })]}
+            onClear={() => {
+              // Its button is about to go.
+              section.current?.focus();
+              void change({ from: undefined, to: undefined });
+            }}
+          />
+        ) : (
+          <NothingYet icon={ArrowDownTrayIcon} noun={downloadNoun} />
+        )
       ) : (
-        <>
+        <ListLoading label="Downloads" params={["from", "to", "page"]}>
           <Table aria-label="Downloads">
             <TableHeader>
               <TableRow>
                 <TableHead>File</TableHead>
                 <TableHead>Transfer</TableHead>
                 <TableHead>Side</TableHead>
-                <TableHead>Time</TableHead>
+                <TableHead>Downloaded (UK time)</TableHead>
                 <TableHead>Network address and browser</TableHead>
               </TableRow>
             </TableHeader>
@@ -201,7 +224,7 @@ function Theirs({
             href={(to) => personDownloadsHref({ ...asked, page: to })}
             renderLink={({ href, ...props }) => <Link to={href} {...props} />}
           />
-        </>
+        </ListLoading>
       )}
     </section>
   );
@@ -231,7 +254,9 @@ function Row({
           : counterpartyTypes[transfer.counterpartyType]}
         <span className="block text-muted-foreground">{email}</span>
       </TableCell>
-      <TableCell>{ukTimeText(at)}</TableCell>
+      <TableCell>
+        <Moment at={at} uk="unlabelled" />
+      </TableCell>
       <TableCell className="min-w-48 break-words whitespace-normal">
         {from.networkAddress ?? "No network address"}
         <span className="block text-muted-foreground">

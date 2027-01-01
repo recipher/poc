@@ -37,7 +37,7 @@ export function ListLoading({
       loading={paged || searching}
       label={label}
       result={result === undefined ? undefined : () => result}
-      className="flex flex-col gap-2"
+      className="flex flex-col gap-3"
     >
       {children}
     </WhileLoading>

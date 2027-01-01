@@ -1,7 +1,13 @@
 import { testDb } from "@poc/db/testing";
 import { administratorGrants } from "@poc/fga/testing";
 import { pickDate } from "@poc/ui/testing";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
@@ -200,9 +206,15 @@ describe("their Downloads", () => {
     renderAt(at(dee.id, "&page=2"), administrator);
     expect(await rows()).toHaveLength(3);
 
-    await pickDate(screen.getByRole("button", { name: /^From/ }), "2026-12-02");
+    await pickDate(
+      screen.getByRole("button", { name: /^Downloads from/ }),
+      "2026-12-02",
+    );
     await waitFor(async () => expect(await rows()).toHaveLength(2));
-    await pickDate(screen.getByRole("button", { name: /^To/ }), "2026-12-02");
+    await pickDate(
+      screen.getByRole("button", { name: /^Downloads to/ }),
+      "2026-12-02",
+    );
     await waitFor(async () => expect(await rows()).toHaveLength(1));
 
     expect(location()).toBe(at(dee.id, "&from=2026-12-02&to=2026-12-02"));
@@ -259,6 +271,21 @@ describe("their Downloads", () => {
     const hal = person("hal");
     await recordUse(db, hal);
     renderAt(at(hal.id), administrator);
-    expect(await screen.findByText("No Downloads.")).toBeVisible();
+    expect(await screen.findByText("No Downloads yet")).toBeVisible();
+    cleanup();
+
+    const ida = person("ida");
+    const { files } = await available(db, storage);
+    await download(ida, files["payslip.pdf"]!, "2026-12-01T09:00:00Z");
+    renderAt(at(ida.id, "&from=2020-01-01&to=2020-02-01"), administrator);
+    expect(await screen.findByText("No Downloads match")).toBeVisible();
+    expect(
+      screen.getByText("Filters in use: 1 Jan 2020 to 1 Feb 2020."),
+    ).toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(screen.getByRole("region", { name: "ida" })).toHaveFocus();
+    expect(await rows()).toHaveLength(1);
+    expect(location()).toBe(at(ida.id));
   });
 });

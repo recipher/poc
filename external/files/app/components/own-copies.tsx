@@ -1,6 +1,7 @@
+import { Moment } from "@poc/ui/components/moment";
+
 import type { OwnCopies as OwnCopiesRecord } from "../data/files.server";
 import { fileKindLabel } from "../lib/file-kinds";
-import { ukTimeText } from "../lib/uk-time";
 import { ourName } from "../lib/your-files";
 import { DeleteCopies } from "./mistakes";
 
@@ -36,14 +37,14 @@ export function OwnCopies({
                 erased={erased}
               >
                 <p>
-                  From {ourName(operationsTeam)} · {ukTimeText(sentAt)}
+                  From {ourName(operationsTeam)} · <Moment at={sentAt} uk />
                   {named && ` · For ${counterparty.name}`}
                 </p>
                 <ul>
                   {files.map((file) => (
                     <li key={file.id}>
                       {fileKindLabel(file.kind)} · You downloaded it{" "}
-                      {ukTimeText(file.downloadedAt)}
+                      <Moment at={file.downloadedAt} uk />
                     </li>
                   ))}
                 </ul>

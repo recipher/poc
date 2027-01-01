@@ -1,9 +1,9 @@
 import { Badge } from "@poc/ui/components/badge";
+import { Moment } from "@poc/ui/components/moment";
 import type { Tone } from "@poc/ui/lib/tone";
 
 import type { ReachableHolder } from "../data/files.server";
 import { type CopiesState, copiesStateOf, copiesStates } from "../lib/copies";
-import { ukTimeText } from "../lib/uk-time";
 import { SettleCopies } from "./mistakes";
 
 const tones: Record<CopiesState, Tone> = {
@@ -88,7 +88,7 @@ function Holder({
           </span>
         )}
       </span>
-      {at && <span className="text-muted-foreground">{ukTimeText(at)}</span>}
+      {at && <Moment at={at} uk className="text-muted-foreground" />}
       <Badge tone={tones[state]}>{copiesStates[state]}</Badge>
       {settles && state !== "deleted" && state !== "settled" && (
         <SettleCopies id={id} person={person} erased={erased} />

@@ -2,6 +2,7 @@ import { useNudges } from "@poc/nudge/react-router";
 import { Pager } from "@poc/ui/components/pager";
 import { Link, useSearchParams } from "react-router";
 
+import { ListLoading } from "../components/list-loading";
 import { OwnCopies } from "../components/own-copies";
 import { OwnFileRequests } from "../components/own-file-requests";
 import { OwnTransfer } from "../components/own-transfer";
@@ -81,23 +82,26 @@ function TransferList({
       <h2 id={param} className="text-lg font-semibold">
         {heading}
       </h2>
-      {transfers.length === 0 && (
+      {transfers.length === 0 ? (
         <p className="text-sm text-muted-foreground">Nothing yet.</p>
+      ) : (
+        <ListLoading label={heading} params={[param]}>
+          {transfers.map((transfer) => (
+            <OwnTransfer key={transfer.id} transfer={transfer} named={named} />
+          ))}
+          <Pager
+            label={`Pages of ${heading}`}
+            page={page}
+            pages={pages}
+            size={pageSize}
+            total={total}
+            href={(to) => listPageHref(yourFilesPath, search, param, to)}
+            renderLink={({ href, ...props }) => (
+              <Link to={href} preventScrollReset {...props} />
+            )}
+          />
+        </ListLoading>
       )}
-      {transfers.map((transfer) => (
-        <OwnTransfer key={transfer.id} transfer={transfer} named={named} />
-      ))}
-      <Pager
-        label={`Pages of ${heading}`}
-        page={page}
-        pages={pages}
-        size={pageSize}
-        total={total}
-        href={(to) => listPageHref(yourFilesPath, search, param, to)}
-        renderLink={({ href, ...props }) => (
-          <Link to={href} preventScrollReset {...props} />
-        )}
-      />
     </section>
   );
 }

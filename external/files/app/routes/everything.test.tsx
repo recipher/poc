@@ -1,5 +1,11 @@
 import { testDb } from "@poc/db/testing";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
@@ -147,6 +153,8 @@ describe("everything", () => {
     renderAt("/everything", staff);
     await found("Report");
 
+    // It learns that it's on a phone in an effect.
+    await act(async () => {});
     fireEvent.click(screen.getByRole("button", { name: "Filter" }));
     const panel = within(
       await screen.findByRole("dialog", { name: "Filter everything" }),
