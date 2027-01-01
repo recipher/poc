@@ -187,11 +187,11 @@ describe("an Account Owner whose Accounts have no Workers", () => {
   it("gets an empty state with Add Worker", async () => {
     renderAt("/", ownerOfNone());
 
-    expect(
-      await screen.findByText(
-        "No Workers on your Accounts yet. Add one to see them here.",
-      ),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("No Workers yet")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Add a Worker" })).toHaveAttribute(
+      "href",
+      "/workers/new",
+    );
     expect(screen.getByRole("link", { name: "Add Worker" })).toHaveAttribute(
       "href",
       "/workers/new",

@@ -80,7 +80,7 @@ describe("Workers", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Worker" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Select a Worker")).toBeInTheDocument();
+    expect(screen.getByText("Choose a Worker")).toBeInTheDocument();
   });
 
   it("leads each worker's row with their country's flag", async () => {
@@ -148,10 +148,31 @@ describe("Workers", () => {
   it("says when nothing matches", async () => {
     renderAt("/?q=zzz");
 
-    expect(
-      (await screen.findByText("zzz", { selector: "strong" })).closest("p"),
-    ).toHaveTextContent(/^No Workers match zzz\.$/);
+    expect(await screen.findByText("No Workers match")).toBeInTheDocument();
+    expect(screen.getByText("You searched for “zzz”.")).toBeInTheDocument();
     expect(screen.queryByRole("list")).not.toBeInTheDocument();
+  });
+
+  it("clears the search and filters, keeping the open Worker and the focus in the list", async () => {
+    renderAt(`/workers/${sanne.id}?q=zzz&eor&misassigned&size=5`);
+
+    expect(
+      await screen.findByText(
+        "You searched for “zzz”, with these filters: Misassigned, EOR workers.",
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Clear search and filters" }),
+    );
+
+    await waitFor(() =>
+      expect(within(workerList()).getAllByRole("link")).toHaveLength(5),
+    );
+    expect(screen.getByRole("searchbox")).toHaveValue("");
+    expect(screen.getByRole("region", { name: "Workers" })).toHaveFocus();
+    expect(
+      screen.getByRole("heading", { name: "Sanne Visser" }),
+    ).toBeInTheDocument();
   });
 
   it("searches without losing the selection", async () => {

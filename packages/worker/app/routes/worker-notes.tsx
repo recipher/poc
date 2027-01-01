@@ -1,14 +1,16 @@
+import { ChatBubbleLeftIcon } from "@heroicons/react/20/solid";
 import { recordActions } from "@poc/fga/react-router.server";
-import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import { Pager } from "@poc/ui/components/pager";
 import { toastError } from "@poc/ui/components/sonner";
 import { exactTime, relativeTime } from "@poc/ui/lib/relative-time";
+import { NothingYet } from "@poc/ui/patterns/empty-state";
 import { invalidIn, toastUnexpectedFailure } from "@poc/ui/react-router";
 import { data, Link, redirect, useLocation } from "react-router";
 
 import { NoteForm } from "../components/note-form";
 
 import { workerDataContext } from "../data/workers.server";
+import { noteNoun } from "../lib/noun";
 import { listSearchOf, tabPageOf, tabSearchFor } from "../lib/search";
 import { useNotesAdded } from "../lib/use-notes-added";
 import { readNote } from "../lib/worker-form.server";
@@ -72,10 +74,7 @@ export async function clientAction({
   return added;
 }
 
-/**
- * Keeps `id="notes"` so `#notes` opens this tab, and uses `role="note"` for
- * the empty Alert so it doesn't interrupt screen readers.
- */
+/** Keeps `id="notes"` so `#notes` opens this tab. */
 export default function WorkerNotes({
   loaderData,
   actionData,
@@ -90,9 +89,7 @@ export default function WorkerNotes({
         <NoteForm key={added} name={name} invalid={invalidIn(actionData)} />
       )}
       {notes.length === 0 ? (
-        <Alert role="note" className="border-0 bg-transparent px-0">
-          <AlertTitle>No Notes yet.</AlertTitle>
-        </Alert>
+        <NothingYet icon={ChatBubbleLeftIcon} noun={noteNoun} />
       ) : (
         <>
           <ul aria-label="Notes" className="flex flex-col divide-y">

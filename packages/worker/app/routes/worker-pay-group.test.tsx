@@ -405,7 +405,9 @@ describe("the Misassigned filter", () => {
       within(list()).getByRole("link", { name: "Show Archived" }),
     ).toHaveAttribute("href", "/?archived&misassigned");
     expect(listed()).toEqual([]);
-    expect(within(list()).getByText("No Misassigned Workers.")).toBeVisible();
+    expect(
+      within(list()).getByText("Filters in use: Misassigned."),
+    ).toBeVisible();
   });
 
   it("isn't offered to anyone else, nor followed from the URL", async () => {
@@ -501,7 +503,7 @@ describe("the EOR workers filter", () => {
     ).toHaveAttribute("href", "/?misassigned");
     expect(listed()).toEqual([]);
     expect(
-      within(list()).getByText("No Misassigned EOR workers."),
+      within(list()).getByText("Filters in use: Misassigned, EOR workers."),
     ).toBeVisible();
   });
 });

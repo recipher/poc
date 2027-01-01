@@ -307,9 +307,8 @@ describe("the Workers list's pages", () => {
   it("shows Page 1 of 1 beside the empty message", async () => {
     renderAt("/?q=zzz&page=2");
 
-    expect(
-      (await screen.findByText("zzz", { selector: "strong" })).closest("p"),
-    ).toHaveTextContent(/^No Workers match zzz\.$/);
+    expect(await screen.findByText("No Workers match")).toBeInTheDocument();
+    expect(screen.getByText("You searched for “zzz”.")).toBeInTheDocument();
     expect(pager().getByText("Page 1 of 1")).toBeInTheDocument();
   });
 

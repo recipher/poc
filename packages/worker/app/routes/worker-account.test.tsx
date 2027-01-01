@@ -250,9 +250,8 @@ describe("the list", () => {
   it("still searches only names and roles", async () => {
     renderAt("/?q=acme");
 
-    expect(
-      (await screen.findByText("acme", { selector: "strong" })).closest("p"),
-    ).toHaveTextContent(/^No Workers match acme\.$/);
+    expect(await screen.findByText("No Workers match")).toBeInTheDocument();
+    expect(screen.getByText("You searched for “acme”.")).toBeInTheDocument();
   });
 });
 

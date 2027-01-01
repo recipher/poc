@@ -237,9 +237,23 @@ describe("showing archived Workers", () => {
   it("says when no Archived Worker matches", async () => {
     renderAt("/?q=zzz&archived");
 
+    expect(await screen.findByText("No Workers match")).toBeInTheDocument();
     expect(
-      (await screen.findByText("zzz", { selector: "strong" })).closest("p"),
-    ).toHaveTextContent(/^No Archived Workers match zzz\.$/);
+      screen.getByText("You searched for “zzz”, with these filters: Archived."),
+    ).toBeInTheDocument();
+  });
+
+  it("says when there are none, and goes back to the rest", async () => {
+    await db.updateTable("workers").set({ archived: false }).execute();
+    renderAt("/?archived");
+
+    expect(await screen.findByText("No Archived Workers")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+
+    expect(await screen.findByText("Aigerim Seitkali")).toBeInTheDocument();
+    expect(
+      within(list()).getByRole("link", { name: "Show Archived" }),
+    ).toBeInTheDocument();
   });
 });
 
