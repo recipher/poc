@@ -43,14 +43,13 @@ function Toaster({
       className="toaster group"
       icons={{
         success: (
-          <CheckCircleIcon
-            aria-hidden
-            className="size-4 text-green-600 dark:text-green-500"
-          />
+          <CheckCircleIcon aria-hidden className="size-4 text-success-mark" />
         ),
         info: <InformationCircleIcon aria-hidden className="size-4" />,
         warning: <ExclamationTriangleIcon aria-hidden className="size-4" />,
-        error: <XCircleIcon aria-hidden className="size-4 text-destructive" />,
+        error: (
+          <XCircleIcon aria-hidden className="size-4 text-critical-mark" />
+        ),
         loading: <ArrowPathIcon aria-hidden className="size-4 animate-spin" />,
         close: <XMarkIcon aria-hidden className="size-4" />,
       }}
@@ -97,12 +96,7 @@ function toastNotice(content: React.ReactNode) {
   announce("polite");
   toast(<div role="status">{content}</div>, {
     duration: noticeDuration,
-    icon: (
-      <BellAlertIcon
-        aria-hidden
-        className="size-4 text-amber-600 dark:text-amber-500"
-      />
-    ),
+    icon: <BellAlertIcon aria-hidden className="size-4 text-unread" />,
   });
 }
 

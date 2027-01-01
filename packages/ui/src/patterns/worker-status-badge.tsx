@@ -1,24 +1,26 @@
 import * as React from "react";
 
 import { Badge } from "../components/badge";
+import type { Tone } from "../lib/tone";
 
-const variants: Partial<
-  Record<string, "secondary" | "outline" | "destructive">
-> = {
-  Active: "secondary",
-  "On leave": "outline",
-  Inactive: "destructive",
+const tones: Partial<Record<string, Tone>> = {
+  Active: "neutral",
+  "On leave": "progress",
+  Inactive: "neutral",
 };
 
-/** Unknown statuses from newer Worker deploys fall back to an outline badge. */
+/**
+ * A Worker's status, the same in every App. One it doesn't know, from a newer
+ * Worker App, is `neutral` and shown as it came.
+ */
 function WorkerStatusBadge({
   status,
   ...props
-}: Omit<React.ComponentProps<typeof Badge>, "variant" | "children"> & {
+}: Omit<React.ComponentProps<typeof Badge>, "variant" | "tone" | "children"> & {
   status: string;
 }) {
   return (
-    <Badge variant={variants[status] ?? "outline"} {...props}>
+    <Badge tone={tones[status] ?? "neutral"} {...props}>
       {status}
     </Badge>
   );

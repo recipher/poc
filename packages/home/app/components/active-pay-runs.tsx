@@ -3,6 +3,7 @@ import { ShellLink } from "@poc/frame/react-router";
 import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
 import { Badge } from "@poc/ui/components/badge";
 import { formatDate } from "@poc/ui/lib/date";
+import type { Tone } from "@poc/ui/lib/tone";
 
 import type { ActivePayRun } from "../data/pay-runs.server";
 import { ofAccount } from "../lib/account-filter";
@@ -77,7 +78,7 @@ function Row({ payRun, scoped }: { payRun: ActivePayRun; scoped: boolean }) {
           {payRun.archived && <ArchivedBadge />}
         </span>
         <span className="flex items-center gap-1">
-          {payRun.overdue && <Badge variant="destructive">Overdue</Badge>}
+          {payRun.overdue && <Badge tone="critical">Overdue</Badge>}
           <StatusBadge status={payRun.status} />
         </span>
       </span>
@@ -102,14 +103,14 @@ function Row({ payRun, scoped }: { payRun: ActivePayRun; scoped: boolean }) {
   );
 }
 
-const statusVariants: Partial<Record<string, "destructive" | "secondary">> = {
-  blocked: "destructive",
-  "in-progress": "secondary",
+const statusTones: Partial<Record<string, Tone>> = {
+  "in-progress": "progress",
+  blocked: "critical",
 };
 
 function StatusBadge({ status }: { status: string }) {
   return (
-    <Badge variant={statusVariants[status] ?? "outline"}>
+    <Badge tone={statusTones[status] ?? "neutral"}>
       {payRunStatusLabels[status] ?? status}
     </Badge>
   );

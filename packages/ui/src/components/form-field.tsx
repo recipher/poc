@@ -30,7 +30,7 @@ export function FormField({
   const help = `${id}-help`;
   return (
     <div data-field={name} className="flex flex-col gap-1.5">
-      <Label htmlFor={id} className={cn(error && "text-destructive")}>
+      <Label htmlFor={id} className={cn(error && "text-critical-text")}>
         {label}
       </Label>
       {children({
@@ -43,7 +43,7 @@ export function FormField({
         aria-live="polite"
         className={cn(
           "min-h-4 text-xs",
-          error ? "font-medium text-destructive" : "text-muted-foreground",
+          error ? "font-medium text-critical-text" : "text-muted-foreground",
         )}
       >
         {error ?? hint}

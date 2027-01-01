@@ -1,4 +1,4 @@
-import { InformationCircleIcon, PlusIcon } from "@heroicons/react/16/solid";
+import { PlusIcon } from "@heroicons/react/16/solid";
 import { legalEntityPage, newLegalEntityPage } from "@poc/chrome/record-pages";
 import { canViewLegalEntities, platform } from "@poc/fga";
 import { askFga, recordActions } from "@poc/fga/react-router.server";
@@ -73,7 +73,6 @@ export default function AccountLegalEntities({
     return (
       <div className="flex flex-col gap-4">
         <Alert role="note" className="border-0 bg-transparent px-0">
-          <InformationCircleIcon aria-hidden className="size-4" />
           <AlertTitle>No Legal Entities for this Account.</AlertTitle>
         </Alert>
         {add}
