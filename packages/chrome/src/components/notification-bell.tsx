@@ -93,7 +93,7 @@ export function NotificationBell({ bell }: { bell?: LiveBell }) {
           {unread > 0 && (
             <span
               aria-hidden
-              className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] leading-none font-semibold text-white"
+              className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-unread px-1 text-2xs leading-none font-semibold text-on-unread"
             >
               {unread > 99 ? "99+" : unread}
             </span>

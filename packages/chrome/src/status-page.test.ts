@@ -96,25 +96,16 @@ describe("the status page's theme", () => {
       "muted",
       "muted-foreground",
       "border",
+      "warning-text",
+      "warning-mark",
+      "warning-fill",
+      "critical-text",
+      "critical-mark",
+      "critical-fill",
     ]) {
       expect(ours[name]).toBe(light[name]);
       expect(oursDark[name]).toBe(dark[name]);
     }
-  });
-
-  it("has Tailwind's amber and red, light and dark", () => {
-    expect(statusProperties(".status-page")).toMatchObject({
-      amber: "oklch(0.769 0.188 70.08)",
-      red: "oklch(0.637 0.237 25.331)",
-      "red-background": "oklch(0.936 0.032 17.717)",
-      "red-foreground": "oklch(0.444 0.177 26.899)",
-    });
-    expect(statusProperties(".dark .status-page")).toMatchObject({
-      amber: "oklch(0.828 0.189 84.429)",
-      red: "oklch(0.704 0.191 22.216)",
-      "red-background": "oklch(0.258 0.092 26.042)",
-      "red-foreground": "oklch(0.885 0.062 18.334)",
-    });
   });
 });
 

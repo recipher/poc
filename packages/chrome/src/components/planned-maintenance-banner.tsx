@@ -58,10 +58,10 @@ export function PlannedMaintenanceBanner({
   const zone = clock.local ? undefined : "UTC";
 
   return (
-    <p className="flex items-start gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100">
+    <p className="flex items-start gap-2 border-b border-warning-edge bg-warning-fill px-4 py-2 text-sm text-warning-text">
       <WrenchScrewdriverIcon
         aria-hidden
-        className="mt-0.5 size-4 flex-none text-amber-500"
+        className="mt-0.5 size-4 flex-none text-warning-mark"
       />
       <span>
         {left <= 0 ? (

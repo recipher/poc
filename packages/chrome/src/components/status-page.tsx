@@ -11,7 +11,7 @@ import {
 
 interface Status {
   pill: string;
-  tone: "neutral" | "red";
+  tone: "neutral" | "critical";
   sentence: string;
   retry: boolean;
 }
@@ -43,7 +43,7 @@ function statusOf(error: unknown): Status {
   if (response === undefined || response.status >= 500) {
     return {
       pill: "Something went wrong",
-      tone: "red",
+      tone: "critical",
       sentence: "Something went wrong on our side. Try again in a moment.",
       retry: true,
     };
