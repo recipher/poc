@@ -1,0 +1,64 @@
+# Settings, Inbox, the Assistant and the Shell on the design system (#1704), before and after
+
+Drawn from made-up data, with the Apps' own CSS.
+
+| | Before | After |
+| --- | --- | --- |
+| assistant-delete-dark | ![](before/assistant-delete-dark.png) | ![](after/assistant-delete-dark.png) |
+| assistant-delete-light | ![](before/assistant-delete-light.png) | ![](after/assistant-delete-light.png) |
+| assistant-failed-reply-dark | ![](before/assistant-failed-reply-dark.png) | ![](after/assistant-failed-reply-dark.png) |
+| assistant-failed-reply-light | ![](before/assistant-failed-reply-light.png) | ![](after/assistant-failed-reply-light.png) |
+| assistant-limit-dark | ![](before/assistant-limit-dark.png) | ![](after/assistant-limit-dark.png) |
+| assistant-limit-light | ![](before/assistant-limit-light.png) | ![](after/assistant-limit-light.png) |
+| assistant-list-dark | ![](before/assistant-list-dark.png) | ![](after/assistant-list-dark.png) |
+| assistant-list-empty-dark | ![](before/assistant-list-empty-dark.png) | ![](after/assistant-list-empty-dark.png) |
+| assistant-list-empty-light | ![](before/assistant-list-empty-light.png) | ![](after/assistant-list-empty-light.png) |
+| assistant-list-failed-dark | ![](before/assistant-list-failed-dark.png) | ![](after/assistant-list-failed-dark.png) |
+| assistant-list-failed-light | ![](before/assistant-list-failed-light.png) | ![](after/assistant-list-failed-light.png) |
+| assistant-list-light | ![](before/assistant-list-light.png) | ![](after/assistant-list-light.png) |
+| assistant-proposal-dark | ![](before/assistant-proposal-dark.png) | ![](after/assistant-proposal-dark.png) |
+| assistant-proposal-light | ![](before/assistant-proposal-light.png) | ![](after/assistant-proposal-light.png) |
+| assistant-proposals-dark | ![](before/assistant-proposals-dark.png) | ![](after/assistant-proposals-dark.png) |
+| assistant-proposals-light | ![](before/assistant-proposals-light.png) | ![](after/assistant-proposals-light.png) |
+| assistant-reply-dark | ![](before/assistant-reply-dark.png) | ![](after/assistant-reply-dark.png) |
+| assistant-reply-light | ![](before/assistant-reply-light.png) | ![](after/assistant-reply-light.png) |
+| inbox-empty-app-dark | ![](before/inbox-empty-app-dark.png) | ![](after/inbox-empty-app-dark.png) |
+| inbox-empty-app-light | ![](before/inbox-empty-app-light.png) | ![](after/inbox-empty-app-light.png) |
+| inbox-empty-dark | ![](before/inbox-empty-dark.png) | ![](after/inbox-empty-dark.png) |
+| inbox-empty-done-dark | ![](before/inbox-empty-done-dark.png) | ![](after/inbox-empty-done-dark.png) |
+| inbox-empty-done-light | ![](before/inbox-empty-done-light.png) | ![](after/inbox-empty-done-light.png) |
+| inbox-empty-light | ![](before/inbox-empty-light.png) | ![](after/inbox-empty-light.png) |
+| inbox-failed-dark | ![](before/inbox-failed-dark.png) | ![](after/inbox-failed-dark.png) |
+| inbox-failed-light | ![](before/inbox-failed-light.png) | ![](after/inbox-failed-light.png) |
+| inbox-list-dark | ![](before/inbox-list-dark.png) | ![](after/inbox-list-dark.png) |
+| inbox-list-light | ![](before/inbox-list-light.png) | ![](after/inbox-list-light.png) |
+| inbox-list-phone-dark | ![](before/inbox-list-phone-dark.png) | ![](after/inbox-list-phone-dark.png) |
+| inbox-list-phone-light | ![](before/inbox-list-phone-light.png) | ![](after/inbox-list-phone-light.png) |
+| inbox-marked-dark | ![](before/inbox-marked-dark.png) | ![](after/inbox-marked-dark.png) |
+| inbox-marked-light | ![](before/inbox-marked-light.png) | ![](after/inbox-marked-light.png) |
+| inbox-selected-dark | ![](before/inbox-selected-dark.png) | ![](after/inbox-selected-dark.png) |
+| inbox-selected-light | ![](before/inbox-selected-light.png) | ![](after/inbox-selected-light.png) |
+| settings-confirm-email-dark | ![](before/settings-confirm-email-dark.png) | ![](after/settings-confirm-email-dark.png) |
+| settings-confirm-email-light | ![](before/settings-confirm-email-light.png) | ![](after/settings-confirm-email-light.png) |
+| settings-connections-dark | ![](before/settings-connections-dark.png) | ![](after/settings-connections-dark.png) |
+| settings-connections-failed-dark | ![](before/settings-connections-failed-dark.png) | ![](after/settings-connections-failed-dark.png) |
+| settings-connections-failed-light | ![](before/settings-connections-failed-light.png) | ![](after/settings-connections-failed-light.png) |
+| settings-connections-left-dark | ![](before/settings-connections-left-dark.png) | ![](after/settings-connections-left-dark.png) |
+| settings-connections-left-light | ![](before/settings-connections-left-light.png) | ![](after/settings-connections-left-light.png) |
+| settings-connections-light | ![](before/settings-connections-light.png) | ![](after/settings-connections-light.png) |
+| settings-connections-none-dark | ![](before/settings-connections-none-dark.png) | ![](after/settings-connections-none-dark.png) |
+| settings-connections-none-light | ![](before/settings-connections-none-light.png) | ![](after/settings-connections-none-light.png) |
+| settings-disconnect-dark | ![](before/settings-disconnect-dark.png) | ![](after/settings-disconnect-dark.png) |
+| settings-disconnect-light | ![](before/settings-disconnect-light.png) | ![](after/settings-disconnect-light.png) |
+| settings-information-dark | ![](before/settings-information-dark.png) | ![](after/settings-information-dark.png) |
+| settings-information-light | ![](before/settings-information-light.png) | ![](after/settings-information-light.png) |
+| settings-information-phone-dark | ![](before/settings-information-phone-dark.png) | ![](after/settings-information-phone-dark.png) |
+| settings-information-phone-light | ![](before/settings-information-phone-light.png) | ![](after/settings-information-phone-light.png) |
+| settings-link-expired-dark | ![](before/settings-link-expired-dark.png) | ![](after/settings-link-expired-dark.png) |
+| settings-link-expired-light | ![](before/settings-link-expired-light.png) | ![](after/settings-link-expired-light.png) |
+| settings-notifications-dark | ![](before/settings-notifications-dark.png) | ![](after/settings-notifications-dark.png) |
+| settings-notifications-failed-dark | ![](before/settings-notifications-failed-dark.png) | ![](after/settings-notifications-failed-dark.png) |
+| settings-notifications-failed-light | ![](before/settings-notifications-failed-light.png) | ![](after/settings-notifications-failed-light.png) |
+| settings-notifications-light | ![](before/settings-notifications-light.png) | ![](after/settings-notifications-light.png) |
+| shell-leave-dark | ![](before/shell-leave-dark.png) | ![](after/shell-leave-dark.png) |
+| shell-leave-light | ![](before/shell-leave-light.png) | ![](after/shell-leave-light.png) |
