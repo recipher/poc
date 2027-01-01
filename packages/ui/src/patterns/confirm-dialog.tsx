@@ -190,6 +190,8 @@ type ArchiveDialogProps = Confirming &
      * "It leaves the Pay groups tab."
      */
     leaves?: string;
+    /** Show Archived is a switch on the page, as on a record's tab, not under Filter. */
+    switchOnPage?: boolean;
     /** What else it does, in sentences: "It discards its 2 Draft Schedules." */
     effects?: React.ReactNode;
   };
@@ -203,6 +205,7 @@ function ArchiveDialog({
   noun,
   name,
   leaves,
+  switchOnPage = false,
   effects,
   open,
   onOpenChange,
@@ -235,7 +238,8 @@ function ArchiveDialog({
           {leaves ??
             `${It} ${leave} the list of ${noun.many}, but ${its} link still works.`}{" "}
           {effects && <>{effects} </>}
-          To restore {them}, turn on Show Archived under Filter.
+          To restore {them}, turn on Show Archived
+          {switchOnPage ? "" : " under Filter"}.
         </p>
       }
     />
