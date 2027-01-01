@@ -61,6 +61,7 @@ import {
   type Folder,
   folderFrom,
   folderHref,
+  folderKey,
 } from "./lib/folder";
 
 /** The small-screen select's values for All Apps and Done, which no App's slug is. */
@@ -96,12 +97,21 @@ export default function InboxPage() {
   const folder = folderFrom(search, appFolders);
   const { done, app, unread, page } = folder;
   const queryClient = useQueryClient();
-  const { data, error, isFetching, isPlaceholderData, refetch } = useQuery({
+  const list = useQuery({
     queryKey: ["notifications", settings?.subscriberId, "list", folder],
     queryFn: () => client!.list(done ? { page, done } : { page, app, unread }),
     enabled: !!client,
     placeholderData: keepPreviousData,
   });
+  const { isFetching, isPlaceholderData, refetch } = list;
+  // This folder's rows failed to load, and still have none while it tries again:
+  // the query forgets its error then, and would show the folder before's.
+  const failed = list.errorUpdateCount > 0 && (!list.data || isPlaceholderData);
+  const data = failed ? undefined : list.data;
+  const { error } = list;
+  useEffect(() => {
+    if (error) console.error(error);
+  }, [error]);
   const { data: counts } = useQuery({
     queryKey: ["notifications", settings?.subscriberId, "counts"],
     queryFn: () => client!.unreadCounts(appFolders.map(({ slug }) => slug)),
@@ -115,13 +125,12 @@ export default function InboxPage() {
     folderHref(pathname, { ...folder, ...to });
 
   // The folder whose rows are on show: the one before, until this one's come.
-  const where = JSON.stringify(folder);
   const [answered, setAnswered] = useState(folder);
-  if (data && !isPlaceholderData && JSON.stringify(answered) !== where) {
+  if (data && !isPlaceholderData && folderKey(answered) !== folderKey(folder)) {
     setAnswered(folder);
   }
-  const shown = isPlaceholderData ? answered : folder;
-  const shownWhere = JSON.stringify(shown);
+  const shown = isPlaceholderData && !failed ? answered : folder;
+  const shownWhere = folderKey(shown);
 
   const lastPage =
     data && !isPlaceholderData && page > pages
@@ -205,10 +214,7 @@ export default function InboxPage() {
     focusNearest(around);
   }
 
-  const these =
-    selected.length === 1
-      ? "1 Notification"
-      : `${selected.length} Notifications`;
+  const these = `${selected.length} ${selected.length === 1 ? noun.one : noun.many}`;
 
   /** Marks it read, which a plain click waits for (up to a second) before going. */
   async function open(notification: Notification) {
@@ -417,7 +423,7 @@ export default function InboxPage() {
             <EmptyState icon={BellSlashIcon}>
               Notifications aren’t set up here.
             </EmptyState>
-          ) : error && !data ? (
+          ) : failed ? (
             <CouldntLoad
               noun={noun}
               retrying={isFetching}
@@ -434,8 +440,7 @@ export default function InboxPage() {
                 shown.done ? (
                   <NothingYet
                     icon={BellSlashIcon}
-                    noun={noun}
-                    waiting="marked done"
+                    noun={{ ...noun, many: `${noun.many} marked done` }}
                   />
                 ) : shown.unread ? (
                   <EmptyState icon={BellSlashIcon}>

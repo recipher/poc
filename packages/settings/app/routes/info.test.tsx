@@ -282,7 +282,7 @@ describe("My Information's email", () => {
 
     expect(
       await screen.findByText(
-        "We've sent a link to ben.new@example.com. Follow it within 24 hours to change your email.",
+        "We’ve sent a link to ben.new@example.com. Follow it within 24 hours to change your email.",
       ),
     ).toHaveRole("status");
     const info = await myInformation();

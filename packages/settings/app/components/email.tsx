@@ -110,7 +110,7 @@ export function Email({
     if (!answer) return;
     if (answer.ok) {
       toastSuccess(
-        `We've sent a link to ${answer.newEmail}. Follow it within 24 hours to change your email.`,
+        `We’ve sent a link to ${answer.newEmail}. Follow it within 24 hours to change your email.`,
       );
     } else if (
       answer.failure !== "signInAgain" &&

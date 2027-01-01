@@ -2,6 +2,7 @@ import { LinkIcon } from "@heroicons/react/20/solid";
 import { stopsWithinMinutes } from "@poc/gateway/contract";
 import { Button } from "@poc/ui/components/button";
 import { toastSuccess } from "@poc/ui/components/sonner";
+import type { Noun } from "@poc/ui/lib/noun";
 import { ConfirmDialog } from "@poc/ui/patterns/confirm-dialog";
 import { CouldntLoad, NothingYet } from "@poc/ui/patterns/empty-state";
 import { useEffect } from "react";
@@ -100,12 +101,12 @@ export default function Connections({ loaderData }: Route.ComponentProps) {
   );
 }
 
-const noun = {
+const noun: Noun = {
   one: "Connection",
   many: "Connections",
   a: "a",
   it: "it",
-} as const;
+};
 
 function Unread() {
   const { revalidate, state } = useRevalidator();
