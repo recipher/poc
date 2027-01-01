@@ -106,7 +106,7 @@ describe("the App header", () => {
 
   it("offers Sync as its primary action, keeping the lists' search", async () => {
     renderAt("/?q=uni");
-    await screen.findByText("Page 1 of 1");
+    await screen.findByText("1 to 5 of 5");
 
     const sync = within(screen.getByRole("banner")).getByRole("link", {
       name: "Sync",
@@ -117,7 +117,7 @@ describe("the App header", () => {
 
   it("leaves the Countries column labelled, with no heading of its own", async () => {
     renderAt("/");
-    await screen.findByText("Page 1 of 25");
+    await screen.findByText("1 to 10 of 249");
 
     expect(list().queryByRole("heading")).toBeNull();
     expect(list().queryByRole("link", { name: /Sync/ })).toBeNull();
@@ -131,7 +131,7 @@ describe("the Countries column", () => {
   it("lists the first 10 of the 249 Countries by English name, each with its flag", async () => {
     renderAt("/");
 
-    expect(await screen.findByText("Page 1 of 25")).toBeInTheDocument();
+    expect(await screen.findByText("1 to 10 of 249")).toBeInTheDocument();
     expect(names()).toEqual([
       "Afghanistan",
       "Åland Islands",
@@ -157,7 +157,7 @@ describe("the Countries column", () => {
 
   it("searches by name, ignoring case", async () => {
     renderAt("/?q=UNITED");
-    await screen.findByText("Page 1 of 1");
+    await screen.findByText("1 to 3 of 3");
 
     expect(names()).toEqual([
       "United Arab Emirates",
@@ -168,7 +168,7 @@ describe("the Countries column", () => {
 
   it("searches by name, ignoring accents", async () => {
     renderAt("/?q=aland");
-    await screen.findByText("Page 1 of 1");
+    await screen.findByText("1 to 2 of 2");
 
     expect(names()).toEqual(["Åland Islands", "New Zealand"]);
   });
@@ -177,7 +177,7 @@ describe("the Countries column", () => {
     "finds a Country by its alpha-2 code, %s",
     async (q) => {
       renderAt(`/?q=${q}`);
-      await screen.findByText("Page 1 of 1");
+      await screen.findByText("1 to 1 of 1");
 
       expect(names()).toEqual(["United Kingdom"]);
     },
@@ -185,7 +185,7 @@ describe("the Countries column", () => {
 
   it("puts the Country whose code it is before those whose names contain it", async () => {
     renderAt("/?q=de");
-    await screen.findByText("Page 1 of 1");
+    await screen.findByText("1 to 6 of 6");
 
     expect(names()).toEqual([
       "Germany",
@@ -207,7 +207,7 @@ describe("the Countries column", () => {
 
   it("searches from the box, starting again at the first page, keeping the size", async () => {
     renderAt("/?page=3&size=5");
-    await screen.findByText("Page 3 of 50");
+    await screen.findByText("11 to 15 of 249");
 
     fireEvent.change(list().getByRole("searchbox"), {
       target: { value: "united" },
@@ -229,7 +229,7 @@ describe("the Countries column's pages", () => {
   it("pages as Worker's list does, keeping the search on Previous and Next", async () => {
     renderAt("/?q=a&page=2");
 
-    expect(await screen.findByText(/^Page 2 of/)).toBeInTheDocument();
+    expect(await screen.findByText(/^11 to 20 of/)).toBeInTheDocument();
     expect(
       pager().getByRole("link", { name: "Previous page" }),
     ).toHaveAttribute("href", "/?q=a");
@@ -242,14 +242,14 @@ describe("the Countries column's pages", () => {
   it("shows the size asked for", async () => {
     renderAt("/?size=50");
 
-    expect(await screen.findByText("Page 1 of 5")).toBeInTheDocument();
+    expect(await screen.findByText("1 to 50 of 249")).toBeInTheDocument();
     expect(rows()).toHaveLength(50);
   });
 
   it("shows the last page for a page past the end", async () => {
     renderAt("/?page=99");
 
-    expect(await screen.findByText("Page 25 of 25")).toBeInTheDocument();
+    expect(await screen.findByText("241 to 249 of 249")).toBeInTheDocument();
     expect(names()).toEqual([
       "Vanuatu",
       "Vatican City",
@@ -265,7 +265,7 @@ describe("the Countries column's pages", () => {
 
   it("keeps the search and page on each Country's link, and while a Country is open", async () => {
     renderAt("/?q=a&page=2&size=5");
-    await screen.findByText(/^Page 2 of/);
+    await screen.findByText(/^6 to 10 of/);
 
     for (const row of rows()) {
       expect(row.getAttribute("href")).toMatch(
@@ -281,7 +281,7 @@ describe("the Countries column's pages", () => {
     await waitFor(() =>
       expect(rows()[0]).toHaveAttribute("aria-current", "page"),
     );
-    expect(pager().getByText(/^Page 2 of/)).toBeInTheDocument();
+    expect(pager().getByText(/^6 to 10 of/)).toBeInTheDocument();
     expect(pager().getByRole("link", { name: "Next page" })).toHaveAttribute(
       "href",
       expect.stringMatching(/^\/countries\/[a-z]{2}\/2026\?q=a&page=3&size=5$/),

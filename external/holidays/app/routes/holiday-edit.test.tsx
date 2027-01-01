@@ -173,9 +173,9 @@ describe("editing a Holiday", () => {
     await waitFor(() =>
       expect(observed).toHaveAttribute("aria-invalid", "true"),
     );
-    expect(
-      document.getElementById(observed.getAttribute("aria-describedby")!),
-    ).toHaveTextContent("Enter an observed date within 7 days of the date");
+    expect(observed).toHaveAccessibleDescription(
+      "20 Apr 2026 Enter an observed date within 7 days of the date",
+    );
     expect(observed).toHaveTextContent("20 Apr 2026");
     expect(location()).toBe(`/countries/gb/2026/holidays/${holiday.id}/edit`);
     await expectNoToast();

@@ -59,8 +59,9 @@ async function openAdd(search = "?q=uni") {
 function errorFor(label: RegExp | string) {
   const input = field(label);
   expect(input).toHaveAttribute("aria-invalid", "true");
-  return document.getElementById(input.getAttribute("aria-describedby")!)
-    ?.textContent;
+  // A date picker's description starts with its value.
+  const help = input.getAttribute("aria-describedby")!.split(" ").at(-1)!;
+  return document.getElementById(help)?.textContent;
 }
 
 /** The Holiday whose page is open: its Details' values, by label. */
@@ -87,7 +88,7 @@ describe("adding a Holiday", () => {
     await screen.findByRole("region", { name: "New holiday" });
     expect(field("Name")).toHaveValue("");
     for (const label of ["Date", /Observed date/]) {
-      expect(field(label)).toHaveTextContent("Pick a date");
+      expect(field(label)).toHaveTextContent("Choose a date");
     }
     // Its Date's calendar offers only the year's days.
     fireEvent.click(field("Date"));
@@ -254,7 +255,7 @@ describe("Add's validation", () => {
     saveUnchecked();
 
     await waitFor(() => expect(errorFor("Date")).toBe("Choose a date"));
-    expect(field("Date")).toHaveTextContent("Pick a date");
+    expect(field("Date")).toHaveTextContent("Choose a date");
     expect(location()).toBe("/countries/gb/2026/holidays/new?q=uni");
     await expectNoToast();
   });
@@ -315,7 +316,9 @@ describe("Add's inline errors", () => {
   it("shows a field's error in place of its hint once the Administrator leaves it wrong, and the hint once it's fixed", async () => {
     await openAdd();
 
-    expect(field("Date")).toHaveAccessibleDescription("A day in 2026");
+    expect(field("Date")).toHaveAccessibleDescription(
+      "Choose a date A day in 2026",
+    );
     leave("Date");
 
     expect(errorFor("Date")).toBe("Choose a date");
@@ -325,7 +328,9 @@ describe("Add's inline errors", () => {
     await pickDate(field("Date"), "2026-12-25");
     leave("Date");
 
-    expect(field("Date")).toHaveAccessibleDescription("A day in 2026");
+    expect(field("Date")).toHaveAccessibleDescription(
+      "25 Dec 2026 A day in 2026",
+    );
     expect(field("Date")).not.toHaveAttribute("aria-invalid");
   });
 

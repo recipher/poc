@@ -60,6 +60,8 @@ export interface CountriesPage {
   countries: CountryListing[];
   page: number;
   pages: number;
+  size: number;
+  total: number;
 }
 
 export type Holiday = Pick<
@@ -290,6 +292,8 @@ export function createHolidaysData(
         countries: matching.slice(offset, offset + size),
         page: shown,
         pages,
+        size,
+        total: matching.length,
       };
     },
 

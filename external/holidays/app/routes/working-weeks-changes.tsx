@@ -2,7 +2,7 @@ import {
   ChangesTab,
   rawValue,
   type ChangeField,
-} from "@poc/ui/components/changes-tab";
+} from "@poc/ui/patterns/changes-tab";
 import { countryName } from "@poc/ui/lib/countries";
 import { mondayToFriday } from "@poc/ui/lib/working-weeks";
 import { Link } from "react-router";
@@ -48,13 +48,15 @@ export async function loader({ url, context }: Route.LoaderArgs) {
 export default function WorkingWeeksChanges({
   loaderData,
 }: Route.ComponentProps) {
-  const { changes, page, pages } = loaderData;
+  const { changes, page, pages, size, total } = loaderData;
 
   return (
     <ChangesTab
       changes={changes}
       page={page}
       pages={pages}
+      size={size}
+      total={total}
       fields={fields}
       href={(to) => workingWeeksChangesPath + changesSearchFor("", to)}
       renderLink={({ href, ...props }) => (

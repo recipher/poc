@@ -15,7 +15,6 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const { query, page, size, region, removed } = listSearchOfRequest(request);
   return {
     query,
-    size,
     region,
     removed,
     ...(await context
@@ -29,7 +28,8 @@ export function meta() {
 }
 
 export default function Countries({ loaderData }: Route.ComponentProps) {
-  const { query, size, region, removed, countries, page, pages } = loaderData;
+  const { query, size, region, removed, countries, page, pages, total } =
+    loaderData;
   const { pathname } = useLocation();
   const depth = useDepth();
   const onSearch = useSearch();
@@ -90,6 +90,8 @@ export default function Countries({ loaderData }: Route.ComponentProps) {
         <Pager
           page={page}
           pages={pages}
+          size={size}
+          total={total}
           href={(to) =>
             pathname + searchFor({ query, page: to, size, region, removed })
           }

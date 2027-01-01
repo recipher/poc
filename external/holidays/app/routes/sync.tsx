@@ -246,7 +246,7 @@ function OutcomeBadge({ outcome }: { outcome: SyncRun["outcome"] }) {
       );
     case "failed":
       return (
-        <Badge variant="destructive">
+        <Badge tone="critical">
           <XCircleIcon
             aria-hidden
             data-icon="inline-start"
