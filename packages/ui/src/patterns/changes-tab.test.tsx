@@ -1,10 +1,10 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ChangesTab, yesNo, type ChangeEntry } from "./changes-tab";
 
 const alice = { name: "Alice" };
-const at = new Date("2026-01-01T00:00:00Z");
+const at = new Date("2026-01-01T12:00:00Z");
 
 const archived: ChangeEntry = {
   id: "1",
@@ -40,7 +40,20 @@ function renderTab(props: { showArchiveFields?: boolean } = {}) {
   );
 }
 
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 describe("ChangesTab", () => {
+  it("gives the exact time of each Change", () => {
+    vi.stubEnv("TZ", "Asia/Tokyo");
+    const [restore] = renderTab();
+
+    expect(within(restore!).getByRole("time")).toHaveTextContent(
+      /^1 Jan 2026, 21:00$/,
+    );
+  });
+
   it("shows Archive and Restore by their kind alone, by default", () => {
     const [restore, archive] = renderTab();
 

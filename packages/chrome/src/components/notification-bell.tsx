@@ -12,11 +12,11 @@ import {
   SheetTrigger,
 } from "@poc/ui/components/sheet";
 import { Spinner } from "@poc/ui/components/spinner";
+import { Moment } from "@poc/ui/components/moment";
 import { cn } from "@poc/ui/lib/utils";
 import { useId, useState } from "react";
 
 import { findApp } from "../apps";
-import { timeAgo } from "../time-ago";
 
 /**
  * How many Notifications the sheet shows at most, whatever it's given (as
@@ -254,7 +254,8 @@ function NotificationRow({
         </span>
         <span>{body}</span>
         <span className="text-xs text-muted-foreground">
-          {app?.label ?? notification.app} · {timeAgo(createdAt, now)}
+          {app?.label ?? notification.app} ·{" "}
+          <Moment at={createdAt} show="ago" now={now} />
         </span>
       </span>
     </a>

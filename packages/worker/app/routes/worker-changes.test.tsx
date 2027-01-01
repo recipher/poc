@@ -287,7 +287,7 @@ describe("a Worker's Changes tab", () => {
     ]);
   });
 
-  it("shows when each Change was, relative to now, with the exact time on hover", async () => {
+  it("shows the exact time of each Change", async () => {
     renderAt(`/workers/${inesId}/changes`);
 
     const [restored] = await changes();
@@ -296,8 +296,7 @@ describe("a Worker's Changes tab", () => {
       "dateTime",
       expect.stringMatching(/^\d{4}-\d\d-\d\dT/),
     );
-    expect(time).toHaveAttribute("title", expect.stringMatching(/\d{4}/));
-    expect(time.textContent).toMatch(/now|second|minute/);
+    expect(time).toHaveTextContent(/^\d+ [A-Z][a-z]{2} \d{4}, \d\d:\d\d$/);
   });
 
   it("starts a History from before it was kept with “History starts here”, by System", async () => {

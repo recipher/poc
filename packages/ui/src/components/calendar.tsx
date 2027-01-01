@@ -5,9 +5,10 @@ import {
   getDefaultClassNames,
   type CustomComponents,
   type DayButton,
-  type Locale,
+  type Modifiers,
 } from "react-day-picker";
 
+import { formatDateInFull, formatMonth, isoDay, written } from "../lib/date";
 import { Button, buttonVariants } from "./button";
 import {
   ChevronDownIcon,
@@ -15,27 +16,33 @@ import {
   ChevronRightIcon,
 } from "@heroicons/react/16/solid";
 
+const shortMonth = written({ month: "short" });
+
+const dayLabel = (day: Date, modifiers?: Modifiers) =>
+  `${modifiers?.today ? "Today, " : ""}${formatDateInFull(isoDay(day))}`;
+
+/** DayPicker's own labels, in the shared formats: its defaults are American. */
+const labels = {
+  labelDayButton: (day: Date, modifiers: Modifiers) =>
+    `${dayLabel(day, modifiers)}${modifiers.selected ? ", selected" : ""}`,
+  labelGridcell: dayLabel,
+  labelGrid: (month: Date) => formatMonth(isoDay(month)),
+};
+
 function Calendar({
   className,
   classNames,
   showOutsideDays = true,
   captionLayout = "label",
   buttonVariant = "ghost",
-  locale,
   formatters,
+  labels: ownLabels,
   components,
   ...props
 }: React.ComponentProps<typeof DayPicker> & {
   buttonVariant?: React.ComponentProps<typeof Button>["variant"];
 }) {
   const defaultClassNames = getDefaultClassNames();
-  const localeDayButton = React.useMemo(
-    () =>
-      function LocaleDayButton(props: React.ComponentProps<typeof DayButton>) {
-        return <CalendarDayButton locale={locale} {...props} />;
-      },
-    [locale],
-  );
 
   return (
     <DayPicker
@@ -47,12 +54,8 @@ function Calendar({
         className,
       )}
       captionLayout={captionLayout}
-      locale={locale}
-      formatters={{
-        formatMonthDropdown: (date) =>
-          date.toLocaleString(locale?.code, { month: "short" }),
-        ...formatters,
-      }}
+      formatters={{ formatMonthDropdown: shortMonth, ...formatters }}
+      labels={{ ...labels, ...ownLabels }}
       classNames={{
         root: cn("w-fit", defaultClassNames.root),
         months: cn(
@@ -144,7 +147,7 @@ function Calendar({
       components={{
         Root: CalendarRoot,
         Chevron: CalendarChevron,
-        DayButton: localeDayButton,
+        DayButton: CalendarDayButton,
         WeekNumber: CalendarWeekNumber,
         ...components,
       }}
@@ -199,9 +202,8 @@ function CalendarDayButton({
   className,
   day,
   modifiers,
-  locale,
   ...props
-}: React.ComponentProps<typeof DayButton> & { locale?: Partial<Locale> }) {
+}: React.ComponentProps<typeof DayButton>) {
   const defaultClassNames = getDefaultClassNames();
 
   const ref = React.useRef<HTMLButtonElement>(null);
@@ -214,7 +216,7 @@ function CalendarDayButton({
       ref={ref}
       variant="ghost"
       size="icon"
-      data-day={day.date.toLocaleDateString(locale?.code)}
+      data-day={day.isoDate}
       data-selected-single={
         modifiers.selected &&
         !modifiers.range_start &&
