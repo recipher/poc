@@ -1,6 +1,6 @@
 import { useNudges } from "@poc/nudge/react-router";
-import { ArchivedBadge } from "@poc/ui/components/archived-badge";
-import { RecordHeader } from "@poc/ui/components/record-header";
+import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
+import { RecordHeader } from "@poc/ui/patterns/record-header";
 import { TabBar } from "@poc/ui/components/tab-bar";
 import { formatDate } from "@poc/ui/lib/date";
 import { data, Link, Outlet, useLocation } from "react-router";

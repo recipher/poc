@@ -278,3 +278,38 @@ It:
 Commit `vendor/`, `package.json` and `package-lock.json` together. To vendor from another checkout, `POC_PLATFORM=/path/to/poc npm run vendor`.
 
 Re-vendor when the platform raises the Contract floor above the Contract level you vendored, or when you want a newer `@poc/*`. The Shell–App contract changes only additively or by expand and contract ([ADR 0024](adr/0024-the-shell-app-contract-changes-by-expand-and-contract-guarded-by-a-deploy-time-floor.md)), so a snapshot keeps working with the live Shell until then.
+
+**When a check fails**, the new snapshot is already in place: fix the App, then run the four checks yourself, not `npm run vendor` again. Commit the snapshot with its fixes, so each commit passes.
+
+### Taking the design system
+
+For an App whose snapshot has no `@poc/ui/patterns/…`. Re-vendor and fix only what that breaks in one pull request, and move pages onto the [design system](design-system.md) in later ones. Track’s move is the worked example.
+
+**Typecheck finds these:**
+
+- **Seven parts moved** from `@poc/ui/components/…` to `@poc/ui/patterns/…`: `archived-badge`, `changes-tab`, `empty-state`, `owner-change-dialog`, `record-header`, `record-profile` and `worker-status-badge`. Fix their imports first: each missing module also gives “implicitly has an `any` type” errors, which then go. `ProfileSplit` is now in `@poc/ui/patterns/profile-split`, and `regionValue` in `@poc/ui/patterns/changes-tab`.
+- **`RecordDetail` is now `Detail`**, from `@poc/ui/components/detail-list`.
+- **`@poc/chrome/one-record` is now in `@poc/ui/react-router`**, and `Moment`, from `@poc/ui/components/moment`, replaces `@poc/chrome/time-ago`.
+- **`tone="critical"` replaces `variant="destructive"`** on `Badge` and `Alert` only: a `Button` or menu item keeps it. `TooltipContent` takes a `tone` too, not a `colour`: `plain` is `neutral`, `green` is `success`, `amber` is `warning` and `red` is `critical`.
+- **`Pager` and `ChangesTab` need `size` and `total`.** `readHistory` gives both. For a list, `total` counts what’s left after its filters, on every page together.
+
+**Tests find these**, where they look for the old words:
+
+- “Page 1 of 2” is now “1 to 10 of 12”.
+- “No changes recorded yet” is now “No Changes yet”, “Pick a date” is “Choose a date”, and “Select time” is “Choose a time”.
+- “Sept” is now “Sep”, and “yesterday” is “1 day ago”.
+- The Changes tab says when each Change was made as “1 Jan 2027, 12:04”, not “2 minutes ago”.
+- A date or time picker now reads out its value: as part of its name when it has an `aria-label`, so match the start of it, and as its description when it has a `<label>`.
+
+**Nothing finds these, so look for them:**
+
+- **Delete the icon inside each `Alert`**: it draws its own, so two would show.
+- **Compare each page before and after**, in light and dark. Colours, dates, the focus mark, pickers and paging all change with the snapshot.
+
+**Then take the lint rules** from `@poc/ui/eslint`, and delete `eslint-rules.js`. Track’s `eslint.config.js` is the one to copy:
+
+- `poc/typographic-quotes` replaces `no-restricted-syntax` with `straightQuotes`.
+- Turn on every design system rule, run `npm run lint`, and take out only those that report something, naming them in a comment. Put each back with its last use.
+- Turn on `poc/exception-reason` and `reportUnusedDisableDirectives` with them.
+
+The list of what’s newly shared names parts that replace the App’s own, such as `Notes` and `ListAndDetail`. Take those up when its pages move.

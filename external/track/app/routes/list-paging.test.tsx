@@ -62,7 +62,7 @@ describe("the Pay runs list, a page at a time", () => {
     expect(names).toHaveLength(10);
     expect(names[0]).toContain("Group 01");
     expect(names[9]).toContain("Group 10");
-    expect(within(pager()).getByText("Page 1 of 2")).toBeTruthy();
+    expect(within(pager()).getByText("1 to 10 of 12")).toBeTruthy();
     expect(
       within(pager())
         .getByRole("link", { name: "Next page" })
@@ -75,13 +75,13 @@ describe("the Pay runs list, a page at a time", () => {
     const names = await namesIn("Pay runs");
     expect(names).toHaveLength(2);
     expect(names[0]).toContain("Group 11");
-    expect(within(pager()).getByText("Page 2 of 2")).toBeTruthy();
+    expect(within(pager()).getByText("11 to 12 of 12")).toBeTruthy();
   });
 
   it("shows the last page for one past the end", async () => {
     renderAt("/pay-runs?view=active&page=9", { db });
     expect(await namesIn("Pay runs")).toHaveLength(2);
-    expect(within(pager()).getByText("Page 2 of 2")).toBeTruthy();
+    expect(within(pager()).getByText("11 to 12 of 12")).toBeTruthy();
   });
 
   it("goes back to the first page when the view changes", async () => {
@@ -108,7 +108,7 @@ describe("the Pay groups list, a page at a time", () => {
     renderAt("/pay-groups", { db });
     const names = await namesIn("Pay groups");
     expect(names).toEqual(twelve.slice(0, 10).map(({ name }) => name));
-    expect(within(pager()).getByText("Page 1 of 2")).toBeTruthy();
+    expect(within(pager()).getByText("1 to 10 of 12")).toBeTruthy();
     expect(
       within(pager())
         .getByRole("link", { name: "Next page" })

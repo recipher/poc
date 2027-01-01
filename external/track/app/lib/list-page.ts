@@ -13,6 +13,7 @@ export function pageOfList<Item>(
     total: all.length,
     page,
     pages,
+    size,
     items: all.slice(from, from + size),
   };
 }

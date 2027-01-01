@@ -1,5 +1,5 @@
 import { ClipboardDocumentCheckIcon } from "@heroicons/react/20/solid";
-import { EmptyState } from "@poc/ui/components/empty-state";
+import { EmptyState } from "@poc/ui/patterns/empty-state";
 
 /**
  * What a Section shows while no Pay run has reached Track: the same for
