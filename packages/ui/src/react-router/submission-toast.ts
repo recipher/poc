@@ -68,6 +68,28 @@ function isRedirect(value: unknown): value is Response {
 }
 
 /**
+ * `toastSubmission` for a route whose page posts something other than a form, such
+ * as JSON: read the body from a clone of the request to choose the messages.
+ * `isSaved` says whether an answer that isn't a redirect is a save.
+ */
+export function toastOutcome<T>(
+  serverAction: () => Promise<T>,
+  { saved, ...unsaved }: SubmissionMessages,
+  isSaved: (answer: T) => boolean = () => false,
+) {
+  return toastUnexpectedFailure(async () => {
+    try {
+      const result = await serverAction();
+      if (isRedirect(result) || isSaved(result)) toastSuccess(saved);
+      return result;
+    } catch (error) {
+      if (isRedirect(error)) toastSuccess(saved);
+      throw error;
+    }
+  }, unsaved);
+}
+
+/**
  * Runs a route's server action for its `clientAction`, and says how the
  * submission went, in the App's `messages` for the form submitted.
  *
@@ -90,22 +112,11 @@ export async function toastSubmission<T>(
   serverAction: () => Promise<T>,
   request: Request,
   messages: (submitted: FormData) => SubmissionMessages | undefined,
-  isSaved: (answer: T) => boolean = () => false,
+  isSaved?: (answer: T) => boolean,
 ) {
   // A clone, as the server action still has to read the body.
   const said = messages(await request.clone().formData());
-  if (!said) return serverAction();
-  const { saved, ...unsaved } = said;
-  return toastUnexpectedFailure(async () => {
-    try {
-      const result = await serverAction();
-      if (isRedirect(result) || isSaved(result)) toastSuccess(saved);
-      return result;
-    } catch (error) {
-      if (isRedirect(error)) toastSuccess(saved);
-      throw error;
-    }
-  }, unsaved);
+  return said ? toastOutcome(serverAction, said, isSaved) : serverAction();
 }
 
 /** Returns 409 so React Router skips revalidating before `useLeaveUnsaved` navigates away. */
