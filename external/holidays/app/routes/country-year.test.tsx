@@ -324,27 +324,25 @@ describe("the List and Calendar views", () => {
     expect(form.getByLabelText("Name")).toHaveValue("Half-typed");
   });
 
-  it("leads from an open Holiday to its year by the Country's name", async () => {
+  it("leads from an open Holiday back to the year's calendar", async () => {
     renderAt("/countries/gb/2026?q=uni", data);
-    const heading = async () =>
-      within(
-        await screen.findByRole("heading", {
-          level: 2,
-          name: "United Kingdom",
-        }),
-      );
-    expect((await heading()).queryByRole("link")).not.toBeInTheDocument();
+    await screen.findByRole("region", { name: "Calendar" });
+    const back = { name: "Show calendar" };
+    expect(screen.queryByRole("link", back)).not.toBeInTheDocument();
 
     fireEvent.click(
       within(holidaysColumn()).getByRole("link", { name: /Christmas Day/ }),
     );
     await screen.findByRole("article", { name: "Christmas Day" });
-    const toYear = (await heading()).getByRole("link");
-    expect(toYear).toHaveAttribute("href", "/countries/gb/2026?q=uni");
-    fireEvent.click(toYear);
+    const toCalendar = screen.getByRole("link", back);
+    expect(toCalendar).toHaveAttribute("href", "/countries/gb/2026?q=uni");
+    fireEvent.click(toCalendar);
 
+    await waitFor(() =>
+      expect(screen.queryByRole("article")).not.toBeInTheDocument(),
+    );
     expect(
-      await screen.findByRole("region", { name: "Calendar" }),
+      screen.getByRole("region", { name: "Calendar" }),
     ).toBeInTheDocument();
   });
 

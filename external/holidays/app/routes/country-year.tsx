@@ -47,7 +47,7 @@ import { dayAndMonth } from "../lib/dates";
 import type { Highlight } from "../lib/highlight";
 import { isGone } from "../lib/is-gone";
 import { countryNoun, holidayNoun } from "../lib/noun";
-import { regionsAbbreviated, regionsText } from "../lib/regions";
+import { nationwide, regionsAbbreviated, regionsText } from "../lib/regions";
 import {
   listSearchOf,
   listSearchOfRequest,
@@ -83,9 +83,13 @@ export async function loader({
     holidays.lastSynced(year),
     holidays.listWorkingWeeks(),
   ]);
-  const region = regions.find(({ code }) => code.toLowerCase() === param);
+  // A Country with no Regions has nothing to narrow.
+  const region =
+    param === nationwide && regions.length > 0
+      ? nationwide
+      : regions.find(({ code }) => code.toLowerCase() === param)?.code;
   const listed = await holidays.listHolidays(country, year, {
-    region: region?.code,
+    region,
     removed,
   });
   const now = currentYear();
@@ -94,7 +98,7 @@ export async function loader({
     year,
     years: [...years, now, now + 1],
     regions,
-    region: region?.code,
+    region,
     holidays: listed,
     workingDays:
       workingWeeks.find((each) => each.country === country)?.days ??
@@ -163,15 +167,21 @@ export default function CountryYear({ loaderData }: Route.ComponentProps) {
             name: "region",
             label: "Region",
             all: "All Regions",
-            options: regions.map(({ code, name }) => ({
-              value: code.toLowerCase(),
-              label: name,
-            })),
+            options: [
+              { value: nationwide, label: "Nationwide only" },
+              ...regions.map(({ code, name }) => ({
+                value: code.toLowerCase(),
+                label: name,
+              })),
+            ],
           },
         ]
       : [];
   // An address may name another Country's Region, which filters nothing.
-  const known = regions.some(({ code }) => code.toLowerCase() === asked.region);
+  const known =
+    regions.length > 0 &&
+    (asked.region === nationwide ||
+      regions.some(({ code }) => code.toLowerCase() === asked.region));
   const onFilter = (changed: FilterValues) =>
     filter({
       ...("region" in changed && { region: String(changed.region ?? "") }),
@@ -193,16 +203,7 @@ export default function CountryYear({ loaderData }: Route.ComponentProps) {
       header={
         <div className="flex items-start justify-between gap-3">
           <h2 className="min-w-0 text-xl font-semibold">
-            {outlet ? (
-              <Link
-                to={path + search}
-                className="underline decoration-muted-foreground/50 underline-offset-4 hover:decoration-current"
-              >
-                <CountryWithFlag country={country} />
-              </Link>
-            ) : (
-              <CountryWithFlag country={country} />
-            )}
+            <CountryWithFlag country={country} />
           </h2>
           <Button size="sm" asChild>
             {addLink({
@@ -244,15 +245,28 @@ export default function CountryYear({ loaderData }: Route.ComponentProps) {
               )}
             </p>
           </div>
-          <Filters
-            noun={holidayNoun}
-            offered={[...narrowing, showRemoved]}
-            values={{
-              region: known ? asked.region : undefined,
-              removed: asked.removed,
-            }}
-            onChange={onFilter}
-          />
+          <div className="flex items-start gap-3">
+            <div className="min-w-0 flex-1">
+              <Filters
+                noun={holidayNoun}
+                offered={[...narrowing, showRemoved]}
+                values={{
+                  region: known ? asked.region : undefined,
+                  removed: asked.removed,
+                }}
+                onChange={onFilter}
+              />
+            </div>
+            {/* Narrower, the view switch and the bar lead to it. */}
+            {outlet && (
+              <Button variant="outline" asChild className="hidden lg:flex">
+                <Link to={path + search}>
+                  <CalendarDaysIcon aria-hidden className="size-4" />
+                  Show calendar
+                </Link>
+              </Button>
+            )}
+          </div>
         </>
       }
       loading={loading}

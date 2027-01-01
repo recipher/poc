@@ -28,7 +28,7 @@ import { createContext } from "react-router";
 
 import type { DB, Holidays } from "../../db/types.ts";
 import { isGone } from "../lib/is-gone.ts";
-import { sameRegions } from "../lib/regions.ts";
+import { nationwide, sameRegions } from "../lib/regions.ts";
 import { slug } from "../lib/slug.ts";
 import { changeFields, record, regionNames } from "./changes.server.ts";
 import {
@@ -136,6 +136,7 @@ export interface HolidaysData extends SyncsData, WorkingWeeksData {
 
   listRegions(country: Country): Promise<Region[]>;
 
+  /** `region` may be `nationwide`, for only those the whole Country keeps. */
   listHolidays(
     country: Country,
     year: number,
@@ -241,11 +242,11 @@ function withSynced({
 const added = (eb: ExpressionBuilder<DB, "holidays">) =>
   eb("uuid", "is", null).$castTo<boolean>().as("added");
 
+const keptByAll = (eb: ExpressionBuilder<DB, "holidays">) =>
+  eb("regions", "=", sql<string[]>`'{}'`);
+
 const keptIn = (region: string) => (eb: ExpressionBuilder<DB, "holidays">) =>
-  eb.or([
-    eb("regions", "=", sql<string[]>`'{}'`),
-    eb(sql.val(region), "=", eb.fn.any("regions")),
-  ]);
+  eb.or([keptByAll(eb), eb(sql.val(region), "=", eb.fn.any("regions"))]);
 
 /**
  * Holidays' data, read and written as `user` on `db` (`holidays_app`).
@@ -326,7 +327,9 @@ export function createHolidaysData(
         .select(added)
         .where("country", "=", country)
         .where("year", "=", year)
-        .$if(region !== undefined, (query) => query.where(keptIn(region!)))
+        .$if(region !== undefined, (query) =>
+          query.where(region === nationwide ? keptByAll : keptIn(region!)),
+        )
         .$if(!removed, (query) =>
           query.where("removed", "=", false).where("dropped", "=", false),
         )

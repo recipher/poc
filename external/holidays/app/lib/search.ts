@@ -4,11 +4,13 @@ import { searchOf } from "@poc/ui/lib/search-string";
 import { useLocation, useNavigate, useNavigation } from "react-router";
 
 import { countryPath, countryYearPath } from "./country";
+import { nationwide } from "./regions";
 
 export interface ListSearch {
   query: string;
   page: number;
   size: number;
+  /** A Region's code, in lower case, or `nationwide`. Empty for every Region. */
   region: string;
   removed: boolean;
   /** Which of a year's two shows, where there's only room for one. */
@@ -43,7 +45,7 @@ export function listSearchOf(search: string): ListSearch {
     query: params.get("q") ?? "",
     page: pageOf(params.get("page")),
     size: sizeOf(params.get("size")),
-    region: regionParam.test(region) ? region : "",
+    region: region === nationwide || regionParam.test(region) ? region : "",
     removed: params.get("removed") === "1",
     view: params.get("view") === "calendar" ? "calendar" : "list",
   };

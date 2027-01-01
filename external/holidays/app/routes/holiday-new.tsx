@@ -15,6 +15,7 @@ import {
   yearOfParam,
 } from "../lib/country";
 import { holidayToasts } from "../lib/holiday-toasts";
+import { nationwide } from "../lib/regions";
 import { keepListSearch, listSearchOf, useListSearch } from "../lib/search";
 
 import type { Route } from "./+types/holiday-new";
@@ -80,7 +81,7 @@ export default function HolidayNew({
         intent="add"
         regions={loaderData.regions}
         holiday={
-          region
+          region && region !== nationwide
             ? {
                 name: "",
                 date: "",

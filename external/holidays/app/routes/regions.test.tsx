@@ -95,6 +95,7 @@ describe("the Region filter", () => {
     const options = await screen.findAllByRole("option");
     expect(options.map((option) => option.textContent)).toEqual([
       "All Regions",
+      "Nationwide only",
       "England",
       "Northern Ireland",
       "Scotland",
@@ -135,6 +136,35 @@ describe("the Region filter", () => {
       expect.stringContaining("St Andrew's Day"),
     ]);
     expect(chips()).toEqual(["Scotland"]);
+  });
+
+  it("shows only what the whole Country keeps", async () => {
+    await added("New Year's Day", "2026-01-01");
+    await added("St Andrew's Day", "2026-11-30", ["GB-SCT"]);
+    renderAt("/countries/gb/2026?q=uni", data);
+    await waitFor(() => expect(rows()).toHaveLength(2));
+
+    await chooseRegion("Nationwide only");
+
+    await waitFor(() =>
+      expect(location()).toBe("/countries/gb/2026?q=uni&region=nationwide"),
+    );
+    await waitFor(() => expect(rows()).toHaveLength(1));
+    expect(rows()).toEqual([expect.stringContaining("New Year's Day")]);
+    expect(chips()).toEqual(["Nationwide only"]);
+  });
+
+  it("ignores Nationwide only for a Country with no Regions", async () => {
+    await data.addHoliday("FR", 2026, {
+      name: "Bastille Day",
+      date: "2026-07-14",
+      observed: null,
+      regions: [],
+    });
+    renderAt("/countries/fr/2026?region=nationwide", data);
+
+    await waitFor(() => expect(rows()).toHaveLength(1));
+    expect(chips()).toEqual([]);
   });
 });
 
@@ -417,6 +447,15 @@ describe("the form's Regions", () => {
 
   it("start Nationwide on Add for every Region", async () => {
     renderAt("/countries/gb/2026/holidays/new", data);
+    await screen.findByRole("region", { name: "New Holiday" });
+
+    expect(
+      form("New Holiday").getByRole("combobox", { name: "Regions" }),
+    ).toHaveTextContent(/^Nationwide$/);
+  });
+
+  it("start Nationwide on Add while only those are shown", async () => {
+    renderAt("/countries/gb/2026/holidays/new?region=nationwide", data);
     await screen.findByRole("region", { name: "New Holiday" });
 
     expect(
