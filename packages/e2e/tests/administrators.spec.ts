@@ -118,7 +118,7 @@ test.describe("removing oneself", () => {
       status: 409,
       body: {
         error:
-          "You can't remove yourself as an Administrator. Ask another Administrator to.",
+          "You can’t remove yourself as an Administrator. Ask another Administrator to.",
       },
     });
     expect(await canView(alice.email, "access")).toBe(true);
