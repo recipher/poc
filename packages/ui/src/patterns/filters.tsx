@@ -20,6 +20,7 @@ import {
 } from "../components/sheet";
 import { Switch } from "../components/switch";
 import { useIsMobile } from "../hooks/use-mobile";
+import { focusIsNowhere } from "../lib/focus";
 import type { Noun } from "../lib/noun";
 
 /** By each filter's name: a select's choice, or `true` for a switch that's on. */
@@ -321,10 +322,7 @@ function useChipFocus() {
     if (!last.current || last.current.button.isConnected) return;
     const { at } = last.current;
     last.current = undefined;
-    const active = document.activeElement;
-    const nowhere = !active || active === document.body;
-    // Focus that's in the Shell, around the App, stays there.
-    if (!nowhere || !document.hasFocus()) return;
+    if (!focusIsNowhere()) return;
     const chips = box.current!.querySelectorAll<HTMLElement>("[data-chip]");
     const next =
       chips[Math.min(at, chips.length - 1)] ??

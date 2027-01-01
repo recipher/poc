@@ -9,6 +9,7 @@ import { SearchInput } from "../components/search-input";
 import { Skeleton } from "../components/skeleton";
 import { BesideListProvider } from "../lib/beside-list";
 import { type Country, countryName } from "../lib/countries";
+import { focusIsNowhere } from "../lib/focus";
 import { isNoticed, useLoadingStage } from "../lib/loading-stage";
 import type { Noun } from "../lib/noun";
 import { Filters, type ListFilters, type ListSearch } from "./filters";
@@ -521,12 +522,11 @@ function useFocusKept(
     const was = before.current;
     before.current = { shows, selected };
     const moved = was.shows !== shows || was.selected !== selected;
-    const active = document.activeElement;
-    const nowhere = !active || active === document.body;
+    const nowhere = focusIsNowhere();
     const holder = held.current;
     const gone =
       holder !== undefined &&
-      (nowhere || active === holder.by) &&
+      (nowhere || document.activeElement === holder.by) &&
       (!holder.by.isConnected ||
         holder.by.matches(":disabled") ||
         isHidden(holder.pane));

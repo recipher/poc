@@ -9,6 +9,18 @@ export function aroundControl(control: HTMLElement | null): HTMLElement[] {
 }
 
 /**
+ * Whether focus is nowhere, or on a control that's been disabled, which in a browser
+ * comes to the same. Not when it's in the Shell, around the App: it stays there.
+ */
+export function focusIsNowhere() {
+  const active = document.activeElement;
+  return (
+    document.hasFocus() &&
+    (!active || active === document.body || active.matches(":disabled"))
+  );
+}
+
+/**
  * Puts focus that's nowhere back on the control, or if that has gone or is
  * disabled, on the nearest thing around it that takes focus (`tabIndex={-1}`), or
  * the page's `<main>`. Focus the User has moved stays where it is, and so does
@@ -16,10 +28,7 @@ export function aroundControl(control: HTMLElement | null): HTMLElement[] {
  */
 export function focusNearest([control, ...around]: readonly HTMLElement[]):
   HTMLElement | undefined {
-  const active = document.activeElement;
-  const nowhere =
-    !active || active === document.body || active.matches(":disabled");
-  if (!control || !nowhere || !document.hasFocus()) return undefined;
+  if (!control || !focusIsNowhere()) return undefined;
   if (control.isConnected && !control.matches(":disabled")) {
     control.focus();
     return control;
