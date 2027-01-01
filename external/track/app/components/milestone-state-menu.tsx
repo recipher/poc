@@ -9,7 +9,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@poc/ui/components/dropdown-menu";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useFetcher } from "react-router";
 
 import {
@@ -32,8 +32,8 @@ export function MilestoneStateMenu({
   };
   disabled?: boolean;
 }) {
-  const fetcher = useFetcher<{ refused?: string } | null>();
-  // The dialog checks the reason as the action does, so it closes as it submits.
+  const fetcher = useFetcher();
+  const trigger = useRef<HTMLButtonElement>(null);
   const [asking, setAsking] = useState<{
     state: MilestoneState;
     editing: boolean;
@@ -49,7 +49,7 @@ export function MilestoneStateMenu({
       return;
     }
     void fetcher.submit(
-      { milestoneId: milestone.id, state },
+      { milestoneId: milestone.id, name: milestone.name, state },
       { method: "post" },
     );
   };
@@ -59,6 +59,7 @@ export function MilestoneStateMenu({
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
+            ref={trigger}
             variant="ghost"
             size="sm"
             disabled={disabled}
@@ -90,16 +91,14 @@ export function MilestoneStateMenu({
           )}
         </DropdownMenuContent>
       </DropdownMenu>
-      <MilestoneReasonDialog
-        // A fresh reason each time it opens.
-        key={asking ? `${asking.state}-${asking.editing}` : "closed"}
-        milestoneId={milestone.id}
-        name={milestone.name}
-        state={asking?.state ?? null}
-        reason={asking?.editing ? (milestone.reason ?? "") : undefined}
-        fetcher={fetcher}
-        onClose={() => setAsking(null)}
-      />
+      {asking && (
+        <MilestoneReasonDialog
+          milestone={milestone}
+          {...asking}
+          opener={trigger}
+          onClose={() => setAsking(null)}
+        />
+      )}
     </>
   );
 }

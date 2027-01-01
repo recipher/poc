@@ -33,7 +33,7 @@ import {
   type AddedNote,
   addNote,
   listNotes,
-  type PayRunNote,
+  type PayRunNotesPage,
 } from "./pay-run-notes.server.ts";
 import {
   payRunMilestoneRecord,
@@ -78,7 +78,7 @@ export type {
   MilestoneMove,
   Named,
   PayRunListing,
-  PayRunNote,
+  PayRunNotesPage,
   PayRunVersion,
   PayRunVersionListing,
 };
@@ -309,10 +309,14 @@ export interface TrackData {
     move: { state: MilestoneState; reason?: string },
   ): Promise<MilestoneMove>;
   /**
-   * The Notes on the Pay run `id`, newest first, or `undefined` when Track
-   * holds none or the User doesn't manage it: no one else sees Notes.
+   * A page of the Notes on the Pay run `id`, newest first, or `undefined` when
+   * Track holds no such Pay run or the User doesn't manage it: no one else sees
+   * Notes.
    */
-  listPayRunNotes(id: string): Promise<PayRunNote[] | undefined>;
+  listPayRunNotes(
+    id: string,
+    options?: { page?: number },
+  ): Promise<PayRunNotesPage | undefined>;
   /**
    * Adds a Note of `text`, already checked and trimmed, to the Pay run
    * `id`, as the User, if FGA, asked live, says they may manage it.
@@ -789,9 +793,9 @@ export function createTrackData(
       );
     },
 
-    async listPayRunNotes(id) {
+    async listPayRunNotes(id, options) {
       if (!(await mayManage(id))) return undefined;
-      return listNotes(db, id);
+      return listNotes(db, id, options);
     },
 
     async addPayRunNote(id, { text }) {

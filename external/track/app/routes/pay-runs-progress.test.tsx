@@ -694,7 +694,8 @@ const headings = () =>
 const titles = () =>
   screen
     .queryAllByRole("region")
-    .flatMap((region) => within(region).getAllByRole("link"))
+    // Every group has one. The region toasts show in has none.
+    .flatMap((region) => within(region).queryAllByRole("link"))
     .map(({ textContent }) => textContent);
 
 function searchFor(text: string) {

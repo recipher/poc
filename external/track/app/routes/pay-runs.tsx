@@ -4,6 +4,7 @@ import { rangeOf } from "@poc/ui/components/pager";
 import { ViewSwitch } from "@poc/ui/components/view-switch";
 import { formatDate } from "@poc/ui/lib/date";
 import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
+import { PayRunStatusBadge } from "@poc/ui/patterns/pay-run-status-badge";
 import { BackLink } from "@poc/ui/patterns/back-link";
 import { NoMatch, NothingYet } from "@poc/ui/patterns/empty-state";
 import { cleared, Filters, inUse } from "@poc/ui/patterns/filters";
@@ -19,7 +20,7 @@ import {
 } from "react-router";
 
 import { NoPayRunsHeld } from "../components/nothing-held";
-import { OverdueBadge, PayRunStatusBadge } from "../components/pay-run-badges";
+import { OverdueBadge } from "../components/overdue-badge";
 import {
   listFilters,
   progressFilters,

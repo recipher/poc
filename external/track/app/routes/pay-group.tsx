@@ -1,10 +1,11 @@
 import { useNudges } from "@poc/nudge/react-router";
 import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
+import { PayRunStatusBadge } from "@poc/ui/patterns/pay-run-status-badge";
 import { RecordHeader } from "@poc/ui/patterns/record-header";
 import { formatDate } from "@poc/ui/lib/date";
 import { data, Link } from "react-router";
 
-import { OverdueBadge, PayRunStatusBadge } from "../components/pay-run-badges";
+import { OverdueBadge } from "../components/overdue-badge";
 import { PayGroupNotFound } from "../components/not-found";
 import {
   AccountLink,

@@ -50,6 +50,10 @@ test("an Administrator's progress shows to a Payroll manager and an Account team
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Reason").fill(reason);
   await dialog.getByRole("button", { name: "Mark Blocked" }).click();
+  // Here too, as only a browser has the copies of `@poc/ui` Vite serves it.
+  await expect(
+    page.getByRole("status").filter({ hasText: `Marked ${approved} Blocked` }),
+  ).toBeVisible();
   await expect(milestones.getByText(reason)).toBeVisible();
 
   for (const user of ["paula", "adam"] as const) {

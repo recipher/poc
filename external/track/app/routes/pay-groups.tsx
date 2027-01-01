@@ -2,6 +2,7 @@ import { UserGroupIcon } from "@heroicons/react/20/solid";
 import { useNudges } from "@poc/nudge/react-router";
 import { searchOf } from "@poc/ui/lib/search-string";
 import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
+import { PayRunStatusBadge } from "@poc/ui/patterns/pay-run-status-badge";
 import { NoMatch, NothingYet } from "@poc/ui/patterns/empty-state";
 import { cleared, inUse, showArchived } from "@poc/ui/patterns/filters";
 import { ListAndDetail } from "@poc/ui/patterns/list-and-detail";
@@ -9,7 +10,6 @@ import { useAddressFilters } from "@poc/ui/react-router";
 import { Link, Outlet, useLocation, useParams } from "react-router";
 
 import { NoPayGroupsHeld } from "../components/nothing-held";
-import { PayRunStatusBadge } from "../components/pay-run-badges";
 import {
   accountFilters,
   legalEntityFilter,

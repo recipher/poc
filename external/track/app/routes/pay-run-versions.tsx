@@ -1,3 +1,5 @@
+import { DocumentDuplicateIcon } from "@heroicons/react/20/solid";
+import { Moment } from "@poc/ui/components/moment";
 import {
   Table,
   TableBody,
@@ -7,10 +9,11 @@ import {
   TableRow,
 } from "@poc/ui/components/table";
 import { formatDate } from "@poc/ui/lib/date";
-import { exactTime } from "@poc/ui/lib/relative-time";
+import { NothingYet } from "@poc/ui/patterns/empty-state";
 import { useAddressSearch } from "@poc/ui/react-router";
 import { data, Link } from "react-router";
 
+import { versionNoun } from "../lib/nouns";
 import { readTrack } from "../lib/track-data.server";
 
 import type { Route } from "./+types/pay-run-versions";
@@ -30,9 +33,7 @@ export default function PayRunVersions({
   const { versions } = loaderData;
   const search = useAddressSearch();
   if (versions.length === 0) {
-    return (
-      <p className="text-sm text-muted-foreground">No earlier versions.</p>
-    );
+    return <NothingYet icon={DocumentDuplicateIcon} noun={versionNoun} />;
   }
   return (
     <Table aria-label="Versions">
@@ -56,7 +57,9 @@ export default function PayRunVersions({
               </Link>
             </TableCell>
             <TableCell>{formatDate(version.payDate)}</TableCell>
-            <TableCell>{exactTime(version.recordedAt)}</TableCell>
+            <TableCell>
+              <Moment at={version.recordedAt} />
+            </TableCell>
             <TableCell>
               {version.plannedOnly ? "Planned dates only" : "Superseded"}
             </TableCell>

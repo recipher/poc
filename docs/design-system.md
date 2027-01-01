@@ -54,7 +54,7 @@ Ask “are you sure?” when an action can’t easily be undone, or when it affe
 - **What the User can fix**, such as invalid input or an email that’s already taken, shows beside its field, never in a toast. A failure nobody expected is an error toast, or shows in the dialog that asked, which would hide one.
 - **Only the User’s own saves show a toast**, and in the Shell a new Notification. A Nudge never does.
 
-**The frame that submitted shows the toast.** On React Router, `toastSubmission` from `@poc/ui/react-router` does it in the route’s `clientAction`. Elsewhere, call `toastSuccess` and `toastError` where the outcome is known. Carry nothing across the redirect: cookies are fragile in cross-origin frames, and a query parameter would reach the Shell’s address bar, so a reload or a shared link would show the toast again.
+**The frame that submitted shows the toast.** On React Router, `toastSubmission` from `@poc/ui/react-router` does it in the route’s `clientAction`, for a fetcher’s save too. Elsewhere, call `toastSuccess` and `toastError` where the outcome is known. Carry nothing across the redirect: cookies are fragile in cross-origin frames, and a query parameter would reach the Shell’s address bar, so a reload or a shared link would show the toast again.
 
 ## Wording
 

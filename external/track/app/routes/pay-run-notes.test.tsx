@@ -1,5 +1,12 @@
 import { testDb } from "@poc/db/testing";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { createRoutesStub, Outlet } from "react-router";
 import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
@@ -7,7 +14,8 @@ import { receive } from "../data/receive.server.ts";
 import { trackDataOf } from "../test/data.ts";
 import { scheduleEvent, scheduleRecord, testId } from "../test/events.ts";
 import { contextOf, location, renderAt } from "../test/render";
-import { action, loader } from "./pay-run-notes";
+import { expectNoToast, findToast } from "../test/toasts";
+import PayRunNotes, { action, loader } from "./pay-run-notes";
 
 const db = await testDb<DB>();
 
@@ -29,6 +37,9 @@ async function addNote(text: string) {
   });
   fireEvent.click(screen.getByRole("button", { name: "Add Note" }));
 }
+
+const notesOn = async (id: string) =>
+  (await trackDataOf(db).listPayRunNotes(id))?.notes;
 
 function posting(text: string, id: string) {
   return new Request(`http://track.test/pay-runs/${id}/notes`, {
@@ -55,7 +66,7 @@ describe("a Pay run's Notes tab", () => {
     expect(
       within(tabs).getByRole("link", { current: "page" }),
     ).toHaveTextContent("Notes");
-    expect(await screen.findByText("No Notes yet.")).toBeVisible();
+    expect(await screen.findByText("No Notes yet")).toBeVisible();
   });
 
   it("reads back a Note an Administrator adds, first, with its Author and time", async () => {
@@ -79,7 +90,7 @@ describe("a Pay run's Notes tab", () => {
     await waitFor(() =>
       expect(screen.getByLabelText("Add a Note")).toHaveValue(""),
     );
-    expect((await trackDataOf(db).listPayRunNotes(id))?.[0].text).toBe(
+    expect((await trackDataOf(db).listPayRunNotes(id))?.notes[0]?.text).toBe(
       "Bank confirmed\nfunds sent",
     );
   });
@@ -101,7 +112,7 @@ describe("a Pay run's Notes tab", () => {
     await addNote("   ");
 
     expect(await screen.findByText("Enter a Note")).toBeVisible();
-    expect(await trackDataOf(db).listPayRunNotes(id)).toEqual([]);
+    expect(await notesOn(id)).toEqual([]);
   });
 
   it("refuses a blank or too long Note on the server too, keeping what was typed", async () => {
@@ -129,7 +140,7 @@ describe("a Pay run's Notes tab", () => {
         errors: { text: "Keep the Note to 2,000 characters or fewer" },
       },
     });
-    expect(await trackDataOf(db).listPayRunNotes(id)).toEqual([]);
+    expect(await notesOn(id)).toEqual([]);
   });
 
   it("is not found, and adds nothing, for anyone but an Administrator", async () => {
@@ -139,6 +150,7 @@ describe("a Pay run's Notes tab", () => {
     await expect(
       loader({
         request: new Request(`http://track.test/pay-runs/${id}/notes`),
+        url: new URL(`http://track.test/pay-runs/${id}/notes`),
         params: { payRunId: id },
         context,
       } as never),
@@ -150,6 +162,128 @@ describe("a Pay run's Notes tab", () => {
         context,
       } as never),
     ).rejects.toMatchObject({ init: { status: 403 } });
-    expect(await trackDataOf(db).listPayRunNotes(id)).toEqual([]);
+    expect(await notesOn(id)).toEqual([]);
+  });
+
+  it("says in a toast that it's added, and to what", async () => {
+    const id = await aPayRun();
+    renderAt(`/pay-runs/${id}/notes`, { db });
+
+    await addNote("Bank confirmed");
+
+    const { textContent: name } = await screen.findByRole("heading", {
+      level: 2,
+    });
+    expect(await findToast("status")).toHaveTextContent(
+      `Added the Note to ${name}`,
+    );
+  });
+
+  it("says so, keeping what was typed, when adding one fails", async () => {
+    const id = await aPayRun();
+    renderAt(`/pay-runs/${id}/notes`, {
+      db,
+      onAction: () => {
+        throw new TypeError("Failed to fetch");
+      },
+    });
+
+    await addNote("Bank confirmed");
+
+    expect(await findToast("alert")).toHaveTextContent(
+      /^Couldn’t add the Note to .+: something went wrong\. Try again\.$/,
+    );
+    expect(screen.getByLabelText("Add a Note")).toHaveValue("Bank confirmed");
+  });
+
+  it("says why in place, not in a toast, when the server refuses one", async () => {
+    const id = await aPayRun();
+    renderAt(`/pay-runs/${id}/notes`, {
+      db,
+      onAction: () => ({
+        errors: { text: "Enter a Note" },
+        values: { text: "?" },
+      }),
+    });
+
+    await addNote("?");
+
+    expect(await screen.findByText("Enter a Note")).toBeVisible();
+    await expectNoToast();
+  });
+
+  it("pages its Notes, and goes back to the first to show one added", async () => {
+    const id = await aPayRun();
+    const track = trackDataOf(db);
+    for (let note = 1; note <= 11; note++) {
+      await track.addPayRunNote(id, { text: `Note ${note}` });
+    }
+    renderAt(`/pay-runs/${id}/notes?view=all`, { db });
+    const shown = async () =>
+      within(await screen.findByRole("list", { name: "Notes" }))
+        .getAllByRole("listitem")
+        .map((note) => note.querySelector("p")!.textContent);
+    expect(await shown()).toHaveLength(10);
+
+    const pager = screen.getByRole("navigation", { name: "Notes pages" });
+    expect(pager).toHaveTextContent("1 to 10 of 11");
+    fireEvent.click(within(pager).getByRole("link", { name: /next/i }));
+    await waitFor(async () => expect(await shown()).toEqual(["Note 1"]));
+    expect(location()).toBe(`/pay-runs/${id}/notes?view=all&notes-page=2`);
+
+    await addNote("Newest");
+    await waitFor(async () => expect((await shown())[0]).toBe("Newest"));
+    expect(location()).toBe(`/pay-runs/${id}/notes?view=all`);
+  });
+
+  it("starts the next Pay run's Notes at their first page", async () => {
+    const id = await aPayRun();
+    renderAt(`/pay-runs/${id}/notes?view=all&notes-page=2&changes-page=3`, {
+      db,
+    });
+
+    await screen.findByLabelText("Add a Note");
+    const links = within(
+      screen.getByRole("region", { name: "Pay runs" }),
+    ).getAllByRole("link");
+    const rows = links
+      .map((link) => link.getAttribute("href")!)
+      .filter((href) => /^\/pay-runs\/[^/?]+\?/.test(href));
+    expect(rows).not.toEqual([]);
+    for (const href of rows) expect(href).not.toMatch(/(notes|changes)-page/);
+  });
+
+  it("shows no form to a User who may not add one", async () => {
+    const Stub = createRoutesStub([
+      {
+        Component: () => <Outlet context={{ manages: false }} />,
+        children: [
+          {
+            path: "/",
+            Component: PayRunNotes as never,
+            loader: () => ({
+              notes: [
+                {
+                  id: "1",
+                  by: { name: "Ana" },
+                  at: new Date("2027-01-04T09:00:00Z"),
+                  text: "For good",
+                },
+              ],
+              page: 1,
+              pages: 1,
+              size: 10,
+              total: 1,
+            }),
+            HydrateFallback: () => null,
+          },
+        ],
+      },
+    ]);
+    render(<Stub />);
+
+    expect(await screen.findByText("For good")).toBeVisible();
+    expect(screen.queryByLabelText("Add a Note")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add Note" })).toBeNull();
   });
 });

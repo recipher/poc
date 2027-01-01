@@ -12,6 +12,7 @@ Routes live in `app/routes.ts` (pinned to `@poc/chrome`’s record pages by `app
 - **Status and Overdue are derived, never stored** (`app/lib/pay-runs.ts`), Overdue by today’s UTC date. Each Pay run’s effective Operations team and Payroll provider are also read live from Copies, so a reassignment in Entities shows at once.
 - **Cancelled and Archived parents**: a Pay run whose Off-cycle is Archived in Entities, and which isn’t Completed, is **Cancelled** — historical, never Overdue, and every Milestone move refused until the Off-cycle is Restored, when it resumes as it was (its Notes stay open). An already-Completed Pay run stays Completed, badged Archived and locked. Under any other Archived parent a Pay run stays active and updatable with an Archived badge. Neither cancelling, resuming nor a badge writes a Change.
 - **Notes** are append-only, never edited or removed, write no Change, and need a live check (`HIGHER_CONSISTENCY`) that the User may manage the Pay run’s Legal Entity.
+- **Every save shows a toast**, worded in `app/lib/track-toasts.ts` and shown by the route’s `clientAction`. A Milestone’s move comes from a fetcher, whose answer of `null` is what says it’s saved. One that needs a reason comes from a dialog, which stays open and shows its own failure.
 - **Schedule lookup**: `/track/schedules/:id` opens the Pay run holding that Schedule, for Apps like Entities that know the Schedule id but not Track’s Pay run id.
 
 ### Who sees what

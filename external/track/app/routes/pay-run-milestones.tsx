@@ -2,6 +2,7 @@ import {
   notPermittedStatus,
   notPermittedStatusText,
 } from "@poc/fga/react-router.server";
+import { toastError } from "@poc/ui/components/sonner";
 import {
   Table,
   TableBody,
@@ -11,17 +12,20 @@ import {
   TableRow,
 } from "@poc/ui/components/table";
 import { formatDate } from "@poc/ui/lib/date";
+import { toastSubmission } from "@poc/ui/react-router";
 import { data } from "react-router";
 
+import { Completion } from "../components/completion";
 import { MilestoneStateMenu } from "../components/milestone-state-menu";
 import { Parties } from "../components/parties";
-import { OverdueBadge } from "../components/pay-run-badges";
+import { OverdueBadge } from "../components/overdue-badge";
 import {
   type MilestoneState,
   milestoneStateLabels,
   milestoneStates,
-  reasonMaxLength,
+  reasonMessages,
 } from "../lib/pay-runs";
+import { milestoneToasts, offCycleArchivedToast } from "../lib/track-toasts";
 import { readTrack } from "../lib/track-data.server";
 
 import type { Route } from "./+types/pay-run-milestones";
@@ -37,12 +41,6 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     locked: payRun.locked,
   };
 }
-
-const refusals = {
-  offCycleArchived: "Restore the Off-cycle in Entities first.",
-  reasonRequired: "Give a reason.",
-  reasonTooLong: `Keep the reason to ${reasonMaxLength} characters.`,
-};
 
 export async function action({ request, params, context }: Route.ActionArgs) {
   const form = await request.formData();
@@ -71,19 +69,33 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     case "notFound":
       throw data(null, { status: 404 });
     case "offCycleArchived":
-      return data({ refused: refusals[moved.failure] }, { status: 409 });
+      return data({ refused: moved.failure }, { status: 409 });
     default:
-      return { refused: refusals[moved.failure] };
+      return data(
+        {
+          errors: { reason: reasonMessages[moved.failure] },
+          values: { reason: String(reason ?? "") },
+        },
+        { status: 400 },
+      );
   }
 }
 
-function completion(milestone: {
-  completedAt: string | null;
-  completedBy: { name: string } | null;
-}) {
-  if (!milestone.completedAt) return "";
-  const on = formatDate(milestone.completedAt.slice(0, 10));
-  return milestone.completedBy ? `${on}, by ${milestone.completedBy.name}` : on;
+export async function clientAction({
+  request,
+  serverAction,
+}: Route.ClientActionArgs) {
+  const submitted = await request.clone().formData();
+  const answer = await toastSubmission(
+    serverAction,
+    request,
+    milestoneToasts,
+    (answer) => answer === null,
+  );
+  if (answer && "refused" in answer) {
+    toastError(offCycleArchivedToast(submitted));
+  }
+  return answer;
 }
 
 export default function PayRunMilestones({ loaderData }: Route.ComponentProps) {
@@ -120,7 +132,9 @@ export default function PayRunMilestones({ loaderData }: Route.ComponentProps) {
                 milestoneStateLabels[milestone.state]
               )}
             </TableCell>
-            <TableCell>{completion(milestone)}</TableCell>
+            <TableCell className="whitespace-normal">
+              <Completion milestone={milestone} />
+            </TableCell>
             {manages && (
               <TableCell className="whitespace-normal">
                 {milestone.reason ?? ""}

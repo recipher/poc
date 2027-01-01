@@ -1,6 +1,6 @@
 import { DatePicker } from "@poc/ui/components/date-picker";
 import { formatDate, formatDateRange } from "@poc/ui/lib/date";
-import { searchOf } from "@poc/ui/lib/search-string";
+import { payRunStatusStates } from "@poc/ui/patterns/pay-run-status-badge";
 import type { Filter, FilterValues } from "@poc/ui/patterns/filters";
 import { useAddressFilters } from "@poc/ui/react-router";
 
@@ -12,13 +12,14 @@ import {
   type ProgressFilters,
   withAnyFilter,
 } from "../lib/pay-run-views";
-import { cycleKindLabels, payRunStatusLabels } from "../lib/pay-runs";
+import { withoutTabPages } from "../lib/list-page";
+import { cycleKindLabels, payRunStatuses } from "../lib/pay-runs";
 
 /** The address's search and filters, each change staying on the view shown. */
 export function usePayRunFilters() {
   const address = useAddressFilters();
   // As the server writes it too: `?overdue`, not `?overdue=`.
-  const search = searchOf(new URLSearchParams(address.search));
+  const search = withoutTabPages(address.search);
   return {
     search,
     change: (changed: FilterValues) =>
@@ -139,7 +140,10 @@ export const listFilters = (
     name: "status",
     label: "Status",
     all: "All statuses",
-    options: labelled(payRunStatusLabels),
+    options: payRunStatuses.map((status) => ({
+      value: status,
+      label: payRunStatusStates[status]?.label ?? status,
+    })),
   },
   payDateFilter(filters, change),
   { kind: "switch", name: "overdue", label: "Overdue" },

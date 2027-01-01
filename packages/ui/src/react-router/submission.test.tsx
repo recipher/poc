@@ -116,7 +116,7 @@ it("has no error where a toast says it", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "Couldn’t remove Ana.",
   );
-  expect(screen.getByText("ana: idle")).toBeInTheDocument();
+  expect(await screen.findByText("ana: idle")).toBeInTheDocument();
 });
 
 it.each([

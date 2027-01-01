@@ -41,7 +41,7 @@ describe("Notes", () => {
       text: "Bank confirmed\nfunds sent",
     });
 
-    const notes = await administrator.listPayRunNotes(id);
+    const notes = (await administrator.listPayRunNotes(id))?.notes;
     expect(notes?.map(({ text }) => text)).toEqual([
       "Bank confirmed\nfunds sent",
       "Waiting on the bank",
@@ -53,13 +53,29 @@ describe("Notes", () => {
     );
   });
 
+  it("gives a page of them, and the last for a page past the end", async () => {
+    const id = await aPayRun();
+    for (let note = 1; note <= 11; note++) {
+      await administrator.addPayRunNote(id, { text: `Note ${note}` });
+    }
+
+    const first = await administrator.listPayRunNotes(id);
+    expect(first).toMatchObject({ page: 1, pages: 2, size: 10, total: 11 });
+    expect(first?.notes.map(({ text }) => text)).toEqual(
+      [11, 10, 9, 8, 7, 6, 5, 4, 3, 2].map((note) => `Note ${note}`),
+    );
+    const past = await administrator.listPayRunNotes(id, { page: 9 });
+    expect(past).toMatchObject({ page: 2, pages: 2, size: 10, total: 11 });
+    expect(past?.notes.map(({ text }) => text)).toEqual(["Note 1"]);
+  });
+
   it("keeps each Pay run's Notes to itself", async () => {
     const one = await aPayRun();
     const other = await aPayRun();
 
     await administrator.addPayRunNote(one, { text: "Only here" });
 
-    expect(await administrator.listPayRunNotes(other)).toEqual([]);
+    expect((await administrator.listPayRunNotes(other))?.notes).toEqual([]);
   });
 
   it("writes no Change to the Pay run's History", async () => {
@@ -83,7 +99,7 @@ describe("Notes", () => {
       failure: "notPermitted",
     });
     expect(
-      (await administrator.listPayRunNotes(id))?.map(({ text }) => text),
+      (await administrator.listPayRunNotes(id))?.notes.map(({ text }) => text),
     ).toEqual(["Internal"]);
   });
 
@@ -98,7 +114,7 @@ describe("Notes", () => {
       ok: false,
       failure: "notPermitted",
     });
-    expect(await administrator.listPayRunNotes(id)).toEqual([]);
+    expect((await administrator.listPayRunNotes(id))?.notes).toEqual([]);
   });
 
   it("adds no Note to, and lists none of, a Pay run Track doesn't hold", async () => {
