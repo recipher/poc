@@ -1,18 +1,19 @@
 import { ArrowTopRightOnSquareIcon } from "@heroicons/react/16/solid";
+import { QueueListIcon } from "@heroicons/react/20/solid";
 import { findApp, findUnmigrated } from "@poc/chrome/apps";
 import { ShellLink } from "@poc/frame/react-router";
 import { Badge } from "@poc/ui/components/badge";
+import { Moment } from "@poc/ui/components/moment";
 import { cn } from "@poc/ui/lib/utils";
-
-import type { NamedUser, PageView, Session } from "../data/service.server";
+import { RecordNotFound } from "@poc/ui/patterns/empty-state";
+import { RecordHeader } from "@poc/ui/patterns/record-header";
 import { Fragment } from "react";
 
-import {
-  gapBetween,
-  lanes as lanesOf,
-  statusLabels,
-  viaLabel,
-} from "../lib/trail";
+import type { NamedUser, PageView, Session } from "../data/service.server";
+import { trailNoun } from "../lib/noun";
+
+import { gapBetween, lanes as lanesOf, viaLabel } from "../lib/trail";
+import { SessionStatusBadge } from "./session-status-badge";
 
 export interface TrailProps {
   sid: string;
@@ -20,35 +21,6 @@ export interface TrailProps {
   pageViews: PageView[];
   user: NamedUser | undefined;
   impersonatedBy: NamedUser | undefined;
-}
-
-const dateTime = new Intl.DateTimeFormat("en-GB", {
-  dateStyle: "medium",
-  timeStyle: "medium",
-  timeZone: "UTC",
-});
-
-const rowDay = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  timeZone: "UTC",
-});
-
-const rowClock = new Intl.DateTimeFormat("en-GB", {
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-  hourCycle: "h23",
-  timeZone: "UTC",
-});
-
-function rowTime(time: Date) {
-  return `${rowDay.format(time)} ${rowClock.format(time)}`;
-}
-
-function end(session: Session) {
-  if (session.status === "live") return "now";
-  return dateTime.format(session.ended ?? session.lastViewed);
 }
 
 /** A Session's Trail (ADR 0037). */
@@ -59,42 +31,42 @@ export function Trail({
   user,
   impersonatedBy,
 }: TrailProps) {
+  if (!session) return <RecordNotFound icon={QueueListIcon} noun={trailNoun} />;
   return (
     <div className="flex flex-col gap-4">
-      <section aria-label="Session" className="flex flex-col gap-1">
-        <h2 className="text-xl font-semibold">{user?.name ?? "Trail"}</h2>
-        <p className="text-sm text-muted-foreground">
-          Session <code className="text-foreground">{sid}</code>
-        </p>
-        {session && (
-          <p className="flex flex-wrap items-center gap-2 text-sm">
-            <span>
-              {dateTime.format(session.started)} to {end(session)}
-            </span>
-            <Badge
-              variant={session.status === "live" ? "default" : "outline"}
-              className={cn(
-                session.status === "live" &&
-                  "bg-green-600 text-white dark:bg-green-500",
+      <section aria-label="Session">
+        <RecordHeader
+          title={user?.name ?? session.userSub}
+          badges={
+            <>
+              <SessionStatusBadge status={session.status} />
+              {impersonatedBy && (
+                <Badge tone="warning">
+                  Impersonated by {impersonatedBy.name}
+                </Badge>
               )}
-            >
-              {statusLabels[session.status]}
-            </Badge>
-            {impersonatedBy && (
-              <Badge tone="warning">
-                Impersonated by {impersonatedBy.name}
-              </Badge>
-            )}
-          </p>
-        )}
+            </>
+          }
+          details={[
+            { label: "Session", value: <code>{sid}</code> },
+            {
+              label: "Started",
+              value: <Moment at={session.started} seconds />,
+            },
+            // Nobody hears a Session expire.
+            session.ended
+              ? { label: "Ended", value: <Moment at={session.ended} seconds /> }
+              : {
+                  label: "Last Page view",
+                  value: <Moment at={session.lastViewed} seconds />,
+                },
+          ]}
+        />
       </section>
-      {pageViews.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          No Page views in this Session.
-        </p>
-      ) : (
+      {/* A lane for each tab may need more width than there is. */}
+      <div className="overflow-x-auto">
         <TabLanes pageViews={pageViews} />
-      )}
+      </div>
     </div>
   );
 }
@@ -116,7 +88,7 @@ function TabLanes({ pageViews }: { pageViews: PageView[] }) {
     >
       <div role="row" className="col-span-full grid grid-cols-subgrid border-b">
         <span role="columnheader" className="pb-1 font-semibold">
-          Time (UTC)
+          Time
         </span>
         {lanes.map(({ tab, label }) => (
           <span key={tab} role="columnheader" className="pb-1 font-semibold">
@@ -142,9 +114,9 @@ function TabLanes({ pageViews }: { pageViews: PageView[] }) {
             <div role="row" className="col-span-full grid grid-cols-subgrid">
               <span
                 role="cell"
-                className="py-2 font-mono text-xs text-muted-foreground"
+                className="py-2 font-mono text-xs whitespace-nowrap text-muted-foreground"
               >
-                {rowTime(view.time)}
+                <Moment at={view.time} seconds />
               </span>
               {lanes.map(({ tab, label }) => (
                 <div key={tab} className="min-w-0 border-l pl-2">

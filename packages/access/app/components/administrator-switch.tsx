@@ -1,18 +1,10 @@
 "use client";
 
-import { Button } from "@poc/ui/components/button";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@poc/ui/components/dialog";
 import { Switch } from "@poc/ui/components/switch";
-import { useState } from "react";
+import { ConfirmDialog } from "@poc/ui/patterns/confirm-dialog";
+import { useRef, useState } from "react";
 
+import { useConfirmed } from "../lib/confirmed";
 import { useSetAdministrator } from "../lib/queries";
 import {
   displayName,
@@ -22,8 +14,6 @@ import {
 } from "../lib/users";
 import { useSignedInId } from "./signed-in";
 
-const typographic = (text: string) => text.replaceAll("'", "’");
-
 export function AdministratorSwitch({
   user,
   permissions,
@@ -32,16 +22,20 @@ export function AdministratorSwitch({
   permissions: Permissions;
 }) {
   const [open, setOpen] = useState(false);
+  // Kept from when it opens: the switch turns before the dialog has closed.
+  const [making, setMaking] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
   const yourself = useSignedInId() === user.id;
   const setting = useSetAdministrator(user);
   const { administrator, canManageAdministrators } = permissions;
   const name = displayName(user);
 
-  function onOpenChange(next: boolean) {
-    if (!next && setting.isPending) return;
-    if (next) setting.reset();
-    setOpen(next);
-  }
+  const confirmed = useConfirmed(
+    making
+      ? `make ${name} an Administrator`
+      : `remove ${name} as an Administrator`,
+    () => setting.mutateAsync({ administrator: making }),
+  );
 
   return (
     <section
@@ -58,7 +52,7 @@ export function AdministratorSwitch({
         </p>
         {yourself ? (
           <p className="text-sm text-muted-foreground">
-            {typographic(selfAdministratorRefusal)}
+            {selfAdministratorRefusal}
           </p>
         ) : (
           !canManageAdministrators && (
@@ -69,63 +63,37 @@ export function AdministratorSwitch({
         )}
       </div>
       <Switch
+        ref={toggle}
         aria-label="Administrator"
         checked={administrator}
         disabled={yourself || !canManageAdministrators}
-        onCheckedChange={() => onOpenChange(true)}
+        onCheckedChange={(on) => {
+          setMaking(on);
+          setOpen(true);
+        }}
       />
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent showCloseButton={false}>
-          <DialogHeader>
-            {administrator ? (
-              <>
-                <DialogTitle>Remove {name} as an Administrator?</DialogTitle>
-                <DialogDescription>
-                  From their next page, they see only what they own.
-                </DialogDescription>
-              </>
-            ) : (
-              <>
-                <DialogTitle>Make {name} an Administrator?</DialogTitle>
-                <DialogDescription>
-                  They’ll see and do everything: every Worker and Account, and
-                  every App, and they can make and remove Administrators.
-                </DialogDescription>
-              </>
-            )}
-          </DialogHeader>
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={setting.isPending}
-              >
-                Cancel
-              </Button>
-            </DialogClose>
-            <Button
-              type="button"
-              variant={administrator ? "destructive" : "default"}
-              disabled={setting.isPending}
-              onClick={() =>
-                setting.mutate(
-                  { administrator: !administrator },
-                  { onSuccess: () => setOpen(false) },
-                )
-              }
-            >
-              {administrator
-                ? setting.isPending
-                  ? "Removing…"
-                  : "Remove"
-                : setting.isPending
-                  ? "Making…"
-                  : "Make Administrator"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={open}
+        onOpenChange={setOpen}
+        opener={toggle}
+        verb={making ? "Make" : "Remove"}
+        record={`${name} ${making ? "an" : "as an"} Administrator`}
+        text={
+          making ? (
+            <p>
+              They’ll see and do everything: every Worker and Account, and every
+              App, and they can make and remove Administrators. You can remove
+              them again.
+            </p>
+          ) : (
+            <p>
+              From their next page, they see only what they own. You can make
+              them an Administrator again.
+            </p>
+          )
+        }
+        {...confirmed}
+      />
     </section>
   );
 }

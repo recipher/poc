@@ -284,8 +284,10 @@ describe("GET /api/users's Administrator badges", () => {
   it("answers 503 when FGA doesn't answer", async () => {
     searchOver(3);
     store.refuse = true;
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
 
     expect((await get("")).status).toBe(503);
+    expect(error).toHaveBeenCalledWith("FGA is unavailable", expect.any(Error));
   });
 });
 
@@ -407,7 +409,9 @@ describe("GET /api/users?administrators=1", () => {
 
   it("answers 503 when FGA doesn't answer", async () => {
     store.refuse = true;
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
 
     expect((await get("?administrators=1")).status).toBe(503);
+    expect(error).toHaveBeenCalledWith("FGA is unavailable", expect.any(Error));
   });
 });

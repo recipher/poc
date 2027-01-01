@@ -1,7 +1,7 @@
 import type { Browser, FrameLocator, Page } from "@playwright/test";
 
 import { urls } from "../playwright.config";
-import { appIn, bridged } from "./frames";
+import { appIn, bridged, toast } from "./frames";
 import { expect, signInAtStub, test, user } from "./test";
 
 // An Administrator blocks and unblocks a User from the User's page, through
@@ -57,11 +57,6 @@ test.describe("blocking a User", () => {
   }) => {
     const app = await openUser(page, "carol", carol.name);
     await expect(blockedBadge(app)).toHaveCount(0);
-    // Once her Permissions tab has loaded, whose "Loading permissions…" is a
-    // status too, as the toast is.
-    await expect(
-      app.getByRole("region", { name: "Operations teams" }),
-    ).toBeVisible();
 
     await app.getByRole("button", { name: "Block" }).click();
     const confirmation = app.getByRole("dialog", {
@@ -69,14 +64,14 @@ test.describe("blocking a User", () => {
     });
     await expect(
       confirmation.getByText(
-        "A block takes effect at their next sign-in, within an hour. Their current Session continues until then.",
+        "A block takes effect at their next Sign-in, within an hour. Their current Session continues until then. You can unblock them again.",
       ),
     ).toBeVisible();
     await confirmation.getByRole("button", { name: "Block" }).click();
 
     await expect(confirmation).toBeHidden();
     // The toast shows in Access's own frame, not the Shell's.
-    await expect(app.getByRole("status")).toHaveText(`Blocked ${carol.name}`);
+    await expect(toast(app)).toHaveText(`Blocked ${carol.name}`);
     await expect(page.getByRole("status")).toHaveCount(0);
     await expect(blockedBadge(app)).toBeVisible();
     await expect(app.getByRole("button", { name: "Unblock" })).toBeVisible();
@@ -116,14 +111,8 @@ test.describe("blocking yourself", () => {
   test("Block on your own page says you can't", async ({ page }) => {
     const app = await openUser(page, "alice", alice.name);
 
-    await app.getByRole("button", { name: "Block" }).click();
-    const dialog = app.getByRole("dialog", {
-      name: `Can’t block ${alice.name}`,
-    });
-    await expect(dialog.getByText("You can't block yourself.")).toBeVisible();
-    await expect(dialog.getByRole("button")).toHaveText(["Close"]);
-    await dialog.getByRole("button", { name: "Close" }).click();
-    await expect(dialog).toBeHidden();
+    await expect(app.getByRole("button", { name: "Block" })).toBeDisabled();
+    await expect(app.getByText("You can’t block yourself.")).toBeVisible();
     await expect(blockedBadge(app)).toHaveCount(0);
   });
 
@@ -145,7 +134,7 @@ test.describe("blocking yourself", () => {
 
     expect(response).toEqual({
       status: 409,
-      body: { error: "You can't block yourself." },
+      body: { error: "You can’t block yourself." },
     });
     // Still not blocked.
     const app = await openUser(page, "alice", alice.name);

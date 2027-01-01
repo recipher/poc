@@ -2,7 +2,7 @@ import type { Browser, FrameLocator } from "@playwright/test";
 
 import { urls } from "../playwright.config";
 import { canView, grantAdministrator, revokeAdministrator } from "./fga.ts";
-import { appIn, bridged } from "./frames";
+import { appIn, bridged, toast } from "./frames";
 import { expect, signInAtStub, test, user } from "./test";
 
 // An Administrator makes another User an Administrator on their Permissions
@@ -55,12 +55,10 @@ test.describe("making an Administrator", () => {
     const making = app.getByRole("dialog", {
       name: `Make ${hana.name} an Administrator?`,
     });
-    await making.getByRole("button", { name: "Make Administrator" }).click();
+    await making.getByRole("button", { name: "Make" }).click();
 
     await expect(making).toBeHidden();
-    await expect(app.getByRole("status")).toHaveText(
-      `Made ${hana.name} an Administrator`,
-    );
+    await expect(toast(app)).toHaveText(`Made ${hana.name} an Administrator`);
     await expect(administratorSwitch(app)).toBeChecked();
     await expect(administratorBadge(app)).toBeVisible();
     expect(await canView(hana.email, "access")).toBe(true);
@@ -120,18 +118,18 @@ test.describe("removing oneself", () => {
       status: 409,
       body: {
         error:
-          "You can't remove yourself as an Administrator. Ask another Administrator to.",
+          "You can’t remove yourself as an Administrator. Ask another Administrator to.",
       },
     });
     expect(await canView(alice.email, "access")).toBe(true);
   });
 });
 
-// The Users list's All / Administrators filter, which reads FGA's
+// The Users list's All / Administrators views, which reads FGA's
 // Administrators and looks each email up in the stub's Management API. An
 // email granted outside Access, with no User, is a throwaway one of this
 // test's own, so no other spec sees it.
-test.describe("the Administrators filter", () => {
+test.describe("the Administrators view", () => {
   const userless = `no-user-yet-${Date.now()}@example.com`;
 
   test.afterAll(async () => {
@@ -150,13 +148,13 @@ test.describe("the Administrators filter", () => {
     await grantAdministrator(userless);
     await page.goto(`${urls.shell}/access`);
     const app = appIn(page);
-    const filter = app.getByRole("group", { name: "Show" });
-    await expect(filter.getByRole("link", { name: "All" })).toHaveAttribute(
+    const views = app.getByRole("group", { name: "Show" });
+    await expect(views.getByRole("link", { name: "All" })).toHaveAttribute(
       "aria-current",
       "page",
     );
 
-    await filter.getByRole("link", { name: "Administrators" }).click();
+    await views.getByRole("link", { name: "Administrators" }).click();
 
     await expect(page).toHaveURL(`${urls.shell}/access?administrators=1`);
     const aliceRow = rows(app).filter({ hasText: alice.email });
@@ -180,7 +178,7 @@ test.describe("the Administrators filter", () => {
     await removing.getByRole("button", { name: "Remove" }).click();
 
     await expect(removing).toBeHidden();
-    await expect(app.getByRole("status")).toHaveText(
+    await expect(toast(app)).toHaveText(
       `${userless} is no longer an Administrator`,
     );
     await expect(rows(app)).toHaveCount(0);

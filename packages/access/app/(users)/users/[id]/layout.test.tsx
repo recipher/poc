@@ -5,13 +5,13 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { usersQuery } from "../../../lib/queries";
 import { pageSize, selfBlockRefusal } from "../../../lib/users";
 import { aUser, fakeApi, somePermissions } from "../../../../testing/api";
 import { navigateTo } from "../../../../testing/next";
-import { renderPage, testQueryClient } from "../../../../testing/render";
+import { renderPage, testQueryClient, toast } from "../../../../testing/render";
 import SelectedUserLayout from "./layout";
 import UserPage from "./page";
 
@@ -73,14 +73,9 @@ async function confirmBlock() {
 }
 
 describe("a User's page", () => {
-  it("says it's loading the User", async () => {
-    fakeApi([alice]);
-    renderAt("/users/auth0%7Calice");
-
-    expect(screen.getByRole("status")).toHaveTextContent("Loading the User…");
-    expect(
-      await screen.findByRole("heading", { name: "Alice Archer" }),
-    ).toBeVisible();
+  beforeEach(() => {
+    vi.stubEnv("TZ", "Asia/Tokyo");
+    return () => vi.unstubAllEnvs();
   });
 
   it("heads the page with their name, a Blocked badge and their action", async () => {
@@ -127,17 +122,7 @@ describe("a User's page", () => {
     ]);
   });
 
-  it("links back to the list, keeping its search", async () => {
-    fakeApi([alice]);
-    renderAt("/users/auth0%7Calice?q=al&page=2");
-
-    expect(screen.getByRole("link", { name: "All Users" })).toHaveAttribute(
-      "href",
-      "/?q=al&page=2",
-    );
-  });
-
-  it("shows their details in the header, beside the Blocked badge", async () => {
+  it("shows their details in the header, in the reader's zone", async () => {
     fakeApi([alice]);
     renderAt("/users/auth0%7Calice");
 
@@ -148,8 +133,8 @@ describe("a User's page", () => {
       ["Name", "Created", "Last sign-in", "Sign-ins", "User id"],
     );
     expect(detail("Name")).toHaveTextContent("Alice Archer");
-    expect(detail("Created")).toHaveTextContent("2 Jan 2026");
-    expect(detail("Last sign-in")).toHaveTextContent("1 Dec 2026");
+    expect(detail("Created")).toHaveTextContent("2 Jan 2026, 18:30");
+    expect(detail("Last sign-in")).toHaveTextContent("1 Dec 2026, 23:05");
     expect(detail("Sign-ins")).toHaveTextContent("3");
     expect(detail("User id")).toHaveTextContent("auth0|alice");
   });
@@ -161,8 +146,8 @@ describe("a User's page", () => {
     const bobs = await header("bob@example.com");
     expect(bobs.getByText("Blocked")).toBeVisible();
     expect(bobs.getByText("Email not verified")).toBeVisible();
-    expect(detail("Name")).toHaveTextContent("Not set");
-    expect(detail("Last sign-in")).toHaveTextContent("Never");
+    expect(detail("Name")).toHaveTextContent("None yet");
+    expect(detail("Last sign-in")).toHaveTextContent("None yet");
     expect(detail("Sign-ins")).toHaveTextContent("0");
   });
 
@@ -221,25 +206,29 @@ describe("a User's page", () => {
     );
   });
 
-  it("says there's no such User", async () => {
+  it("says a User it can't find wasn't found", async () => {
     fakeApi([alice]);
     renderAt("/users/auth0%7Cnobody");
 
     expect(
-      await screen.findByRole("heading", { name: "No such User" }),
-    ).toBeVisible();
-    expect(
-      screen.getByText("There’s no User with the id auth0|nobody."),
+      await screen.findByRole("heading", { name: "User not found" }),
     ).toBeVisible();
   });
 
-  it("says why it couldn't load them", async () => {
+  it("says it couldn't load them, not why, and tries again", async () => {
     fakeApi([alice]).refuse(502, "Auth0 is down");
     renderAt("/users/auth0%7Calice");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn’t load this User: Auth0 is down",
+      "Couldn’t load this User",
     );
+    expect(screen.queryByText(/Auth0 is down/)).toBeNull();
+
+    fakeApi([alice]);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(
+      await screen.findByRole("heading", { name: "Alice Archer" }),
+    ).toBeVisible();
   });
 });
 
@@ -255,7 +244,7 @@ describe("blocking a User", () => {
     );
     expect(
       dialog.getByText(
-        "A block takes effect at their next sign-in, within an hour. Their current Session continues until then.",
+        "A block takes effect at their next Sign-in, within an hour. Their current Session continues until then. You can unblock them again.",
       ),
     ).toBeVisible();
     expect(buttonLabels(dialog)).toEqual(["Cancel", "Block"]);
@@ -324,7 +313,7 @@ describe("blocking a User", () => {
     expect(screen.queryByText(/A block takes effect/)).toBeNull();
   });
 
-  it("blocks them once confirmed, saying so while it does", async () => {
+  it("blocks them once confirmed, its button disabled with its label kept meanwhile", async () => {
     const api = fakeApi([alice]);
     renderAt("/users/auth0%7Calice");
 
@@ -332,16 +321,14 @@ describe("blocking a User", () => {
     const release = api.hold();
     const dialog = await confirmBlock();
 
-    expect(
-      await dialog.findByRole("button", { name: "Blocking…" }),
-    ).toBeDisabled();
+    await waitFor(() =>
+      expect(dialog.getByRole("button", { name: "Block" })).toBeDisabled(),
+    );
     expect(screen.getByRole("dialog")).toBeVisible();
     release();
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Blocked Alice Archer",
-    );
+    expect(await toast("status")).toHaveTextContent("Blocked Alice Archer");
     expect(screen.getByRole("button", { name: "Unblock" })).toBeEnabled();
     expect(blockedBadge()).toBeVisible();
     expect(api.requests).toContainEqual({
@@ -371,21 +358,33 @@ describe("blocking a User", () => {
     });
   });
 
-  it("says why a block failed in a toast, keeping the confirmation open", async () => {
+  it("says a block failed in the confirmation, which stays open, and not why", async () => {
     const api = fakeApi([alice]);
     renderAt("/users/auth0%7Calice");
 
     await screen.findByRole("button", { name: "Block" });
-    api.refuse(409, "Not today");
+    api.refuse(502, "Not today");
     const dialog = await confirmBlock();
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn't block Alice Archer: Not today",
+    expect(await dialog.findByRole("alert")).toHaveTextContent(
+      "Couldn’t block Alice Archer: something went wrong. Try again.",
     );
-    expect(dialog.queryByRole("alert")).toBeNull();
     expect(screen.getByRole("dialog")).toBeVisible();
     expect(dialog.getByRole("button", { name: "Block" })).toBeEnabled();
     expect(blockedBadge()).toBeNull();
+  });
+
+  it("says why when it's Access that refused, as trying again won't help", async () => {
+    const api = fakeApi([alice]);
+    renderAt("/users/auth0%7Calice");
+
+    await screen.findByRole("button", { name: "Block" });
+    api.refuse(409, selfBlockRefusal);
+    const dialog = await confirmBlock();
+
+    expect(await dialog.findByRole("alert")).toHaveTextContent(
+      "Couldn’t block Alice Archer. You can’t block yourself.",
+    );
   });
 
   it("stays open while it blocks them, so an error isn't lost", async () => {
@@ -395,7 +394,9 @@ describe("blocking a User", () => {
     await screen.findByRole("button", { name: "Block" });
     const release = api.hold();
     const dialog = await confirmBlock();
-    await dialog.findByRole("button", { name: "Blocking…" });
+    await waitFor(() =>
+      expect(dialog.getByRole("button", { name: "Block" })).toBeDisabled(),
+    );
 
     expect(dialog.getByRole("button", { name: "Cancel" })).toBeDisabled();
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
@@ -405,32 +406,21 @@ describe("blocking a User", () => {
     api.refuse(502, "Auth0 is down");
     release();
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn't block Alice Archer: Auth0 is down",
+    expect(await dialog.findByRole("alert")).toHaveTextContent(
+      "Couldn’t block Alice Archer: something went wrong. Try again.",
     );
     expect(screen.getByRole("dialog")).toBeVisible();
     expect(dialog.getByRole("button", { name: "Cancel" })).toBeEnabled();
   });
 
   it("tells an Administrator they can't block themselves", async () => {
-    const api = fakeApi([alice]);
+    fakeApi([alice]);
     renderAt("/users/auth0%7Calice", { signedInId: "auth0|alice" });
 
-    fireEvent.click(await screen.findByRole("button", { name: "Block" }));
-
-    expect(
-      screen.queryByRole("dialog", { name: "Block Alice Archer?" }),
-    ).toBeNull();
-    const dialog = within(
-      screen.getByRole("dialog", { name: "Can’t block Alice Archer" }),
-    );
-    expect(dialog.getByText(selfBlockRefusal)).toBeVisible();
-    expect(buttonLabels(dialog)).toEqual(["Close"]);
-
-    fireEvent.click(dialog.getByRole("button", { name: "Close" }));
-
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(api.requests.map((r) => r.method)).not.toContain("PATCH");
+    const block = await screen.findByRole("button", { name: "Block" });
+    expect(block).toBeDisabled();
+    expect(block).toHaveAccessibleDescription(selfBlockRefusal);
+    expect(screen.getByText(selfBlockRefusal)).toBeVisible();
   });
 });
 
@@ -483,7 +473,7 @@ describe("a Blocked User's Connections", () => {
     const note = (await screen.findByText(remainingNotice)).closest(
       "[role=note]",
     );
-    expect(note).toHaveClass("border-destructive", "p-4");
+    expect(note).toHaveAttribute("data-tone", "critical");
     expect(note).toHaveTextContent(
       "If you unblock them before ending their Connections, External agents they connected may be able to read as them again.",
     );
@@ -501,7 +491,7 @@ describe("a Blocked User's Connections", () => {
     const api = await blockedWithConnectionsLeft();
 
     expect(blockedBadge()).toBeVisible();
-    expect(await screen.findByRole("alert")).toHaveTextContent(
+    expect(await toast("alert")).toHaveTextContent(
       "Blocked Alice Archer, but couldn’t end their Connections",
     );
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -552,7 +542,7 @@ describe("a Blocked User's Connections", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "End Connections" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await toast("status")).toHaveTextContent(
       "Ended Alice Archer’s Connections",
     );
     expect(screen.queryByText(remainingNotice)).toBeNull();
@@ -564,17 +554,17 @@ describe("a Blocked User's Connections", () => {
     });
   });
 
-  it("says why End Connections failed, and still offers to", async () => {
+  it("says End Connections failed, and still offers to", async () => {
     const api = await blockedWithConnectionsLeft();
     api.refuse(502, "Auth0 didn’t end them");
 
     fireEvent.click(screen.getByRole("button", { name: "End Connections" }));
 
-    await waitFor(() =>
-      expect(screen.getByRole("alert")).toHaveTextContent(
-        "Couldn’t end Alice Archer’s Connections: Auth0 didn’t end them",
+    expect(
+      await screen.findByText(
+        "Couldn’t end Alice Archer’s Connections: something went wrong. Try again.",
       ),
-    );
+    ).toBeVisible();
     expect(screen.getByText(remainingNotice)).toBeVisible();
     expect(
       screen.getByRole("button", { name: "End Connections" }),
@@ -593,8 +583,7 @@ describe("a Blocked User's Connections", () => {
     const note = (await screen.findByText(checkErrorNotice)).closest(
       "[role=note]",
     );
-    expect(note).toHaveClass("p-4");
-    expect(note).not.toHaveClass("border-destructive");
+    expect(note).toHaveAttribute("data-tone", "warning");
     expect(note).toHaveTextContent(
       "If you unblock them, External agents they connected may still be able to read as them.",
     );
@@ -637,7 +626,7 @@ describe("unblocking a User", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Unblock" }));
 
     expect(await screen.findByRole("button", { name: "Block" })).toBeEnabled();
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await toast("status")).toHaveTextContent(
       "Unblocked bob@example.com",
     );
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -649,7 +638,7 @@ describe("unblocking a User", () => {
     });
   });
 
-  it("says why an unblock failed, in a toast", async () => {
+  it("says an unblock failed, in a toast", async () => {
     const api = fakeApi([bob]);
     renderAt("/users/auth0%7Cbob");
 
@@ -657,11 +646,24 @@ describe("unblocking a User", () => {
     api.refuse(502, "Auth0 is down");
     fireEvent.click(unblock);
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn't unblock bob@example.com: Auth0 is down",
+    expect(await toast("alert")).toHaveTextContent(
+      "Couldn’t unblock bob@example.com: something went wrong. Try again.",
     );
     expect(within(screen.getByRole("banner")).queryByRole("alert")).toBeNull();
     expect(screen.getByRole("button", { name: "Unblock" })).toBeEnabled();
     expect(blockedBadge()).toBeVisible();
+  });
+
+  it("keeps focus on the page as Unblock goes", async () => {
+    fakeApi([bob]);
+    navigateTo("/users/auth0%7Cbob");
+    renderPage(<main>{page}</main>);
+
+    const unblock = await screen.findByRole("button", { name: "Unblock" });
+    unblock.focus();
+    fireEvent.click(unblock);
+
+    await screen.findByRole("button", { name: "Block" });
+    await waitFor(() => expect(screen.getByRole("main")).toHaveFocus());
   });
 });

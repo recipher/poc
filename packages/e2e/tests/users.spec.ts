@@ -43,7 +43,7 @@ test.describe("the list of Users", () => {
     await expect(page).toHaveTitle("Users");
     await expect(row(app, alice.name)).toContainText(alice.email);
     await expect(row(app, alice.name)).not.toContainText("Blocked");
-    await expect(selected(app)).toHaveText("Select a User");
+    await expect(selected(app)).toHaveText("Choose a User");
   });
 
   test("shows 10 Users to a page", async ({ page }) => {
@@ -216,7 +216,7 @@ test.describe("a User, beside the list", () => {
     await expect(header.getByRole("definition")).toHaveText([
       bob.name,
       /1 Jan 2026/,
-      "Never",
+      "None yet",
       "0",
       "bob",
     ]);
@@ -245,7 +245,7 @@ test.describe("a User, beside the list", () => {
     ).toHaveAttribute("aria-current", "page");
   });
 
-  test("says a name is Not set when the User has none, and is headed by their email", async ({
+  test("says None yet for a name when the User has none, and is headed by their email", async ({
     page,
   }) => {
     // Auth0 gives someone created without a name their email as one.
@@ -261,7 +261,7 @@ test.describe("a User, beside the list", () => {
         .getByRole("term")
         .filter({ hasText: /^Name$/ })
         .locator("xpath=following-sibling::dd[1]"),
-    ).toHaveText("Not set");
+    ).toHaveText("None yet");
   });
 
   test("says so for a User who doesn't exist, beside the list", async ({
@@ -270,7 +270,7 @@ test.describe("a User, beside the list", () => {
     await page.goto(`${urls.shell}/access/users/nobody`);
     const app = appIn(page);
 
-    await expect(selected(app).getByText("No such User")).toBeVisible();
+    await expect(selected(app).getByText("User not found")).toBeVisible();
     await expect(row(app, alice.name)).toBeVisible();
     await expect(page).toHaveTitle("Users");
   });
@@ -314,7 +314,7 @@ test.describe("a User, beside the list", () => {
         .getByRole("link", { name: "Sign-ins" }),
     ).toHaveAttribute("aria-current", "page");
     await expect(
-      selected(app).getByText("No sign-ins in the time Auth0 keeps them"),
+      selected(app).getByText("No Sign-ins in the last 30 days"),
     ).toBeVisible();
   });
 });
@@ -337,7 +337,7 @@ test.describe("narrow", () => {
     ).toBeVisible();
     await expect(list(app)).toBeHidden();
 
-    await app.getByRole("link", { name: "All Users" }).click();
+    await app.getByRole("link", { name: "Back to Users" }).click();
 
     await expect(page).toHaveURL(`${urls.shell}/access?q=okafor`);
     await expect(row(app, bob.name)).toBeVisible();
