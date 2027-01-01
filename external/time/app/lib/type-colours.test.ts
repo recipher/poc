@@ -49,6 +49,24 @@ describe("the Types' Category colours", () => {
     expect(new Set(shown.map((id) => colours[id])).size).toBe(5);
   });
 
+  it("differ between all the Types one Arrival can offer, though they’re too many to differ from every other", () => {
+    const perArrival = ["type-6", "type-7", "type-8", "type-9"];
+    const colours = typeColours(types(10), [
+      ...offered(null, "type-0", "type-1", "type-2", "type-3"),
+      ...offered("GB", "type-4", "type-5"),
+      ...offered("FR", ...perArrival.slice(0, 2)),
+      // Of the Default, and per Arrival here.
+      ...["type-2", ...perArrival].map((typeId) => ({
+        country: "GB",
+        typeId,
+        hasCard: false,
+        perArrival: true,
+      })),
+    ]);
+    const together = ["type-2", ...perArrival];
+    expect(new Set(together.map((id) => colours[id])).size).toBe(5);
+  });
+
   it("stay as they are when a Type is added and offered, in whatever order the Types are read", () => {
     const before = typeColours(types(8), offered("GB", ...types(8)));
     const after = typeColours(
