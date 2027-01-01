@@ -6,14 +6,13 @@ import {
   TooltipTrigger,
 } from "@poc/ui/components/tooltip";
 import { YearSelect } from "@poc/ui/components/year-select";
-import { formatDate, formatDateInFull, formatMonth } from "@poc/ui/lib/date";
+import { formatDateInFull, formatMonth } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
 import { useState, type ReactElement } from "react";
 
 import { partyNames, type Party } from "../lib/milestone-sets";
 import {
   calendarDayOf,
-  chipLookOf,
   hasClosure,
   chipLooks,
   milestonesByDay,
@@ -258,7 +257,7 @@ function Day({
   const on = milestones.filter(({ ghost }) => !ghost);
   const payDate = on.find(({ date }) => date.payDate);
   const lead = payDate ?? on[0];
-  const look = lead && chipLookOf(lead.period.status);
+  const tone = lead && statusTone(lead.period.status);
   const mark = payDate
     ? "pay-date"
     : lead
@@ -277,20 +276,20 @@ function Day({
   const button = (
     <button
       type="button"
-      aria-label={formatDate(day, { weekday: true })}
+      aria-label={formatDateInFull(day)}
       aria-pressed={chosen}
       onClick={onChosen}
       data-mark={mark}
-      data-tone={look}
+      data-tone={tone}
       data-faded={lead?.period.unchosen || undefined}
       data-non-working={nonWorking || undefined}
       data-closure={hasClosure(holidays) || undefined}
       data-clash={clash || undefined}
       className={cn(
         "relative flex h-7 cursor-pointer items-center justify-center rounded-sm",
-        nonWorking && !look && "day-non-working",
+        nonWorking && !tone && "day-non-working",
         hasClosure(holidays) && "day-closure",
-        look && cn("border", chipLooks[look]),
+        tone && cn("border", chipLooks[tone]),
         payDate && "font-semibold",
         mark === "ghost" &&
           "outline-1 outline-offset-[-2px] outline-muted-foreground/60 outline-dashed",
@@ -335,7 +334,7 @@ function Day({
   return (
     <Tooltip>
       <TooltipTrigger asChild>{button}</TooltipTrigger>
-      <TooltipContent tone={lead && statusTone(lead.period.status)}>
+      <TooltipContent tone={tone}>
         <DayInWords
           day={day}
           holidays={holidays}

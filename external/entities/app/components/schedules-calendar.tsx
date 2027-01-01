@@ -7,8 +7,8 @@ import { cn } from "@poc/ui/lib/utils";
 import { useId, type ComponentProps, type ReactNode } from "react";
 
 import { partyNames, type Party } from "../lib/milestone-sets";
+import { statusTone } from "../lib/schedules/status";
 import {
-  chipLookOf,
   chipLooks,
   ghostLook,
   partyColours,
@@ -138,7 +138,7 @@ export function ScheduleChip({
           "flex min-w-0 flex-1 rounded-r border",
           ghost
             ? cn("rounded-l", ghostLook)
-            : cn("border-l-0", chipLooks[chipLookOf(period.status)]),
+            : cn("border-l-0", chipLooks[statusTone(period.status)]),
           date.payDate && !ghost && "font-semibold",
           className,
         )}
@@ -156,13 +156,13 @@ export function CalendarKey() {
       className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground"
     >
       <KeyItem label="Live">
-        <KeyChip className={chipLooks.live} />
+        <KeyChip className={chipLooks.success} />
       </KeyItem>
       <KeyItem label="Draft">
-        <KeyChip className={chipLooks.draft} />
+        <KeyChip className={chipLooks.progress} />
       </KeyItem>
       <KeyItem label="Out of date">
-        <KeyChip className={chipLooks["out-of-date"]} />
+        <KeyChip className={chipLooks.critical} />
       </KeyItem>
       <KeyItem label="Live date a Draft moves">
         <KeyChip className={ghostLook} />
@@ -189,7 +189,7 @@ function KeyItem({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-const KeyChip = ({ className }: { className: string }) => (
+const KeyChip = ({ className }: { className?: string }) => (
   <span
     aria-hidden
     className={cn("inline-block h-3 w-4 rounded-sm border", className)}

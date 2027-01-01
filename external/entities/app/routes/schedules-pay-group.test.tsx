@@ -517,7 +517,9 @@ describe("/schedules/:payGroupId", () => {
 
       fireEvent.click(views.getByRole("button", { name: "Month" }));
       const payDay = within(
-        within(await pane()).getByRole("group", { name: "Thu 31 Dec 2026" }),
+        within(await pane()).getByRole("group", {
+          name: "Thursday 31 December 2026",
+        }),
       );
       const chips = payDay
         .getAllByRole("button")
@@ -538,7 +540,9 @@ describe("/schedules/:payGroupId", () => {
       fireEvent.click(await chip("Quarterly bonus"));
       expect(
         within(
-          within(await pane()).getByRole("group", { name: "Thu 31 Dec 2026" }),
+          within(await pane()).getByRole("group", {
+            name: "Thursday 31 December 2026",
+          }),
         )
           .getAllByRole("button")
           .filter((button) => button.hasAttribute("data-tone"))
@@ -554,7 +558,9 @@ describe("/schedules/:payGroupId", () => {
         "Quarterly bonus Oct – Dec 2026",
       );
       expect(
-        within(await pane()).getByRole("button", { name: "Thu 31 Dec 2026" }),
+        within(await pane()).getByRole("button", {
+          name: "Thursday 31 December 2026",
+        }),
       ).toHaveAttribute("data-clash");
     });
 
@@ -570,7 +576,9 @@ describe("/schedules/:payGroupId", () => {
       );
       fireEvent.click(
         within(
-          within(await pane()).getByRole("group", { name: "Thu 31 Dec 2026" }),
+          within(await pane()).getByRole("group", {
+            name: "Thursday 31 December 2026",
+          }),
         )
           .getAllByRole("button")
           .filter((button) => button.hasAttribute("data-tone"))[1]!,

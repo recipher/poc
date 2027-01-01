@@ -7,13 +7,12 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@poc/ui/components/tooltip";
-import { formatDate, formatMonth } from "@poc/ui/lib/date";
+import { formatDateInFull, formatMonth } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
 import { isoWeekdays, isoWeekdayShortNames } from "@poc/ui/lib/working-weeks";
 
 import {
   calendarDayOf,
-  chipLookOf,
   hasClosure,
   milestonesByDay,
   monthDays,
@@ -138,7 +137,7 @@ export function SchedulesMonth({
               <div
                 key={day}
                 role="group"
-                aria-label={formatDate(day, { weekday: true })}
+                aria-label={formatDateInFull(day)}
                 data-non-working={nonWorking || undefined}
                 data-closure={hasClosure(holidays) || undefined}
                 className={cn(
@@ -256,7 +255,7 @@ function MilestoneChip({
         <ScheduleChip
           milestone={milestone}
           onClick={() => onPeriod(period.key)}
-          data-tone={chipLookOf(period.status)}
+          data-tone={statusTone(period.status)}
           data-clash={clash || undefined}
           data-ghost={ghost || undefined}
           data-pay-date={(date.payDate && !ghost) || undefined}

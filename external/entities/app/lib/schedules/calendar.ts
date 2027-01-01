@@ -1,3 +1,5 @@
+import type { Tone } from "@poc/ui/lib/tone";
+
 import { partyNameOf, type Party } from "../milestone-sets";
 import { addDays, isoFrom, isoWeekdayOf, monthEnd, partsOf } from "./days";
 import { closureInWords } from "./moves";
@@ -58,23 +60,15 @@ export const partyColours: Record<Party, { ring: string; line: string }> = {
   operationsTeam: { ring: "border-category-3", line: "bg-category-3" },
 };
 
-/** How a Schedule's chip reads its status. */
-export type ChipLook = "live" | "draft" | "out-of-date";
-
-/** The look of a Schedule's chip, by its period's status (a period with one). */
-export const chipLookOf = (status: PeriodStatus): ChipLook =>
-  status.kind === "draft"
-    ? status.outOfDate
-      ? "out-of-date"
-      : "draft"
-    : "live";
-
-/** Each tinted by its status, and a Draft's border dashed, as it's not Live. */
-export const chipLooks: Record<ChipLook, string> = {
-  live: "border-transparent bg-success-fill text-success-text",
-  draft:
+/**
+ * The look of a Schedule's chip, by its status's Tone (`statusTone`): Live, Draft
+ * or Out of date. A Draft's border is dashed, as it's not Live.
+ */
+export const chipLooks: Partial<Record<Tone, string>> = {
+  success: "border-transparent bg-success-fill text-success-text",
+  progress:
     "border-dashed border-progress-mark bg-progress-fill text-progress-text",
-  "out-of-date":
+  critical:
     "border-dashed border-critical-mark bg-critical-fill text-critical-text",
 };
 
