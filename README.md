@@ -455,7 +455,7 @@ Countries, a Country’s Holidays and the one open are the shared list with its 
 | Sync | <img src="1698/before/sync-desktop-light.png" width="360"> | <img src="1698/after/sync-desktop-light.png" width="360"> |
 | Working weeks on a phone | <img src="1698/before/working-weeks-phone-light.png" width="180"> | <img src="1698/after/working-weeks-phone-light.png" width="180"> |
 
-These are 9 of the 125 pairs. The rest: [before](1698/before) and [after](1698/after). Eight more, of a highlighted day and of a day with one Holiday Removed, are in “after” alone.
+These are 9 of the 125 pairs. The rest: [before](1698/before) and [after](1698/after). Sixteen more, of a highlighted day, a day with one Holiday Removed, the open filters and Nationwide only, are in “after” alone.
 
 ## No pictures
 
