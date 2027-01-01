@@ -1,9 +1,8 @@
 // `npm run export:country-years -- <from> <to>`: writes the local `holidays`
 // database's Country-years, for the Countries Entities seeds, into Entities'
 // and Time's `db/seeded-holiday-country-years.ts`, replacing each file's
-// data and keeping its comments. It only reads the database, and writes
-// neither file unless every Country-year is Synced. See the README's
-// "Exporting the seeds' Holidays".
+// data and keeping its comments. See the README's "Exporting the seeds'
+// Holidays".
 import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 

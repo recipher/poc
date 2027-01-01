@@ -97,8 +97,9 @@ Holidays announces each Country-year whole as one snapshot ([ADR 0055](../../doc
 
 Entities’ and Time’s seeds hold real Holidays for 11 Countries in their `db/seeded-holiday-country-years.ts`. When Entities’ `seeded-holiday-country-years.test.ts` says they no longer cover the next two years, export them again:
 
-1. In [Shell mode](../../docs/external-apps.md#shell-mode), Sync each year to export on `/holidays/sync`, which offers up to two years ahead. Isolation’s Holidays are invented.
-2. Run `npm run export:country-years -- 2026 2029` with the first and last year. It reads the local database, writes both files, and writes neither if a Country-year isn’t Synced. Keep 2026, which tests use.
+1. In [Shell mode](../../docs/external-apps.md#shell-mode), Sync every year to export on `/holidays/sync`, even one already held: a Sync in Isolation writes invented Holidays to the same local database. The page offers up to two years ahead.
+2. Run `npm run export:country-years -- 2026 2029` with the first and last year. It reads the local database, writes both files, and writes neither if a Country-year isn’t Synced. Keep 2026, which tests use. A newly seeded Country goes in the script’s `countries` first.
+3. Read the diff before committing. Look for moveable Holidays missing from the last year, as HolidayAPI may not have them all that far ahead, and for your own local edits: Added, Corrected and Removed Holidays are exported as they stand.
 
 ### Announcing Working weeks
 
@@ -128,7 +129,7 @@ In the same transaction, purge bumps every `country_years` version and outboxes 
       ```
 
    3. Verify `select count(*) from outbox` is `0` (otherwise wait for `HolidaysOutboxSweep` or run `npm run announce`), and verify `poc-entities-<stage>-EntitiesFailedEvents` and `poc-<stage>-AccountFailedEvents` both have `ApproximateNumberOfMessages` of `0` (re-run `npm run announce` if any snapshot landed in a failure queue).
-3. **Locally**: each developer runs `npx sst shell -- npm run purge` (or `npm run db:reset`), and deletes Entities’ exported HolidayAPI fixture (`external/entities/db/seeded-holiday-country-years.ts`) and its seeding.
+3. **Locally**: each developer runs `npx sst shell -- npm run purge` (or `npm run db:reset`), and deletes Entities’ and Time’s exported HolidayAPI fixtures (`db/seeded-holiday-country-years.ts` in each) and their seeding.
 4. **Assistant Conversations**: only _after_ purges have reached the Copies, run the platform’s [`npm run licence-lapsed`](../../packages/assistant/README.md#licence-lapsed) on every stage (dry run first).
 5. **Backups**: Aurora automated backups expire after 35 days (production) / 1 day (`qa`); delete any manual RDS cluster snapshots (`describe-db-cluster-snapshots --snapshot-type manual`). See [the Assistant’s runbook](../../packages/assistant/README.md#licence-lapsed) for DynamoDB backup retention.
 6. **Remove the key**: `npx sst secret remove HolidayApiKey --stage <stage>`.

@@ -14,8 +14,8 @@ export type ExportedCountryYear = Pick<
 /**
  * Each of `countries`' Country-years in `from` to `to`, by Country then
  * year, its Holidays as a snapshot carries them (ADR 0055). Throws, naming
- * them, when any hold nothing from HolidayAPI: an Added Holiday alone
- * doesn't make a year Synced.
+ * them, when any holds nothing HolidayAPI still lists: an Added Holiday
+ * alone doesn't make a year Synced, nor do Dropped ones.
  */
 export async function exportCountryYears(
   db: Kysely<DB>,
@@ -32,6 +32,7 @@ export async function exportCountryYears(
         .select(["country", "year"])
         .distinct()
         .where("uuid", "is not", null)
+        .where("dropped", "=", false)
         .where("country", "in", countries)
         .execute()
     ).map(({ country, year }) => `${country} ${year}`),

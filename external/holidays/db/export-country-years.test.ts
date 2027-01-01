@@ -74,4 +74,17 @@ describe("exporting Country-years for the seeds", () => {
       exportCountryYears(db, { countries: ["GB", "US"], from: 2026, to: 2027 }),
     ).rejects.toThrow("Not Synced: GB 2027, US 2027.");
   });
+
+  it("refuses a year whose Synced Holidays are all Dropped", async () => {
+    await sync(db, {
+      year: 2026,
+      by: alice,
+      source: fakeSource({ holidays: {} }),
+      sleep: async () => {},
+    });
+
+    await expect(
+      exportCountryYears(db, { countries: ["GB"], from: 2026, to: 2026 }),
+    ).rejects.toThrow("Not Synced: GB 2026.");
+  });
 });
