@@ -9,6 +9,7 @@ import { seededLegalEntities } from "../../db/seeded-legal-entities.ts";
 import { seededPayGroups } from "../../db/seeded-pay-groups.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
 import { location, renderAt } from "../test/render";
+import { payGroupsListed, titlesIn } from "../test/list";
 
 const db = await testDb<DB>();
 const data = createEntitiesData(
@@ -57,18 +58,10 @@ const acmeNames = [
   "Acme Construction (Scotland) Ltd",
 ];
 
-async function namesIn(heading: "Legal Entities" | "Schedules") {
-  const column = await screen.findByRole("region", { name: heading });
-  const list = await within(column).findByRole("list", {
-    name: "Legal Entities",
-  });
-  const rows = [...list.children] as HTMLElement[];
-  return rows.map((row) =>
-    heading === "Schedules"
-      ? row.getAttribute("aria-label")
-      : row.querySelector("[data-legal-name]")!.textContent,
-  );
-}
+const namesIn = async (heading: "Legal Entities" | "Schedules") =>
+  heading === "Schedules"
+    ? (await payGroupsListed()).map(([legalName]) => legalName)
+    : titlesIn(heading);
 
 const notPermitted = () =>
   screen.findByRole("heading", { name: "Not permitted" });
@@ -177,7 +170,7 @@ describe("a User who may view no Account's Legal Entities", () => {
   it("lists none", async () => {
     renderAt("/entities", data, { grants: nobody });
 
-    expect(await screen.findByText("No Legal Entities.")).toBeVisible();
+    expect(await screen.findByText("No Legal Entities yet")).toBeVisible();
   });
 });
 

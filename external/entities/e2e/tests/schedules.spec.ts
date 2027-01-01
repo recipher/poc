@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { entitiesUrl } from "../config.ts";
-import { expect, open, test } from "../test.ts";
+import { expect, open, rowsIn, showArchived, test } from "../test.ts";
 
 /** Next year, whose Country-years the seeded Copy holds, but for PT's. */
 const nextYear = new Date().getUTCFullYear() + 1;
@@ -67,7 +67,9 @@ async function openSchedules(page: Page, legalName: string) {
     page,
     `${entitiesUrl}/schedules?q=${encodeURIComponent(legalName)}`,
   );
-  await page.getByRole("link", { name: "Monthly", exact: true }).click();
+  await rowsIn(page, "Schedules")
+    .filter({ hasText: /^Monthly/ })
+    .click();
   await expect(
     page.getByRole("heading", { level: 2, name: `${legalName} Monthly` }),
   ).toBeVisible();
@@ -333,9 +335,12 @@ test("an Administrator Archives a Pay group with Drafts, told they're discarded,
       .getByRole("table", { name: "Schedules" })
       .locator("[data-status='draft']"),
   ).toHaveCount(0);
+
+  // The list has it only under Show Archived.
+  await showArchived(page);
   await expect(
-    page.getByRole("link", { name: "Monthly (Archived)" }),
-  ).toBeVisible();
+    rowsIn(page, "Schedules").filter({ hasText: /^Monthly.*Archived$/ }),
+  ).toHaveAttribute("aria-current", "page");
 });
 
 test("an Administrator Archives a Supplementary cycle with Drafts, finds it read-only under Show Archived, and Restores it with none", async ({

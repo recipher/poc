@@ -14,6 +14,7 @@ import {
   addSupplementaryCycle,
   holdCountryYears,
 } from "../test/schedules";
+import { findToast, queryToast } from "../test/toasts";
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -361,9 +362,7 @@ describe("archiving and restoring a Cycle", () => {
     );
     fireEvent.click(within(dialog).getByRole("button", { name: "Archive" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Archived Bonus",
-    );
+    expect(await findToast("status")).toHaveTextContent("Archived Bonus");
     await waitFor(async () => expect((await groups())[0]).toEqual(["Monthly"]));
     expect(location()).toBe(
       `/entities/${legalEntityId}/supplementary-cycles?q=fi`,
@@ -402,9 +401,7 @@ describe("archiving and restoring a Cycle", () => {
 
     fireEvent.click(await cycleAction("Bonus", "Restore"));
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Restored Bonus",
-    );
+    expect(await findToast("status")).toHaveTextContent("Restored Bonus");
     expect(screen.queryByRole("dialog")).toBeNull();
     await waitFor(async () =>
       expect(
@@ -441,7 +438,7 @@ describe("archiving and restoring a Cycle", () => {
         }),
       ).toBeNull(),
     );
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(queryToast("status")).toBeNull();
   });
 
   it("gives no actions to whoever isn't an Administrator, nor on an Archived Pay group", async () => {

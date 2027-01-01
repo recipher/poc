@@ -65,11 +65,16 @@ async function options(label: string) {
 const save = () =>
   fireEvent.click(form().getByRole("button", { name: /^Save/ }));
 
+/** Its error or help, which follows a date picker's own value. */
+function describedBy(control: HTMLElement) {
+  const ids = control.getAttribute("aria-describedby")!.split(" ");
+  return document.getElementById(ids.at(-1)!)?.textContent;
+}
+
 function errorFor(label: string) {
   const control = field(label);
   expect(control).toHaveAttribute("aria-invalid", "true");
-  return document.getElementById(control.getAttribute("aria-describedby")!)
-    ?.textContent;
+  return describedBy(control);
 }
 
 const addAt = (
@@ -402,9 +407,7 @@ describe("/entities/:id/pay-groups/:payGroupId/supplementary-cycles/:cycleId/edi
     await screen.findByRole("heading", { name: "Edit Bonus" });
   }
 
-  const helpFor = (label: string) =>
-    document.getElementById(field(label).getAttribute("aria-describedby")!)
-      ?.textContent;
+  const helpFor = (label: string) => describedBy(field(label));
 
   it("opens from the Cycle's menu's Edit, in place of the Legal Entity's page, filled in, keeping the list's search", async () => {
     const ids = await withSchedules("GB", false);

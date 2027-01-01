@@ -1,9 +1,10 @@
 import { pageOf } from "@poc/db/paging";
 import { searchOf as encodedSearchOf } from "@poc/ui/lib/search-string";
-import { useCallback } from "react";
-import { useLocation, useNavigate } from "react-router";
+import { useLocation } from "react-router";
 
-interface PagedSearch {
+export interface PagedSearch {
+  query: string;
+  archived: boolean;
   page: number;
   size: number;
 }
@@ -32,6 +33,9 @@ export function listSearchIn<S extends PagedSearch>({
   const keepSearch = (search: string) => searchFor(listSearchOf(search));
 
   return {
+    /** For `RecordList`. */
+    address: { path, searchFor, listSearchOf },
+
     searchFor,
     listSearchOf,
     keepSearch,
@@ -47,32 +51,6 @@ export function listSearchIn<S extends PagedSearch>({
     /** `keepSearch` of the current page's search, for its links. */
     useKeptSearch() {
       return keepSearch(useLocation().search);
-    },
-
-    /**
-     * Navigates the list from the current page to `changes` of its search:
-     * keeps its path, so a selection stays open, and the rest of the
-     * search, starts again at the first page, and replaces the history
-     * entry, so each search isn't a step back.
-     */
-    useListNavigate() {
-      const { pathname, search } = useLocation();
-      const navigate = useNavigate();
-      return useCallback(
-        (changes: Partial<Omit<S, "page">>) =>
-          void navigate(
-            {
-              pathname,
-              search: searchFor({
-                ...listSearchOf(search),
-                ...changes,
-                page: 1,
-              }),
-            },
-            { replace: true, preventScrollReset: true },
-          ),
-        [navigate, pathname, search],
-      );
     },
   };
 }

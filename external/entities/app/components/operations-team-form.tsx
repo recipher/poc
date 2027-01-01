@@ -1,4 +1,3 @@
-import { ExclamationTriangleIcon } from "@heroicons/react/16/solid";
 import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
 import { Combobox } from "@poc/ui/components/combobox";
@@ -199,8 +198,7 @@ export function OperationsTeamForm({
           )}
         </FormField>
         {moved && legalEntities > 0 && (
-          <Alert role="status">
-            <ExclamationTriangleIcon aria-hidden className="size-4" />
+          <Alert role="status" tone="warning">
             <AlertTitle>
               {operationsTeam.name} operates {legalEntityCount(legalEntities)},
               whose Schedules follow its Country and Region.

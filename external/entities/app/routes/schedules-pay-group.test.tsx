@@ -279,7 +279,7 @@ describe("/schedules/:payGroupId", () => {
     renderAt(`/schedules/${acmeMonthly}/changes`, data);
 
     expect(
-      await within(await pane()).findByText("No changes recorded yet"),
+      await within(await pane()).findByText("No Changes yet"),
     ).toBeVisible();
   });
 

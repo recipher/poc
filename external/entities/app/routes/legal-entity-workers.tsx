@@ -1,4 +1,3 @@
-import { InformationCircleIcon } from "@heroicons/react/16/solid";
 import { ShellLink } from "@poc/frame/react-router";
 import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import {
@@ -109,7 +108,6 @@ export default function LegalEntityWorkers({
       <PayGroupFilter payGroup={payGroup} payGroups={payGroups} />
       {workers.length === 0 ? (
         <Alert role="note" className="border-0 bg-transparent px-0">
-          <InformationCircleIcon aria-hidden className="size-4" />
           <AlertTitle>No Workers.</AlertTitle>
         </Alert>
       ) : (

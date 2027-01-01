@@ -22,7 +22,7 @@ import type {
 import { ulid } from "../lib/ulid.ts";
 
 import type { MilestoneSetsData } from "./milestone-sets.server.ts";
-import { pageOfMatches } from "./paging.server.ts";
+import { pageOfMatches, type Paged } from "./paging.server.ts";
 import type { PayGroupMilestoneSetData } from "./pay-group-milestone-sets.server.ts";
 import { payGroupColumns, payGroupOf } from "./pay-groups.server.ts";
 import { generatablePayGroups } from "./bulk-generation-scope.server.ts";
@@ -74,13 +74,10 @@ import {
   type DraftListing,
   type ListedSchedule,
 } from "./schedule-records.server.ts";
-import {
-  hasPayGroupRunBy,
-  payGroupRunBy,
-} from "./payroll-provider-use.server.ts";
+import { payGroupRunBy } from "./payroll-provider-use.server.ts";
 import type { ListFilter, ManagedTeams } from "./legal-entity-access.server.ts";
 import { legalEntityOperatedBy } from "./operations-teams.server.ts";
-import { legalEntityViewable, paysWorkersOf } from "./workers.server.ts";
+import { paysWorkersOf } from "./workers.server.ts";
 
 export interface ScheduleLegalEntity {
   id: string;
@@ -99,10 +96,9 @@ export interface ScheduleListing extends ScheduleLegalEntity {
   }[];
 }
 
-export interface SchedulesPage {
+/** A page of Pay groups, which `total` counts too, under their Legal Entities. */
+export interface SchedulesPage extends Paged {
   legalEntities: ScheduleListing[];
-  page: number;
-  pages: number;
 }
 
 export interface SchedulePayGroup {
@@ -366,117 +362,106 @@ export function createSchedulesData(
     ) {
       const pattern = contains(query);
       const matching = db
-        .selectFrom("legalEntities")
-        .where("archived", "=", archived)
+        .selectFrom("payGroups")
+        .innerJoin(
+          "legalEntities",
+          "legalEntities.id",
+          "payGroups.legalEntityId",
+        )
+        // An Archived Legal Entity's count as Archived, whichever they are.
+        .where((eb) => {
+          const filed = eb.or([
+            eb("payGroups.archived", "=", true),
+            eb("legalEntities.archived", "=", true),
+          ]);
+          return archived ? filed : eb.not(filed);
+        })
+        // Of a Legal Entity they don't see whole, only the Pay groups their
+        // EOR workers are in, or their Payroll providers run (ADRs 0064, 0110).
         .where((eb) =>
           eb.or([
-            legalEntityViewable(viewable),
-            hasPayGroupRunBy(payrollProviders),
+            viewable === "all"
+              ? eb.lit(true)
+              : eb(
+                  "legalEntities.accountId",
+                  "=",
+                  sql<string>`any(${viewable}::text[])`,
+                ),
             legalEntityOperatedBy(operationsTeams),
+            // Only an Internal one is an Employer of record: another
+            // Account's isn't theirs to see for a Misassigned Worker.
+            eb.and([
+              eb("legalEntities.accountId", "is", null),
+              paysWorkersOf(viewable),
+            ]),
+            payGroupRunBy(payrollProviders),
           ]),
         )
         .$if(pattern !== undefined, (qb) =>
-          qb.where("legalName", "ilike", pattern!),
+          qb.where("legalEntities.legalName", "ilike", pattern!),
         );
       const { paged, limit, offset } = await pageOfMatches(matching, {
         page,
         size,
       });
-      const legalEntities = await matching
-        .select(["id", "legalName", "country", "accountId", "operationsTeamId"])
-        .orderBy("legalName")
-        .orderBy("id")
+      const payGroups = await matching
+        .select([
+          "payGroups.id",
+          "payGroups.name",
+          "payGroups.archived",
+          "payGroups.legalEntityId",
+          "legalEntities.legalName",
+          "legalEntities.country",
+          "legalEntities.accountId",
+          "legalEntities.operationsTeamId",
+        ])
+        .select((eb) =>
+          eb
+            .selectFrom("schedules")
+            .select((sb) => sb.fn.max("schedules.periodLastDay").as("liveTo"))
+            .whereRef("schedules.payGroupId", "=", "payGroups.id")
+            // Its Regular cycle's.
+            .where("schedules.supplementaryCycleId", "is", null)
+            .where("schedules.offCycleId", "is", null)
+            .where("schedules.state", "=", "live")
+            .as("liveTo"),
+        )
+        .orderBy("legalEntities.legalName")
+        .orderBy("legalEntities.id")
+        .orderBy("payGroups.archived")
+        .orderBy(sql`lower(pay_groups.name)`)
+        .orderBy("payGroups.id")
         .limit(limit)
         .offset(offset)
         .execute();
-      // Those they see whole: the others' Pay groups are only the ones their
-      // EOR workers are in, or their Payroll providers run, and those
-      // Drafts are never theirs (ADRs 0064, 0110).
-      const whole = legalEntities.flatMap(
-        ({ id, accountId, operationsTeamId }) =>
+      const counts = await Promise.all(
+        payGroups.map(({ id, accountId, operationsTeamId }) =>
+          // Drafts are only for who sees the Legal Entity whole.
           viewable === "all" ||
           (accountId !== null && viewable.includes(accountId)) ||
           (operationsTeamId !== null &&
             operationsTeams.includes(operationsTeamId))
-            ? [id]
-            : [],
-      );
-      const payGroups =
-        legalEntities.length === 0
-          ? []
-          : await db
-              .selectFrom("payGroups")
-              .innerJoin(
-                "legalEntities",
-                "legalEntities.id",
-                "payGroups.legalEntityId",
-              )
-              .select([
-                "payGroups.id",
-                "payGroups.name",
-                "payGroups.archived",
-                "payGroups.legalEntityId",
-              ])
-              .select((eb) =>
-                eb
-                  .selectFrom("schedules")
-                  .select((sb) =>
-                    sb.fn.max("schedules.periodLastDay").as("liveTo"),
-                  )
-                  .whereRef("schedules.payGroupId", "=", "payGroups.id")
-                  // Its Regular cycle's.
-                  .where("schedules.supplementaryCycleId", "is", null)
-                  .where("schedules.offCycleId", "is", null)
-                  .where("schedules.state", "=", "live")
-                  .as("liveTo"),
-              )
-              .where(
-                "payGroups.legalEntityId",
-                "in",
-                legalEntities.map(({ id }) => id),
-              )
-              .where((eb) =>
-                eb.or([
-                  eb(
-                    "payGroups.legalEntityId",
-                    "=",
-                    sql<string>`any(${whole}::text[])`,
-                  ),
-                  // Only an Internal one is an Employer of record: another
-                  // Account's isn't theirs to see for a Misassigned Worker.
-                  eb.and([
-                    eb("legalEntities.accountId", "is", null),
-                    paysWorkersOf(viewable),
-                  ]),
-                  payGroupRunBy(payrollProviders),
-                ]),
-              )
-              .orderBy("payGroups.archived")
-              .orderBy(sql`lower(pay_groups.name)`)
-              .orderBy("payGroups.id")
-              .execute();
-      const counts = await Promise.all(
-        payGroups.map(({ id, legalEntityId }) =>
-          whole.includes(legalEntityId)
             ? awaitingApprovalCounts(db, id)
             : { drafts: 0, outOfDate: 0 },
         ),
       );
-      return {
-        legalEntities: legalEntities.map(({ id, legalName, country }) => ({
-          id,
-          legalName,
-          country,
-          payGroups: payGroups.flatMap(
-            ({ legalEntityId, liveTo, ...payGroup }, index) =>
-              legalEntityId === id
-                ? [{ ...payGroup, liveTo: liveTo ?? null, ...counts[index]! }]
-                : [],
-          ),
-        })),
-        page: paged.page,
-        pages: paged.pages,
-      };
+      const legalEntities: ScheduleListing[] = [];
+      for (const [
+        index,
+        { id, name, archived, liveTo, legalEntityId, legalName, country },
+      ] of payGroups.entries()) {
+        const payGroup = { id, name, archived, liveTo, ...counts[index]! };
+        const last = legalEntities.at(-1);
+        if (last?.id === legalEntityId) last.payGroups.push(payGroup);
+        else
+          legalEntities.push({
+            id: legalEntityId,
+            legalName,
+            country,
+            payGroups: [payGroup],
+          });
+      }
+      return { legalEntities, ...paged };
     },
 
     async listGeneratableLegalEntities(teams) {

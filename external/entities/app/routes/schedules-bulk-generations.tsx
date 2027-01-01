@@ -1,6 +1,5 @@
 import { Link } from "react-router";
 
-import { BackToSchedules } from "../components/schedule-pay-group-not-found";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { requireManagedTeams } from "../lib/legal-entity-access.server";
 import {
@@ -39,7 +38,6 @@ export default function SchedulesBulkGenerations({
       className="flex max-w-xl flex-col gap-4"
     >
       <header className="flex items-start gap-1">
-        <BackToSchedules />
         <h2
           id="bulk-generations-heading"
           className="text-xl leading-9 font-semibold"

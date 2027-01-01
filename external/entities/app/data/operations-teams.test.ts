@@ -54,6 +54,7 @@ describe("searchOperationsTeams", () => {
         expect.objectContaining({ name: "UK Payroll Team" }),
       ],
       page: 1,
+      total: 6,
       pages: 1,
     });
   });

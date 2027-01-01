@@ -1,4 +1,4 @@
-import { ChangesTab, rawValue, yesNo } from "@poc/ui/components/changes-tab";
+import { ChangesTab, rawValue, yesNo } from "@poc/ui/patterns/changes-tab";
 import { isDate } from "@poc/ui/lib/date";
 import { data, Link, useLocation } from "react-router";
 
@@ -158,7 +158,7 @@ function withoutOwner(fields: Record<string, unknown>) {
 export default function SchedulesPayGroupChanges({
   loaderData,
 }: Route.ComponentProps) {
-  const { changes, page, pages } = loaderData;
+  const { changes, page, pages, size, total } = loaderData;
   const { pathname, search } = useLocation();
 
   return (
@@ -166,6 +166,8 @@ export default function SchedulesPayGroupChanges({
       changes={changes}
       page={page}
       pages={pages}
+      size={size}
+      total={total}
       fields={{
         number: {
           label: "Version",

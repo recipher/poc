@@ -1,6 +1,5 @@
-import { InformationCircleIcon } from "@heroicons/react/16/solid";
 import { Alert, AlertTitle } from "@poc/ui/components/alert";
-import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
 import { Link } from "react-router";
 
 import { requireAdministrator } from "../lib/fga.server";
@@ -143,7 +142,6 @@ export default function MilestoneSetUsedBy({
   ) {
     return (
       <Alert role="note" className="border-0 bg-transparent px-0">
-        <InformationCircleIcon aria-hidden className="size-4" />
         <AlertTitle>No Pay group uses this Milestone set yet.</AlertTitle>
       </Alert>
     );

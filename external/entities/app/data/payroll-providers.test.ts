@@ -64,6 +64,7 @@ describe("searchPayrollProviders", () => {
         expect.objectContaining({ name: "Recipher Payroll NL" }),
       ],
       page: 1,
+      total: 5,
       pages: 1,
     });
   });

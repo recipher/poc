@@ -14,6 +14,7 @@ import {
   rows,
   workerFixtures,
 } from "../test/workers";
+import { fieldsOf, rowsIn, titlesIn } from "../test/list";
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -207,14 +208,8 @@ describe("an Internal Legal Entity paying none of a User's Workers", () => {
   });
 });
 
-async function listed() {
-  const list = await screen.findByRole("list", { name: "Legal Entities" });
-  return within(list)
-    .getAllByRole("listitem")
-    .map((item) =>
-      [...item.querySelectorAll("span span")].map((line) => line.textContent),
-    );
-}
+const listed = async () =>
+  (await rowsIn("Legal Entities")).map((row) => fieldsOf(row));
 
 describe("the Legal Entities list, for a Payroll manager", () => {
   it("lists an Internal Legal Entity paying one of their Workers, labelled Employer of record", async () => {
@@ -237,9 +232,7 @@ describe("the Legal Entities list, for a Payroll manager", () => {
     await changeWorker(ada, { archived: true });
     renderAt(`/entities?q=${id}`, data, { grants: payrollManager });
 
-    expect(
-      await screen.findByText(`No Legal Entities match`, { exact: false }),
-    ).toBeVisible();
+    expect(await screen.findByText("No Legal Entities match")).toBeVisible();
   });
 
   it("leaves out one paying only another Account's Workers", async () => {
@@ -250,9 +243,7 @@ describe("the Legal Entities list, for a Payroll manager", () => {
     });
     renderAt(`/entities?q=${id}`, data, { grants: payrollManager });
 
-    expect(
-      await screen.findByText(`No Legal Entities match`, { exact: false }),
-    ).toBeVisible();
+    expect(await screen.findByText("No Legal Entities match")).toBeVisible();
   });
 });
 
@@ -326,10 +317,7 @@ describe("the Legal Entities list filtered to an Account", () => {
       });
       renderAt(`/entities?belongs-to=${acme}&size=100`, data, as);
 
-      const list = await screen.findByRole("list", { name: "Legal Entities" });
-      const names = [...list.querySelectorAll("[data-legal-name]")].map(
-        (name) => name.textContent,
-      );
+      const names = await titlesIn("Legal Entities");
       expect(names).toContain("Acme Construction Ltd");
       expect(names).toContain(`Payroll ${paying} Ltd`);
       expect(names).not.toContain(`Payroll ${elsewhere} Ltd`);

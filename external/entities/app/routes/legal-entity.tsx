@@ -1,11 +1,9 @@
 import { PencilIcon } from "@heroicons/react/16/solid";
-import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
 import { Button } from "@poc/ui/components/button";
 import { CountryAndRegion } from "@poc/ui/components/country-and-region";
-import {
-  RecordHeader,
-  type RecordDetail,
-} from "@poc/ui/components/record-header";
+import type { Detail } from "@poc/ui/components/detail-list";
+import { RecordHeader } from "@poc/ui/patterns/record-header";
 import { TabBar } from "@poc/ui/components/tab-bar";
 import { Fragment } from "react";
 import { data, Link, Outlet, redirect, useLocation } from "react-router";
@@ -28,10 +26,7 @@ import {
   OperationsTeam,
   PayrollProvider,
 } from "../components/legal-entity-details";
-import {
-  BackToLegalEntities,
-  LegalEntityNotFound,
-} from "../components/legal-entity-not-found";
+import { LegalEntityNotFound } from "../components/not-found";
 import { RestoreForm } from "../components/restore-form";
 import {
   entitiesDataContext,
@@ -179,7 +174,7 @@ function payGroupsDetail(
   openPayGroups: readonly ReturnType<typeof shown>[],
   tab: string,
   addTo: string | undefined,
-): RecordDetail {
+): Detail {
   const [only] = openPayGroups;
   if (openPayGroups.length <= 1) {
     return {
@@ -259,7 +254,7 @@ export default function LegalEntity({ loaderData }: Route.ComponentProps) {
   const path = useLocation().pathname.replace(/\/+$/, "");
   const search = useListSearch();
   const base = `${legalEntitiesPath}/${legalEntity.id}`;
-  const country: RecordDetail = {
+  const country: Detail = {
     label: "Country",
     value: (
       <CountryAndRegion
@@ -268,7 +263,7 @@ export default function LegalEntity({ loaderData }: Route.ComponentProps) {
       />
     ),
   };
-  const registrationNumber: RecordDetail = {
+  const registrationNumber: Detail = {
     label: "Registration number",
     value: legalEntity.registrationNumber ?? "None",
   };
@@ -276,7 +271,6 @@ export default function LegalEntity({ loaderData }: Route.ComponentProps) {
   return (
     <article className="flex flex-col gap-4">
       <RecordHeader
-        back={<BackToLegalEntities />}
         title={legalEntity.legalName}
         badges={legalEntity.archived && <ArchivedBadge />}
         actions={

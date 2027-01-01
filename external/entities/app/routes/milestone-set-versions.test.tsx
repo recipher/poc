@@ -13,6 +13,7 @@ import {
 } from "../test/milestone-sets";
 import { location, renderAt } from "../test/render";
 import { networkFailure, serverError } from "../test/server-action";
+import { findToast, queryToast } from "../test/toasts";
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -282,7 +283,7 @@ describe("/milestones/:id/versions/:version", () => {
       await screen.findByRole("heading", { name: "Milestone set not found" }),
     ).toBeVisible();
     expect(
-      screen.getByRole("link", { name: "All Milestone sets" }),
+      screen.getByRole("link", { name: "Back to Milestone sets" }),
     ).toHaveAttribute("href", "/milestones?q=x");
   });
 
@@ -319,7 +320,7 @@ describe("reverting a Milestone set", () => {
 
     await revert();
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast("status")).toHaveTextContent(
       "Reverted Busy to version 2",
     );
     await waitFor(() => expect(location()).toBe(`/milestones/${id}?q=busy`));
@@ -336,7 +337,7 @@ describe("reverting a Milestone set", () => {
     renderAt(`/milestones/${id}/versions/2`, data);
     await header("Busy");
     await revert();
-    await screen.findByRole("status");
+    await findToast("status");
     await waitFor(() => expect(location()).toBe(`/milestones/${id}`));
 
     fireEvent.click(
@@ -357,7 +358,7 @@ describe("reverting a Milestone set", () => {
 
     await revert();
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast("status")).toHaveTextContent(
       "Busy already matches version 2",
     );
     await waitFor(() => expect(location()).toBe(`/milestones/${id}?q=busy`));
@@ -382,7 +383,7 @@ describe("reverting a Milestone set", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Couldn’t revert Stale to version 1: Funding: Enter 0 to 7 days: no more than one weekly Pay period",
     );
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(queryToast("status")).toBeNull();
     expect(await data.listMilestoneSetVersions(id)).toHaveLength(2);
     expect(location()).toBe(`/milestones/${id}/versions/1`);
   });
@@ -405,7 +406,7 @@ describe("reverting a Milestone set", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Couldn’t revert Stale bonus to version 1: Funding: Enter 0 to 31 days: no more than 31 days for an Off-cycle",
     );
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(queryToast("status")).toBeNull();
     expect(await data.listMilestoneSetVersions(id)).toHaveLength(2);
     expect(location()).toBe(`/milestones/${id}/versions/1`);
   });
@@ -443,7 +444,7 @@ describe("reverting a Milestone set", () => {
       expect(await screen.findByRole("alert")).toHaveTextContent(
         "Couldn’t revert Busy: something went wrong. Try again.",
       );
-      expect(screen.queryByRole("status")).toBeNull();
+      expect(queryToast("status")).toBeNull();
       expect(location()).toBe(`/milestones/${id}/versions/1`);
     },
   );

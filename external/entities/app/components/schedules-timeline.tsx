@@ -1,6 +1,6 @@
 import { scheduledPayRunPage } from "@poc/chrome/record-pages";
 import { ShellLink } from "@poc/frame/react-router";
-import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
 import { Checkbox } from "@poc/ui/components/checkbox";
 import {
   Table,
@@ -24,7 +24,7 @@ import { clashInWords } from "../lib/schedules/clashes";
 import { dayLabel } from "../lib/schedules/pay-periods";
 import { ClashMark } from "./schedules-calendar";
 import {
-  statusColour,
+  statusTone,
   statusInWords,
   type PeriodStatus,
 } from "../lib/schedules/status";
@@ -308,7 +308,7 @@ export function TimelineRow({
               </TooltipTrigger>
               <TooltipContent
                 side="right"
-                colour={statusColour(entry.periodStatus)}
+                tone={statusTone(entry.periodStatus)}
               >
                 {status}
               </TooltipContent>

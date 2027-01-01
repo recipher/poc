@@ -1,6 +1,6 @@
-import { InformationCircleIcon, PlusIcon } from "@heroicons/react/16/solid";
+import { PlusIcon } from "@heroicons/react/16/solid";
 import { Alert, AlertTitle } from "@poc/ui/components/alert";
-import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
 import { Button } from "@poc/ui/components/button";
 import { useState } from "react";
 import { data, Link, redirect, useLocation } from "react-router";
@@ -229,7 +229,6 @@ export default function LegalEntityPayGroups({
   if (payGroups.length === 0) {
     return (
       <Alert role="note" className="border-0 bg-transparent px-0">
-        <InformationCircleIcon aria-hidden className="size-4" />
         <AlertTitle>
           No Pay group yet
           {editable && (

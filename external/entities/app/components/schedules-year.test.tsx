@@ -146,22 +146,22 @@ async function tooltipOf(trigger: Element) {
   return (await openTooltip(trigger)).text;
 }
 
-async function tooltipColourOf(trigger: Element) {
-  return (await openTooltip(trigger)).colour;
+async function tooltipToneOf(trigger: Element) {
+  return (await openTooltip(trigger)).tone;
 }
 
 async function openTooltip(trigger: Element) {
   fireEvent.focus(trigger);
   const tooltip = await screen.findByRole("tooltip");
   const text = tooltip.textContent;
-  const colour = document
+  const tone = document
     .querySelector("[data-slot=tooltip-content]")!
-    .getAttribute("data-colour");
+    .getAttribute("data-tone");
   await act(async () => {
     fireEvent.blur(trigger);
     fireEvent.keyDown(document.body, { key: "Escape" });
   });
-  return { text, colour };
+  return { text, tone };
 }
 
 describe("the Year calendar", () => {
@@ -279,10 +279,10 @@ describe("the Year calendar", () => {
 
   it("colours a day's tooltip by its Schedule's status, as the Month calendar's are", async () => {
     renderYear();
-    expect(await tooltipColourOf(day("Mon 30 Nov 2026"))).toBe("red");
-    expect(await tooltipColourOf(day("Thu 31 Dec 2026"))).toBe("green");
+    expect(await tooltipToneOf(day("Mon 30 Nov 2026"))).toBe("critical");
+    expect(await tooltipToneOf(day("Thu 31 Dec 2026"))).toBe("success");
     fireEvent.click(screen.getByRole("button", { name: "2027" }));
-    expect(await tooltipColourOf(day("Fri 29 Jan 2027"))).toBe("amber");
+    expect(await tooltipToneOf(day("Fri 29 Jan 2027"))).toBe("progress");
   });
 
   it("lists under each month the Pay periods starting in it, with their status", () => {

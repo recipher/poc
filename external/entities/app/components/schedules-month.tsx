@@ -30,7 +30,7 @@ import { clashInWords } from "../lib/schedules/clashes";
 import { dayLabel } from "../lib/schedules/pay-periods";
 import type { Party } from "../lib/milestone-sets";
 import type { Calendar } from "../lib/schedules/schedule";
-import { statusColour, statusInWords } from "../lib/schedules/status";
+import { statusTone, statusInWords } from "../lib/schedules/status";
 
 import {
   CalendarKey,
@@ -231,7 +231,7 @@ function PeriodFlag({
           </span>
         </button>
       </TooltipTrigger>
-      <TooltipContent colour={statusColour(period.status)}>
+      <TooltipContent tone={statusTone(period.status)}>
         {periodNameOf(period)}: {statusInWords(period.status)}
       </TooltipContent>
     </Tooltip>
@@ -287,7 +287,7 @@ function MilestoneChip({
           )}
         </button>
       </TooltipTrigger>
-      <TooltipContent colour={statusColour(period.status)}>
+      <TooltipContent tone={statusTone(period.status)}>
         <span className="flex flex-col gap-0.5">
           <span className="font-medium">
             {date.milestone} · {periodNameOf(period)}

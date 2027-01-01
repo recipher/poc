@@ -1,21 +1,25 @@
 import { describe, expect, it } from "vitest";
 
-import { statusColour, statusInWords, type PeriodStatus } from "./status";
+import { statusTone, statusInWords, type PeriodStatus } from "./status";
 
 describe("a Pay period's status", () => {
   it.each<[PeriodStatus, string, string]>([
-    [{ kind: "none" }, "No Schedule", "plain"],
-    [{ kind: "live", number: 2 }, "Live v2", "green"],
-    [{ kind: "draft" }, "Draft · New", "amber"],
-    [{ kind: "draft", replaces: 1 }, "Draft · Replaces v1", "amber"],
-    [{ kind: "draft", outOfDate: true }, "Draft · New · Out of date", "red"],
+    [{ kind: "none" }, "No Schedule", "neutral"],
+    [{ kind: "live", number: 2 }, "Live v2", "success"],
+    [{ kind: "draft" }, "Draft · New", "progress"],
+    [{ kind: "draft", replaces: 1 }, "Draft · Replaces v1", "progress"],
+    [
+      { kind: "draft", outOfDate: true },
+      "Draft · New · Out of date",
+      "critical",
+    ],
     [
       { kind: "draft", replaces: 3, outOfDate: true },
       "Draft · Replaces v3 · Out of date",
-      "red",
+      "critical",
     ],
-  ])("%j reads %s, coloured %s", (status, words, colour) => {
+  ])("%j reads %s, with the Tone %s", (status, words, tone) => {
     expect(statusInWords(status)).toBe(words);
-    expect(statusColour(status)).toBe(colour);
+    expect(statusTone(status)).toBe(tone);
   });
 });

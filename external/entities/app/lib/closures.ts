@@ -1,4 +1,4 @@
-import { rawValue, type ChangeField } from "@poc/ui/components/changes-tab";
+import { rawValue, type ChangeField } from "@poc/ui/patterns/changes-tab";
 import { isDate } from "@poc/ui/lib/date";
 
 import { formatWeekdayDate } from "./pay-groups";

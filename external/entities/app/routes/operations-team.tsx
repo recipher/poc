@@ -1,9 +1,9 @@
-import { InformationCircleIcon, PencilIcon } from "@heroicons/react/16/solid";
+import { PencilIcon } from "@heroicons/react/16/solid";
 import { Alert, AlertTitle } from "@poc/ui/components/alert";
-import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
 import { Button } from "@poc/ui/components/button";
 import { CountryAndRegion } from "@poc/ui/components/country-and-region";
-import { RecordHeader } from "@poc/ui/components/record-header";
+import { RecordHeader } from "@poc/ui/patterns/record-header";
 import { TabBar } from "@poc/ui/components/tab-bar";
 import { data, Link, Outlet, redirect, useLocation } from "react-router";
 
@@ -12,10 +12,7 @@ import {
   requireAdministratorToWrite,
 } from "../lib/fga.server";
 import { ArchiveOperationsTeam } from "../components/archive-operations-team";
-import {
-  BackToOperationsTeams,
-  OperationsTeamNotFound,
-} from "../components/operations-team-not-found";
+import { OperationsTeamNotFound } from "../components/not-found";
 import { RestoreForm } from "../components/restore-form";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import {
@@ -115,7 +112,6 @@ export default function OperationsTeam({ loaderData }: Route.ComponentProps) {
   return (
     <article className="flex flex-col gap-4">
       <RecordHeader
-        back={<BackToOperationsTeams />}
         title={operationsTeam.name}
         badges={operationsTeam.archived && <ArchivedBadge />}
         actions={
@@ -140,7 +136,6 @@ export default function OperationsTeam({ loaderData }: Route.ComponentProps) {
       />
       {note && (
         <Alert role="note" className="border-0 bg-transparent px-0">
-          <InformationCircleIcon aria-hidden className="size-4" />
           <AlertTitle>{note}</AlertTitle>
         </Alert>
       )}

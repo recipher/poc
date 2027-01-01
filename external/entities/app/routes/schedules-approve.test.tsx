@@ -577,7 +577,7 @@ describe("Out of date Drafts, and discarding Drafts", () => {
       data,
     );
 
-    const listed = await screen.findByRole("listitem", { name: legalName });
+    const listed = await screen.findByRole("list", { name: legalName });
     expect(listed).toHaveTextContent(
       "No Live Schedules · 4 Drafts · 2 Out of date",
     );

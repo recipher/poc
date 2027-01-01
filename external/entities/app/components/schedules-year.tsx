@@ -34,7 +34,7 @@ import {
 import { clashInWords } from "../lib/schedules/clashes";
 import { dayLabel } from "../lib/schedules/pay-periods";
 import type { Calendar } from "../lib/schedules/schedule";
-import { statusColour, statusInWords } from "../lib/schedules/status";
+import { statusTone, statusInWords } from "../lib/schedules/status";
 
 import {
   CalendarKey,
@@ -363,7 +363,7 @@ function Day({
   return (
     <Tooltip>
       <TooltipTrigger asChild>{button}</TooltipTrigger>
-      <TooltipContent colour={lead && statusColour(lead.period.status)}>
+      <TooltipContent tone={lead && statusTone(lead.period.status)}>
         <DayInWords
           day={day}
           holidays={holidays}
