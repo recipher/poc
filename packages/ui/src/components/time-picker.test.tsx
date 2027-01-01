@@ -735,7 +735,7 @@ describe("TimePicker with its trigger", () => {
     return {
       onValueChange,
       onOpenChange,
-      trigger: screen.getByRole("button", { name: "Start" }),
+      trigger: screen.getByRole("button", { name: /^Start / }),
     };
   }
 
@@ -766,7 +766,7 @@ describe("TimePicker with its trigger", () => {
 
   it("shows midnight and noon as 12 in 12-hour time", () => {
     renderTrigger({ hourCycle: 12, defaultValue: "00:00" });
-    expect(screen.getByRole("button", { name: "Start" })).toHaveTextContent(
+    expect(screen.getByRole("button", { name: /^Start / })).toHaveTextContent(
       "12:00 AM",
     );
   });
@@ -845,7 +845,7 @@ describe("TimePicker with its trigger", () => {
         onOpenChange={onOpenChange}
       />,
     );
-    const trigger = screen.getByRole("button", { name: "Start" });
+    const trigger = screen.getByRole("button", { name: /^Start / });
 
     fireEvent.click(trigger);
     expect(onOpenChange).toHaveBeenCalledWith(true);
@@ -1266,7 +1266,7 @@ describe("TimePicker in a form", () => {
 
     act(() => field.focus());
 
-    expect(screen.getByRole("button", { name: "Start" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: /^Start / })).toHaveFocus();
     expect(inputRef).toHaveBeenCalledWith(field);
   });
 

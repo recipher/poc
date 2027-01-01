@@ -48,6 +48,7 @@ function AppNavItem({
   leaves = false,
   maintenance = false,
   planned = false,
+  separated = false,
 }: {
   app: Pick<App | UnmigratedApplication, "label" | "icon">;
   link: AppLink | undefined;
@@ -56,6 +57,8 @@ function AppNavItem({
   leaves?: boolean;
   maintenance?: boolean;
   planned?: boolean;
+  /** Draws a line above it. */
+  separated?: boolean;
 }) {
   // On small screens the sidebar is a drawer over the page: choosing closes it.
   const { setOpenMobile } = useSidebar();
@@ -135,6 +138,10 @@ function AppNavItem({
 
   return (
     <SidebarMenuItem>
+      {/* Inside the item, as a list may hold nothing else. */}
+      {separated && (
+        <SidebarSeparator decorative={false} className="mt-1 mb-2" />
+      )}
       <SidebarMenuButton
         asChild
         isActive={current}
@@ -170,22 +177,11 @@ export function AppSidebar({
     const items: ReactNode[] = [];
     for (const app of list) {
       if (isVisible(app, visibleApps)) {
-        if (items.length > 0 && isSeparated(app)) {
-          items.push(
-            <SidebarSeparator
-              key={`${app.slug}-line`}
-              asChild
-              decorative={false}
-              className="my-1"
-            >
-              <li />
-            </SidebarSeparator>,
-          );
-        }
         items.push(
           <AppNavItem
             key={app.slug}
             app={app}
+            separated={items.length > 0 && isSeparated(app)}
             link={links[app.slug]}
             current={app.slug === current}
             maintenance={maintenance.includes(app.slug)}

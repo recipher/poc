@@ -102,7 +102,7 @@ describe("Combobox", () => {
     });
 
     expect(within(listbox).queryAllByRole("option")).toEqual([]);
-    expect(listbox).toHaveTextContent("Nothing matches.");
+    expect(screen.getByText("Nothing matches.")).toBeVisible();
   });
 
   it("chooses an option, and none to clear it", async () => {

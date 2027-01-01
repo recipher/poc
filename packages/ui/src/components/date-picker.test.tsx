@@ -16,7 +16,7 @@ function renderInForm(props: Partial<Parameters<typeof DatePicker>[0]> = {}) {
   return screen.getByRole<HTMLFormElement>("form");
 }
 
-const trigger = () => screen.getByRole("button", { name: "Start date" });
+const trigger = () => screen.getByRole("button", { name: /^Start date / });
 
 const day = (name: RegExp) =>
   screen.findByRole("button", { name }) as Promise<HTMLButtonElement>;
@@ -31,6 +31,36 @@ describe("DatePicker", () => {
 
     expect(trigger()).toHaveTextContent(/^15 Mar 2021$/);
     expect(submitted(form, "startDate")).toBe("2021-03-15");
+  });
+
+  it("says its date as well as its label", () => {
+    const { unmount } = render(
+      <DatePicker
+        name="start"
+        aria-label="Start date"
+        defaultValue="2021-03-15"
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: "Start date 15 Mar 2021" }),
+    ).toBeVisible();
+    unmount();
+
+    render(
+      <>
+        <label htmlFor="start">Start date</label>
+        <DatePicker
+          name="start"
+          id="start"
+          aria-describedby="help"
+          defaultValue="2021-03-15"
+        />
+        <p id="help">The first day at work</p>
+      </>,
+    );
+    expect(
+      screen.getByRole("button", { name: "Start date" }),
+    ).toHaveAccessibleDescription("15 Mar 2021 The first day at work");
   });
 
   it("starts with none, submitting an empty value", () => {

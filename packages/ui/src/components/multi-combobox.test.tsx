@@ -101,7 +101,7 @@ describe("MultiCombobox", () => {
 
     fireEvent.change(search, { target: { value: "GB-" } });
     expect(within(listbox).queryAllByRole("option")).toEqual([]);
-    expect(listbox).toHaveTextContent("Nothing matches.");
+    expect(screen.getByText("Nothing matches.")).toBeVisible();
   });
 
   it("toggles several options, staying open", async () => {

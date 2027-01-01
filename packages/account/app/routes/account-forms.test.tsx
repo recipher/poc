@@ -298,7 +298,7 @@ describe("adding an Account", () => {
       ).toHaveAccessibleDescription(error);
     }
     expect(field("Customer since")).toHaveAccessibleDescription(
-      "Choose a date",
+      "Pick a date Choose a date",
     );
     expect(field("Seats")).toHaveAccessibleDescription(
       "Enter a whole number of 0 or more",

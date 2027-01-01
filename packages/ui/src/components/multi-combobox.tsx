@@ -110,8 +110,9 @@ function MultiCombobox({
       >
         <Command filter={byLabel}>
           <CommandInput placeholder={searchPlaceholder} />
+          {/* Outside the list, which may hold only options. */}
+          <CommandEmpty>Nothing matches.</CommandEmpty>
           <CommandList aria-multiselectable>
-            <CommandEmpty>Nothing matches.</CommandEmpty>
             {options.map((option) => {
               const checked = values.has(option.value);
               return (

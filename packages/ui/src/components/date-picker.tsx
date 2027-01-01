@@ -42,8 +42,14 @@ function DatePicker({
   required,
   placeholder = "Pick a date",
   className,
+  id: ownId,
+  "aria-label": label,
+  "aria-describedby": describedBy,
   ...trigger
 }: DatePickerProps) {
+  const generatedId = React.useId();
+  const id = ownId ?? generatedId;
+  const valueId = `${id}-value`;
   const [open, setOpen] = React.useState(false);
   // Only ever a real date or "", so it never submits what it doesn't show.
   const [uncontrolled, setUncontrolled] = React.useState(() =>
@@ -86,9 +92,22 @@ function DatePicker({
           type="button"
           variant="outline"
           className={cn("justify-between font-normal", className)}
+          id={id}
+          aria-label={label}
+          // A label replaces a button's text, so the date joins the name or,
+          // under a `<label>`, the description.
+          aria-labelledby={label ? `${id} ${valueId}` : undefined}
+          aria-describedby={
+            label
+              ? describedBy
+              : [valueId, describedBy].filter(Boolean).join(" ")
+          }
           {...trigger}
         >
-          <span className={cn("truncate", !chosen && "text-muted-foreground")}>
+          <span
+            id={valueId}
+            className={cn("truncate", !chosen && "text-muted-foreground")}
+          >
             {chosen ? formatDate(value) : placeholder}
           </span>
           <CalendarIcon aria-hidden className="size-4 text-muted-foreground" />

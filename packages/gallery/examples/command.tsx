@@ -20,8 +20,8 @@ function Commands({ search }: { search?: string }) {
         defaultValue={search}
         {...(search !== undefined && { value: search })}
       />
+      <CommandEmpty>Nothing matches.</CommandEmpty>
       <CommandList>
-        <CommandEmpty>Nothing matches.</CommandEmpty>
         <CommandGroup heading="Go to">
           <CommandItem>
             <UserIcon />
