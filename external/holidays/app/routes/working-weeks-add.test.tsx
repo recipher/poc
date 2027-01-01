@@ -39,7 +39,7 @@ async function listed() {
 
 /** The Add form, above the grid, once it shows. */
 const addForm = async () =>
-  within(await screen.findByRole("form", { name: "Add a country" }));
+  within(await screen.findByRole("form", { name: "Add a Country" }));
 
 /** The Add form's Country select. */
 const countrySelect = async () =>
@@ -65,7 +65,9 @@ async function offered() {
 async function add(country: string) {
   await openSelect();
   fireEvent.click(await screen.findByRole("option", { name: country }));
-  fireEvent.click((await addForm()).getByRole("button", { name: "Add" }));
+  fireEvent.click(
+    (await addForm()).getByRole("button", { name: "Add Country" }),
+  );
 }
 
 /** Lists `country` at Monday to Friday, as another Administrator would. */
@@ -117,7 +119,9 @@ describe("Add, above the Working weeks grid", () => {
 
   it("waits for a Country to be chosen", async () => {
     renderAt("/working-weeks", data);
-    const button = (await addForm()).getByRole("button", { name: "Add" });
+    const button = (await addForm()).getByRole("button", {
+      name: "Add Country",
+    });
 
     fireEvent.click(button);
 

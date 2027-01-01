@@ -1,15 +1,15 @@
 import type { Result } from "@poc/db";
 import { toastError } from "@poc/ui/components/sonner";
+import { toastSubmission } from "@poc/ui/react-router";
 import { data, redirect } from "react-router";
 
 import { AddWorkingWeek } from "../components/add-working-week";
 import { WorkingWeeksGrid } from "../components/working-weeks-grid";
 import { holidaysDataContext } from "../data/holidays.server";
 import type { WorkingWeeksData } from "../data/working-weeks.server";
-import { toastSubmission } from "../lib/submission-toast";
 import {
   workingWeekRefused,
-  workingWeekSaid,
+  workingWeekToasts,
   type WorkingWeekRefusal,
 } from "../lib/working-week-toasts";
 import {
@@ -70,7 +70,11 @@ export async function clientAction({
   serverAction,
 }: Route.ClientActionArgs) {
   const form = await request.clone().formData();
-  const written = await toastSubmission(serverAction, request, workingWeekSaid);
+  const written = await toastSubmission(
+    serverAction,
+    request,
+    workingWeekToasts,
+  );
   const country = countryIn(form);
   if (
     country &&

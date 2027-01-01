@@ -116,26 +116,26 @@ describe("the App header's Sections", () => {
     "/countries/gb/2026/holidays/new",
     "/sync",
   ])(
-    "are Holidays, current, then Working Weeks, with Sync, at %s",
+    "are Holidays, current, then Working weeks, with Sync, at %s",
     async (url) => {
       renderAt(url, data);
 
       expect(await sections()).toEqual([
         ["Holidays", "/", "page"],
-        ["Working Weeks", "/working-weeks", null],
+        ["Working weeks", "/working-weeks", null],
       ]);
       expect(sync()).toHaveAttribute("href", "/sync");
     },
   );
 
   it.each(["/working-weeks", "/working-weeks/changes"])(
-    "have Working Weeks current, with no Sync, at %s",
+    "have Working weeks current, with no Sync, at %s",
     async (url) => {
       renderAt(url, data);
 
       expect(await sections()).toEqual([
         ["Holidays", "/", null],
-        ["Working Weeks", "/working-weeks", "page"],
+        ["Working weeks", "/working-weeks", "page"],
       ]);
       expect(sync()).toBeNull();
       expect(
@@ -149,7 +149,7 @@ describe("the App header's Sections", () => {
 
     expect(await sections()).toEqual([
       ["Holidays", "/?q=uni&removed=1", "page"],
-      ["Working Weeks", "/working-weeks", null],
+      ["Working weeks", "/working-weeks", null],
     ]);
   });
 
@@ -173,14 +173,24 @@ describe("/working-weeks", () => {
     ).toHaveAttribute("aria-current", "page");
   });
 
-  it("has a column for each day, Mon to Sun, after the Country", async () => {
+  it("has a column for each day, Mon to Sun, after the Country, then its actions", async () => {
     renderAt("/working-weeks", data);
 
     expect(
       within(await grid())
         .getAllByRole("columnheader")
         .map((header) => header.textContent),
-    ).toEqual(["Country", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]);
+    ).toEqual([
+      "Country",
+      "Mon",
+      "Tue",
+      "Wed",
+      "Thu",
+      "Fri",
+      "Sat",
+      "Sun",
+      "Actions",
+    ]);
   });
 
   it("lists the seeded Countries by name, each with its flag", async () => {

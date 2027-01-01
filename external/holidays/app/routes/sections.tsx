@@ -8,7 +8,7 @@ import { workingWeeksPath } from "../lib/working-weeks";
 
 const sections = [
   { label: "Holidays", path: "/", keep: keepListSearch },
-  { label: "Working Weeks", path: workingWeeksPath },
+  { label: "Working weeks", path: workingWeeksPath },
 ];
 
 const sectionPath = (pathname: string) =>

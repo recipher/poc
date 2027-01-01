@@ -1,6 +1,6 @@
 # Holidays
 
-Holidays is the first **External App**: a React Router App the Shell frames at `/holidays`, built, checked and deployed on its own ([ADR 0025](../../docs/adr/0025-an-external-app-deploys-from-its-own-sst-app-and-rebuilds-the-platforms-links-from-ssm.md)). Only Administrators use the App, though every User may ask the Assistant or an External agent about Holidays ([Tool](#tool)). Administrators browse a Country’s Holidays by year, add, edit, Remove and restore Holidays by hand, Sync a year from HolidayAPI ([Sync](#sync)), and set each Country’s **Working week** ([Working Weeks](#working-weeks)). Country-year snapshots and Working weeks are announced on the platform’s Bus from an outbox for Entities’, Account’s and Time’s Copies.
+Holidays is the first **External App**: a React Router App the Shell frames at `/holidays`, built, checked and deployed on its own ([ADR 0025](../../docs/adr/0025-an-external-app-deploys-from-its-own-sst-app-and-rebuilds-the-platforms-links-from-ssm.md)). Only Administrators use the App, though every User may ask the Assistant or an External agent about Holidays ([Tool](#tool)). Administrators browse a Country’s Holidays by year, add, edit, Remove and restore Holidays by hand, Sync a year from HolidayAPI ([Sync](#sync)), and set each Country’s **Working week** ([Working weeks](#working-weeks)). Country-year snapshots and Working weeks are announced on the platform’s Bus from an outbox for Entities’, Account’s and Time’s Copies.
 
 What every External App shares — setup, running it, database, outbox, checks and vendored `@poc/*` — is in [docs/external-apps.md](../../docs/external-apps.md): this README holds what is Holidays’ own.
 
@@ -13,7 +13,7 @@ Routes live in `app/routes.ts` and loaders/actions read and write through `creat
 - **Licence error banner**: while the latest finished Sync of any year was stopped by HolidayAPI (licence, quota or refused key), a non-dismissible banner shows on every page until a later Sync finishes (with or without failed Countries).
 - **Access**: only Administrators use Holidays (`gated: true`, `notifies: true` in the platform’s `apps` list, [ADR 0023](../../docs/adr/0023-external-apps-are-admitted-into-the-platforms-static-list-of-apps.md)), enforced by both the Shell and Holidays’ own `appGate`.
 
-### Working Weeks
+### Working weeks
 
 A **Working week** is the days of the week a Country works (at least one). Holidays owns them; Entities and Time hold Copies ([ADR 0122](../../docs/adr/0122-holidays-keeps-each-countrys-working-week-and-entities-and-time-hold-copies.md)). Administrators set them by hand and undated, and any unlisted Country defaults to Monday to Friday. Sync never touches them and the licence-lapsed purge leaves them intact.
 
