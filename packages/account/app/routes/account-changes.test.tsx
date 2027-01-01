@@ -330,7 +330,7 @@ describe("an Account's Changes tab", () => {
     const [given] = await changes();
     expect(heading(given)).toBe("EditedAlice");
     expect(fields(given)).toEqual([
-      ["Account members", "None → hope@x.testHR manager"],
+      ["Account members", "— → hope@x.testHR manager"],
     ]);
   });
 
@@ -403,7 +403,7 @@ describe("how an Account's Change shows its fields", () => {
     ).toHaveLength(2);
   });
 
-  it("shows Closures and Worked Holidays by date, a Closure with its name, or None", async () => {
+  it("shows Closures and Worked Holidays by date, a Closure with its name, or a dash", async () => {
     const id = await add({ ...juniper, name: "Hazel Row" });
     await data.addClosure(id, { date: "2026-12-24", name: "Christmas Eve" });
     await data.addClosure(id, { date: "2026-12-31", name: null });
@@ -412,7 +412,7 @@ describe("how an Account's Change shows its fields", () => {
 
     const [worked, closed] = await changes();
     expect(fields(worked)).toEqual([
-      ["Worked Holidays", "None → Mon 28 Dec 2026"],
+      ["Worked Holidays", "— → Mon 28 Dec 2026"],
     ]);
     expect(fields(closed)).toEqual([
       [
@@ -495,10 +495,9 @@ describe("the Changes tab's pages", () => {
       "href",
       `/accounts/${kestrelId}/edit?q=kestrel&size=5`,
     );
-    expect(pane().getByRole("link", { name: "All Accounts" })).toHaveAttribute(
-      "href",
-      "/?q=kestrel&size=5",
-    );
+    expect(
+      screen.getByRole("link", { name: "Back to Accounts" }),
+    ).toHaveAttribute("href", "/?q=kestrel&size=5");
   });
 
   it("shows the last page for one past the end", async () => {

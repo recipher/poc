@@ -21,7 +21,7 @@ import {
 } from "../data/accounts.server";
 import { accountTeamMemberOf, memberOf, ownerOf } from "../test/fga";
 import { TestRoot } from "../test/test-root";
-import { withServer } from "../test/server-action";
+import { networkFailure, withServer } from "../test/server-action";
 import Account, { loader as accountLoader } from "./account";
 import AccountMembers, {
   action as membersAction,
@@ -53,7 +53,7 @@ async function addAccount(input: Partial<AccountInput> = {}) {
     seats: 5,
     ...input,
   });
-  if (!account.ok) throw new Error("Couldn't add the Account");
+  if (!account.ok) throw new Error("Couldn’t add the Account");
   return account.value.id;
 }
 
@@ -80,7 +80,7 @@ const managerOf = (id: string): Grants => ({
 });
 
 /** Renders the App at `url`, as an Administrator unless given `grants`. */
-function renderAt(url: string, grants?: Grants) {
+function renderAt(url: string, grants?: Grants, server?: () => never) {
   const Stub = createRoutesStub(
     [
       {
@@ -102,7 +102,10 @@ function renderAt(url: string, grants?: Grants) {
                     path: "members",
                     Component: AccountMembers,
                     loader: membersLoader,
-                    action: withServer(membersClientAction, membersAction),
+                    action: withServer(
+                      membersClientAction,
+                      server ?? membersAction,
+                    ),
                   },
                 ],
               },
@@ -166,13 +169,13 @@ const post = (id: string, fields: [string, string][], grants?: Grants) =>
   } as unknown as Parameters<typeof membersAction>[0]);
 
 describe("an Account's Account members tab", () => {
-  it("says “No Account members yet.” when there are none", async () => {
+  it("says “No Account members yet” when there are none", async () => {
     const id = await addAccount();
     renderAt(`/accounts/${id}/members`);
 
-    expect(await screen.findByRole("note")).toHaveTextContent(
-      "No Account members yet.",
-    );
+    expect(
+      await screen.findByText("No Account members yet"),
+    ).toBeInTheDocument();
   });
 
   it.each([
@@ -181,7 +184,7 @@ describe("an Account's Account members tab", () => {
   ])("lets %s add a member with their roles", async (_, grantsOn) => {
     const id = await addAccount();
     renderAt(`/accounts/${id}/members`, grantsOn(id));
-    await screen.findByText("No Account members yet.");
+    await screen.findByText("No Account members yet");
 
     addByForm(" Pam@Novak.test ", ["Payroll manager", "Workforce manager"]);
 
@@ -201,7 +204,7 @@ describe("an Account's Account members tab", () => {
     async (_, grantsOn) => {
       const id = await addAccount();
       renderAt(`/accounts/${id}/members`, grantsOn(id));
-      await screen.findByText("No Account members yet.");
+      await screen.findByText("No Account members yet");
 
       addByForm("hope@novak.test", ["HR manager"]);
       await waitFor(async () =>
@@ -231,7 +234,7 @@ describe("an Account's Account members tab", () => {
   it("refuses an email off the Owner's domain, saying which domain, and keeps what was typed", async () => {
     const id = await addAccount();
     renderAt(`/accounts/${id}/members`, managerOf(id));
-    await screen.findByText("No Account members yet.");
+    await screen.findByText("No Account members yet");
 
     addByForm("pam@elsewhere.test", ["Payroll manager"]);
 
@@ -247,7 +250,7 @@ describe("an Account's Account members tab", () => {
   it("asks for a role before sending anything", async () => {
     const id = await addAccount();
     renderAt(`/accounts/${id}/members`, managerOf(id));
-    await screen.findByText("No Account members yet.");
+    await screen.findByText("No Account members yet");
 
     addByForm("pam@novak.test", []);
 
@@ -310,11 +313,31 @@ describe("an Account's Account members tab", () => {
       fireEvent.click(dialog.getByRole("button", { name: "Remove" }));
 
       expect(
-        await screen.findByText("No Account members yet."),
+        await screen.findByText("No Account members yet"),
       ).toBeInTheDocument();
       expect(await asAlice.listMembers(id)).toEqual([]);
     },
   );
+
+  it("keeps the dialog open, saying why inside, when a removal fails", async () => {
+    const id = await addAccount();
+    await asAlice.addMember(id, {
+      email: "pam@novak.test",
+      roles: ["payroll_manager"],
+    });
+    renderAt(`/accounts/${id}/members`, undefined, networkFailure);
+
+    await openMenu("pam@novak.test", "Remove");
+    const dialog = within(
+      await screen.findByRole("dialog", { name: "Remove pam@novak.test?" }),
+    );
+    fireEvent.click(dialog.getByRole("button", { name: "Remove" }));
+
+    expect(await dialog.findByRole("alert")).toHaveTextContent(
+      "Couldn’t remove pam@novak.test: something went wrong. Try again.",
+    );
+    expect(dialog.getByRole("button", { name: "Remove" })).toBeEnabled();
+  });
 
   const coversAccount =
     "Someone in an Account team that covers this Account can only be given a role by its Owner or an Administrator";
@@ -322,7 +345,7 @@ describe("an Account's Account members tab", () => {
   it("refuses an Account team member adding someone whose team covers it, on the email", async () => {
     const id = await addAccount();
     renderAt(`/accounts/${id}/members`, accountTeamMemberOf(id));
-    await screen.findByText("No Account members yet.");
+    await screen.findByText("No Account members yet");
 
     addByForm("Ann@novak.test", ["Workforce manager"]);
 

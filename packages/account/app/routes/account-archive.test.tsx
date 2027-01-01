@@ -1,3 +1,4 @@
+import { toggleFilter } from "@poc/ui/testing";
 import { memoryPublisher } from "@poc/events/server";
 import { withFga } from "@poc/fga/react-router.testing";
 import { fakeWriter } from "@poc/fga/testing";
@@ -23,7 +24,7 @@ import {
   withServer,
 } from "../test/server-action";
 import { TestRoot } from "../test/test-root";
-import { expectNoToast } from "../test/toasts";
+import { expectNoToast, findToast, queryToast } from "../test/toasts";
 import Account, {
   action as accountAction,
   clientAction as accountClientAction,
@@ -118,6 +119,8 @@ const list = () => screen.getByRole("region", { name: "Accounts" });
 const listed = () =>
   within(list())
     .queryAllByRole("listitem")
+    // A filter's chip has no link.
+    .filter((item) => within(item).queryByRole("link"))
     .map((item) => item.textContent);
 
 describe("archiving an Account", () => {
@@ -161,7 +164,7 @@ describe("archiving an Account", () => {
       expect(listed().join()).not.toContain("Cobalt Facilities"),
     );
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast("status")).toHaveTextContent(
       "Archived Cobalt Facilities",
     );
   });
@@ -178,7 +181,7 @@ describe("archiving an Account", () => {
       }),
     );
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast("status")).toHaveTextContent(
       "Archived Harbour Property Group",
     );
     expect(await within(pane()).findByText("Archived")).toBeInTheDocument();
@@ -193,7 +196,7 @@ describe("an Archive or restore that fails unexpectedly", () => {
     ["the network drops", networkFailure],
     ["the server errs", serverError],
   ])(
-    "keeps an Archive's page as it was when %s, with an error toast",
+    "keeps an Archive's dialog open when %s, saying so inside",
     async (_, server) => {
       renderAt(`/accounts/${seeded("Acme Construction").id}`, server);
       await screen.findByRole("heading", { name: "Acme Construction" });
@@ -206,14 +209,16 @@ describe("an Archive or restore that fails unexpectedly", () => {
       );
 
       expect(await screen.findByRole("alert")).toHaveTextContent(
-        "Couldn't archive Acme Construction: something went wrong. Try again.",
+        "Couldn’t archive Acme Construction: something went wrong. Try again.",
       );
-      expect(screen.queryByRole("status")).not.toBeInTheDocument();
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      const dialog = within(screen.getByRole("dialog"));
+      expect(dialog.getByRole("alert")).toBeInTheDocument();
+      expect(dialog.getByRole("button", { name: "Archive" })).toBeEnabled();
+      fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+      await waitFor(() =>
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+      );
       expect(within(pane()).queryByText("Archived")).not.toBeInTheDocument();
-      expect(
-        within(pane()).getByRole("button", { name: "Archive" }),
-      ).toBeInTheDocument();
     },
   );
 
@@ -226,9 +231,9 @@ describe("an Archive or restore that fails unexpectedly", () => {
     fireEvent.click(within(pane()).getByRole("button", { name: "Restore" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn't restore Brightside Homes: something went wrong. Try again.",
+      "Couldn’t restore Brightside Homes: something went wrong. Try again.",
     );
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(queryToast("status")).not.toBeInTheDocument();
     expect(within(pane()).getByText("Archived")).toBeInTheDocument();
     expect(
       within(pane()).getByRole("button", { name: "Restore" }),
@@ -243,9 +248,7 @@ describe("showing archived Accounts", () => {
     renderAt("/");
     await screen.findByRole("region", { name: "Accounts" });
 
-    const show = within(list()).getByRole("link", { name: "Show Archived" });
-    expect(show).toHaveAttribute("href", "/?archived");
-    fireEvent.click(show);
+    await toggleFilter("Show Archived");
 
     await waitFor(() =>
       expect(listed().join()).not.toContain("Acme Construction"),
@@ -266,17 +269,21 @@ describe("showing archived Accounts", () => {
 
     await waitFor(() => expect(listed()).toHaveLength(1));
     expect(listed()[0]).toContain("Dunmore Estates");
-    expect(
-      within(list()).getByRole("link", { name: "Hide Archived" }),
-    ).toHaveAttribute("href", "/?q=estates");
+
+    fireEvent.click(
+      within(list()).getByRole("button", { name: "Remove filter: Archived" }),
+    );
+
+    await waitFor(() => expect(listed()).toEqual([]));
   });
 
   it("says when no Archived Account matches", async () => {
     renderAt("/?q=zzz&archived");
 
+    expect(await screen.findByText("No Accounts match")).toBeInTheDocument();
     expect(
-      (await screen.findByText("zzz", { selector: "strong" })).closest("p"),
-    ).toHaveTextContent(/^No Archived Accounts match zzz\.$/);
+      screen.getByText("You searched for “zzz”, with these filters: Archived."),
+    ).toBeInTheDocument();
   });
 });
 
@@ -296,7 +303,7 @@ describe("restoring an Account", () => {
     expect(
       within(pane()).getByRole("link", { name: "Edit" }),
     ).toBeInTheDocument();
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast("status")).toHaveTextContent(
       "Restored Fairway Lettings",
     );
   });
@@ -320,13 +327,11 @@ describe("an Account's page", () => {
         name: "Archive",
       }),
     );
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast("status")).toHaveTextContent(
       "Archived Acme Construction",
     );
     dismissToasts();
-    await waitFor(() =>
-      expect(screen.queryByRole("status")).not.toBeInTheDocument(),
-    );
+    await waitFor(() => expect(queryToast("status")).not.toBeInTheDocument());
 
     // Someone else restores it, and the page hears of it.
     await data.restoreAccount(acme.id);
@@ -375,14 +380,14 @@ describe("an edit to an Account Archived since its form opened", () => {
     ).toBeInTheDocument();
     expect(within(pane()).getByText("Archived")).toBeInTheDocument();
     expect(
-      within(pane()).getByRole("link", { name: "All Accounts" }),
+      within(pane()).getByRole("link", { name: "Back to Accounts" }),
     ).toHaveAttribute("href", "/?q=g");
     // Long enough for a wrong "Saved" toast to have replaced it.
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Couldn't save Granite & Co: it was Archived by someone else",
+      "Couldn’t save Granite & Co: it was Archived by someone else",
     );
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(queryToast("status")).not.toBeInTheDocument();
     expect(await data.findAccount(granite.id)).toMatchObject({
       name: "Granite & Co",
     });

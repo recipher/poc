@@ -7,7 +7,8 @@ import { Label } from "@poc/ui/components/label";
 import { Switch } from "@poc/ui/components/switch";
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
 import { cn } from "@poc/ui/lib/utils";
-import { Form, useNavigation } from "react-router";
+import { useOwnFormAction } from "@poc/ui/react-router";
+import { Form } from "react-router";
 
 import { accountRoles, type AccountRole } from "../../db/values.ts";
 import {
@@ -65,15 +66,15 @@ function RoleChoices({
 
 export function AddMemberForm({
   name,
+  adding,
   invalid,
 }: {
   name: string;
+  /** From when one is sent until the page shows it, or why not. */
+  adding: boolean;
   invalid?: MemberFormErrors;
 }) {
-  const navigation = useNavigation();
-  const adding =
-    navigation.state === "submitting" &&
-    navigation.formData?.get("intent") === "add";
+  const action = useOwnFormAction();
   const checks = useInlineChecks({
     fields: memberFields,
     check: checkMember,
@@ -83,7 +84,12 @@ export function AddMemberForm({
   const roles = checks.field("roles");
 
   return (
-    <Form method="post" className="flex flex-col gap-2" {...checks.form}>
+    <Form
+      method="post"
+      action={action}
+      className="flex flex-col gap-2"
+      {...checks.form}
+    >
       <input type="hidden" name="name" value={name} />
       <FormField {...checks.field("email")} label="Add an Account member">
         {(control) => (
@@ -116,7 +122,7 @@ export function AddMemberForm({
           className={cn(
             "min-h-4 text-xs",
             roles.error
-              ? "font-medium text-destructive"
+              ? "font-medium text-critical-text"
               : "text-muted-foreground",
           )}
         >

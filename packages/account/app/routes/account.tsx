@@ -1,22 +1,29 @@
-import { ArrowUturnLeftIcon, PencilIcon } from "@heroicons/react/16/solid";
-import { ArrowLeftIcon } from "@heroicons/react/20/solid";
+import { PencilIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
+import { ArchiveDialog } from "@poc/ui/patterns/confirm-dialog";
 import { ProfileSplit } from "@poc/ui/patterns/profile-split";
 import { RecordHeader } from "@poc/ui/patterns/record-header";
 import { RecordProfile } from "@poc/ui/patterns/record-profile";
+import { RestoreButton } from "@poc/ui/patterns/restore-button";
 import { TabBar } from "@poc/ui/components/tab-bar";
 import { useNudges } from "@poc/nudge/react-router";
 import { askFga, recordActions } from "@poc/fga/react-router.server";
 import { data, Form, Link, Outlet, useLocation } from "react-router";
 
 import { accountIdentity } from "../components/account-identity";
-import { ArchiveAccount } from "../components/archive-account";
+import { AccountNotFound } from "../components/account-not-found";
 import { accountDataContext } from "../data/accounts.server";
 import { accountPageActions } from "../lib/account-actions.server";
 import { toAccount } from "../lib/account-form.server";
-import { useOneRecord } from "@poc/ui/react-router";
+import { accountToasts } from "../lib/account-toasts";
+import { accountNoun } from "../lib/noun";
+import {
+  toastSubmission,
+  useOneRecord,
+  useOwnFormAction,
+  useSubmission,
+} from "@poc/ui/react-router";
 import { useListSearch } from "../lib/search";
-import { toastSubmission } from "../lib/submission-toast";
 
 import type { Route } from "./+types/account";
 
@@ -83,14 +90,14 @@ export async function action({ request, params, context }: Route.ActionArgs) {
 
 /**
  * Says it Archived or restored the Account once it's done, or keeps the
- * page as it was, with an error toast, if it fails. Each form submits the
- * Account's `name` for the toast.
+ * page as it was if it fails, saying so in the Archive dialog or a toast.
+ * Each form submits the Account's `name` for them.
  */
 export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  return toastSubmission(serverAction, request);
+  return toastSubmission(serverAction, request, accountToasts);
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -109,7 +116,10 @@ export default function Account({ loaderData }: Route.ComponentProps) {
   // A trailing slash reaches the same tab, so it's the same page.
   const path = useLocation().pathname.replace(/\/+$/, "");
   const search = useListSearch();
+  const action = useOwnFormAction();
   const oneAccount = useOneRecord();
+  const archiving = useSubmission({ intent: "archive" });
+  const restoring = useSubmission({ intent: "restore" });
   const base = `/accounts/${account.id}`;
   // Changes to this Account show without a reload; other Accounts' don't
   // refetch it.
@@ -120,18 +130,9 @@ export default function Account({ loaderData }: Route.ComponentProps) {
     actions: account.archived
       ? // Restoring is quick to undo, so it doesn't ask.
         may.can_archive && (
-          <Form method="post">
+          <Form method="post" action={action}>
             <input type="hidden" name="name" value={account.name} />
-            <Button
-              type="submit"
-              name="intent"
-              value="restore"
-              variant="outline"
-              size="sm"
-            >
-              <ArrowUturnLeftIcon aria-hidden className="size-4" />
-              Restore
-            </Button>
+            <RestoreButton saving={restoring.running} />
           </Form>
         )
       : (may.can_edit || may.can_archive) && (
@@ -144,7 +145,20 @@ export default function Account({ loaderData }: Route.ComponentProps) {
                 </Link>
               </Button>
             )}
-            {may.can_archive && <ArchiveAccount name={account.name} />}
+            {may.can_archive && (
+              <ArchiveDialog
+                noun={accountNoun}
+                name={account.name}
+                {...archiving}
+                renderForm={({ children, ...props }) => (
+                  <Form method="post" action={action} {...props}>
+                    <input type="hidden" name="intent" value="archive" />
+                    <input type="hidden" name="name" value={account.name} />
+                    {children}
+                  </Form>
+                )}
+              />
+            )}
           </div>
         ),
   };
@@ -174,20 +188,13 @@ export default function Account({ loaderData }: Route.ComponentProps) {
   }
   return (
     <article className="flex flex-col gap-4">
-      <RecordHeader
-        {...identity}
-        back={
-          <Link
-            to={{ pathname: "/", search }}
-            aria-label="All Accounts"
-            className="-ml-2 inline-flex size-9 shrink-0 items-center justify-center rounded-md hover:bg-muted md:hidden"
-          >
-            <ArrowLeftIcon aria-hidden className="size-5" />
-          </Link>
-        }
-      />
+      <RecordHeader {...identity} />
       {tabBar}
       <Outlet />
     </article>
   );
+}
+
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  return <AccountNotFound error={error} />;
 }

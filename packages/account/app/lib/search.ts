@@ -1,7 +1,6 @@
 import { pageOf, pageSize, sizeOf } from "@poc/db/paging";
 import { searchOf } from "@poc/ui/lib/search-string";
-import { useCallback } from "react";
-import { useLocation, useNavigate } from "react-router";
+import { useLocation } from "react-router";
 
 export interface ListSearch {
   query: string;
@@ -38,6 +37,11 @@ export function keepListSearch(search: string) {
   return searchFor(listSearchOf(search));
 }
 
+/** Whether a search or filter narrows the list. */
+export function narrowed({ query, archived }: ListSearch) {
+  return Boolean(query.trim()) || archived;
+}
+
 export function useListSearch() {
   return keepListSearch(useLocation().search);
 }
@@ -61,18 +65,4 @@ export function tabSearchFor(
 
 export function listSearchOfRequest(request: Request) {
   return listSearchOf(new URL(request.url).search);
-}
-
-export function useSearch() {
-  const { pathname, search } = useLocation();
-  const navigate = useNavigate();
-  const { archived, size } = listSearchOf(search);
-  return useCallback(
-    (query: string) =>
-      void navigate(
-        { pathname, search: searchFor({ query, archived, page: 1, size }) },
-        { replace: true, preventScrollReset: true },
-      ),
-    [navigate, pathname, archived, size],
-  );
 }
