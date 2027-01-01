@@ -83,7 +83,7 @@ A Schedule’s chip is tinted by its status, with its Cycle as a bar on its left
 | The same, in dark | <img src="1696/before/close-year-wide-dark.png" width="500"> | <img src="1696/after/close-year-wide-dark.png" width="500"> |
 | The year select, in place of the row of buttons | <img src="1696/before/calendar-year-select-wide-light.png" width="500"> | <img src="1696/after/calendar-year-select-wide-light.png" width="500"> |
 | A chosen day | <img src="1696/before/calendar-year-day-wide-light.png" width="500"> | <img src="1696/after/calendar-year-day-wide-light.png" width="500"> |
-| Show Archived, now only the Archived Cycles | <img src="1696/before/calendar-list-archived-wide-light.png" width="500"> | <img src="1696/after/calendar-list-archived-wide-light.png" width="500"> |
+| Show Archived: the Archived Cycles beside the others, now named as Archived among the clashes | <img src="1696/before/calendar-list-archived-wide-light.png" width="500"> | <img src="1696/after/calendar-list-archived-wide-light.png" width="500"> |
 | The Month view on a phone | <img src="1696/before/close-month-phone-light.png" width="240"> | <img src="1696/after/close-month-phone-light.png" width="240"> |
 | The Year view on a phone, in dark | <img src="1696/before/close-year-phone-dark.png" width="240"> | <img src="1696/after/close-year-phone-dark.png" width="240"> |
 
@@ -127,7 +127,7 @@ The last of Entities. Archiving, approving and discarding ask in the shared dial
 | No Archived Pay groups | <img src="1697/before/groups-none-archived-wide-light.png" width="360"> | <img src="1697/after/groups-none-archived-wide-light.png" width="360"> |
 | Approving Schedules | <img src="1697/before/approve-wide-light.png" width="360"> | <img src="1697/after/approve-wide-light.png" width="360"> |
 | Discarding Drafts, in dark | <img src="1697/before/discard-wide-dark.png" width="360"> | <img src="1697/after/discard-wide-dark.png" width="360"> |
-| Out of date Schedules, refused | <img src="1697/before/approve-refused-wide-light.png" width="360"> | <img src="1697/after/approve-refused-wide-light.png" width="360"> |
+| Out of date Schedules, refused in the dialog, which stays open | <img src="1697/before/approve-refused-wide-light.png" width="360"> | <img src="1697/after/approve-refused-wide-light.png" width="360"> |
 | Generate Schedules, with some skipped | <img src="1697/before/generate-skipped-wide-light.png" width="360"> | <img src="1697/after/generate-skipped-wide-light.png" width="360"> |
 | The same, in dark | <img src="1697/before/generate-skipped-wide-dark.png" width="360"> | <img src="1697/after/generate-skipped-wide-dark.png" width="360"> |
 | A Bulk generation | <img src="1697/before/bulk-generation-wide-light.png" width="360"> | <img src="1697/after/bulk-generation-wide-light.png" width="360"> |
