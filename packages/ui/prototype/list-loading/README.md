@@ -13,3 +13,5 @@ then open http://localhost:5202/. `?variant=A|B|C|D|T`, `&speed=100|450|2000|150
 - **D**: grey rows on the first opening, dimming after that
 
 The pink buttons play an action in both frames, or use the list itself. Data is made up and the waits are pretended. After 5s every variant but T adds a line saying that it's taking longer than usual.
+
+D was chosen on 1 Jan 2027, with a wait of 0.2s. The answer is on #1657.
