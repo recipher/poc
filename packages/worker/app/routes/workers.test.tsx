@@ -198,7 +198,10 @@ describe("Workers", () => {
       expect(within(workerList()).getAllByRole("link")).toHaveLength(5),
     );
     expect(screen.getByRole("searchbox")).toHaveValue("");
-    expect(screen.getByRole("region", { name: "Workers" })).toHaveFocus();
+    // React moves it in an effect, which may run just after the rows are drawn.
+    await waitFor(() =>
+      expect(screen.getByRole("region", { name: "Workers" })).toHaveFocus(),
+    );
     expect(
       screen.getByRole("heading", { name: "Sanne Visser" }),
     ).toBeInTheDocument();

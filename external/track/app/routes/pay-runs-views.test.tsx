@@ -1,5 +1,7 @@
 import { testDb } from "@poc/db/testing";
+import { fakeAsker } from "@poc/fga/testing";
 import {
+  act,
   cleanup,
   fireEvent,
   screen,
@@ -81,13 +83,15 @@ const current = async (group: string) =>
 const layout = () => current("Show Pay runs as");
 const listView = () => current("Pay runs view");
 
-const switchTo = async (group: string, view: string) =>
+const switchTo = async (group: string, view: string) => {
+  await screen.findByRole("group", { name: group });
+  // Found again, as another layout may have taken its place since.
   fireEvent.click(
-    within(await screen.findByRole("group", { name: group })).getByRole(
-      "link",
-      { name: view },
-    ),
+    within(screen.getByRole("group", { name: group })).getByRole("link", {
+      name: view,
+    }),
   );
+};
 
 describe("which view of Pay runs an address opens", () => {
   it.each([
@@ -223,8 +227,40 @@ describe("a User whose Pay runs are all historical", () => {
     expect(await listView()).toBe("Active");
     expect(await screen.findByText("No Pay runs to track now")).toBeVisible();
     await switchTo("Show Pay runs as", "Progress");
+    // The List says the same, and stays until Progress has loaded.
+    await waitFor(() => expect(location()).toBe("/pay-runs"));
     expect(await screen.findByText("No Pay runs to track now")).toBeVisible();
     await switchTo("Show Pay runs as", "List");
+    await switchTo("Pay runs view", "Historical");
+    expect(await titlesIn("Pay runs")).toEqual(["Past staff"]);
+  });
+
+  it("stays on the List when they press it while Progress loads", async () => {
+    vi.setSystemTime(new Date("2027-06-01T09:00:00.000Z"));
+    const asker = fakeAsker(grants);
+    renderAt("/pay-runs?view=active", { db, asker });
+    expect(await listView()).toBe("Active");
+
+    let answer!: () => void;
+    const progress = new Promise<void>((resolve) => (answer = resolve));
+    const check = vi
+      .spyOn(asker, "check")
+      .mockImplementationOnce(() => progress.then(() => false));
+    await switchTo("Show Pay runs as", "Progress");
+    await waitFor(() => expect(check).toHaveBeenCalledOnce());
+    expect(await layout()).toBe("Progress");
+    expect(location()).toBe("/pay-runs?view=active");
+
+    await switchTo("Show Pay runs as", "List");
+    await waitFor(async () => expect(await layout()).toBe("List"));
+    // Progress's answer, now that nobody waits for it.
+    await act(async () => {
+      answer();
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    });
+
+    expect(location()).toBe("/pay-runs?view=active");
+    expect(await layout()).toBe("List");
     await switchTo("Pay runs view", "Historical");
     expect(await titlesIn("Pay runs")).toEqual(["Past staff"]);
   });
