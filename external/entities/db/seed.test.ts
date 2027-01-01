@@ -4,12 +4,21 @@ import { testDb } from "@poc/db/testing";
 import { readHistory } from "@poc/history";
 import type { LegalEntityEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
-import { afterEach, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 import { createEntitiesData } from "../app/data/legal-entities.server.ts";
 import { milestoneErrors } from "../app/lib/milestone-set-checks.ts";
 import { payDateMilestone, poolOf } from "../app/lib/milestone-sets.ts";
 import { removeAddedMilestoneSets } from "../app/test/milestone-sets.ts";
+import { databaseSeededAt } from "../app/test/seeded-at.ts";
 import { seed } from "./seed.ts";
 import { seededAccounts } from "./seeded-accounts.ts";
 import { seededCountryYears } from "./seeded-holiday-country-years.ts";
@@ -31,6 +40,14 @@ const payGroups = () =>
 const recipherLtd = "01KJ4M8Z2B3W5Q6R7T8V9XYZA1";
 /** Acme Construction Ltd, which belongs to Acme Construction. */
 const acmeConstructionLtd = "01KJNQKN5K5CZ3Z8HHS8STQ9GN";
+
+// A reseed the day the database was seeded.
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: databaseSeededAt });
+});
+afterAll(() => {
+  vi.useRealTimers();
+});
 
 afterEach(async () => {
   await owner
@@ -829,7 +846,7 @@ describe("Entities' seeded Pay groups' Payroll providers", () => {
 });
 
 describe("Entities' seeded Copy of Holidays", () => {
-  const nextYear = new Date().getUTCFullYear() + 1;
+  const nextYear = databaseSeededAt.getUTCFullYear() + 1;
 
   const held = () =>
     owner
