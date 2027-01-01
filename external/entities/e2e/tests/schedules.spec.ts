@@ -422,6 +422,8 @@ test("an Administrator Archives a Supplementary cycle with Drafts, finds it read
     .click();
   await page.getByRole("menuitem", { name: "Restore" }).click();
   await expect(page.getByText("Restored Monthly commission")).toBeVisible();
+  await expect(cycle).toHaveCount(0);
+  await page.getByRole("switch", { name: "Show Archived" }).click();
   await expect(cycle).not.toContainText("Archived");
   await openSchedules(page, "Schedules Journey Five Ltd");
   await expect(
