@@ -28,6 +28,7 @@
   --muted-foreground: oklch(0.556 0 0);
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
+  /* An action that can't be undone, such as Delete. Never a state: use `critical`. */
   --destructive: oklch(0.577 0.245 27.325);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
@@ -46,6 +47,62 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+
+  /*
+    Tones: what a state says about itself, whoever is looking. Each has four
+    shades: `text` is read, `mark` is a dot or icon, `fill` a tint and `edge`
+    a border. Text and numbers that have a Tone, such as a form's errors, take
+    its `text`.
+  */
+  /* Nothing to notice: not begun, a standing state, or nobody's fault. */
+  --neutral-text: var(--foreground);
+  --neutral-mark: oklch(0.6 0 0);
+  --neutral-fill: var(--card);
+  --neutral-edge: var(--border);
+  /* Under way, or waiting its turn. */
+  --progress-text: oklch(0.45 0.16 258);
+  --progress-mark: oklch(0.58 0.18 258);
+  --progress-fill: oklch(0.955 0.025 258);
+  --progress-edge: oklch(0.82 0.08 258);
+  /* Reached the result it was meant to. */
+  --success-text: oklch(0.43 0.11 152);
+  --success-mark: oklch(0.6 0.15 150);
+  --success-fill: oklch(0.955 0.04 155);
+  --success-edge: oklch(0.8 0.1 152);
+  /* Not wrong yet, but someone should look. */
+  --warning-text: oklch(0.46 0.11 62);
+  --warning-mark: oklch(0.67 0.16 62);
+  --warning-fill: oklch(0.97 0.045 90);
+  --warning-edge: oklch(0.85 0.12 84);
+  /* Wrong now, or refused. For an action, such as Delete, use `destructive`. */
+  --critical-text: oklch(0.48 0.19 27);
+  --critical-mark: oklch(0.577 0.225 27);
+  --critical-fill: oklch(0.955 0.025 20);
+  --critical-edge: oklch(0.82 0.1 20);
+
+  /*
+    New to the User: the bell's count, a new Notification's toast and the
+    Inbox. Never a status: the blue that says "under way" is `progress`.
+  */
+  --unread: oklch(0.52 0.19 258);
+  /* Text on `unread`. */
+  --on-unread: white;
+
+  /*
+    Category colours: they tell kinds apart and mean nothing by themselves, so
+    a name or key always sits beside them. Each App chooses which kind gets
+    which, and repeats them past six. Never name one by its hue: some differ
+    between light and dark.
+  */
+  --category-1: oklch(0.36 0.19 285);
+  --category-2: oklch(0.46 0.07 195);
+  --category-3: oklch(0.68 0.15 340);
+  --category-4: oklch(0.62 0.09 65);
+  --category-5: oklch(0.56 0.17 320);
+  --category-6: oklch(0.34 0.035 255);
+
+  /* The stripes of a Closure on a calendar (`day-closure`). */
+  --hatch: oklch(0.85 0 0);
 }
 
 .dark {
@@ -80,6 +137,34 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+
+  /* The Tones' meanings are beside their light shades, above. */
+  --neutral-mark: oklch(0.65 0 0);
+  --progress-text: oklch(0.84 0.09 255);
+  --progress-mark: oklch(0.7 0.15 255);
+  --progress-fill: oklch(0.29 0.07 260);
+  --progress-edge: oklch(0.42 0.1 260);
+  --success-text: oklch(0.87 0.11 155);
+  --success-mark: oklch(0.73 0.16 152);
+  --success-fill: oklch(0.28 0.055 155);
+  --success-edge: oklch(0.42 0.08 155);
+  --warning-text: oklch(0.89 0.11 88);
+  --warning-mark: oklch(0.79 0.16 76);
+  --warning-fill: oklch(0.29 0.055 70);
+  --warning-edge: oklch(0.45 0.09 70);
+  --critical-text: oklch(0.84 0.09 20);
+  --critical-mark: oklch(0.7 0.18 23);
+  --critical-fill: oklch(0.29 0.085 25);
+  --critical-edge: oklch(0.45 0.13 25);
+
+  --category-1: oklch(0.58 0.23 285);
+  --category-2: oklch(0.9 0.07 195);
+  --category-3: oklch(0.54 0.23 340);
+  --category-4: oklch(0.56 0.09 65);
+  --category-5: oklch(0.78 0.17 320);
+  --category-6: oklch(0.68 0.02 255);
+
+  --hatch: oklch(0.38 0 0);
 }
 
 @theme inline {
@@ -100,6 +185,34 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-border: var(--border);
+  --color-neutral-text: var(--neutral-text);
+  --color-neutral-mark: var(--neutral-mark);
+  --color-neutral-fill: var(--neutral-fill);
+  --color-neutral-edge: var(--neutral-edge);
+  --color-progress-text: var(--progress-text);
+  --color-progress-mark: var(--progress-mark);
+  --color-progress-fill: var(--progress-fill);
+  --color-progress-edge: var(--progress-edge);
+  --color-success-text: var(--success-text);
+  --color-success-mark: var(--success-mark);
+  --color-success-fill: var(--success-fill);
+  --color-success-edge: var(--success-edge);
+  --color-warning-text: var(--warning-text);
+  --color-warning-mark: var(--warning-mark);
+  --color-warning-fill: var(--warning-fill);
+  --color-warning-edge: var(--warning-edge);
+  --color-critical-text: var(--critical-text);
+  --color-critical-mark: var(--critical-mark);
+  --color-critical-fill: var(--critical-fill);
+  --color-critical-edge: var(--critical-edge);
+  --color-unread: var(--unread);
+  --color-on-unread: var(--on-unread);
+  --color-category-1: var(--category-1);
+  --color-category-2: var(--category-2);
+  --color-category-3: var(--category-3);
+  --color-category-4: var(--category-4);
+  --color-category-5: var(--category-5);
+  --color-category-6: var(--category-6);
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-chart-1: var(--chart-1);
@@ -115,6 +228,12 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  /*
+    Labels inside calendars, charts and count bubbles (11px). Never sentences
+    or badges, which are `text-xs`.
+  */
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: calc(1 / 0.6875);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -142,4 +261,39 @@
   body {
     @apply bg-background text-foreground;
   }
+}
+
+/*
+  The kinds of day on a calendar, the same in every App. `day-today` goes on
+  the date's own text, so it can join any of the others on the cell.
+*/
+
+/* A day outside the Working week. */
+@utility day-non-working {
+  background-color: color-mix(in oklab, var(--muted) 60%, transparent);
+  color: var(--muted-foreground);
+}
+
+/* A Holiday. The line is along the top, clear of a strip for Time off below. */
+@utility day-holiday {
+  background-color: var(--muted);
+  font-weight: var(--font-weight-medium);
+  box-shadow: inset 0 2px 0 var(--foreground);
+}
+
+/* A Closure. */
+@utility day-closure {
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--hatch) 0 3px,
+    transparent 3px 6px
+  );
+}
+
+/* Today, whatever else the day is: so its weight wins over theirs. */
+@utility day-today {
+  font-weight: var(--font-weight-bold) !important;
+  text-decoration-line: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 2px;
 }
