@@ -22,6 +22,7 @@ Import each from `@poc/ui/patterns/<name>`.
 - **`notes`**: a record’s Notes, paged, under the form that adds one
 - **`owner-change-dialog`**: asks whether a new Owner email is a New Owner or the Same person
 - **`pay-run-status-badge`**: a Pay run’s status
+- **`profile-split`**: a record’s full page in two columns, with its profile on the left
 - **`record-header`**: a record’s name, badges, actions and details, across the top
 - **`record-profile`**: the same, in a narrow column beside the record’s tabs or form
 - **`restore-button`**: restores an Archived record, without asking

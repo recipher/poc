@@ -76,7 +76,7 @@ const listColumn = /^(?:.*:)?!?w-list-column(?![\w-])/;
 
 export const noListColumn = classRule(
   "The list-and-detail Pattern lays out a list beside its record.",
-  "`{{name}}` lays out a list's column by hand. Use `ListAndDetail` from `@poc/ui/patterns/list-and-detail`, or `ProfileSplit` from `@poc/ui/components/profile-split` for a record with no list.",
+  "`{{name}}` lays out a list's column by hand. Use `ListAndDetail` from `@poc/ui/patterns/list-and-detail`, or `ProfileSplit` from `@poc/ui/patterns/profile-split` for a record with no list.",
   (word) => listColumn.exec(word)?.[0],
 );
 

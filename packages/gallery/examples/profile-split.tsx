@@ -1,4 +1,4 @@
-import { ProfileSplit } from "@poc/ui/components/profile-split";
+import { ProfileSplit } from "@poc/ui/patterns/profile-split";
 
 function Worker() {
   return (

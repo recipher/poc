@@ -5,7 +5,7 @@ import {
   toOwnerChange,
 } from "@poc/ui/patterns/owner-change-dialog";
 import { BackLink } from "@poc/ui/patterns/back-link";
-import { ProfileSplit } from "@poc/ui/components/profile-split";
+import { ProfileSplit } from "@poc/ui/patterns/profile-split";
 import { RecordProfile } from "@poc/ui/patterns/record-profile";
 import {
   askFga,

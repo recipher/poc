@@ -1,5 +1,5 @@
 import { toEmailKey } from "@poc/events";
-import { ProfileSplit } from "@poc/ui/components/profile-split";
+import { ProfileSplit } from "@poc/ui/patterns/profile-split";
 import {
   ownerChangeField,
   toOwnerChange,

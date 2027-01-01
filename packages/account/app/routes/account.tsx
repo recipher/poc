@@ -1,7 +1,7 @@
 import { ArrowUturnLeftIcon, PencilIcon } from "@heroicons/react/16/solid";
 import { ArrowLeftIcon } from "@heroicons/react/20/solid";
 import { Button } from "@poc/ui/components/button";
-import { ProfileSplit } from "@poc/ui/components/profile-split";
+import { ProfileSplit } from "@poc/ui/patterns/profile-split";
 import { RecordHeader } from "@poc/ui/patterns/record-header";
 import { RecordProfile } from "@poc/ui/patterns/record-profile";
 import { TabBar } from "@poc/ui/components/tab-bar";

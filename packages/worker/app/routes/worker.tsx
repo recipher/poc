@@ -1,6 +1,6 @@
 import { PencilIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
-import { ProfileSplit } from "@poc/ui/components/profile-split";
+import { ProfileSplit } from "@poc/ui/patterns/profile-split";
 import { ArchiveDialog } from "@poc/ui/patterns/confirm-dialog";
 import { RecordHeader } from "@poc/ui/patterns/record-header";
 import { RecordProfile } from "@poc/ui/patterns/record-profile";
