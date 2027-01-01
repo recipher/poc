@@ -20,7 +20,7 @@ const doing = {
   giveBack: ["Gave back days of", "give back days of"],
   end: ["Ended", "end"],
   approve: ["Approved", "approve"],
-  approveStep: ["Approved a step of", "approve a step of"],
+  approveStep: ["Approved an Approval step of", "approve an Approval step of"],
   decline: ["Declined", "decline"],
   save: ["Saved", "save"],
   add: ["Added", "add"],

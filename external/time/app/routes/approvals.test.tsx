@@ -108,7 +108,7 @@ const setArchived = (id: string, archived: boolean) =>
     .execute();
 
 const nobody =
-  "Nobody can decide this step now. Requests will wait here for an Administrator.";
+  "Nobody can decide this Approval step now. Requests will wait here for an Administrator.";
 const tooFew = /too few people here/;
 
 afterEach(async () => {
@@ -185,7 +185,7 @@ describe("choosing an Account", () => {
     open("/approvals", { grants: sees(acme, brightside), userLister });
 
     expect(await rows()).toEqual([
-      ["Acme Construction", "Its own, 2 steps"],
+      ["Acme Construction", "Its own, 2 Approval steps"],
       ["Brightside Homes", "Default"],
     ]);
     expect(screen.getByText("Choose an Account")).toBeVisible();
@@ -265,7 +265,12 @@ describe("an Account’s steps", () => {
 
     expect(
       cards.map((card) => within(card).getByRole("heading").textContent),
-    ).toEqual(["Step 1", "Step 2", "Step 3", "Step 4"]);
+    ).toEqual([
+      "Approval step 1",
+      "Approval step 2",
+      "Approval step 3",
+      "Approval step 4",
+    ]);
     expect(cards[0]).toHaveTextContent("A Workforce managerEvery request");
     expect(cards[1]).toHaveTextContent("Only for Study leave or Volunteering");
     expect(cards[2]).toHaveTextContent("Only for requests of at least 10 days");
@@ -273,7 +278,7 @@ describe("an Account’s steps", () => {
       "Only for Study leave, of at least 1 day",
     );
     expect(
-      screen.getByText(/Acme Construction has its own steps/),
+      screen.getByText(/Acme Construction has its own Approval steps/),
     ).toBeVisible();
   });
 
@@ -287,7 +292,7 @@ describe("an Account’s steps", () => {
       await screen.findByText(
         /Acme Construction is Archived, so its Workers follow the default/,
       ),
-    ).toHaveTextContent("Its own steps apply again if it’s restored.");
+    ).toHaveTextContent("Its own Approval steps apply again if it’s restored.");
     expect(screen.getByText(/the Account Owner or the HR team/)).toBeVisible();
     expect(asked).toEqual([]);
   });

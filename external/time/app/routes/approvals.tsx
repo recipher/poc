@@ -48,7 +48,7 @@ type ListedAccount = Route.ComponentProps["loaderData"]["accounts"][number];
 function followsText({ archived, ownSteps }: ListedAccount) {
   if (archived) return "Follows the default while it’s Archived";
   if (ownSteps === null) return "Default";
-  return `Its own, ${ownSteps} ${ownSteps === 1 ? "step" : "steps"}`;
+  return `Its own, ${ownSteps} ${ownSteps === 1 ? "Approval step" : "Approval steps"}`;
 }
 
 const valuesOf = ({ archived }: ApprovalsSearch) => ({ archived });

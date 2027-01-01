@@ -665,7 +665,7 @@ function ChangeDates({
       )}
       {adding?.may === "override" && !refused && (
         <ReasonField
-          label="Why you’re adding days without the steps"
+          label="Why you’re adding days without the Approval steps"
           hint={overrideReasonHint(workerName)}
           required
           error={errors.reason}

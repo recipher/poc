@@ -314,7 +314,7 @@ describe("Team's Requests", () => {
     );
     expect(steps[1]).toHaveTextContent(/An HR managerWaiting$/);
     expect(
-      opened.getByText("Only an HR manager can decide this step."),
+      opened.getByText("Only an HR manager can decide this Approval step."),
     ).toBeVisible();
     expect(location()).toMatch(
       new RegExp(`^/team/${sanne.id}(/2026)?\\?list=requests&timeoff=`),
