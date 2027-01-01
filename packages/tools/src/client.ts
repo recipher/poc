@@ -84,7 +84,7 @@ export interface AppToolCall extends ToolCall {
  * went wrong is in what it answers. `signal` ends the wait.
  *
  * {@link httpAppTools} is the real one; `@poc/tools/testing`'s
- * `fakeAppTools` stands in for it in the Shell's tests.
+ * `fakeAppTools` stands in for it in memory.
  */
 export interface AppTools {
   list(

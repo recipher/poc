@@ -3,11 +3,11 @@ import { join } from "node:path";
 import { DYNAMODB_ENDPOINT } from "@poc/db/local/constants";
 import { fgaAsker, fgaReader } from "@poc/fga";
 import { localLinks } from "@poc/fga/local";
-import { httpAppTools } from "@poc/tools/client";
 
 import { localCallCounter } from "./call-counter.ts";
 import { serveLocalGateway } from "./local-stub.ts";
 import { timelyMaintenance } from "./maintenance.ts";
+import { standIn } from "./stand-in.ts";
 
 const callbackPort = 8976;
 
@@ -29,9 +29,8 @@ const { resource, certificateFile } = await serveLocalGateway({
   asker: (email) => fgaAsker({ client: fga, email }),
   countCall: localCallCounter(DYNAMODB_ENDPOINT, "poc-local-GatewayCalls"),
   maintenance: timelyMaintenance(),
-  // None: under `sst dev` the Apps take only the dev tenant's tokens.
-  apps: [],
-  client: httpAppTools({ urlOf: () => undefined }),
+  // Under `sst dev` the Apps take only the dev tenant's tokens.
+  ...standIn(),
   shellUrl: "http://platform.poc.localhost:5173",
   clients: [
     {
