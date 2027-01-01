@@ -1,6 +1,7 @@
 import { PlusIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
 import { Flag } from "@poc/ui/components/flag";
+import { Moment } from "@poc/ui/components/moment";
 import {
   Select,
   SelectContent,
@@ -22,7 +23,6 @@ import {
 
 import { BackLink } from "../components/back-link";
 import { StateBadge, StateMarker } from "../components/holiday-state";
-import { When } from "../components/sync-run";
 import { YearCalendar } from "../components/year-calendar";
 import { holidaysDataContext, type Holiday } from "../data/holidays.server";
 import { backClasses, columnClasses, useDepth } from "../lib/columns";
@@ -209,7 +209,7 @@ export default function CountryYear({ loaderData }: Route.ComponentProps) {
         </div>
         {lastSynced ? (
           <p className="text-sm text-muted-foreground">
-            Last Synced <When at={lastSynced} />
+            Last Synced <Moment at={lastSynced} show="ago" />
           </p>
         ) : (
           <p className="text-sm text-muted-foreground">

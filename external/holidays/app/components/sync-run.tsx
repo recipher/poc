@@ -1,30 +1,17 @@
 import type { Author } from "@poc/db";
 import { Flag } from "@poc/ui/components/flag";
+import { Moment } from "@poc/ui/components/moment";
 import { countryName } from "@poc/ui/lib/countries";
-import { exactTime, relativeTime } from "@poc/ui/lib/relative-time";
 import { Link } from "react-router";
 
 import { countryYearPath } from "../lib/country";
 import { failureText } from "../lib/sync";
 import type { SyncFailure } from "../sync/types";
 
-export function When({ at }: { at: Date }) {
-  return (
-    <time
-      dateTime={at.toISOString()}
-      title={exactTime(at)}
-      // Relative to now, which moves between server and browser.
-      suppressHydrationWarning
-    >
-      {relativeTime(at)}
-    </time>
-  );
-}
-
 export function StartedBy({ by, at }: { by: Author; at: Date }) {
   return (
     <>
-      Started by {by.name} <When at={at} />
+      Started by {by.name} <Moment at={at} show="ago" />
     </>
   );
 }

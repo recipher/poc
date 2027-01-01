@@ -5,8 +5,10 @@ import {
   XCircleIcon,
   XMarkIcon,
 } from "@heroicons/react/16/solid";
+import { Alert, AlertDescription } from "@poc/ui/components/alert";
 import { Badge } from "@poc/ui/components/badge";
 import { Button } from "@poc/ui/components/button";
+import { Moment } from "@poc/ui/components/moment";
 import {
   Select,
   SelectContent,
@@ -23,7 +25,9 @@ import {
   TableHeader,
   TableRow,
 } from "@poc/ui/components/table";
+import type { Tone } from "@poc/ui/lib/tone";
 import { cn } from "@poc/ui/lib/utils";
+import { toastUnexpectedFailure } from "@poc/ui/react-router";
 import { Fragment, useEffect, useRef, useState } from "react";
 import {
   data,
@@ -35,13 +39,12 @@ import {
 } from "react-router";
 
 import { BackLink } from "../components/back-link";
-import { FailedCountries, StartedBy, When } from "../components/sync-run";
+import { FailedCountries, StartedBy } from "../components/sync-run";
 import { holidaysDataContext } from "../data/holidays.server";
 import type { SyncedYear, SyncPage, SyncRun } from "../data/syncs.server";
 import { backClasses, columnClasses, useDepth } from "../lib/columns";
 import { currentYear } from "../lib/country";
 import { useListSearch } from "../lib/search";
-import { toastUnexpectedFailure } from "../lib/submission-toast";
 import { countsText, holidaysText, reasonText, syncSearch } from "../lib/sync";
 
 import type { Route } from "./+types/sync";
@@ -77,10 +80,9 @@ export async function clientAction({
   serverAction,
 }: Route.ClientActionArgs) {
   const year = (await request.clone().formData()).get("year");
-  const result = await toastUnexpectedFailure(
-    () => serverAction(),
-    `Couldn’t start ${year}’s Sync`,
-  );
+  const result = await toastUnexpectedFailure(() => serverAction(), {
+    failed: `Couldn’t start ${year}’s Sync: something went wrong. Try again.`,
+  });
   if ("started" in result) {
     if (result.started) toastSuccess(`${year}’s Sync started`);
     else toastError("A Sync is already running");
@@ -124,7 +126,7 @@ export default function Sync({ loaderData }: Route.ComponentProps) {
           label="All countries"
           className={backClasses(2, depth)}
         />
-        <h2 id="sync-heading" className="text-2xl leading-9 font-semibold">
+        <h2 id="sync-heading" className="text-xl leading-9 font-semibold">
           Synchronize Holidays
         </h2>
       </div>
@@ -156,10 +158,12 @@ export default function Sync({ loaderData }: Route.ComponentProps) {
         </Button>
       </Form>
       {blocked && (
-        <p className="text-sm text-muted-foreground">
-          {running.year}’s Sync is running; you can start another once it
-          finishes.
-        </p>
+        <Alert role="note">
+          <AlertDescription>
+            {running.year}’s Sync is running; you can start another once it
+            finishes.
+          </AlertDescription>
+        </Alert>
       )}
       {watched && watched.id !== closed && (
         <RunCard
@@ -219,54 +223,56 @@ function useRevalidateEvery(ms: number | undefined) {
   }, [ms]);
 }
 
-/** A run's outcome, as its year's badge says it. */
-function OutcomeBadge({ outcome }: { outcome: SyncRun["outcome"] }) {
-  switch (outcome) {
-    case "finished":
-      return (
-        <Badge variant="secondary">
-          <CheckCircleIcon
-            aria-hidden
-            data-icon="inline-start"
-            className={runStates.finished.icon}
-          />
-          Synced
-        </Badge>
-      );
-    case "finished-with-failures":
-      return (
-        <Badge variant="outline">
-          <ExclamationTriangleIcon
-            aria-hidden
-            data-icon="inline-start"
-            className={runStates.finished.icon}
-          />
-          Finished with failures
-        </Badge>
-      );
-    case "failed":
-      return (
-        <Badge tone="critical">
-          <XCircleIcon
-            aria-hidden
-            data-icon="inline-start"
-            className={runStates.failed.icon}
-          />
-          Failed
-        </Badge>
-      );
-    case null:
-      return (
-        <Badge variant="outline">
-          <ArrowPathIcon
-            aria-hidden
-            data-icon="inline-start"
-            className={runStates.running.icon}
-          />
-          Running
-        </Badge>
-      );
+/** How a run stands, in its badge and its card, by its outcome. */
+const runStates: Record<
+  NonNullable<SyncRun["outcome"]> | "running",
+  {
+    badge: string;
+    tone: Tone;
+    icon: React.ComponentType<React.ComponentProps<"svg">>;
+    /** The card's name, and its progress bar's colour. */
+    card: string;
+    bar: string;
   }
+> = {
+  running: {
+    badge: "Running",
+    tone: "progress",
+    icon: ArrowPathIcon,
+    card: "Running Sync",
+    bar: "bg-progress-mark",
+  },
+  finished: {
+    badge: "Synced",
+    tone: "success",
+    icon: CheckCircleIcon,
+    card: "Finished Sync",
+    bar: "bg-success-mark",
+  },
+  "finished-with-failures": {
+    badge: "Finished with failures",
+    tone: "warning",
+    icon: ExclamationTriangleIcon,
+    card: "Finished Sync",
+    bar: "bg-warning-mark",
+  },
+  failed: {
+    badge: "Failed",
+    tone: "critical",
+    icon: XCircleIcon,
+    card: "Failed Sync",
+    bar: "bg-critical-mark",
+  },
+};
+
+function OutcomeBadge({ outcome }: Pick<SyncRun, "outcome">) {
+  const { badge, tone, icon: Icon } = runStates[outcome ?? "running"];
+  return (
+    <Badge tone={tone}>
+      <Icon aria-hidden data-icon="inline-start" />
+      {badge}
+    </Badge>
+  );
 }
 
 /**
@@ -319,7 +325,7 @@ function YearsTable({
                     <span className="text-xs text-muted-foreground">
                       {lastSynced ? (
                         <>
-                          Last Synced <When at={lastSynced} />
+                          Last Synced <Moment at={lastSynced} show="ago" />
                         </>
                       ) : (
                         "Never fully Synced"
@@ -329,7 +335,7 @@ function YearsTable({
                 </div>
               </TableCell>
               <TableCell>
-                <When at={latest.startedAt} />
+                <Moment at={latest.startedAt} />
               </TableCell>
               <TableCell>{latest.startedBy.name}</TableCell>
               <TableCell className="text-right">{holidays}</TableCell>
@@ -379,11 +385,15 @@ function OpenRow({
           {countsText(run)}.
         </p>
       ) : run.outcome === "failed" ? (
-        <p className="text-sm">
-          {holidaysText(run.year, holidays)}{" "}
-          {run.reason && reasonText(run.reason)} It stopped after{" "}
-          {run.countriesDone} of {run.countriesTotal} Countries.
-        </p>
+        <>
+          <p className="text-sm">{holidaysText(run.year, holidays)}</p>
+          <Alert tone="critical" role="note">
+            <AlertDescription>
+              {run.reason && reasonText(run.reason)} It stopped after{" "}
+              {run.countriesDone} of {run.countriesTotal} Countries.
+            </AlertDescription>
+          </Alert>
+        </>
       ) : (
         <p className="text-sm">
           {holidaysText(run.year, holidays)} {countsText(run)}
@@ -401,37 +411,10 @@ function OpenRow({
 /** A run the card shows, and whether it's stuck. */
 type WatchedRun = SyncRun & { stuck: boolean };
 
-/** How a run looks, by how it stands: its card's label, its bar, and its badge's icon, in the toasts' icons' colours. */
-const runStates = {
-  running: {
-    label: "Running Sync",
-    bar: "bg-amber-600 dark:bg-amber-500",
-    icon: "text-amber-600 dark:text-amber-500",
-  },
-  finished: {
-    label: "Finished Sync",
-    bar: "bg-green-600 dark:bg-green-500",
-    icon: "text-green-600 dark:text-green-500",
-  },
-  failed: {
-    label: "Failed Sync",
-    bar: "bg-destructive",
-    icon: "text-destructive",
-  },
-} as const;
-
-/** How a run stands: going, finished (with or without failed Countries), or failed. */
-function runState(run: SyncRun): keyof typeof runStates {
-  if (run.outcome === null) return "running";
-  return run.outcome === "failed" ? "failed" : "finished";
-}
-
 /**
  * The run going now, or the one the page watched until it ended: its year,
  * who started it and when, how many of the Countries it's done, its counts
- * and failed Countries. Its bar is amber while it runs, then green when it
- * finishes or red when it fails, as the toasts' icons are. A stuck one says
- * starting another fails it. Its × closes it once the run has ended.
+ * and failed Countries. A stuck one says starting another fails it. Its × closes it once the run has ended.
  */
 function RunCard({
   run,
@@ -442,14 +425,17 @@ function RunCard({
   search: string;
   onClose: () => void;
 }) {
-  const state = runState(run);
+  const state = run.outcome ?? "running";
   return (
     <section
-      aria-label={runStates[state].label}
+      aria-label={runStates[state].card}
       className="flex flex-col gap-3 rounded-lg border p-4"
     >
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-lg font-semibold">{run.year}</h3>
+        <div className="flex items-center gap-2">
+          <h3 className="text-lg font-semibold">{run.year}</h3>
+          <OutcomeBadge outcome={run.outcome} />
+        </div>
         <Button
           type="button"
           variant="ghost"
@@ -465,9 +451,12 @@ function RunCard({
         <StartedBy by={run.startedBy} at={run.startedAt} />
       </p>
       {run.stuck && (
-        <p className="text-sm">
-          It seems to have stopped responding: starting a Sync marks it failed.
-        </p>
+        <Alert tone="warning" role="note">
+          <AlertDescription>
+            It seems to have stopped responding: starting a Sync marks it
+            failed.
+          </AlertDescription>
+        </Alert>
       )}
       <div
         role="progressbar"

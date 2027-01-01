@@ -88,17 +88,19 @@ export default defineConfig([
     rules: { "poc/typographic-quotes": "error" },
   },
   {
-    // The design system's, but these, which still have uses: `no-palette`,
-    // `no-type-size`, `no-raw-table`, `no-date-format`, `no-list-column` and
-    // `no-match-text`.
+    // The design system's, but these, which still have uses: `no-palette` and
+    // `no-type-size` in the year calendar, `no-list-column` in the Countries and
+    // Holidays columns, and `no-match-text` in the Countries'.
     files: ["**/*.{ts,tsx}"],
     ignores: ["**/*.test.{ts,tsx}"],
     plugins: { poc },
     rules: {
       "poc/no-wrapped-import": "error",
+      "poc/no-raw-table": "error",
       "poc/no-raw-checkbox": "error",
       "poc/no-raw-date-input": "error",
       "poc/no-raw-radio": "error",
+      "poc/no-date-format": "error",
       "poc/name-icon-button": "error",
     },
   },

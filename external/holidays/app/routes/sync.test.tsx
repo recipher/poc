@@ -471,6 +471,7 @@ describe("while a run is going", () => {
     vi.advanceTimersByTime(2000);
 
     const card = await screen.findByRole("region", { name: "Failed Sync" });
+    expect(card).toHaveTextContent(/^2027Failed/);
     expect(card).toHaveTextContent("40 of 249 Countries");
     expect(within(card).getByRole("progressbar")).toHaveAttribute(
       "data-state",
@@ -563,6 +564,8 @@ describe("the Years table", () => {
 
   const table = async () =>
     within(await findSyncColumn()).getByRole("table", { name: "Years" });
+  /** When a run started, as its row says it: "1 Jun 2026, 12:04". */
+  const exactly = /\d{1,2} [A-Z][a-z]{2} 20\d\d, \d\d:\d\d/.source;
   /** The year's row in the table. */
   const row = (year: number) =>
     screen.getByRole("rowheader", { name: String(year) }).closest("tr")!;
@@ -603,11 +606,10 @@ describe("the Years table", () => {
         .map((header) => header.textContent),
     ).toEqual(["2027", "2026", "2025"]);
     expect(row(2026)).toHaveTextContent(
-      /Finished with failures.*1 hour ago.*Bob.*312.*45.*12.*8/,
+      new RegExp(`Finished with failures${exactly}Bob.*312.*45.*12.*8`),
     );
-    expect(within(row(2026)).getByText("1 hour ago")).toHaveAttribute("title");
-    expect(row(2025)).toHaveTextContent(/Failed.*3 hours ago.*Alice/);
-    expect(row(2027)).toHaveTextContent(/Running.*5 minutes ago.*Alice/);
+    expect(row(2025)).toHaveTextContent(new RegExp(`Failed.*${exactly}Alice`));
+    expect(row(2027)).toHaveTextContent(new RegExp(`Running${exactly}Alice`));
   });
 
   it("shows each year's Holidays in use, even when its latest run changed none", async () => {
@@ -632,7 +634,7 @@ describe("the Years table", () => {
     renderAt("/sync", data);
 
     await table();
-    expect(row(2026)).toHaveTextContent(/Synced.*1 hour ago/);
+    expect(row(2026)).toHaveTextContent(new RegExp(`Synced${exactly}`));
   });
 
   it("says when a year whose latest run failed was last Synced, or that it never fully was", async () => {
@@ -647,6 +649,10 @@ describe("the Years table", () => {
 
     await table();
     expect(row(2027)).toHaveTextContent("Last Synced 3 days ago");
+    expect(within(row(2027)).getByText("3 days ago")).toHaveAttribute(
+      "title",
+      expect.stringMatching(new RegExp(`^${exactly}$`)),
+    );
     expect(row(2028)).toHaveTextContent("Never fully Synced");
   });
 
@@ -679,10 +685,9 @@ describe("the Years table", () => {
 
     await table();
     const open = latest(2027);
-    expect(open).toHaveTextContent(
-      "HolidayAPI rejected our licence, or our quota ran out.",
+    expect(within(open).getByRole("note")).toHaveTextContent(
+      "HolidayAPI rejected our licence, or our quota ran out. It stopped after 40 of 249 Countries.",
     );
-    expect(open).toHaveTextContent("It stopped after 40 of 249 Countries.");
     const failed = within(open).getByRole("list", { name: "Failed Countries" });
     expect(
       within(failed)
@@ -759,7 +764,7 @@ describe("the Years table", () => {
 
     fireEvent.click(screen.getByRole("link", { name: "2025" }));
     await waitFor(() =>
-      expect(latest(2025)).toHaveTextContent(/^2025 has no Holidays\. /),
+      expect(latest(2025)).toHaveTextContent(/^2025 has no Holidays\./),
     );
   });
 
