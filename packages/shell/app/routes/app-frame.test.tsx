@@ -594,7 +594,7 @@ describe("AppFrame", () => {
         expect(dialog()).toHaveAccessibleDescription(
           "Your draft will be lost.",
         );
-        await answer("Stay");
+        await answer("Cancel");
         expect(dialog()).toBeNull();
         expect(router.state.location.pathname).toBe("/worker");
         expect(screen.getByTitle("Worker")).toBe(frame);

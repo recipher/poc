@@ -1,11 +1,12 @@
 import { signInAgainUrl } from "@poc/auth/react-router";
 import { shellHref } from "@poc/frame/shell";
+import { Alert, AlertDescription } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
 import { FormField } from "@poc/ui/components/form-field";
 import { Input } from "@poc/ui/components/input";
+import { Moment } from "@poc/ui/components/moment";
 import { toastError, toastSuccess } from "@poc/ui/components/sonner";
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
-import { exactTime } from "@poc/ui/lib/relative-time";
 import { useEffect, useMemo, useState } from "react";
 import {
   type FetcherWithComponents,
@@ -286,41 +287,37 @@ function PendingChange({
       method="post"
       role="group"
       aria-label="Pending email change"
-      className="flex max-w-xl flex-col gap-1 rounded-md border p-3 text-xs"
+      className="max-w-xl"
     >
-      {askedBy && (
-        <p>
-          {askedBy.name || askedBy.email} asked to change your email to{" "}
-          {newEmail}.
-        </p>
-      )}
-      <p>
-        Waiting for you to follow the link sent to {newEmail}, to change your
-        email to it.
-      </p>
-      <p className="text-muted-foreground">
-        Expires{" "}
-        <time
-          dateTime={expiresAt.toISOString()}
-          // In the reader's time zone, which the server doesn't know.
-          suppressHydrationWarning
-        >
-          {exactTime(expiresAt)}
-        </time>
-        .
-      </p>
-      <div>
-        <Button
-          type="submit"
-          name="intent"
-          value="cancelEmailChange"
-          variant="outline"
-          size="xs"
-          disabled={impersonating || fetcher.state !== "idle"}
-        >
-          Cancel change
-        </Button>
-      </div>
+      <Alert role="note">
+        <AlertDescription className="flex flex-col gap-1">
+          {askedBy && (
+            <span>
+              {askedBy.name || askedBy.email} asked to change your email to{" "}
+              {newEmail}.
+            </span>
+          )}
+          <span>
+            Waiting for you to follow the link sent to {newEmail}, to change
+            your email to it.
+          </span>
+          <span>
+            Expires <Moment at={expiresAt} />.
+          </span>
+          <div>
+            <Button
+              type="submit"
+              name="intent"
+              value="cancelEmailChange"
+              variant="outline"
+              size="xs"
+              disabled={impersonating || fetcher.state !== "idle"}
+            >
+              Cancel change
+            </Button>
+          </div>
+        </AlertDescription>
+      </Alert>
     </fetcher.Form>
   );
 }

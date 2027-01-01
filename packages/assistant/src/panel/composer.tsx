@@ -61,9 +61,9 @@ export function Composer({
         {text.length >= countFrom && (
           <span
             className={cn(
-              "absolute bottom-1 text-[11px]",
+              "absolute bottom-1 text-xs",
               replying ? "right-10" : "right-2",
-              over ? "text-destructive" : "text-muted-foreground",
+              over ? "text-critical-text" : "text-muted-foreground",
             )}
           >
             {count(text.length)}/{count(messageLimit)}

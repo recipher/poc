@@ -7,14 +7,14 @@ import { appIn, apps } from "./frames";
 
 // The stand-in Time's page (`stub/unsaved.ts`) warns the Shell while its note
 // has anything in it. The note is only in memory, so it's still there after
-// Stay only if the frame was kept.
+// Cancel only if the frame was kept.
 
 const typed = "Half a thought";
 
 const note = (page: Page) => appIn(page).getByRole("textbox", { name: "Note" });
 const dialog = (page: Page) =>
   page.getByRole("dialog", { name: "Leave this page?" });
-const answer = (page: Page, name: "Stay" | "Leave") =>
+const answer = (page: Page, name: "Cancel" | "Leave") =>
   dialog(page).getByRole("button", { name }).click();
 const follow = (page: Page, app: string) =>
   apps(page).getByRole("link", { name: app, exact: true }).click();
@@ -88,7 +88,7 @@ test.describe("leaving an App for", () => {
 
       await leave(page);
       await expect(dialog(page)).toContainText("Your note will be lost.");
-      await answer(page, "Stay");
+      await answer(page, "Cancel");
       await expect(dialog(page)).toBeHidden();
       await expect(note(page)).toHaveValue(typed);
       await expect(page).toHaveURL(`${urls.shell}/time`);
@@ -105,7 +105,7 @@ test.describe("leaving an App for", () => {
       await openFromHome(page);
       await write(page, typed);
       await leave(page);
-      await answer(page, "Stay");
+      await answer(page, "Cancel");
       await write(page, "");
 
       await leave(page);

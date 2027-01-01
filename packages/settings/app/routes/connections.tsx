@@ -1,18 +1,10 @@
+import { LinkIcon } from "@heroicons/react/20/solid";
 import { stopsWithinMinutes } from "@poc/gateway/contract";
-import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@poc/ui/components/dialog";
-import { toastError, toastSuccess } from "@poc/ui/components/sonner";
-import { useEffect, useState } from "react";
+import { toastSuccess } from "@poc/ui/components/sonner";
+import { ConfirmDialog } from "@poc/ui/patterns/confirm-dialog";
+import { CouldntLoad, NothingYet } from "@poc/ui/patterns/empty-state";
+import { useEffect } from "react";
 import {
   data,
   type FetcherWithComponents,
@@ -61,27 +53,21 @@ const refusals = {
     "You’re impersonating this User, so you can’t see or end their Connections. Only they can.",
 };
 
+type Outcome = Route.ComponentProps["actionData"];
+
 /** Connected External agents (ADR 0102). */
 export default function Connections({ loaderData }: Route.ComponentProps) {
   // One for the whole Section, as a row goes once it's disconnected.
   const fetcher = useFetcher<typeof action>();
-  const outcome = fetcher.data;
+  const { data: outcome, state } = fetcher;
 
   useEffect(() => {
-    if (!outcome) return;
-    const { name, failure } = outcome;
-    if (!failure) {
-      toastSuccess(
-        `Disconnected ${name}. It can take up to ${stopsWithinMinutes} minutes to stop.`,
-      );
-    } else if (failure === "failed") {
-      toastError(
-        `Couldn’t disconnect ${name}, so it can still read as you. Try again.`,
-      );
-    } else {
-      toastError(refusals[failure]);
-    }
-  }, [outcome]);
+    // Once the dialog that asked has closed, which would hide a toast.
+    if (state !== "idle" || !outcome || outcome.failure) return;
+    toastSuccess(
+      `Disconnected ${outcome.name}. It can take up to ${stopsWithinMinutes} minutes to stop.`,
+    );
+  }, [outcome, state]);
 
   return (
     <section
@@ -114,33 +100,28 @@ export default function Connections({ loaderData }: Route.ComponentProps) {
   );
 }
 
+const noun = {
+  one: "Connection",
+  many: "Connections",
+  a: "a",
+  it: "it",
+} as const;
+
 function Unread() {
   const { revalidate, state } = useRevalidator();
   return (
-    <div className="flex items-center gap-4">
-      <p role="alert" className="text-sm text-destructive">
-        Couldn’t load your Connections, so any you have may still be in place.
-      </p>
-      <Button
-        variant="outline"
-        size="sm"
-        disabled={state === "loading"}
-        onClick={() => void revalidate()}
-      >
-        Try again
-      </Button>
-    </div>
+    <CouldntLoad
+      noun={noun}
+      retrying={state === "loading"}
+      onRetry={() => void revalidate()}
+    />
   );
 }
 
 function NoConnections({ gateway }: { gateway: string }) {
   return (
-    <div className="flex flex-col gap-2 text-sm">
-      {/* A `note`, not an `alert`: having none is nothing to interrupt a
-          screen reader for. */}
-      <Alert role="note" className="border-0 bg-transparent px-0">
-        <AlertTitle>You have no Connections.</AlertTitle>
-      </Alert>
+    <div className="flex max-w-xl flex-col text-sm">
+      <NothingYet icon={LinkIcon} noun={noun} />
       <p>
         To make one, add this address in the External agent, then sign in:{" "}
         <code className="rounded bg-muted px-1.5 py-0.5 select-all">
@@ -156,7 +137,7 @@ function Connected({
   fetcher,
 }: {
   agents: ConnectedAgent[];
-  fetcher: FetcherWithComponents<unknown>;
+  fetcher: FetcherWithComponents<Outcome>;
 }) {
   return (
     <>
@@ -201,45 +182,38 @@ function Disconnect({
 }: {
   clientId: string;
   name: string;
-  fetcher: FetcherWithComponents<unknown>;
+  fetcher: FetcherWithComponents<Outcome>;
 }) {
-  const [open, setOpen] = useState(false);
+  const failure = fetcher.data?.failure;
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button
-          variant="outline"
-          size="sm"
-          aria-label={`Disconnect ${name}`}
-          disabled={fetcher.state !== "idle"}
-        >
+    <ConfirmDialog
+      trigger={
+        <Button variant="outline" size="sm" aria-label={`Disconnect ${name}`}>
           Disconnect
         </Button>
-      </DialogTrigger>
-      <DialogContent showCloseButton={false}>
-        <DialogHeader>
-          <DialogTitle>Disconnect {name}?</DialogTitle>
-          <DialogDescription>
-            It stops reading as you, on every device you use it on. That can
-            take up to {stopsWithinMinutes} minutes. To use it again, you’ll
-            need to connect it again.
-          </DialogDescription>
-        </DialogHeader>
-        <fetcher.Form method="post" onSubmit={() => setOpen(false)}>
+      }
+      verb="Disconnect"
+      record={name}
+      text={
+        <p>
+          It stops reading as you, on every device you use it on. That can take
+          up to {stopsWithinMinutes} minutes. To use it again, you’ll need to
+          connect it again.
+        </p>
+      }
+      running={fetcher.state !== "idle"}
+      error={
+        failure === "failed"
+          ? `Couldn’t disconnect ${name}, so it can still read as you. Try again.`
+          : failure && refusals[failure]
+      }
+      renderForm={({ children, ...form }) => (
+        <fetcher.Form method="post" {...form}>
           <input type="hidden" name="clientId" value={clientId} />
           <input type="hidden" name="name" value={name} />
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button type="button" variant="outline">
-                Cancel
-              </Button>
-            </DialogClose>
-            <Button type="submit" variant="destructive">
-              Disconnect
-            </Button>
-          </DialogFooter>
+          {children}
         </fetcher.Form>
-      </DialogContent>
-    </Dialog>
+      )}
+    />
   );
 }

@@ -2,6 +2,8 @@ import { ArrowPathIcon } from "@heroicons/react/16/solid";
 import { appLabel } from "@poc/chrome/apps";
 import { Badge } from "@poc/ui/components/badge";
 import { Button } from "@poc/ui/components/button";
+import type { Tone } from "@poc/ui/lib/tone";
+import { cn } from "@poc/ui/lib/utils";
 import { useId, useLayoutEffect, useRef } from "react";
 
 import type { Confirmable, Proposal } from "../index.ts";
@@ -12,7 +14,7 @@ export const proposalHeading = ({ action, app }: Proposal) =>
 
 export interface ProposalReading {
   badge: string;
-  marked: boolean;
+  tone: Tone;
   line?: string;
   alert: boolean;
   struck: boolean;
@@ -21,7 +23,7 @@ export interface ProposalReading {
   confirms?: { proposal: Confirmable; as: "Confirm" | "Try again" };
 }
 
-const plain = { marked: false, alert: false, struck: false, signIn: false };
+const plain = { alert: false, struck: false, signIn: false };
 
 export function proposalReading(proposal: Proposal): ProposalReading {
   const app = appLabel(proposal.app);
@@ -30,17 +32,17 @@ export function proposalReading(proposal: Proposal): ProposalReading {
       return {
         ...plain,
         badge: "To confirm",
-        marked: true,
+        tone: "progress",
         line: "Nothing is requested until you confirm. To change it, tell the Assistant.",
         confirms: { proposal, as: "Confirm" },
       };
     case "asking":
-      return { ...plain, badge: `Asking ${app}…` };
+      return { ...plain, badge: `Asking ${app}…`, tone: "progress" };
     case "done":
       return {
         ...plain,
         badge: "Requested",
-        marked: true,
+        tone: "progress",
         line: "Requested.",
         look: { to: proposal.link, label: `See it in ${app}` },
       };
@@ -48,6 +50,7 @@ export function proposalReading(proposal: Proposal): ProposalReading {
       return {
         ...plain,
         badge: "Cancelled",
+        tone: "neutral",
         line: "Nothing was requested.",
         struck: true,
       };
@@ -55,6 +58,7 @@ export function proposalReading(proposal: Proposal): ProposalReading {
       return {
         ...plain,
         badge: "Couldn’t tell",
+        tone: "warning",
         line: `Couldn’t tell whether it was requested: ${app} didn’t give a clear answer. Check in ${app} before you try again.`,
         alert: true,
         look: { to: proposal.link, label: `Check in ${app}` },
@@ -71,7 +75,12 @@ function notDone(
   proposal: Extract<Proposal, { state: "not done" }>,
   app: string,
 ): ProposalReading {
-  const reading = { ...plain, badge: "Not requested", alert: true };
+  const reading = {
+    ...plain,
+    badge: "Not requested",
+    tone: "critical" as const,
+    alert: true,
+  };
   switch (proposal.why) {
     case "refused":
       return { ...reading, line: `Not requested. ${proposal.reason}`.trim() };
@@ -95,11 +104,17 @@ function notDone(
 function outOfDate(
   proposal: Extract<Proposal, { state: "out of date" }>,
 ): ProposalReading {
-  const reading = { ...plain, badge: "Out of date", struck: true };
+  const reading = {
+    ...plain,
+    badge: "Out of date",
+    tone: "neutral" as const,
+    struck: true,
+  };
   switch (proposal.why) {
     case "changed":
       return {
         ...reading,
+        tone: "warning",
         line: `It has changed since: it would now be “${proposal.changedTo}”. Nothing was requested. To request that, tell the Assistant.`,
         alert: true,
       };
@@ -126,7 +141,7 @@ export function ProposalCard({
 }) {
   const heading = useId();
   const reading = proposalReading(proposal);
-  const { badge, line, alert, struck, look, signIn, confirms } = reading;
+  const { badge, tone, line, alert, struck, look, signIn, confirms } = reading;
   const waiting = confirms?.as === "Confirm";
   const tryAgain = confirms?.as === "Try again";
   const confirm = () => confirms && onConfirm(confirms.proposal);
@@ -155,7 +170,7 @@ export function ProposalCard({
         <h3 id={heading} className="min-w-0 truncate font-medium">
           {proposalHeading(proposal)}
         </h3>
-        <Badge variant={reading.marked ? "default" : "outline"}>{badge}</Badge>
+        <Badge tone={tone}>{badge}</Badge>
       </div>
       <p className="wrap-break-word">
         {struck ? (
@@ -166,9 +181,14 @@ export function ProposalCard({
       </p>
       {line && (
         <p
-          className={
-            alert ? "text-xs text-destructive" : "text-xs text-muted-foreground"
-          }
+          className={cn(
+            "text-xs",
+            !alert
+              ? "text-muted-foreground"
+              : tone === "warning"
+                ? "text-warning-text"
+                : "text-critical-text",
+          )}
         >
           {line}
         </p>

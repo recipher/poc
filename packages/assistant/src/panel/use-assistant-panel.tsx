@@ -65,7 +65,7 @@ export function useAssistantPanel(
     startNew,
     remove,
   } = useConversation(shellUrl === undefined ? onOpenPage : undefined);
-  const { list, drop } = useConversationList(open, replying);
+  const { list, drop, retrying, retry } = useConversationList(open, replying);
   const read = useCallback(() => readWhere(current), [current]);
   const beingAsked = conversation.messages.flatMap((message) =>
     message.role === "assistant" && message.proposal?.state === "asking"
@@ -126,6 +126,8 @@ export function useAssistantPanel(
             conversation={conversation}
             replying={replying}
             list={list}
+            retryingList={retrying}
+            onRetryList={retry}
             refusal={refusal}
             hidden={!open}
             draft={draft}

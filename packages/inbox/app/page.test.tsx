@@ -520,7 +520,7 @@ describe("live", () => {
     // The bell, or a toast, marks it read.
     await act(() => novu.fake!.client.markRead("acme"));
 
-    expect(await screen.findByText("You're all caught up")).toBeInTheDocument();
+    expect(await screen.findByText("You’re all caught up")).toBeInTheDocument();
   });
 });
 
@@ -644,13 +644,28 @@ describe("paging", () => {
 });
 
 describe("with nothing to show", () => {
+  it("says when they couldn't be loaded, never why, and tries again", async () => {
+    const user = userEvent.setup();
+    const load = novu.fake!.client.list;
+    novu.fake!.client.list = () => Promise.reject(new Error("Novu is down"));
+    renderPage(<InboxPage />);
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Couldn’t load Notifications");
+    expect(alert).not.toHaveTextContent("Novu is down");
+
+    novu.fake!.client.list = load;
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Acme Ltd")).toBeVisible();
+  });
+
   it("says what will appear, when there are no Notifications", async () => {
     novu.fake = fakeNotifications([]);
     renderPage(<InboxPage />);
 
     expect(
       await screen.findByText(
-        "Nothing yet: Changes to the Workers and Accounts you own appear here",
+        "Changes to the Workers and Accounts you own appear here.",
       ),
     ).toBeVisible();
   });
@@ -660,7 +675,9 @@ describe("with nothing to show", () => {
     navigateTo("/?app=worker");
     renderPage(<InboxPage />);
 
-    expect(await screen.findByText("Nothing from Worker yet")).toBeVisible();
+    expect(
+      await screen.findByText("No Notifications from Worker yet"),
+    ).toBeVisible();
   });
 
   it("says you're all caught up in Unread with nothing unread", async () => {
@@ -668,7 +685,7 @@ describe("with nothing to show", () => {
     navigateTo("/?app=account&unread=true");
     renderPage(<InboxPage />);
 
-    expect(await screen.findByText("You're all caught up")).toBeVisible();
+    expect(await screen.findByText("You’re all caught up")).toBeVisible();
   });
 
   it("opens nothing on a stage without Novu", () => {
@@ -707,10 +724,34 @@ describe("bulk actions", () => {
       await screen.findByRole("link", { name: "All Apps, 1 unread" }),
     ).toBeVisible();
     expect(novu.fake!.calls.markRead).toEqual(["acme", "nadia"]);
+    expect(await screen.findByText("Marked 2 Notifications read")).toHaveRole(
+      "status",
+    );
     expect(screen.queryByText("2 selected")).toBeNull();
     expect(
       screen.getByRole("checkbox", { name: "Select Acme Ltd" }),
     ).not.toBeChecked();
+    expect(screen.getByRole("region", { name: "Notifications" })).toHaveFocus();
+  });
+
+  it("keeps the rows selected and says so when they can't be marked", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const failure = new Error("Novu is down");
+    const user = userEvent.setup();
+    novu.fake!.client.markDone = () => Promise.reject(failure);
+    renderPage(<InboxPage />);
+
+    await user.click(
+      await screen.findByRole("checkbox", { name: "Select Acme Ltd" }),
+    );
+    await user.click(toolbar().getByRole("button", { name: "Mark done" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn’t mark 1 Notification done. Try again.",
+    );
+    expect(logged).toHaveBeenCalledWith(failure);
+    expect(toolbar().getByText("1 selected")).toBeVisible();
+    expect(toolbar().getByRole("button", { name: "Mark done" })).toBeEnabled();
   });
 
   it("marks the selected rows unread, and the counts follow", async () => {
@@ -870,7 +911,9 @@ describe("Done", () => {
     navigateTo("/?done=true");
     renderPage(<InboxPage />);
 
-    expect(await screen.findByText("Nothing done yet")).toBeVisible();
+    expect(
+      await screen.findByText("No Notifications marked done"),
+    ).toBeVisible();
   });
 
   it("offers no Mark all read, as everything done is read", async () => {
@@ -900,7 +943,9 @@ describe("Done", () => {
     ).toEqual(["Move to Inbox"]);
     await user.click(toolbar.getByRole("button", { name: "Move to Inbox" }));
 
-    expect(await screen.findByText("Nothing done yet")).toBeVisible();
+    expect(
+      await screen.findByText("No Notifications marked done"),
+    ).toBeVisible();
     expect(novu.fake!.calls.moveToInbox).toEqual(["acme"]);
     expect(novu.fake!.notifications.find(({ id }) => id === "acme")).toEqual(
       expect.objectContaining({ read: true, done: false }),

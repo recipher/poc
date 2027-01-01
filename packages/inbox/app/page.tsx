@@ -22,10 +22,9 @@ import {
   useConnected,
   useNotifications,
 } from "@poc/notifications";
-import { Badge } from "@poc/ui/components/badge";
 import { Button } from "@poc/ui/components/button";
 import { Checkbox } from "@poc/ui/components/checkbox";
-import { EmptyState } from "@poc/ui/patterns/empty-state";
+import { Count } from "@poc/ui/components/count";
 import { Moment } from "@poc/ui/components/moment";
 import { Pager } from "@poc/ui/components/pager";
 import {
@@ -35,11 +34,26 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@poc/ui/components/select";
+import { Skeleton } from "@poc/ui/components/skeleton";
+import { toastError, toastSuccess } from "@poc/ui/components/sonner";
+import { aroundControl, focusNearest } from "@poc/ui/lib/focus";
+import type { Noun } from "@poc/ui/lib/noun";
 import { cn } from "@poc/ui/lib/utils";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  CouldntLoad,
+  EmptyState,
+  NothingYet,
+} from "@poc/ui/patterns/empty-state";
+import { WhileLoading } from "@poc/ui/patterns/while-loading";
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { useInboxSetup } from "./components/inbox-setup";
 import {
@@ -53,6 +67,24 @@ import {
 const allApps = "all";
 const doneFolder = "done";
 
+const noun: Noun = {
+  one: "Notification",
+  many: "Notifications",
+  a: "a",
+  it: "it",
+};
+
+/** What the rows can be marked, by the client's call, and how a toast says it. */
+const marks = {
+  markRead: { icon: EnvelopeOpenIcon, label: "Mark read", toast: "read" },
+  markUnread: { icon: MarkUnreadIcon, label: "Mark unread", toast: "unread" },
+  markDone: {
+    icon: ArchiveBoxArrowDownIcon,
+    label: "Mark done",
+    toast: "done",
+  },
+} as const;
+
 export default function InboxPage() {
   const { settings, shellOrigin, visibleApps } = useInboxSetup();
   const appFolders = appFoldersFor(visibleApps);
@@ -64,10 +96,11 @@ export default function InboxPage() {
   const folder = folderFrom(search, appFolders);
   const { done, app, unread, page } = folder;
   const queryClient = useQueryClient();
-  const { data, error } = useQuery({
+  const { data, error, isFetching, isPlaceholderData, refetch } = useQuery({
     queryKey: ["notifications", settings?.subscriberId, "list", folder],
     queryFn: () => client!.list(done ? { page, done } : { page, app, unread }),
     enabled: !!client,
+    placeholderData: keepPreviousData,
   });
   const { data: counts } = useQuery({
     queryKey: ["notifications", settings?.subscriberId, "counts"],
@@ -81,7 +114,19 @@ export default function InboxPage() {
   const hrefFor = (to: Partial<Folder>) =>
     folderHref(pathname, { ...folder, ...to });
 
-  const lastPage = data && page > pages ? hrefFor({ page: pages }) : undefined;
+  // The folder whose rows are on show: the one before, until this one's come.
+  const where = JSON.stringify(folder);
+  const [answered, setAnswered] = useState(folder);
+  if (data && !isPlaceholderData && JSON.stringify(answered) !== where) {
+    setAnswered(folder);
+  }
+  const shown = isPlaceholderData ? answered : folder;
+  const shownWhere = JSON.stringify(shown);
+
+  const lastPage =
+    data && !isPlaceholderData && page > pages
+      ? hrefFor({ page: pages })
+      : undefined;
   useEffect(() => {
     if (lastPage) router.replace(lastPage, { scroll: false });
   }, [lastPage, router]);
@@ -112,18 +157,19 @@ export default function InboxPage() {
   }, [client, queryClient, settings?.subscriberId, done, app, unread]);
 
   const chosen = app ? findApp(app) : undefined;
+  const shownApp = shown.app ? findApp(shown.app) : undefined;
   const unreadHere = app ? counts?.apps[app] : counts?.total;
 
   const listed = data?.notifications ?? [];
-  const where = JSON.stringify(folder);
   const [selection, setSelection] = useState({
-    where,
+    where: shownWhere,
     ids: new Set<string>(),
   });
   const selected = listed
-    .filter(({ id }) => selection.where === where && selection.ids.has(id))
+    .filter(({ id }) => selection.where === shownWhere && selection.ids.has(id))
     .map(({ id }) => id);
-  const select = (ids: string[]) => setSelection({ where, ids: new Set(ids) });
+  const select = (ids: string[]) =>
+    setSelection({ where: shownWhere, ids: new Set(ids) });
   const toggle = (id: string) =>
     select(
       selected.includes(id)
@@ -131,17 +177,38 @@ export default function InboxPage() {
         : [...selected, id],
     );
 
-  async function bulk(action: (ids: string[]) => Promise<void>) {
-    await action(selected);
-    select([]);
-    await queryClient.invalidateQueries({ queryKey: ["notifications"] });
+  const [saving, setSaving] = useState(false);
+
+  /** Runs what a button in the toolbar does, and says how it went. */
+  async function save(
+    button: HTMLElement,
+    act: () => Promise<void>,
+    { saved, failed }: { saved: string; failed: string },
+  ) {
+    const around = aroundControl(button);
+    setSaving(true);
+    let worked = false;
+    try {
+      await act();
+      worked = true;
+      await queryClient.invalidateQueries({ queryKey: ["notifications"] });
+      toastSuccess(saved);
+    } catch (error) {
+      console.error(error);
+      toastError(failed);
+    }
+    flushSync(() => {
+      setSaving(false);
+      if (worked) select([]);
+    });
+    // The button may have gone with the selection.
+    focusNearest(around);
   }
 
-  async function markAllRead() {
-    if (!client) return;
-    await client.markAllRead(app);
-    await queryClient.invalidateQueries({ queryKey: ["notifications"] });
-  }
+  const these =
+    selected.length === 1
+      ? "1 Notification"
+      : `${selected.length} Notifications`;
 
   /** Marks it read, which a plain click waits for (up to a second) before going. */
   async function open(notification: Notification) {
@@ -242,9 +309,11 @@ export default function InboxPage() {
         </nav>
         <section
           aria-label="Notifications"
+          // Takes focus once the button that had it has gone.
+          tabIndex={-1}
           // While new Notifications arrive live, for e2e to wait on.
           data-connected={connected || undefined}
-          className="flex min-w-0 flex-1 flex-col gap-4 pb-6 md:pt-6"
+          className="flex min-w-0 flex-1 flex-col gap-4 pb-6 outline-none md:pt-6"
         >
           <p className="text-sm text-muted-foreground">
             The Inbox keeps the last 90 days.
@@ -262,49 +331,58 @@ export default function InboxPage() {
                   select(all ? listed.map(({ id }) => id) : [])
                 }
               />
-              {selected.length > 0 && done ? (
+              {selected.length > 0 ? (
                 <>
                   <span className="text-sm">{selected.length} selected</span>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="cursor-pointer"
-                    onClick={() => bulk((ids) => client!.moveToInbox(ids))}
-                  >
-                    <ArrowUturnLeftIcon aria-hidden />
-                    Move to Inbox
-                  </Button>
-                </>
-              ) : selected.length > 0 ? (
-                <>
-                  <span className="text-sm">{selected.length} selected</span>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="cursor-pointer"
-                    onClick={() => bulk((ids) => client!.markRead(ids))}
-                  >
-                    <EnvelopeOpenIcon aria-hidden />
-                    Mark read
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="cursor-pointer"
-                    onClick={() => bulk((ids) => client!.markUnread(ids))}
-                  >
-                    <MarkUnreadIcon aria-hidden />
-                    Mark unread
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="cursor-pointer"
-                    onClick={() => bulk((ids) => client!.markDone(ids))}
-                  >
-                    <ArchiveBoxArrowDownIcon aria-hidden />
-                    Mark done
-                  </Button>
+                  {shown.done ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="cursor-pointer"
+                      disabled={saving}
+                      onClick={(event) =>
+                        save(
+                          event.currentTarget,
+                          () => client!.moveToInbox(selected),
+                          {
+                            saved: `Moved ${these} to the Inbox`,
+                            failed: `Couldn’t move ${these} to the Inbox. Try again.`,
+                          },
+                        )
+                      }
+                    >
+                      <ArrowUturnLeftIcon aria-hidden />
+                      Move to Inbox
+                    </Button>
+                  ) : (
+                    (["markRead", "markUnread", "markDone"] as const).map(
+                      (mark) => {
+                        const { icon: Icon, label, toast } = marks[mark];
+                        return (
+                          <Button
+                            key={mark}
+                            variant="outline"
+                            size="sm"
+                            className="cursor-pointer"
+                            disabled={saving}
+                            onClick={(event) =>
+                              save(
+                                event.currentTarget,
+                                () => client![mark](selected),
+                                {
+                                  saved: `Marked ${these} ${toast}`,
+                                  failed: `Couldn’t mark ${these} ${toast}. Try again.`,
+                                },
+                              )
+                            }
+                          >
+                            <Icon aria-hidden />
+                            {label}
+                          </Button>
+                        );
+                      },
+                    )
+                  )}
                 </>
               ) : (
                 !done && (
@@ -312,8 +390,19 @@ export default function InboxPage() {
                     variant="ghost"
                     size="sm"
                     className="ml-auto cursor-pointer"
-                    disabled={!unreadHere}
-                    onClick={markAllRead}
+                    disabled={!unreadHere || saving}
+                    onClick={(event) =>
+                      save(
+                        event.currentTarget,
+                        () => client!.markAllRead(app),
+                        {
+                          saved: chosen
+                            ? `Marked all read in ${chosen.label}`
+                            : "Marked all read",
+                          failed: "Couldn’t mark them all read. Try again.",
+                        },
+                      )
+                    }
                   >
                     <CheckIcon aria-hidden />
                     {chosen
@@ -325,50 +414,77 @@ export default function InboxPage() {
             </div>
           )}
           {!settings ? (
-            <Empty>Notifications aren’t set up here.</Empty>
-          ) : error ? (
-            <p role="alert" className="text-destructive">
-              Couldn’t load Notifications: {error.message}
-            </p>
-          ) : !data ? (
-            <p role="status" className="text-sm text-muted-foreground">
-              Loading Notifications…
-            </p>
-          ) : data.total === 0 ? (
-            <Empty>
-              {done
-                ? "Nothing done yet"
-                : unread
-                  ? "You're all caught up"
-                  : chosen
-                    ? `Nothing from ${chosen.label} yet`
-                    : "Nothing yet: Changes to the Workers and Accounts you own appear here"}
-            </Empty>
+            <EmptyState icon={BellSlashIcon}>
+              Notifications aren’t set up here.
+            </EmptyState>
+          ) : error && !data ? (
+            <CouldntLoad
+              noun={noun}
+              retrying={isFetching}
+              onRetry={() => void refetch()}
+            />
           ) : (
-            <>
-              <ul aria-label="Notifications" className="flex flex-col">
-                {data.notifications.map((notification) => (
-                  <Row
-                    key={notification.id}
-                    notification={notification}
-                    showApp={!app}
-                    selected={selected.includes(notification.id)}
-                    onSelect={() => toggle(notification.id)}
-                    shellOrigin={shellOrigin}
-                    now={now}
-                    onOpen={() => open(notification)}
+            <WhileLoading
+              loading={!data || isPlaceholderData}
+              label={noun.many}
+              placeholder={data ? undefined : <GreyRows />}
+              className="flex flex-col gap-4"
+            >
+              {data && data.total === 0 ? (
+                shown.done ? (
+                  <NothingYet
+                    icon={BellSlashIcon}
+                    noun={noun}
+                    waiting="marked done"
                   />
-                ))}
-              </ul>
-              <Pager
-                page={Math.min(page, pages)}
-                pages={pages}
-                size={pageSize}
-                total={data.total}
-                href={(to) => hrefFor({ page: to })}
-                renderLink={(props) => <Link scroll={false} {...props} />}
-              />
-            </>
+                ) : shown.unread ? (
+                  <EmptyState icon={BellSlashIcon}>
+                    You’re all caught up
+                  </EmptyState>
+                ) : shownApp ? (
+                  <NothingYet
+                    icon={BellSlashIcon}
+                    noun={{
+                      ...noun,
+                      many: `${noun.many} from ${shownApp.label}`,
+                    }}
+                  />
+                ) : (
+                  <NothingYet
+                    icon={BellSlashIcon}
+                    noun={noun}
+                    line="Changes to the Workers and Accounts you own appear here."
+                  />
+                )
+              ) : (
+                data && (
+                  <>
+                    <ul aria-label="Notifications" className="flex flex-col">
+                      {data.notifications.map((notification) => (
+                        <Row
+                          key={notification.id}
+                          notification={notification}
+                          showApp={!shown.app}
+                          selected={selected.includes(notification.id)}
+                          onSelect={() => toggle(notification.id)}
+                          shellOrigin={shellOrigin}
+                          now={now}
+                          onOpen={() => open(notification)}
+                        />
+                      ))}
+                    </ul>
+                    <Pager
+                      page={Math.min(shown.page, pages)}
+                      pages={pages}
+                      size={pageSize}
+                      total={data.total}
+                      href={(to) => hrefFor({ page: to })}
+                      renderLink={(props) => <Link scroll={false} {...props} />}
+                    />
+                  </>
+                )
+              )}
+            </WhileLoading>
           )}
         </section>
       </main>
@@ -405,7 +521,7 @@ function RailEntry({
       >
         <Icon aria-hidden className="size-5 shrink-0 text-muted-foreground" />
         <span className="flex-1">{label}</span>
-        {unread > 0 && <Badge variant="secondary">{unread}</Badge>}
+        <Count of={unread} />
       </Link>
     </li>
   );
@@ -448,7 +564,7 @@ function Row({
         aria-hidden
         className={cn(
           "size-5 shrink-0",
-          read ? "text-muted-foreground" : "text-primary",
+          read ? "text-muted-foreground" : "text-unread",
         )}
       />
       <ShellLink
@@ -502,6 +618,19 @@ function SelectAll({
   );
 }
 
-function Empty({ children }: { children: React.ReactNode }) {
-  return <EmptyState icon={BellSlashIcon}>{children}</EmptyState>;
+/** In the shape of the rows, until the first have loaded. */
+function GreyRows() {
+  return (
+    <div className="flex flex-col">
+      {[0, 1, 2, 3, 4].map((row) => (
+        <div key={row} className="flex items-center gap-3 border-b px-2 py-2.5">
+          <Skeleton className="size-5 shrink-0" />
+          <div className="flex flex-1 flex-col gap-2 py-1">
+            <Skeleton className="h-4 w-1/3" />
+            <Skeleton className="h-3.5 w-1/2" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
 }

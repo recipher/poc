@@ -78,7 +78,13 @@ async function openPanel() {
 
 const nearLimit = "You’ve used 80% of today’s limit.";
 const atLimit =
-  "You’ve reached today’s limit for the Assistant. It resets at 05:30.";
+  "You’ve reached today’s limit for the Assistant. It resets on 21 Dec 2026, 05:30.";
+
+/** Its time is an element of its own. */
+const findAtLimit = (panel: HTMLElement) =>
+  within(panel).findByText(
+    (_, element) => element?.tagName === "P" && element.textContent === atLimit,
+  );
 
 describe("the panel's limit notices", () => {
   it("shows none below 80% of the Daily limit", async () => {
@@ -116,7 +122,7 @@ describe("the panel's limit notices", () => {
     stubRoutes(100);
     const { panel, message } = await openPanel();
 
-    expect(await within(panel).findByText(atLimit)).toBeInTheDocument();
+    expect(await findAtLimit(panel)).toBeInTheDocument();
     expect(message).toBeDisabled();
     expect(within(panel).queryByText(nearLimit)).not.toBeInTheDocument();
     expect(panel).not.toHaveTextContent("$");
@@ -153,7 +159,7 @@ describe("the panel's limit notices", () => {
 
     await user.type(message, "And again{Enter}");
 
-    expect(await within(panel).findByText(atLimit)).toBeInTheDocument();
+    expect(await findAtLimit(panel)).toBeInTheDocument();
     expect(message).toBeDisabled();
     expect(message).toHaveValue("And again");
     expect(within(panel).getByText("Hello.")).toBeInTheDocument();

@@ -164,6 +164,7 @@ export function useConversation(openPage?: (address: string) => void) {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             ...body,
+            // eslint-disable-next-line poc/no-date-format -- Asks the browser for its zone, and writes no date.
             timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
           } satisfies ReplyRequest),
         });

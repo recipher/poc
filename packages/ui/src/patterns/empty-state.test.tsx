@@ -152,6 +152,31 @@ describe("CouldntLoad", () => {
   );
 });
 
+describe("Focus, once CouldntLoad has gone", () => {
+  function Page({ failed }: { failed: boolean }) {
+    return (
+      <main>{failed && <CouldntLoad noun={worker} onRetry={() => {}} />}</main>
+    );
+  }
+
+  it("moves to the page, if trying again worked", () => {
+    const { rerender } = render(<Page failed />);
+    const again = screen.getByRole("button", { name: "Try again" });
+    again.focus();
+    fireEvent.click(again);
+    rerender(<Page failed={false} />);
+
+    expect(screen.getByRole("main")).toHaveFocus();
+  });
+
+  it("is left alone if it was never asked to", () => {
+    const { rerender } = render(<Page failed />);
+    rerender(<Page failed={false} />);
+
+    expect(document.body).toHaveFocus();
+  });
+});
+
 describe("RecordNotFound", () => {
   it("gives both possible causes, as the pane's heading", () => {
     render(

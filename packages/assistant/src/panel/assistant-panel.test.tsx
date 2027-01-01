@@ -220,12 +220,12 @@ describe("the Assistant's panel", () => {
 
     await user.paste("a");
     expect(within(panel).getByText("7,200/8,000")).not.toHaveClass(
-      "text-destructive",
+      "text-critical-text",
     );
 
     await user.paste("a".repeat(801));
     expect(within(panel).getByText("8,001/8,000")).toHaveClass(
-      "text-destructive",
+      "text-critical-text",
     );
     await user.keyboard("{Enter}");
     expect(message).toHaveValue("a".repeat(8001));

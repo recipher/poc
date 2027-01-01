@@ -7,6 +7,7 @@ import * as React from "react";
 
 import { Button } from "../components/button";
 import { useBesideList } from "../lib/beside-list";
+import { aroundControl, focusNearest } from "../lib/focus";
 import type { Noun } from "../lib/noun";
 
 type Icon = React.ComponentType<React.ComponentProps<"svg">>;
@@ -190,8 +191,9 @@ function NothingChosen({
 /**
  * In place of a list that couldn't load, with "Try again". It takes no error: log
  * that, and never show it. `part` makes it one muted line, for a part of a page
- * whose rest did load. `retrying` disables the button while `onRetry` runs, and
- * once it works the button goes, so put focus somewhere that stays.
+ * whose rest did load. `retrying` disables the button while `onRetry` runs. Once it
+ * works the button goes, so focus moves to the nearest thing around it with
+ * `tabIndex={-1}`, or else the page's `<main>`.
  *
  * A whole page that fails is the error boundary's, and a failed save is a toast.
  */
@@ -206,9 +208,27 @@ function CouldntLoad({
   retrying?: boolean;
   onRetry: () => void;
 }) {
+  const button = React.useRef<HTMLButtonElement>(null);
+  const pressed = React.useRef(false);
+  React.useEffect(() => {
+    const around = aroundControl(button.current);
+    return () => {
+      if (pressed.current) focusNearest(around);
+    };
+  }, []);
+
   const title = `Couldn’t load ${noun.many}`;
   const retry = (
-    <Button size="sm" variant="outline" disabled={retrying} onClick={onRetry}>
+    <Button
+      ref={button}
+      size="sm"
+      variant="outline"
+      disabled={retrying}
+      onClick={() => {
+        pressed.current = true;
+        onRetry();
+      }}
+    >
       Try again
     </Button>
   );
