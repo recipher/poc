@@ -62,7 +62,9 @@ function Message({
       {...props}
     >
       <Icon aria-hidden className="size-5 text-muted-foreground" />
-      <Title className="font-medium">{title}</Title>
+      <Title data-slot="message-title" className="font-medium">
+        {title}
+      </Title>
       {line && (
         <p className="max-w-full text-balance wrap-anywhere text-muted-foreground">
           {line}

@@ -22,6 +22,7 @@ Import each from `@poc/ui/patterns/<name>`.
 - **`record-header`**: a record’s name, badges, actions and details, across the top
 - **`record-profile`**: the same, in a narrow column beside the record’s tabs or form
 - **`time-off-state-badge`**: the state of a piece of time off
+- **`while-loading`**: dims what’s there while what replaces it loads, such as an App’s next Section
 - **`worker-status-badge`**: a Worker’s status
 
 ## Page or dialog
@@ -81,7 +82,10 @@ A **date** is a calendar day, such as a Pay date: it has no zone, and reads the 
 
 ## Accessibility
 
-Everything in `@poc/ui` and `@poc/chrome` meets WCAG 2.2 AA, in light and dark, with **one accepted gap: pale input borders**, whose contrast is about 1.3 in light and 1.5 in dark where 3 is needed. Until they change, never claim full AA.
+Everything in `@poc/ui` and `@poc/chrome` meets WCAG 2.2 AA, in light and dark, with two accepted gaps. While either is there, never claim full AA:
+
+- **Pale input borders**, whose contrast is about 1.3 in light and 1.5 in dark where 3 is needed.
+- **What’s dimmed while its replacement loads**, such as a list’s old rows, which stay usable: its text is below the 4.5 needed until the new rows come.
 
 An App’s own page is outside that promise, and has these to get right itself:
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useNavigation } from "react-router";
 
 import { searchOf } from "../lib/search-string";
@@ -12,13 +12,24 @@ import type { FilterValues } from "../patterns/filters";
  * open, and replaces the history entry, so that no change is a step back.
  *
  * Read the values from `search`, as the loader does from its request. It has a
- * change at once, while the list still loads.
+ * change at once, while the list still loads: where it asks for another list than
+ * the address does, the list is loading. Link the rows with it too, so that opening
+ * one of the old rows keeps the change.
  */
 export function useAddressFilters() {
   const { pathname, search: current } = useLocation();
-  const { location: next } = useNavigation();
+  const { location, formMethod } = useNavigation();
   const navigate = useNavigate();
-  const search = next?.pathname === pathname ? next.search : current;
+  // A form being saved has its action's address, and asks for no other list.
+  const next = formMethod && formMethod !== "GET" ? undefined : location;
+  const [asked, setAsked] = useState(current);
+  if (next?.pathname === pathname && next.search !== asked) {
+    setAsked(next.search);
+  }
+  const search =
+    next && (next.pathname === pathname || sameSearch(next.search, asked))
+      ? next.search
+      : current;
 
   // Read as each change is made: a search comes a moment after it's typed, and
   // must keep a filter chosen or a record opened in between.
@@ -44,4 +55,13 @@ export function useAddressFilters() {
     [navigate],
   );
   return { search, change };
+}
+
+function sameSearch(one: string, other: string) {
+  const [a, b] = [one, other].map((search) => {
+    const params = new URLSearchParams(search);
+    params.sort();
+    return params.toString();
+  });
+  return a === b;
 }
