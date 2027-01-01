@@ -66,7 +66,7 @@ describe("DatePicker", () => {
   it("starts with none, submitting an empty value", () => {
     const form = renderInForm();
 
-    expect(trigger()).toHaveTextContent("Pick a date");
+    expect(trigger()).toHaveTextContent("Choose a date");
     expect(submitted(form, "startDate")).toBe("");
   });
 
@@ -137,7 +137,7 @@ describe("DatePicker", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Clear" }));
 
     expect(submitted(form, "startDate")).toBe("");
-    expect(trigger()).toHaveTextContent("Pick a date");
+    expect(trigger()).toHaveTextContent("Choose a date");
   });
 
   it("offers no Clear for a required date", async () => {

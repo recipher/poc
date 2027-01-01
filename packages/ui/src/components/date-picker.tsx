@@ -49,7 +49,7 @@ function DatePicker({
   min,
   max,
   required,
-  placeholder = "Pick a date",
+  placeholder = "Choose a date",
   className,
   id: ownId,
   "aria-label": label,
