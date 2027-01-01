@@ -1,6 +1,6 @@
 # @poc/ui
 
-The shared shadcn components, patterns, hooks, styles, flags and Regions every package draws with (see `package.json` for subpath exports). The package knows no framework: nothing here imports React Router or Next.js.
+The shared shadcn components, patterns, hooks, styles, flags and Regions every package draws with (see `package.json` for subpath exports). The package knows no framework: nothing here imports React Router or Next.js, and lint refuses it. Only the `@poc/ui/react-router` entry point is exempt.
 
 Any package with a `components.json` routes `npx shadcn add` into `packages/ui` (see root `AGENTS.md` for the icon and coverage steps).
 
@@ -21,6 +21,15 @@ A form’s fields show what’s wrong with them inline, in the line of help unde
 - **A field submitted more than once** (a `MultiCombobox`‘s) reaches `check`, and is compared with the server’s values, as its values joined with commas.
 - **Keep `required` on the controls**, for assistive tech: `useInlineChecks` sets `noValidate`, so the browser’s own bubbles never show.
 - **Ids and `autoComplete`.** These forms hold someone else’s details, so the User’s own are never right. Chrome and Edge ignore `autoComplete="off"` on a field they guess is personal info, partly from its id, so give each control an id that doesn’t look like one (`idPrefix`: `worker-name`, not `name`), and a text input an `autoComplete` token browsers don’t know (`off-worker-name`).
+
+## Lint rules
+
+`@poc/ui/eslint` is the platform’s own ESLint plugin, `poc`. The root config and each External App’s take its rules from here.
+
+- **Every rule is off until a config turns it on**, by its own name. `npm run vendor` runs the External App’s lint, so a rule that switched itself on would stop the App re-vendoring.
+- **It’s JavaScript**, and imports only JavaScript beside it: an External App’s config loads it from `node_modules`, where Node won’t strip types.
+- **A message names what to use instead**, and `src/eslint/index.test.ts` checks it, with what the rule refuses and allows.
+- **`no-framework` is for this package alone.** An App’s config has no use for it.
 
 ## Toasts
 

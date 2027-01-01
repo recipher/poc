@@ -2,10 +2,10 @@ import js from "@eslint/js";
 import prettier from "eslint-config-prettier";
 import reactHooks from "eslint-plugin-react-hooks";
 import { reactRefresh } from "eslint-plugin-react-refresh";
+import { poc } from "@poc/ui/eslint";
 import { defineConfig, globalIgnores } from "eslint/config";
 import globals from "globals";
 import tseslint from "typescript-eslint";
-import { poc, straightQuotes } from "./eslint-rules.js";
 
 const restricted = {
   // Heroicons at 16/solid (size-4) or 20/solid (size-5); shadcn brings lucide.
@@ -84,7 +84,19 @@ export default defineConfig([
   },
   {
     files: ["**/*.tsx"],
-    rules: { "no-restricted-syntax": ["error", ...straightQuotes] },
+    plugins: { poc },
+    rules: { "poc/typographic-quotes": "error" },
+  },
+  {
+    // Every App draws with @poc/ui, whatever its framework.
+    files: ["packages/ui/src/**/*.{ts,tsx}"],
+    ignores: [
+      "packages/ui/src/react-router.{ts,tsx}",
+      "packages/ui/src/react-router.test.{ts,tsx}",
+      "packages/ui/src/react-router/**",
+    ],
+    plugins: { poc },
+    rules: { "poc/no-framework": "error" },
   },
   {
     // SST loads its global types through this reference.

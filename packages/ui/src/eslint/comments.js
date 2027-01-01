@@ -1,6 +1,5 @@
 /* eslint-disable poc/cite-the-adr, poc/describe-whats-there -- its comments quote what they report. */
-// The platform's own lint rules, for standards a pattern can check. Each
-// External App keeps a copy beside its eslint.config.js.
+// Lint rules for the standards on comments that a pattern can check.
 
 /** The Apps, as a spec names a release of one: `Time v5`. */
 const apps =
@@ -36,6 +35,7 @@ function comments(sourceCode) {
 /**
  * A rule reporting each comment one of `patterns` matches, at its first line:
  * `eslint-disable-next-line` goes above the comment.
+ * @returns {import("eslint").Rule.RuleModule}
  */
 function commentRule(description, patterns) {
   return {
@@ -58,34 +58,27 @@ const ticket =
 const there =
   "Docs describe what's there: another ticket's work makes this stale.";
 
-export const poc = {
-  rules: {
-    "cite-the-adr": commentRule("Comments cite the ADR, not the ticket.", [
-      // `#821`, `(#793, #807)`, `#812's`; not `app:account#account_member`.
-      { pattern: /(?<![\w&/#])#\d+\b/, message: ticket },
-      { pattern: new RegExp(`\\b(?:${apps}) v\\d+\\b`), message: ticket },
-    ]),
-    "describe-whats-there": commentRule(
-      "Comments describe what's there, not another ticket's work.",
-      [
-        { pattern: /\bfor now\b/i, message: there },
-        // `No Type counts in hours yet …: … as it will once one does`, but
-        // not a state: `not yet approved`, `with no User yet`.
-        { pattern: /(?<!\bnot )\byet\b[^.]*\bwill\b/i, message: there },
-        { pattern: /\bwill once\b/i, message: there },
-        {
-          pattern:
-            /\b(?:later|future|next|upcoming) (?:ticket|spec|release|slice|PR)s?\b/i,
-          message: there,
-        },
-      ],
-    ),
-  },
-};
+export const citeTheAdr = commentRule(
+  "Comments cite the ADR, not the ticket.",
+  [
+    // `#821`, `(#793, #807)`, `#812's`; not `app:account#account_member`.
+    { pattern: /(?<![\w&/#])#\d+\b/, message: ticket },
+    { pattern: new RegExp(`\\b(?:${apps}) v\\d+\\b`), message: ticket },
+  ],
+);
 
-export const straightQuotes = [
-  {
-    selector: "JSXText[value=/['\"]/]",
-    message: "Copy uses typographic quotes: ’ and “ ”, not ' and \".",
-  },
-];
+export const describeWhatsThere = commentRule(
+  "Comments describe what's there, not another ticket's work.",
+  [
+    { pattern: /\bfor now\b/i, message: there },
+    // `No Type counts in hours yet …: … as it will once one does`, but
+    // not a state: `not yet approved`, `with no User yet`.
+    { pattern: /(?<!\bnot )\byet\b[^.]*\bwill\b/i, message: there },
+    { pattern: /\bwill once\b/i, message: there },
+    {
+      pattern:
+        /\b(?:later|future|next|upcoming) (?:ticket|spec|release|slice|PR)s?\b/i,
+      message: there,
+    },
+  ],
+);

@@ -257,6 +257,7 @@ npm run e2e
 Each App depends on the `@poc/*` packages it needs (`@poc/frame`, `@poc/chrome`, `@poc/auth`, `@poc/ui`, `@poc/db`, `@poc/history`, `@poc/events`, `@poc/fga`, `@poc/nudge` where its pages hear Nudges, and `@poc/tools` once it offers the Assistant Tools), and, as a dev dependency, `@poc/stub`, as `npm pack` tarballs in `vendor/`, referenced as `file:vendor/poc-<name>-0.1.0-<sha>.tgz`, all from one platform commit (`PACKAGES` in the platform's `scripts/pack-poc.ts` lists them), whose full sha is in their names ([Packing](development/apps.md#packing)). They hold raw `.ts` and `.tsx` source with no build step: Vite inlines them, and the lockfile's integrity hashes pin them.
 
 - **`vendor/` changes only by re-vendoring**, and a `@poc/*` package is installed no other way.
+- **Lint rules:** the platform’s own come from `@poc/ui/eslint`, all off until the App’s `eslint.config.js` turns them on (`packages/ui/README.md`, Lint rules).
 - **Styles:** the root imports `@poc/ui/globals.css`. Its `@source` lines are relative, so Tailwind finds the classes in the vendored `@poc/ui` and `@poc/chrome` under `node_modules/@poc/`, as well as the App's own.
 - **`@poc/db`'s tools** for `db:types`, `@electric-sql/pglite`, `kysely-codegen` and `prettier`, are its dev dependencies, so each App lists them as its own.
 
