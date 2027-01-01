@@ -31,7 +31,6 @@ function stillWrong<F extends string>(
   found: FieldErrors<F>,
 ) {
   const fields = (Object.keys(shown) as F[]).filter((field) => shown[field]);
-  if (fields.every((field) => found[field] === shown[field])) return shown;
   return Object.fromEntries(
     fields.map((field) => [field, found[field]]),
   ) as FieldErrors<F>;
@@ -98,9 +97,9 @@ export function useInlineChecks<F extends string>({
     return found;
   };
   // What's checked once the page has drawn a change is checked as it then is.
-  const latest = useRef(wrongIn);
+  const latest = useRef({ wrongIn, errors });
   useEffect(() => {
-    latest.current = wrongIn;
+    latest.current = { wrongIn, errors };
   });
 
   // Don't validate when focus moves into a popover list the field aria-controls,
@@ -119,8 +118,12 @@ export function useInlineChecks<F extends string>({
   const recheckSoon = (event: FormEvent<HTMLFormElement>) => {
     const form = event.currentTarget;
     setTimeout(() => {
-      const found = latest.current(form);
-      setErrors((was) => (tried ? found : stillWrong(was, found)));
+      const { wrongIn, errors: shown } = latest.current;
+      const found = wrongIn(form);
+      const next = tried ? found : stillWrong(shown, found);
+      // Setting what already shows could land on top of the server's answer to the
+      // click that submitted, and lose it.
+      if (fields.some((field) => next[field] !== shown[field])) setErrors(next);
     });
   };
 
