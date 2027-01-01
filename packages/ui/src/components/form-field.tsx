@@ -33,7 +33,7 @@ type FormFieldProps = {
  *     </FormField>
  *
  * `checks` is `useInlineChecks`, which decides when each error shows. Errors that
- * aren't about one field go in an `Alert` above the form.
+ * aren't about one field go in an `Alert` above its buttons.
  *
  * Pass `group` when it holds a `RadioGroup` or several inputs, which a `<label>`
  * can't name: its `control` then carries the label as `aria-labelledby`. For
