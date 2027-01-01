@@ -553,6 +553,30 @@ Countries, a Country’s Holidays and the one open are the shared list with its 
 
 These are 9 of the 125 pairs. The rest: [before](1698/before) and [after](1698/after). Sixteen more, of a highlighted day, a day with one Holiday Removed, the open filters and Nationwide only, are in “after” alone.
 
+## Review of Track and Time
+
+What the review of [#1711](https://github.com/recipher/poc/pull/1711) found, and Protected days, whose buttons were pushed too far down.
+
+| | Before | After |
+| --- | --- | --- |
+| Protected days at 1280 by 700, its buttons cut off | <img src="review-track-time/before/dialog-protected-days-short-desktop-light.png" width="360"> | <img src="review-track-time/after/dialog-protected-days-short-desktop-light.png" width="360"> |
+| The same, in dark | <img src="review-track-time/before/dialog-protected-days-short-desktop-dark.png" width="360"> | <img src="review-track-time/after/dialog-protected-days-short-desktop-dark.png" width="360"> |
+| The same, on a phone | <img src="review-track-time/before/dialog-protected-days-short-phone-light.png" width="180"> | <img src="review-track-time/after/dialog-protected-days-short-phone-light.png" width="180"> |
+| On a phone, in dark | <img src="review-track-time/before/dialog-protected-days-short-phone-dark.png" width="180"> | <img src="review-track-time/after/dialog-protected-days-short-phone-dark.png" width="180"> |
+| Who’s off on a phone: smaller rows | <img src="review-track-time/before/team-off-phone-light.png" width="180"> | <img src="review-track-time/after/team-off-phone-light.png" width="180"> |
+| The same, in dark | <img src="review-track-time/before/team-off-phone-dark.png" width="180"> | <img src="review-track-time/after/team-off-phone-dark.png" width="180"> |
+| Who’s off on a phone on a Saturday: today first | <img src="review-track-time/before/weekend-team-off-phone-light.png" width="180"> | <img src="review-track-time/after/weekend-team-off-phone-light.png" width="180"> |
+| Time off and its colours: an Adoption and Shared parental leave apart, and no second way back | <img src="review-track-time/before/worker-two-requests-desktop-light.png" width="360"> | <img src="review-track-time/after/worker-two-requests-desktop-light.png" width="360"> |
+| The same, in dark | <img src="review-track-time/before/worker-two-requests-desktop-dark.png" width="360"> | <img src="review-track-time/after/worker-two-requests-desktop-dark.png" width="360"> |
+| My time off: the key names only what’s on the calendar | <img src="review-track-time/before/my-time-parental-desktop-light.png" width="360"> | <img src="review-track-time/after/my-time-parental-desktop-light.png" width="360"> |
+| The same, on a phone | <img src="review-track-time/before/my-time-parental-phone-light.png" width="180"> | <img src="review-track-time/after/my-time-parental-phone-light.png" width="180"> |
+| A Policy on a phone: no slice of the column before | <img src="review-track-time/before/policy-phone-light.png" width="180"> | <img src="review-track-time/after/policy-phone-light.png" width="180"> |
+| Going back to the default Approval workflow, which asks first | <img src="review-track-time/before/approvals-go-back-desktop-light.png" width="360"> | <img src="review-track-time/after/approvals-go-back-desktop-light.png" width="360"> |
+| An end at midday that can’t be, said at the field that’s wrong | <img src="review-track-time/before/absence-end-wrong-phone-light.png" width="180"> | <img src="review-track-time/after/absence-end-wrong-phone-light.png" width="180"> |
+| Track’s Progress: counts as elsewhere | <img src="review-track-time/before/track-progress-desktop-light.png" width="360"> | <img src="review-track-time/after/track-progress-desktop-light.png" width="360"> |
+
+These are 15 of the 148 pairs, some of which don’t differ, as Who’s off on a wide screen. The rest: [before](review-track-time/before) and [after](review-track-time/after).
+
 ## No pictures
 
 #1662, #1668, #1670, #1671 and #1672 change nothing that shows.
