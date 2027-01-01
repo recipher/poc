@@ -253,8 +253,17 @@ export function PayRunsProgressView({
   /** Whether a search or filter narrows it. */
   filtered: boolean;
 }) {
-  const { today, payRuns, groupCounts, later, accounts, page, pages } =
-    progress;
+  const {
+    today,
+    payRuns,
+    groupCounts,
+    later,
+    accounts,
+    page,
+    pages,
+    size,
+    total,
+  } = progress;
   const matched = Object.values(progress.counts).some((count) => count > 0);
   const id = useId();
   // Held here, so a row stays open when a Nudge moves it to another group.
@@ -296,7 +305,13 @@ export function PayRunsProgressView({
         );
       })}
       {pages > 1 && (
-        <ListPager page={page} pages={pages} parameter="progress-page" />
+        <ListPager
+          page={page}
+          pages={pages}
+          size={size}
+          total={total}
+          parameter="progress-page"
+        />
       )}
       {later > 0 && <Later later={later} />}
     </div>

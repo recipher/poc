@@ -1,5 +1,5 @@
 import { useNudges } from "@poc/nudge/react-router";
-import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
 import { SearchInput } from "@poc/ui/components/search-input";
 import {
   Select,
@@ -46,8 +46,16 @@ export function meta() {
 }
 
 export default function PayGroups({ loaderData }: Route.ComponentProps) {
-  const { search, payGroups, total, page, pages, accounts, legalEntities } =
-    loaderData;
+  const {
+    search,
+    payGroups,
+    total,
+    page,
+    pages,
+    size,
+    accounts,
+    legalEntities,
+  } = loaderData;
   // Any Pay run's change may move a Pay group's latest status.
   useNudges({ kinds: ["pay-run"] });
   const { pathname, search: query } = useLocation();
@@ -182,7 +190,9 @@ export default function PayGroups({ loaderData }: Route.ComponentProps) {
             ))}
           </ul>
         )}
-        {total > 0 && <ListPager page={page} pages={pages} />}
+        {total > 0 && (
+          <ListPager page={page} pages={pages} size={size} total={total} />
+        )}
       </section>
       <section
         aria-label="Selected Pay group"

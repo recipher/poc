@@ -1,5 +1,5 @@
 import { useNudges } from "@poc/nudge/react-router";
-import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
 import { ViewSwitch } from "@poc/ui/components/view-switch";
 import { formatDate } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
@@ -144,6 +144,7 @@ function List({
   total,
   page,
   pages,
+  size,
   view,
   filters,
   filterOptions,
@@ -261,7 +262,9 @@ function List({
             </li>
           ))}
         </ul>
-        {total > 0 && <ListPager page={page} pages={pages} />}
+        {total > 0 && (
+          <ListPager page={page} pages={pages} size={size} total={total} />
+        )}
       </section>
       <section
         aria-label="Selected Pay run"

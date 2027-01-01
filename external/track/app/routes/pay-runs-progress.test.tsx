@@ -865,14 +865,14 @@ describe("the pages of Progress", () => {
     const { accountId } = await thirteen();
     progressOf(accountId);
 
-    await pageShown("Page 1 of 2");
+    await pageShown("1 to 10 of 13");
     const said = await summary();
     expect(said).toContain("12 need attention");
     expect(headings()).toEqual(["Needs attention 12"]);
     expect(titles()).toHaveLength(10);
 
     fireEvent.click(screen.getByRole("link", { name: "Next page" }));
-    await pageShown("Page 2 of 2");
+    await pageShown("11 to 13 of 13");
     expect(headings()).toEqual(["Needs attention 12", "Starting soon 1"]);
     expect(titles()).toEqual(["Crew 11", "Crew 12", "Staff"]);
     expect(await summary()).toBe(said);
@@ -881,25 +881,25 @@ describe("the pages of Progress", () => {
   it("go back to the first on a search, and on changing view", async () => {
     const { accountId } = await thirteen();
     progressOf(accountId);
-    const turn = async () => {
+    const turn = async (shown: string) => {
       fireEvent.click(await screen.findByRole("link", { name: "Next page" }));
-      await pageShown("Page 2 of 2");
+      await pageShown(shown);
     };
 
-    await turn();
+    await turn("11 to 13 of 13");
     searchFor("crew");
     await waitFor(() => expect(titles()).toHaveLength(10));
-    await pageShown("Page 1 of 2");
+    await pageShown("1 to 10 of 12");
     expect(location()).toBe("/pay-runs?q=crew");
 
-    await turn();
+    await turn("11 to 12 of 12");
     fireEvent.click(screen.getByRole("link", { name: "List" }));
     await screen.findByRole("list", { name: "Pay runs" });
-    await pageShown("Page 1 of 2");
-    await turn();
+    await pageShown("1 to 10 of 12");
+    await turn("11 to 12 of 12");
     fireEvent.click(screen.getByRole("link", { name: "Progress" }));
     await screen.findByRole("region", { name: "Needs attention" });
-    await pageShown("Page 1 of 2");
+    await pageShown("1 to 10 of 12");
   });
 
   it("are kept with the search when coming back from a Pay run, whose List has pages of its own", async () => {
@@ -913,15 +913,15 @@ describe("the pages of Progress", () => {
 
     await screen.findByRole("list", { name: "Pay runs" });
     expect(location()).toMatch(`/pay-runs/${twelfth}?`);
-    await pageShown("Page 1 of 2");
+    await pageShown("1 to 10 of 12");
     fireEvent.click(screen.getByRole("link", { name: "Next page" }));
-    await pageShown("Page 2 of 2");
+    await pageShown("11 to 12 of 12");
     fireEvent.click(screen.getByRole("link", { name: "Previous page" }));
-    await pageShown("Page 1 of 2");
+    await pageShown("1 to 10 of 12");
 
     fireEvent.click(screen.getByRole("link", { name: "Back to progress" }));
     await waitFor(() => expect(titles()).toEqual(["Crew 11", "Crew 12"]));
-    await pageShown("Page 2 of 2");
+    await pageShown("11 to 12 of 12");
     expect(screen.getByRole("searchbox")).toHaveValue("crew");
   });
 
@@ -937,7 +937,7 @@ describe("the pages of Progress", () => {
     fireEvent.click(screen.getByRole("link", { name: "Back to progress" }));
 
     await screen.findByRole("region", { name: "Needs attention" });
-    await pageShown("Page 1 of 2");
+    await pageShown("1 to 10 of 12");
   });
 });
 
@@ -1005,19 +1005,19 @@ describe("the Account as a Party filter of Progress", () => {
     const said = await summary();
     expect(said).toContain("12 need attention, 1 under way.");
     fireEvent.click(screen.getByRole("link", { name: "Next page" }));
-    await screen.findByText("Page 2 of 2");
+    await screen.findByText("11 to 15 of 15");
 
     fireEvent.click(filter);
 
     await waitFor(() => expect(headings()).toEqual(["Needs attention 11"]));
     expect(location()).toBe(involved);
-    expect(screen.getByText("Page 1 of 2")).toBeVisible();
+    expect(screen.getByText("1 to 10 of 12")).toBeVisible();
     expect(titles()).not.toContain("Bank");
     expect(await summary()).toBe(said);
     expect(screen.getByRole("checkbox", accountPartyFilter(12))).toBeChecked();
 
     fireEvent.click(screen.getByRole("link", { name: "Next page" }));
-    await screen.findByText("Page 2 of 2");
+    await screen.findByText("11 to 12 of 12");
     expect(headings()).toEqual(["Needs attention 11", "Starting soon 1"]);
     expect(titles()).toEqual(["Crew 11", "Staff"]);
 

@@ -81,6 +81,8 @@ const noPayRuns: TrackData = {
     nextPay: null,
     page: 1,
     pages: 1,
+    size: 10,
+    total: 0,
     accounts: [],
     operationsTeams: [],
   }),

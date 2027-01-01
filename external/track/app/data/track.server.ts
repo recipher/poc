@@ -575,6 +575,8 @@ export function createTrackData(
         payRuns: shown.items,
         page: shown.page,
         pages: shown.pages,
+        size: shown.size,
+        total: shown.total,
         held,
         accounts,
         operationsTeams,

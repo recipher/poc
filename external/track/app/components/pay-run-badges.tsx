@@ -2,20 +2,20 @@ import { Badge } from "@poc/ui/components/badge";
 
 import { type PayRunStatus, payRunStatusLabels } from "../lib/pay-runs";
 
-const statusVariants = {
-  "not-started": "outline",
-  "in-progress": "secondary",
-  blocked: "destructive",
-  completed: "default",
-  cancelled: "outline",
-} as const satisfies Record<PayRunStatus, string>;
+const statusLooks = {
+  "not-started": { variant: "outline" },
+  "in-progress": { variant: "secondary" },
+  blocked: { tone: "critical" },
+  completed: { variant: "default" },
+  cancelled: { variant: "outline" },
+} as const satisfies Record<PayRunStatus, React.ComponentProps<typeof Badge>>;
 
 export function PayRunStatusBadge({
   status,
   ...props
 }: { status: PayRunStatus } & React.ComponentProps<"span">) {
   return (
-    <Badge variant={statusVariants[status]} {...props}>
+    <Badge {...statusLooks[status]} {...props}>
       {payRunStatusLabels[status]}
     </Badge>
   );
@@ -23,7 +23,7 @@ export function PayRunStatusBadge({
 
 export function OverdueBadge(props: React.ComponentProps<"span">) {
   return (
-    <Badge variant="destructive" {...props}>
+    <Badge tone="critical" {...props}>
       Overdue
     </Badge>
   );

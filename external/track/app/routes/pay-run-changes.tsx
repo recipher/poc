@@ -5,7 +5,7 @@ import {
   isOneOf,
   rawValue,
   yesNo,
-} from "@poc/ui/components/changes-tab";
+} from "@poc/ui/patterns/changes-tab";
 import { exactTime } from "@poc/ui/lib/relative-time";
 import { data, Link, useLocation } from "react-router";
 
@@ -56,7 +56,7 @@ export default function PayRunChanges({
   loaderData,
   params,
 }: Route.ComponentProps) {
-  const { changes, page, pages } = loaderData;
+  const { changes, page, pages, size, total } = loaderData;
   const { pathname, search } = useLocation();
   const base = `/pay-runs/${params.payRunId}`;
 
@@ -75,6 +75,8 @@ export default function PayRunChanges({
       )}
       page={page}
       pages={pages}
+      size={size}
+      total={total}
       fields={fields}
       href={(to) => {
         const params = new URLSearchParams(search);

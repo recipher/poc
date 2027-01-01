@@ -76,6 +76,10 @@ export interface PayRunsProgress {
   payRuns: PayRunProgress[];
   page: number;
   pages: number;
+  /** How many a full page holds. */
+  size: number;
+  /** How many its pages hold together, once narrowed. */
+  total: number;
   /** How many each group holds of all that match, for the summary. */
   counts: Record<ProgressGroup, number>;
   /** How many each group shows, once narrowed. */

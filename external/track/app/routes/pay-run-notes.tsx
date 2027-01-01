@@ -1,4 +1,3 @@
-import { InformationCircleIcon } from "@heroicons/react/16/solid";
 import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import { exactTime, relativeTime } from "@poc/ui/lib/relative-time";
 import { data, redirect } from "react-router";
@@ -50,7 +49,6 @@ export default function PayRunNotes({
       <NoteForm key={added} invalid={actionData ?? undefined} />
       {notes.length === 0 ? (
         <Alert role="note" className="border-0 bg-transparent px-0">
-          <InformationCircleIcon aria-hidden className="size-4" />
           <AlertTitle>No Notes yet.</AlertTitle>
         </Alert>
       ) : (
