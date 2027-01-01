@@ -187,7 +187,7 @@ test.describe("Worker's own pages", () => {
       workerApp,
     );
     const list = listed.app.getByRole("region", { name: "Workers" });
-    await expect(list.getByText(`No Workers match ${word}.`)).toBeVisible();
+    await expect(list.getByText(`You searched for “${word}”.`)).toBeVisible();
 
     const app = appIn(page);
     await page.goto(`${urls.shell}/worker/workers/new`);
@@ -230,10 +230,14 @@ test.describe("Worker's own pages", () => {
     await fillWorker(app, added);
     await save(app, added, "Selected Worker");
 
-    await expect(app.getByRole("status")).toHaveText(`Saved ${added}`);
+    // The list has a status too, which says when it's slow to load.
+    const toast = { hasText: "Saved" };
+    await expect(app.getByRole("status").filter(toast)).toHaveText(
+      `Saved ${added}`,
+    );
     await expect(page.getByRole("status")).toHaveCount(0);
     await expect(list.getByRole("link", { name: added })).toBeVisible(nudged);
-    await expect(listed.app.getByRole("status")).toHaveCount(0);
+    await expect(listed.app.getByRole("status").filter(toast)).toHaveCount(0);
   });
 });
 
@@ -455,7 +459,7 @@ test.describe("an Isolated Worker", () => {
       { isolated: true },
     );
     const list = listed.app.getByRole("region", { name: "Workers" });
-    await expect(list.getByText(`No Workers match ${word}.`)).toBeVisible();
+    await expect(list.getByText(`You searched for “${word}”.`)).toBeVisible();
 
     await page.goto(`${isolatedWorkerUrl}/workers/new`);
     await fillWorker(page, added);

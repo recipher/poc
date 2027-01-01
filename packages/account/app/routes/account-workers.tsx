@@ -1,4 +1,4 @@
-import { InformationCircleIcon, PlusIcon } from "@heroicons/react/16/solid";
+import { PlusIcon } from "@heroicons/react/16/solid";
 import { newWorkerPage, workerPage } from "@poc/chrome/record-pages";
 import { ShellLink } from "@poc/frame/react-router";
 import { useNudges } from "@poc/nudge/react-router";
@@ -6,7 +6,7 @@ import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
 import { Flag } from "@poc/ui/components/flag";
 import { Pager } from "@poc/ui/components/pager";
-import { WorkerStatusBadge } from "@poc/ui/components/worker-status-badge";
+import { WorkerStatusBadge } from "@poc/ui/patterns/worker-status-badge";
 import { isCountry } from "@poc/ui/lib/countries";
 import { recordActions } from "@poc/fga/react-router.server";
 import { Link, redirect, useLocation, useParams } from "react-router";
@@ -52,7 +52,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
  * in, so an Account Owner can always add a Worker from their Account.
  */
 export default function AccountWorkers({ loaderData }: Route.ComponentProps) {
-  const { workers, page, pages, canAddWorker } = loaderData;
+  const { workers, page, pages, size, total, canAddWorker } = loaderData;
   const { pathname, search } = useLocation();
   const { id } = useParams();
   useNudges({ kinds: ["worker"] });
@@ -63,7 +63,6 @@ export default function AccountWorkers({ loaderData }: Route.ComponentProps) {
     return (
       <div className="flex flex-col gap-4">
         <Alert role="note" className="border-0 bg-transparent px-0">
-          <InformationCircleIcon aria-hidden className="size-4" />
           <AlertTitle>No Workers for this Account.</AlertTitle>
         </Alert>
         {add}
@@ -104,6 +103,8 @@ export default function AccountWorkers({ loaderData }: Route.ComponentProps) {
         label="Workers pages"
         page={page}
         pages={pages}
+        size={size}
+        total={total}
         href={(to) =>
           pathname + tabSearchFor(listSearchOf(search), "workers-page", to)
         }

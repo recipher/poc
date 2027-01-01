@@ -128,10 +128,7 @@ const pane = () => screen.getByRole("region", { name: "Selected Worker" });
  */
 async function summary(name: string) {
   const heading = await screen.findByRole("heading", { name });
-  // The name's line: the name and badges, or with the back arrow, their row.
-  const title = heading.parentElement!;
-  const line = title.nextElementSibling ? title : title.parentElement!;
-  return within(line.nextElementSibling as HTMLElement);
+  return within(heading.parentElement!.nextElementSibling as HTMLElement);
 }
 
 const picker = () => within(pane()).getByRole("combobox", { name: "Account" });
@@ -222,18 +219,20 @@ describe("the list", () => {
     renderAt("/?q=sanne");
 
     const list = within(await screen.findByRole("list"));
-    expect(list.getByText("Sanne Visser").nextElementSibling!.textContent).toBe(
-      "Site supervisor · Acme Construction",
-    );
+    expect(
+      list.getByText("Sanne Visser").parentElement!.nextElementSibling!
+        .textContent,
+    ).toBe("Site supervisor · Acme Construction");
   });
 
   it("reads just the role without an Account", async () => {
     renderAt("/?q=aminata");
 
     const list = within(await screen.findByRole("list"));
-    expect(list.getByText("Aminata Diop").nextElementSibling!.textContent).toBe(
-      "Surveyor",
-    );
+    expect(
+      list.getByText("Aminata Diop").parentElement!.nextElementSibling!
+        .textContent,
+    ).toBe("Surveyor");
   });
 
   it("reads Role · Unknown Account when the Copy doesn't know the Account", async () => {
@@ -243,16 +242,16 @@ describe("the list", () => {
 
     const list = within(await screen.findByRole("list"));
     expect(
-      list.getByText("Kenji Watanabe").nextElementSibling!.textContent,
+      list.getByText("Kenji Watanabe").parentElement!.nextElementSibling!
+        .textContent,
     ).toBe(`${kenji.role} · Unknown Account`);
   });
 
   it("still searches only names and roles", async () => {
     renderAt("/?q=acme");
 
-    expect(
-      (await screen.findByText("acme", { selector: "strong" })).closest("p"),
-    ).toHaveTextContent(/^No Workers match acme\.$/);
+    expect(await screen.findByText("No Workers match")).toBeInTheDocument();
+    expect(screen.getByText("You searched for “acme”.")).toBeInTheDocument();
   });
 });
 

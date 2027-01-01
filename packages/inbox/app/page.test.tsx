@@ -604,7 +604,7 @@ describe("paging", () => {
       "Change 10",
     ]);
     const pager = screen.getByRole("navigation", { name: "Pages" });
-    expect(pager).toHaveTextContent("Page 1 of 3");
+    expect(pager).toHaveTextContent("1 to 10 of 25");
     expect(
       within(pager).getByRole("link", { name: "Next page" }),
     ).toHaveAttribute("href", "/?page=2");
@@ -624,7 +624,7 @@ describe("paging", () => {
       "Change 25",
     ]);
     const pager = screen.getByRole("navigation", { name: "Pages" });
-    expect(pager).toHaveTextContent("Page 3 of 3");
+    expect(pager).toHaveTextContent("21 to 25 of 25");
     expect(
       within(pager).getByRole("link", { name: "Previous page" }),
     ).toHaveAttribute("href", "/?page=2");

@@ -32,6 +32,7 @@ function Unsaved() {
         />
       </label>
       <label>
+        {/* eslint-disable-next-line poc/no-raw-checkbox -- A bare stand-in page, without @poc/ui or its styles. */}
         <input
           type="checkbox"
           checked={described}

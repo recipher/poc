@@ -95,8 +95,8 @@ Forms check inline with `@poc/ui`’s `FormField` and `useInlineChecks`. `app/li
 
 Saves show a toast in Worker’s own frame via `@poc/ui`’s `sonner`, never the Shell’s, so it works in Isolation and follows the frame’s theme ([ADR 0007](../../docs/adr/0007-the-shell-tells-each-app-frame-its-theme.md)).
 
-- **Shown from `clientAction` on redirect** (`app/lib/submission-toast.ts`), not via a flash cookie (fragile in cross-origin frames) or a query parameter (leaks into the Shell’s address bar via Location reports and replays on reload/share). Forms submit a `name` (hidden on Archive/restore) for the toast to display.
-- **Error handling**: invalid input and expected refusals render inline with no toast. Network failures and 5xx responses return 500 `{ unsaved: true }` from `clientAction` to prevent React Router from reloading against a down server while showing an error toast. Editing a Worker archived since the form opened redirects to the read-only page with 409 (`leaveUnsaved`) so the edit form doesn’t reload first. Error toasts stay until dismissed and are announced assertively; the Archive dialog closes on submit so a failure toast isn’t hidden behind it.
+- **Shown from `clientAction` on redirect** (`toastSubmission` from `@poc/ui/react-router`, saying what `app/lib/worker-toasts.ts` has), not via a flash cookie (fragile in cross-origin frames) or a query parameter (leaks into the Shell’s address bar via Location reports and replays on reload/share). Forms submit a `name` (hidden on Archive/restore) for the toast to display.
+- **Error handling**: invalid input and expected refusals render inline with no toast. Network failures and 5xx responses return 500 `{ unsaved: true }` from `clientAction` to prevent React Router from reloading against a down server while showing an error toast. Editing a Worker archived since the form opened redirects to the read-only page with 409 (`leaveUnsaved`) so the edit form doesn’t reload first. Error toasts stay until dismissed and are announced assertively; an Archive that fails says so in its dialog, which stays open, as a toast would be hidden behind it.
 
 ## Tests
 

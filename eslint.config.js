@@ -2,10 +2,10 @@ import js from "@eslint/js";
 import prettier from "eslint-config-prettier";
 import reactHooks from "eslint-plugin-react-hooks";
 import { reactRefresh } from "eslint-plugin-react-refresh";
+import { poc } from "@poc/ui/eslint";
 import { defineConfig, globalIgnores } from "eslint/config";
 import globals from "globals";
 import tseslint from "typescript-eslint";
-import { poc, straightQuotes } from "./eslint-rules.js";
 
 const restricted = {
   // Heroicons at 16/solid (size-4) or 20/solid (size-5); shadcn brings lucide.
@@ -47,6 +47,34 @@ function restrictImports(...sets) {
   };
 }
 
+/** Dates in an email, which no component draws. */
+const emails = [
+  "packages/inbox/subscriber/**",
+  "packages/settings/app/data/email-change.server.ts",
+];
+
+/**
+ * Where each design system rule is off: a package that still has uses, and
+ * `ui`, which builds what most of them point to. Take a package out with its
+ * last use.
+ */
+const designSystemOff = {
+  "no-palette": ["packages/{account,home,service}/**"],
+  "no-type-size": ["packages/{assistant,home}/**"],
+  "no-wrapped-import": ["packages/ui/**"],
+  "no-raw-table": ["packages/ui/**"],
+  "no-raw-checkbox": ["packages/ui/**"],
+  "no-raw-date-input": ["packages/ui/**"],
+  "no-raw-radio": ["packages/ui/**"],
+  "no-date-format": [
+    "packages/{access,account,assistant,service,ui}/**",
+    ...emails,
+  ],
+  "name-icon-button": ["packages/ui/**"],
+  "no-list-column": ["packages/{access,account,ui}/**"],
+  "no-match-text": ["packages/{access,account,gallery,service,ui}/**"],
+};
+
 export default defineConfig([
   globalIgnores([
     "**/node_modules",
@@ -58,12 +86,15 @@ export default defineConfig([
     "**/next-env.d.ts",
     "**/.sst",
     "**/coverage",
+    "**/playwright-report",
     "**/sst-env.d.ts",
     ".agents",
     ".claude",
     // External Apps run their own checks.
     "external",
   ]),
+  // An exception that's no longer needed fails.
+  { linterOptions: { reportUnusedDisableDirectives: "error" } },
   {
     files: ["**/*.{js,ts,tsx}"],
     extends: [js.configs.recommended, tseslint.configs.recommended],
@@ -84,8 +115,27 @@ export default defineConfig([
   },
   {
     files: ["**/*.tsx"],
-    rules: { "no-restricted-syntax": ["error", ...straightQuotes] },
+    plugins: { poc },
+    rules: { "poc/typographic-quotes": "error" },
   },
+  {
+    // Every App draws with @poc/ui, whatever its framework.
+    files: ["packages/ui/src/**/*.{ts,tsx}"],
+    ignores: ["packages/ui/src/react-router/**"],
+    plugins: { poc },
+    rules: { "poc/no-framework": "error" },
+  },
+  {
+    files: ["packages/**/*.{js,ts,tsx}"],
+    plugins: { poc },
+    rules: { "poc/exception-reason": "error" },
+  },
+  ...Object.entries(designSystemOff).map(([rule, off]) => ({
+    files: ["packages/**/*.{ts,tsx}"],
+    ignores: ["**/*.test.{ts,tsx}", ...off],
+    plugins: { poc },
+    rules: { [`poc/${rule}`]: "error" },
+  })),
   {
     // SST loads its global types through this reference.
     files: ["sst.config.ts"],

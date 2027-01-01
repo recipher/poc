@@ -1,6 +1,6 @@
 import { accountPage } from "@poc/chrome/record-pages";
 import { ShellLink } from "@poc/frame/react-router";
-import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
 import { Flag } from "@poc/ui/components/flag";
 import { isCountry } from "@poc/ui/lib/countries";
 
@@ -11,8 +11,11 @@ export function WorkerAccount({
   accountId,
   account,
   linked,
-}: Pick<WorkerWithAccount, "accountId" | "account"> & { linked: boolean }) {
-  if (!accountId) return <>None</>;
+}: {
+  accountId: string;
+  account: WorkerWithAccount["account"];
+  linked: boolean;
+}) {
   const name = account?.name ?? unknownCopy.account;
 
   return (

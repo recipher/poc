@@ -60,6 +60,10 @@ export interface ChangesPage {
   page: number;
   /** How many pages the History fills: at least 1, even when it's empty. */
   pages: number;
+  /** How many Changes a full page holds. */
+  size: number;
+  /** How many Changes the History holds, on every page together. */
+  total: number;
 }
 
 /**
@@ -234,7 +238,7 @@ async function readOneHistory(
   db: WithHistory,
   { record, id, ...paging }: RecordKey & Paging,
 ): Promise<ChangesPage> {
-  const { rows, page, pages } = await readPage(
+  const { rows, ...at } = await readPage(
     db,
     [{ record, id }],
     paging,
@@ -242,8 +246,7 @@ async function readOneHistory(
   );
   return {
     changes: rows.map(changeOf),
-    page,
-    pages,
+    ...at,
   };
 }
 
@@ -251,7 +254,7 @@ async function readSeveralHistories(
   db: WithHistory,
   { records, ...paging }: { records: RecordKey[] } & Paging,
 ): Promise<RecordChangesPage> {
-  const { rows, page, pages } = await readPage(db, records, paging, (changes) =>
+  const { rows, ...at } = await readPage(db, records, paging, (changes) =>
     changes.orderBy("at", "desc").orderBy("id", "desc"),
   );
   return {
@@ -260,8 +263,7 @@ async function readSeveralHistories(
       record: row.recordKind,
       recordId: row.recordId,
     })),
-    page,
-    pages,
+    ...at,
   };
 }
 
@@ -286,7 +288,8 @@ async function readPage(
   const { count } = await changes
     .select((eb) => eb.fn.countAll<string>().as("count"))
     .executeTakeFirstOrThrow();
-  const pages = pagesOf(Number(count), size);
+  const total = Number(count);
+  const pages = pagesOf(total, size);
   const shown = shownPage(page, pages);
   const rows = await order(changes)
     .select([
@@ -306,7 +309,7 @@ async function readPage(
     .limit(size)
     .offset(offsetOf(shown, size))
     .execute();
-  return { rows, page: shown, pages };
+  return { rows, page: shown, pages, size, total };
 }
 
 type HistoryRow = Awaited<ReturnType<typeof readPage>>["rows"][number];

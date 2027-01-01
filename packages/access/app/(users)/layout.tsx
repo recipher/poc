@@ -146,6 +146,8 @@ export default function UsersLayout({
               <Pager
                 page={data.page}
                 pages={data.pages}
+                size={listSearch.size}
+                total={data.total}
                 href={(to) => pathname + searchFor({ ...listSearch, page: to })}
                 renderLink={(props) => <Link scroll={false} {...props} />}
               />

@@ -140,6 +140,8 @@ describe("a record's History", () => {
       changes: [],
       page: 1,
       pages: 1,
+      size: 10,
+      total: 0,
     });
   });
 
@@ -363,7 +365,7 @@ describe("several records' Histories", () => {
     const first = await readHistory(db, { records, size: 2 });
     const past = await readHistory(db, { records, page: 9, size: 2 });
 
-    expect(first).toMatchObject({ page: 1, pages: 2 });
+    expect(first).toMatchObject({ page: 1, pages: 2, total: 3 });
     expect(
       first.changes.map(({ record, version }) => [record, version]),
     ).toEqual([

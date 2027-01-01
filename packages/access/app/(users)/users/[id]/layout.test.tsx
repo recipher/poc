@@ -111,6 +111,7 @@ describe("a User's page", () => {
         users: [alice],
         page: 1,
         pages: 1,
+        total: 1,
       },
     );
     renderPage(page, { queryClient });
@@ -355,7 +356,12 @@ describe("blocking a User", () => {
     navigateTo("/users/auth0%7Calice");
     const queryClient = renderPage(page);
     const listKey = usersQuery({ q: "", page: 1, size: pageSize }).queryKey;
-    queryClient.setQueryData(listKey, { users: [alice], page: 1, pages: 1 });
+    queryClient.setQueryData(listKey, {
+      users: [alice],
+      page: 1,
+      pages: 1,
+      total: 1,
+    });
 
     await confirmBlock();
     await screen.findByRole("button", { name: "Unblock" });

@@ -120,7 +120,7 @@ describe("the Accounts list's page size", () => {
   it("shows the size asked for, keeping it on Previous and Next", async () => {
     renderAt("/?page=2&size=5");
 
-    expect(await screen.findByText("Page 2 of 6")).toBeInTheDocument();
+    expect(await screen.findByText("6 to 10 of 28")).toBeInTheDocument();
     expect(rows()).toHaveLength(5);
     expect(
       pager().getByRole("link", { name: "Previous page" }),
@@ -146,7 +146,7 @@ describe("the Accounts list's page size", () => {
     async (url) => {
       renderAt(url);
 
-      expect(await screen.findByText("Page 1 of 3")).toBeInTheDocument();
+      expect(await screen.findByText("1 to 10 of 28")).toBeInTheDocument();
       expect(rows()).toHaveLength(10);
       expect(pager().getByRole("link", { name: "Next page" })).toHaveAttribute(
         "href",
@@ -158,7 +158,7 @@ describe("the Accounts list's page size", () => {
   it("caps the size at 100", async () => {
     renderAt("/?size=500");
 
-    expect(await screen.findByText("Page 1 of 1")).toBeInTheDocument();
+    expect(await screen.findByText("1 to 28 of 28")).toBeInTheDocument();
     expect(rows()).toHaveLength(28);
     expect(list().getByRole("link", { name: "Show Archived" })).toHaveAttribute(
       "href",
@@ -168,7 +168,7 @@ describe("the Accounts list's page size", () => {
 
   it("keeps the size on the rows, Add and the Archived toggle", async () => {
     renderAt("/?q=paged&page=2&size=5");
-    await screen.findByText("Page 2 of 4");
+    await screen.findByText("6 to 10 of 20");
 
     expect(rows()).toHaveLength(5);
     for (const row of rows()) {
@@ -192,12 +192,12 @@ describe("the Accounts list's page size", () => {
       expect(rows()[0]).toHaveAttribute("aria-current", "page"),
     );
     expect(rows()).toHaveLength(5);
-    expect(pager().getByText("Page 2 of 4")).toBeInTheDocument();
+    expect(pager().getByText("6 to 10 of 20")).toBeInTheDocument();
   });
 
   it("keeps the size through a search, starting at page 1", async () => {
     renderAt("/?page=3&size=5");
-    await screen.findByText("Page 3 of 6");
+    await screen.findByText("11 to 15 of 28");
 
     fireEvent.change(list().getByRole("searchbox"), {
       target: { value: "paged" },
@@ -210,16 +210,16 @@ describe("the Accounts list's page size", () => {
         "/?q=paged&page=2&size=5",
       ),
     );
-    expect(pager().getByText("Page 1 of 4")).toBeInTheDocument();
+    expect(pager().getByText("1 to 5 of 20")).toBeInTheDocument();
     expect(rows()).toHaveLength(5);
   });
 });
 
 describe("the Accounts list's pages", () => {
-  it("shows 10 Accounts, then Page 1 of 3 with Next to page 2", async () => {
+  it("shows 10 Accounts, then 1 to 10 of 28 with Next to page 2", async () => {
     renderAt("/");
 
-    expect(await screen.findByText("Page 1 of 3")).toBeInTheDocument();
+    expect(await screen.findByText("1 to 10 of 28")).toBeInTheDocument();
     expect(rows()).toHaveLength(10);
     expect(
       pager().getByRole("button", { name: "Previous page" }),
@@ -248,7 +248,7 @@ describe("the Accounts list's pages", () => {
   it("steps to the next page and back, keeping the selected Account open", async () => {
     renderAt(`/accounts/${acme.id}?page=2`);
     await screen.findByRole("heading", { name: "Acme Construction" });
-    expect(pager().getByText("Page 2 of 3")).toBeInTheDocument();
+    expect(pager().getByText("11 to 20 of 28")).toBeInTheDocument();
     const second = names();
 
     const previous = pager().getByRole("link", { name: "Previous page" });
@@ -259,7 +259,7 @@ describe("the Accounts list's pages", () => {
     fireEvent.click(next);
 
     await waitFor(() =>
-      expect(pager().getByText("Page 3 of 3")).toBeInTheDocument(),
+      expect(pager().getByText("21 to 28 of 28")).toBeInTheDocument(),
     );
     expect(names()).not.toEqual(second);
     expect(
@@ -269,7 +269,7 @@ describe("the Accounts list's pages", () => {
     fireEvent.click(pager().getByRole("link", { name: "Previous page" }));
 
     await waitFor(() =>
-      expect(pager().getByText("Page 2 of 3")).toBeInTheDocument(),
+      expect(pager().getByText("11 to 20 of 28")).toBeInTheDocument(),
     );
     expect(names()).toEqual(second);
   });
@@ -288,7 +288,7 @@ describe("the Accounts list's pages", () => {
     async (url) => {
       renderAt(url);
 
-      expect(await screen.findByText("Page 1 of 3")).toBeInTheDocument();
+      expect(await screen.findByText("1 to 10 of 28")).toBeInTheDocument();
       expect(names()[0]).toBe("Acme Construction");
     },
   );
@@ -296,7 +296,7 @@ describe("the Accounts list's pages", () => {
   it("shows the last page for one past the end", async () => {
     renderAt("/?page=9");
 
-    expect(await screen.findByText("Page 3 of 3")).toBeInTheDocument();
+    expect(await screen.findByText("21 to 28 of 28")).toBeInTheDocument();
     expect(names()).toHaveLength(8);
     expect(names().at(-1)).toBe("Paged 19");
     expect(pager().getByRole("button", { name: "Next page" })).toBeDisabled();
@@ -305,18 +305,18 @@ describe("the Accounts list's pages", () => {
     ).toHaveAttribute("href", "/?page=2");
   });
 
-  it("shows Page 1 of 1 beside the empty message", async () => {
+  it("leaves the paging out beside the empty message", async () => {
     renderAt("/?q=zzz&page=2");
 
     expect(
       (await screen.findByText("zzz", { selector: "strong" })).closest("p"),
     ).toHaveTextContent(/^No Accounts match zzz\.$/);
-    expect(pager().getByText("Page 1 of 1")).toBeInTheDocument();
+    expect(list().queryByRole("navigation", { name: "Pages" })).toBeNull();
   });
 
   it("keeps the page on the rows and Add", async () => {
     renderAt("/?page=2");
-    await screen.findByText("Page 2 of 3");
+    await screen.findByText("11 to 20 of 28");
 
     for (const row of rows()) {
       expect(row.getAttribute("href")).toMatch(/^\/accounts\/\w+\?page=2$/);
@@ -332,12 +332,12 @@ describe("the Accounts list's pages", () => {
     await waitFor(() =>
       expect(rows()[0]).toHaveAttribute("aria-current", "page"),
     );
-    expect(pager().getByText("Page 2 of 3")).toBeInTheDocument();
+    expect(pager().getByText("11 to 20 of 28")).toBeInTheDocument();
   });
 
   it("starts a search at page 1", async () => {
     renderAt("/?page=3");
-    await screen.findByText("Page 3 of 3");
+    await screen.findByText("21 to 28 of 28");
 
     fireEvent.change(list().getByRole("searchbox"), {
       target: { value: "paged" },
@@ -345,7 +345,7 @@ describe("the Accounts list's pages", () => {
     fireEvent.submit(list().getByRole("search"));
 
     await waitFor(() =>
-      expect(pager().getByText("Page 1 of 2")).toBeInTheDocument(),
+      expect(pager().getByText("1 to 10 of 20")).toBeInTheDocument(),
     );
     expect(pager().getByRole("link", { name: "Next page" })).toHaveAttribute(
       "href",
@@ -360,14 +360,14 @@ describe("the Accounts list's pages", () => {
     const sorted = [...ids].sort();
 
     renderAt("/?q=cooper");
-    await screen.findByText("Page 1 of 2");
+    await screen.findByText("1 to 10 of 12");
     expect(rows().map((row) => row.getAttribute("href"))).toEqual(
       sorted.slice(0, 10).map((id) => `/accounts/${id}?q=cooper`),
     );
 
     fireEvent.click(pager().getByRole("link", { name: "Next page" }));
 
-    await screen.findByText("Page 2 of 2");
+    await screen.findByText("11 to 12 of 12");
     expect(rows().map((row) => row.getAttribute("href"))).toEqual(
       sorted.slice(10).map((id) => `/accounts/${id}?q=cooper&page=2`),
     );
@@ -381,7 +381,7 @@ describe("the Accounts list's pages", () => {
     for (const id of ids) await data.archiveAccount(id);
 
     renderAt("/?q=thatch&page=2");
-    await screen.findByText("Page 1 of 1");
+    await screen.findByText("thatch", { selector: "strong" });
     expect(list().getByRole("link", { name: "Show Archived" })).toHaveAttribute(
       "href",
       "/?q=thatch&archived",
@@ -389,9 +389,9 @@ describe("the Accounts list's pages", () => {
 
     fireEvent.click(list().getByRole("link", { name: "Show Archived" }));
 
-    await screen.findByText("Page 1 of 2");
+    await screen.findByText("1 to 10 of 12");
     fireEvent.click(pager().getByRole("link", { name: "Next page" }));
-    await screen.findByText("Page 2 of 2");
+    await screen.findByText("11 to 12 of 12");
     expect(list().getByRole("link", { name: "Hide Archived" })).toHaveAttribute(
       "href",
       "/?q=thatch",
@@ -404,7 +404,7 @@ describe("the Accounts list's pages", () => {
 
     // "Thatch 1", "Thatch 10" and "Thatch 11", still Archived.
     await waitFor(() => expect(rows()).toHaveLength(3));
-    expect(pager().getByText("Page 1 of 1")).toBeInTheDocument();
+    expect(pager().getByText("1 to 3 of 3")).toBeInTheDocument();
     expect(
       list().getByRole("link", { name: "Hide Archived" }),
     ).toBeInTheDocument();

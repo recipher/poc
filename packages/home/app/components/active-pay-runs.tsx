@@ -1,12 +1,13 @@
 import type { AppSlug } from "@poc/chrome/apps";
 import { ShellLink } from "@poc/frame/react-router";
-import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
 import { Badge } from "@poc/ui/components/badge";
 import { formatDate } from "@poc/ui/lib/date";
+import { PayRunStatusBadge } from "@poc/ui/patterns/pay-run-status-badge";
 
 import type { ActivePayRun } from "../data/pay-runs.server";
 import { ofAccount } from "../lib/account-filter";
-import { cycleKindLabels, payRunStatusLabels } from "../lib/pay-runs";
+import { cycleKindLabels } from "../lib/pay-runs";
 import { BelongsToTag } from "./belongs-to-tag";
 import { BriefingPanel } from "./briefing";
 import { MaintenanceBadge } from "./maintenance-badge";
@@ -77,8 +78,8 @@ function Row({ payRun, scoped }: { payRun: ActivePayRun; scoped: boolean }) {
           {payRun.archived && <ArchivedBadge />}
         </span>
         <span className="flex items-center gap-1">
-          {payRun.overdue && <Badge variant="destructive">Overdue</Badge>}
-          <StatusBadge status={payRun.status} />
+          {payRun.overdue && <Badge tone="critical">Overdue</Badge>}
+          <PayRunStatusBadge status={payRun.status} />
         </span>
       </span>
       <span className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
@@ -99,18 +100,5 @@ function Row({ payRun, scoped }: { payRun: ActivePayRun; scoped: boolean }) {
         </span>
       </span>
     </ShellLink>
-  );
-}
-
-const statusVariants: Partial<Record<string, "destructive" | "secondary">> = {
-  blocked: "destructive",
-  "in-progress": "secondary",
-};
-
-function StatusBadge({ status }: { status: string }) {
-  return (
-    <Badge variant={statusVariants[status] ?? "outline"}>
-      {payRunStatusLabels[status] ?? status}
-    </Badge>
   );
 }

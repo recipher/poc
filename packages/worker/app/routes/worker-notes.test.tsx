@@ -11,7 +11,7 @@ import {
   within,
 } from "@testing-library/react";
 import { createRoutesStub, RouterContextProvider } from "react-router";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import type { WorkerInput } from "../data/worker-input.server";
@@ -23,7 +23,7 @@ import {
 import { workerSelf } from "../test/fga";
 import { networkFailure, serverError, withServer } from "../test/server-action";
 import { TestRoot } from "../test/test-root";
-import { expectNoToast } from "../test/toasts";
+import { expectNoToast, findToast } from "../test/toasts";
 import Worker, {
   action as workerAction,
   loader as workerLoader,
@@ -179,13 +179,12 @@ describe("a Worker's Notes tab", () => {
     expect(note.querySelector("b")).toBeNull();
   });
 
-  it('says "No Notes yet." when the Worker has none', async () => {
+  it('says "No Notes yet" when the Worker has none', async () => {
     const id = await addWorker("Mia Novak");
     renderAt(`/workers/${id}`);
 
     await screen.findByRole("heading", { name: "Mia Novak" });
-    const empty = await pane().findByRole("note");
-    expect(empty).toHaveTextContent("No Notes yet.");
+    const empty = await pane().findByText("No Notes yet");
     expect(empty.closest("section")).toHaveAttribute("id", "notes");
     // An empty tab is nothing to interrupt a screen reader for.
     expect(pane().queryByRole("alert")).toBeNull();
@@ -203,7 +202,7 @@ describe("a Worker's Notes tab", () => {
     const pager = within(
       pane().getByRole("navigation", { name: "Notes pages" }),
     );
-    expect(pager.getByText("Page 1 of 2")).toBeInTheDocument();
+    expect(pager.getByText("1 to 10 of 12")).toBeInTheDocument();
     expect(pager.getByRole("link", { name: "Next page" })).toHaveAttribute(
       "href",
       `/workers/${id}?q=kofi&notes-page=2`,
@@ -227,7 +226,7 @@ describe("a Worker's Notes tab", () => {
     expect((await notes()).map((note) => note.textContent)).toEqual([
       expect.stringContaining("Only note"),
     ]);
-    expect(pane().getByText("Page 1 of 1")).toBeInTheDocument();
+    expect(pane().getByText("1 to 1 of 1")).toBeInTheDocument();
   });
 });
 
@@ -259,8 +258,10 @@ describe("adding a Note", () => {
     const [added] = await notes();
     expect(added).toHaveTextContent("Alice");
     await waitFor(() => expect(noteBox()).toHaveValue(""));
-    // The Note at the top says it was kept: no toast.
-    await expectNoToast();
+    expect(await findToast("status")).toHaveTextContent(
+      "Added the Note to Ada Okafor",
+    );
+    dismissToasts();
   });
 
   it.each([
@@ -282,10 +283,40 @@ describe("adding a Note", () => {
       await waitFor(() => expect(noteBox()).toHaveAccessibleDescription(error));
       expect(noteBox()).toHaveAttribute("aria-invalid", "true");
       expect(noteBox()).toHaveValue(text);
-      expect(pane().getByRole("note")).toHaveTextContent("No Notes yet.");
+      expect(pane().getByText("No Notes yet")).toBeInTheDocument();
       await expectNoToast();
     },
   );
+
+  it("doesn't carry what was typed about one Worker over to the next", async () => {
+    const id = await addWorker("Zofia Lis");
+    await addWorker("Zofia Nowak");
+    renderAt(`/workers/${id}?q=zofia`);
+    await screen.findByRole("heading", { name: "Zofia Lis" });
+    fireEvent.change(noteBox(), { target: { value: "Zofia Lis is away." } });
+
+    fireEvent.click(screen.getByRole("link", { name: /Zofia Nowak/ }));
+
+    await screen.findByRole("heading", { name: "Zofia Nowak" });
+    expect(noteBox()).toHaveValue("");
+  });
+
+  it("goes back to the box once it's added, ready for another", async () => {
+    // False in jsdom while nothing on the page has focus.
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    const id = await addWorker("Hana Sato");
+    renderAt(`/workers/${id}`);
+    await screen.findByRole("heading", { name: "Hana Sato" });
+
+    pane().getByRole("button", { name: "Add Note" }).focus();
+    submitNote("Rang them.");
+
+    await notes();
+    await waitFor(() => expect(noteBox()).toHaveValue(""));
+    expect(noteBox()).toHaveFocus();
+    vi.restoreAllMocks();
+    dismissToasts();
+  });
 
   it("takes a Note of exactly 2,000 characters, once trimmed", async () => {
     const id = await addWorker("Yara Haddad");
@@ -448,7 +479,7 @@ describe("a Note, once added", () => {
     const id = await addWorker("Mei Chen");
     renderAt(`/workers/${id}`);
     await screen.findByRole("heading", { name: "Mei Chen" });
-    expect(pane().getByRole("note")).toHaveTextContent("No Notes yet.");
+    expect(pane().getByText("No Notes yet")).toBeInTheDocument();
     await addNote(asBob, id, "Added in another tab.");
 
     fireEvent.click(screen.getByRole("button", { name: "Nudge" }));
@@ -491,7 +522,7 @@ describe("an Archived Worker's Notes", () => {
       ).not.toBeInTheDocument(),
     );
     expect(pane().getByText("Archived")).toBeInTheDocument();
-    expect(pane().getByRole("note")).toHaveTextContent("No Notes yet.");
+    expect(pane().getByText("No Notes yet")).toBeInTheDocument();
     expect((await asAlice.listNotes(id)).notes).toEqual([]);
     dismissToasts();
   });

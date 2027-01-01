@@ -2,7 +2,7 @@ import * as React from "react";
 import { CalendarIcon } from "@heroicons/react/16/solid";
 import { cn } from "cn";
 
-import { formatDate, isDate } from "../lib/date";
+import { formatDate, isDate, isoDay } from "../lib/date";
 import { Button } from "./button";
 import { Calendar } from "./calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
@@ -30,13 +30,17 @@ function toDay(iso: string | undefined) {
   return new Date(year!, month! - 1, day);
 }
 
-function toIso(day: Date) {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
-}
-
 const yearsAhead = 10;
 
+/**
+ * Chooses a date, a calendar day with no zone, and submits it as ISO `YYYY-MM-DD`,
+ * or "" for none. Put it in a `FormField`. `min` and `max` are ISO dates too, and
+ * both can be chosen. Unless it's `required`, it offers Clear.
+ *
+ * Pass `defaultValue` to let it keep the choice, or `value` and `onValueChange`
+ * to keep it yourself. For a time of day use a `TimePicker`, and for days always
+ * in view a `Calendar`.
+ */
 function DatePicker({
   name,
   defaultValue,
@@ -45,10 +49,16 @@ function DatePicker({
   min,
   max,
   required,
-  placeholder = "Pick a date",
+  placeholder = "Choose a date",
   className,
+  id: ownId,
+  "aria-label": label,
+  "aria-describedby": describedBy,
   ...trigger
 }: DatePickerProps) {
+  const generatedId = React.useId();
+  const id = ownId ?? generatedId;
+  const valueId = `${id}-value`;
   const [open, setOpen] = React.useState(false);
   // Only ever a real date or "", so it never submits what it doesn't show.
   const [uncontrolled, setUncontrolled] = React.useState(() =>
@@ -91,9 +101,22 @@ function DatePicker({
           type="button"
           variant="outline"
           className={cn("justify-between font-normal", className)}
+          id={id}
+          aria-label={label}
+          // A label replaces a button's text, so the date joins the name or,
+          // under a `<label>`, the description.
+          aria-labelledby={label ? `${id} ${valueId}` : undefined}
+          aria-describedby={
+            label
+              ? describedBy
+              : [valueId, describedBy].filter(Boolean).join(" ")
+          }
           {...trigger}
         >
-          <span className={cn("truncate", !chosen && "text-muted-foreground")}>
+          <span
+            id={valueId}
+            className={cn("truncate", !chosen && "text-muted-foreground")}
+          >
             {chosen ? formatDate(value) : placeholder}
           </span>
           <CalendarIcon aria-hidden className="size-4 text-muted-foreground" />
@@ -117,7 +140,7 @@ function DatePicker({
           endMonth={last ?? new Date(today.getFullYear() + yearsAhead, 11, 31)}
           disabled={disabled}
           // The chosen day, clicked again, keeps it: Clear is what clears.
-          onSelect={(day) => (day ? choose(toIso(day)) : setOpen(false))}
+          onSelect={(day) => (day ? choose(isoDay(day)) : setOpen(false))}
         />
         {!required && chosen && (
           <div className="border-t p-2">

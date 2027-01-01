@@ -22,7 +22,7 @@ import {
   useSignInsPage,
   useUserId,
 } from "../../../../lib/search";
-import type { SignIn } from "../../../../lib/sign-ins";
+import { type SignIn, signInPageSize } from "../../../../lib/sign-ins";
 
 export default function UserSignInsPage() {
   const id = useUserId();
@@ -87,6 +87,8 @@ export default function UserSignInsPage() {
       <Pager
         page={data.page}
         pages={data.pages}
+        size={signInPageSize}
+        total={data.total}
         label="Sign-ins pages"
         href={(to) => pathname + signInsSearchFor(listSearch, to)}
         renderLink={(props) => <Link scroll={false} {...props} />}
@@ -108,7 +110,7 @@ function Outcome({ signIn }: { signIn: SignIn }) {
   if (signIn.succeeded) return "Succeeded";
   return (
     <span className="flex flex-wrap items-center gap-2">
-      <Badge variant="destructive">Failed</Badge>
+      <Badge tone="critical">Failed</Badge>
       {signIn.reason && (
         <span className="whitespace-normal">{signIn.reason}</span>
       )}

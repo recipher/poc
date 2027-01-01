@@ -1,7 +1,7 @@
 import { ExclamationTriangleIcon } from "@heroicons/react/16/solid";
 import { legalEntityPage, payGroupPage } from "@poc/chrome/record-pages";
 import { ShellLink } from "@poc/frame/react-router";
-import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
 import { Badge } from "@poc/ui/components/badge";
 
 import { unknownCopy } from "../lib/copies";
@@ -17,17 +17,14 @@ export interface NamedPayGroup {
 
 /** Links to Entities when `linked`, for a User who may open its Legal Entity there (ADR 0062). */
 export function WorkerPayGroup({
-  payGroupId,
   payGroup,
   linked,
   eor = false,
 }: {
-  payGroupId: string | null;
   payGroup: NamedPayGroup | null;
   linked: boolean;
   eor?: boolean;
 }) {
-  if (!payGroupId) return <>None</>;
   if (!payGroup) return <>{unknownCopy.payGroup}</>;
   const legalName = payGroup.legalName ?? unknownCopy.legalEntity;
 
@@ -60,15 +57,11 @@ export function WorkerPayGroup({
 }
 
 /**
- * Marks a Worker as an EOR worker (ADR 0064): an amber "EOR" beside their
+ * Marks a Worker as an EOR worker (ADR 0064): "EOR" beside their
  * Pay group, whose Internal Legal Entity, named there, employs them.
  */
 function EorBadge() {
-  return (
-    <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200">
-      EOR
-    </Badge>
-  );
+  return <Badge variant="outline">EOR</Badge>;
 }
 
 export function WorkerMisassigned({
@@ -85,8 +78,11 @@ export function WorkerMisassigned({
     account: "Legal Entity belongs to another Account",
   };
   return (
-    <span className="inline-flex items-center gap-1 text-destructive">
-      <ExclamationTriangleIcon aria-hidden className="size-4 shrink-0" />
+    <span className="inline-flex items-center gap-1 text-warning-text">
+      <ExclamationTriangleIcon
+        aria-hidden
+        className="size-4 shrink-0 text-warning-mark"
+      />
       Misassigned: {reasons.map((reason) => said[reason]).join(", ")}
     </span>
   );

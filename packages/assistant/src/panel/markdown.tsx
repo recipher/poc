@@ -108,6 +108,7 @@ const components: Components = {
   pre: ({ node }) => <CodeBlock code={node?.children[0] as Element} />,
   table: ({ children }) => (
     <div className="overflow-x-auto">
+      {/* eslint-disable-next-line poc/no-raw-table -- A reply's Markdown: its tables are smaller and ruled, unlike an App's. */}
       <table className="w-max min-w-full border-collapse text-left text-xs">
         {children}
       </table>

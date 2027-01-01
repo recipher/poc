@@ -10,6 +10,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { toggleFilter } from "@poc/ui/testing";
 import { createRoutesStub, RouterContextProvider } from "react-router";
 import { describe, expect, it, onTestFinished } from "vitest";
 
@@ -241,11 +242,11 @@ describe("a Worker's page", () => {
     expect(within(shown).queryByRole("link")).toBeNull();
   });
 
-  it("says None without a Pay group", async () => {
+  it("says None yet without a Pay group", async () => {
     await putIn(sanne.id, null);
     renderAt(`/workers/${sanne.id}`);
 
-    expect(await shownPayGroup()).toHaveTextContent(/^None$/);
+    expect(await shownPayGroup()).toHaveTextContent(/^None yet$/);
   });
 
   it("says Unknown Pay group when the Copy doesn't know it yet", async () => {
@@ -361,7 +362,7 @@ describe("an EOR worker's page", () => {
     await putIn(sanne.id, null);
     renderAt(`/workers/${sanne.id}`);
 
-    expect(await shownPayGroup()).toHaveTextContent(/^None$/);
+    expect(await shownPayGroup()).toHaveTextContent(/^None yet$/);
   });
 });
 
@@ -370,7 +371,16 @@ const list = () => screen.getByRole("region", { name: "Workers" });
 const listed = () =>
   within(list())
     .queryAllByRole("listitem")
+    // A filter's chip has no link.
+    .filter((item) => within(item).queryByRole("link"))
     .map((item) => item.textContent);
+/** What the filters in use say, once the list shows. */
+const chips = async () => {
+  const region = await screen.findByRole("region", { name: "Workers" });
+  return within(within(region).getByRole("list", { name: "Filters in use" }))
+    .getAllByRole("listitem")
+    .map((item) => item.textContent);
+};
 
 describe("the Misassigned filter", () => {
   it("lists an Administrator only the Misassigned Workers", async () => {
@@ -380,32 +390,30 @@ describe("the Misassigned filter", () => {
     renderAt("/");
     await screen.findByRole("heading", { level: 1, name: "Worker" });
 
-    const show = within(list()).getByRole("link", { name: "Show Misassigned" });
-    expect(show).toHaveAttribute("href", "/?misassigned");
-    fireEvent.click(show);
+    await toggleFilter("Misassigned");
 
-    await within(list()).findByRole("link", { name: "Show all" });
-    expect(listed()).toHaveLength(1);
+    await waitFor(() => expect(listed()).toHaveLength(1));
     expect(listed()[0]).toContain("Sanne Visser");
     expect(
       within(list()).getByRole("link", { name: /Sanne Visser/ }),
     ).toHaveAttribute("href", `/workers/${sanne.id}?misassigned`);
-    expect(
-      within(list()).getByRole("link", { name: "Show all" }),
-    ).toHaveAttribute("href", "/");
+    expect(await chips()).toEqual(["Misassigned"]);
+    fireEvent.click(
+      within(list()).getByRole("button", { name: "Clear filters" }),
+    );
+    await waitFor(() => expect(listed()).toHaveLength(10));
   });
 
   it("combines with Show Archived", async () => {
     renderAt("/?misassigned");
-    await within(
-      await screen.findByRole("region", { name: "Workers" }),
-    ).findByRole("link", { name: "Show all" });
+    expect(await chips()).toEqual(["Misassigned"]);
+    await toggleFilter("Show Archived");
 
     expect(
-      within(list()).getByRole("link", { name: "Show Archived" }),
-    ).toHaveAttribute("href", "/?archived&misassigned");
+      await within(list()).findByText("Filters in use: Misassigned, Archived."),
+    ).toBeVisible();
+    expect(await chips()).toEqual(["Misassigned", "Archived"]);
     expect(listed()).toEqual([]);
-    expect(within(list()).getByText("No Misassigned Workers.")).toBeVisible();
   });
 
   it("isn't offered to anyone else, nor followed from the URL", async () => {
@@ -414,10 +422,15 @@ describe("the Misassigned filter", () => {
     renderAt("/?misassigned", ownerOf([acme.id]));
     await screen.findByRole("heading", { level: 1, name: "Worker" });
 
-    expect(
-      within(list()).queryByRole("link", { name: "Show Misassigned" }),
-    ).toBeNull();
     expect(listed().join()).toContain("Catalina Muñoz");
+    fireEvent.click(within(list()).getByRole("button", { name: "Filter" }));
+    const panel = within(await screen.findByRole("dialog"));
+    expect(
+      panel.getAllByRole("switch").map((each) => each.closest("label")),
+    ).toEqual([
+      expect.objectContaining({ textContent: "EOR workers" }),
+      expect.objectContaining({ textContent: "Show Archived" }),
+    ]);
   });
 });
 
@@ -446,28 +459,25 @@ describe("the EOR workers filter", () => {
     renderAt("/");
     await screen.findByRole("heading", { level: 1, name: "Worker" });
 
-    const show = within(list()).getByRole("link", { name: "Show EOR workers" });
-    expect(show).toHaveAttribute("href", "/?eor");
-    fireEvent.click(show);
+    await toggleFilter("EOR workers");
 
-    await within(list()).findByRole("link", { name: "Show all" });
-    expect(listed()).toHaveLength(2);
+    await waitFor(() => expect(listed()).toHaveLength(2));
     expect(listed().join()).toContain("Luka Kovačević");
     expect(listed().join()).toContain("Sanne Visser");
     expect(
       within(list()).getByRole("link", { name: /Sanne Visser/ }),
     ).toHaveAttribute("href", `/workers/${sanne.id}?eor`);
-    expect(
-      within(list()).getByRole("link", { name: "Show all" }),
-    ).toHaveAttribute("href", "/");
+    expect(await chips()).toEqual(["EOR workers"]);
+    fireEvent.click(
+      within(list()).getByRole("button", { name: "Clear filters" }),
+    );
+    await waitFor(() => expect(listed()).toHaveLength(10));
   });
 
   it("lists an Account's Owner only their Account's EOR workers", async () => {
     await someEorWorkers();
     renderAt("/?eor", ownerOf([acme.id]));
-    await within(
-      await screen.findByRole("region", { name: "Workers" }),
-    ).findByRole("link", { name: "Show all" });
+    expect(await chips()).toEqual(["EOR workers"]);
 
     expect(listed()).toHaveLength(1);
     expect(listed()[0]).toContain("Sanne Visser");
@@ -476,33 +486,27 @@ describe("the EOR workers filter", () => {
   it("lists a Workforce manager only their Account's EOR workers", async () => {
     await someEorWorkers();
     renderAt("/?eor", workforceManagerOf([acme.id]));
-    await within(
-      await screen.findByRole("region", { name: "Workers" }),
-    ).findByRole("link", { name: "Show all" });
+    expect(await chips()).toEqual(["EOR workers"]);
 
     expect(listed()).toHaveLength(1);
     expect(listed()[0]).toContain("Sanne Visser");
   });
 
-  it("combines with Show Archived and Show Misassigned, each link dropping only its own", async () => {
+  it("combines with Misassigned, each chip dropping only its own", async () => {
+    await someEorWorkers();
     renderAt("/?misassigned&eor");
-    await within(
-      await screen.findByRole("region", { name: "Workers" }),
-    ).findByRole("link", { name: "Show Archived" });
+    expect(await chips()).toEqual(["Misassigned", "EOR workers"]);
+    // He's in Croatia, and his Pay group's Legal Entity isn't.
+    expect(listed()).toEqual([expect.stringContaining("Luka Kovačević")]);
 
-    expect(
-      within(list()).getByRole("link", { name: "Show Archived" }),
-    ).toHaveAttribute("href", "/?archived&misassigned&eor");
-    expect(
-      within(list()).getByRole("link", { name: "Show all EOR workers" }),
-    ).toHaveAttribute("href", "/?eor");
-    expect(
-      within(list()).getByRole("link", { name: "Show all Misassigned" }),
-    ).toHaveAttribute("href", "/?misassigned");
-    expect(listed()).toEqual([]);
-    expect(
-      within(list()).getByText("No Misassigned EOR workers."),
-    ).toBeVisible();
+    fireEvent.click(
+      within(list()).getByRole("button", {
+        name: "Remove filter: Misassigned",
+      }),
+    );
+
+    await waitFor(() => expect(listed()).toHaveLength(2));
+    expect(await chips()).toEqual(["EOR workers"]);
   });
 });
 
@@ -596,7 +600,7 @@ describe("the Pay group picker", () => {
     save();
 
     await waitFor(async () =>
-      expect(await shownPayGroup()).toHaveTextContent(/^None$/),
+      expect(await shownPayGroup()).toHaveTextContent(/^None yet$/),
     );
   });
 
@@ -1036,9 +1040,9 @@ describe("a Worker's Changes tab", () => {
       ],
     ]);
     expect(fields(assigned!)).toEqual([
-      ["Pay group", "None → Monthly, Acme Construction Ltd"],
+      ["Pay group", "— → Monthly, Acme Construction Ltd"],
     ]);
-    expect(fields(first!)).toContainEqual(["Pay group", "None"]);
+    expect(fields(first!)).toContainEqual(["Pay group", "—"]);
     expect(
       within(moved!).getByRole("link", { name: "Recipher Ltd" }),
     ).toHaveAttribute(

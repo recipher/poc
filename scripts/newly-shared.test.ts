@@ -85,3 +85,17 @@ it("counts all of a package that wasn't there before", async () => {
     "@poc/events: a, Bus, c, default",
   ]);
 });
+
+it("counts an entry point written in JavaScript", async () => {
+  const ui = (exports: Record<string, string>) =>
+    JSON.stringify({ name: "@poc/ui", exports });
+  const before = await packages("before", { "ui/package.json": ui({}) });
+  const after = await packages("after", {
+    "ui/package.json": ui({ "./eslint": "./src/eslint/index.js" }),
+    "ui/src/eslint/index.js": "export const poc = { rules: {} };",
+  });
+
+  expect(await newlyShared(before, after, ["ui"])).toEqual([
+    "@poc/ui/eslint: poc",
+  ]);
+});

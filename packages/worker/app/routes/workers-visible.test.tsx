@@ -20,7 +20,7 @@ import {
   within,
 } from "@testing-library/react";
 import { createRoutesStub, RouterContextProvider } from "react-router";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { workers } from "../../db/seed.ts";
 import type { DB } from "../../db/types.ts";
@@ -101,9 +101,9 @@ const shown = async () =>
   within(await screen.findByRole("region", { name: "Workers" }));
 /** The listed Workers' names, once they show. */
 const names = async () => {
-  const rows = within(await (await shown()).findByRole("list")).getAllByRole(
-    "link",
-  );
+  // The rows, after the chips of any filter in use.
+  const lists = await (await shown()).findAllByRole("list");
+  const rows = within(lists.at(-1)!).getAllByRole("link");
   return rows.map((row) => row.querySelector(".font-medium")!.textContent);
 };
 
@@ -111,7 +111,7 @@ describe("the Workers list, for an Administrator", () => {
   it("lists every Worker", async () => {
     renderAt("/?size=100", fakeAsker(administratorGrants()));
 
-    expect(await screen.findByText("Select a Worker")).toBeInTheDocument();
+    expect(await screen.findByText("Choose a Worker")).toBeInTheDocument();
     expect(await names()).toHaveLength(workers.length);
   });
 });
@@ -121,7 +121,11 @@ describe("the Workers list, for an Account Owner", () => {
     renderAt("/", ownerOf(brightside.id));
 
     expect(await names()).toEqual(workersOf(brightside.id));
-    expect(list().getByText("Page 1 of 1")).toBeInTheDocument();
+    expect(
+      list().getByText(
+        `1 to ${workersOf(brightside.id).length} of ${workersOf(brightside.id).length}`,
+      ),
+    ).toBeInTheDocument();
   });
 
   it("pages and searches only theirs", async () => {
@@ -129,7 +133,7 @@ describe("the Workers list, for an Account Owner", () => {
 
     expect(await names()).toEqual([workersOf(brightside.id)[1]]);
     expect(
-      list().getByText(`Page 2 of ${workersOf(brightside.id).length}`),
+      list().getByText(`2 to 2 of ${workersOf(brightside.id).length}`),
     ).toBeInTheDocument();
 
     fireEvent.change(list().getByRole("searchbox"), {
@@ -138,7 +142,7 @@ describe("the Workers list, for an Account Owner", () => {
     fireEvent.submit(list().getByRole("search"));
 
     expect(
-      await (await shown()).findByText("sanne", { selector: "strong" }),
+      await (await shown()).findByText("You searched for “sanne”."),
     ).toBeInTheDocument();
   });
 
@@ -393,18 +397,18 @@ describe("the Workers list, after an Account Owner adds a Worker", () => {
 
 describe("the Workers list, when FGA doesn’t answer", () => {
   it("lists nothing and offers a retry", async () => {
+    // jsdom takes a document whose focus is on its body for one not in use.
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
     const asker: FakeAsker = ownerOf(brightside.id);
     asker.unavailable = true;
     renderAt("/", asker);
 
     expect(
-      await (
-        await shown()
-      ).findByText(
-        "Worker couldn’t check which Workers you can see. Try again in a moment.",
-      ),
+      await (await shown()).findByText("Couldn’t load Workers"),
     ).toBeInTheDocument();
     expect(list().queryByRole("list")).not.toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/FGA/);
+    expect(screen.queryByText("Choose a Worker")).not.toBeInTheDocument();
 
     asker.unavailable = false;
     fireEvent.click(list().getByRole("button", { name: "Try again" }));
@@ -412,5 +416,7 @@ describe("the Workers list, when FGA doesn’t answer", () => {
     await waitFor(async () =>
       expect(await names()).toEqual(workersOf(brightside.id)),
     );
+    // The button went with its message.
+    expect(screen.getByRole("region", { name: "Workers" })).toHaveFocus();
   });
 });

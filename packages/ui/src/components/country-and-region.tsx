@@ -1,8 +1,11 @@
 import { countryName, type Country } from "../lib/countries";
 import { isRegionOf, regionName } from "../lib/regions";
-import { rawValue } from "./changes-tab";
 import { Flag } from "./flag";
 
+/**
+ * A Country's flag and name, after its Region's where there is one: "Bavaria,
+ * Germany". For a Country alone, use `CountryWithFlag`.
+ */
 export function CountryAndRegion({
   country,
   region,
@@ -19,8 +22,4 @@ export function CountryAndRegion({
         : name}
     </span>
   );
-}
-
-export function regionValue(value: unknown): string {
-  return typeof value === "string" ? regionName(value) : rawValue(value);
 }

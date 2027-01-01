@@ -1,10 +1,13 @@
 import { Badge } from "@poc/ui/components/badge";
 
 export function BlockedBadge(
-  props: Omit<React.ComponentProps<typeof Badge>, "variant" | "children">,
+  props: Omit<
+    React.ComponentProps<typeof Badge>,
+    "variant" | "tone" | "children"
+  >,
 ) {
   return (
-    <Badge variant="destructive" {...props}>
+    <Badge tone="neutral" {...props}>
       Blocked
     </Badge>
   );

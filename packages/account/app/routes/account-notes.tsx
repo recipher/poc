@@ -1,4 +1,3 @@
-import { InformationCircleIcon } from "@heroicons/react/16/solid";
 import { recordActions } from "@poc/fga/react-router.server";
 import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import { Pager } from "@poc/ui/components/pager";
@@ -101,7 +100,7 @@ export default function AccountNotes({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { notes, page, pages, name, mayAdd } = loaderData;
+  const { notes, page, pages, size, total, name, mayAdd } = loaderData;
   const { pathname, search } = useLocation();
   // Each Note added starts the form again, empty.
   const added = useNotesAdded();
@@ -115,7 +114,6 @@ export default function AccountNotes({
         // A `note`, not an `alert`: an empty tab is nothing to interrupt a
         // screen reader for.
         <Alert role="note" className="border-0 bg-transparent px-0">
-          <InformationCircleIcon aria-hidden className="size-4" />
           <AlertTitle>No Notes yet.</AlertTitle>
         </Alert>
       ) : (
@@ -146,6 +144,8 @@ export default function AccountNotes({
             label="Notes pages"
             page={page}
             pages={pages}
+            size={size}
+            total={total}
             // Previous and Next keep the list's search, so it doesn't reset.
             href={(to) =>
               pathname + tabSearchFor(listSearchOf(search), "notes-page", to)

@@ -4,6 +4,8 @@ import * as React from "react";
 import { cn } from "cn";
 import { Tooltip as TooltipPrimitive } from "radix-ui";
 
+import type { Tone } from "../lib/tone";
+
 function TooltipProvider({
   delayDuration = 0,
   ...props
@@ -17,6 +19,12 @@ function TooltipProvider({
   );
 }
 
+/**
+ * A few words on hover or focus, such as what an icon button does. A touch screen
+ * never shows it, so nothing may depend on it: a field's hint goes in its
+ * `FormField`, and anything to click in a `Popover`. It doesn't name its button,
+ * which needs its own `aria-label`. It needs a `TooltipProvider` above it.
+ */
 function Tooltip({
   ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Root>) {
@@ -29,53 +37,56 @@ function TooltipTrigger({
   return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />;
 }
 
-export type TooltipColour = "plain" | "green" | "amber" | "red";
-
 /**
- * Each colour's body, then its arrow's background and fill, and for a
- * bordered body, the same border on the arrow's two outer sides: the arrow
- * is a square turned 45°, its right and bottom sides the point, so the
- * outline runs unbroken round the pointer; a bordered arrow sits a pixel
- * further out than the default's, its border meeting the body's edge.
+ * Each Tone's body, then its arrow's background and fill, and the body's
+ * border on the arrow's two outer sides: the arrow is a square turned 45°, its
+ * right and bottom sides the point, so the outline runs unbroken round the
+ * pointer. A bordered arrow sits a pixel further out than the default's, its
+ * border meeting the body's edge.
  */
-const colours: Record<TooltipColour | "default", [string, string]> = {
+const looks: Record<Tone | "default", [string, string]> = {
   default: [
     "bg-foreground text-background",
     "translate-y-[calc(-50%_-_2px)] bg-foreground fill-foreground",
   ],
-  plain: [
-    "border border-border bg-background text-muted-foreground",
-    "translate-y-[calc(-50%_-_1px)] border-r border-b border-border bg-background fill-background",
+  neutral: [
+    "border border-neutral-edge bg-neutral-fill text-neutral-text",
+    "translate-y-[calc(-50%_-_1px)] border-r border-b border-neutral-edge bg-neutral-fill fill-neutral-fill",
   ],
-  green: [
-    "border border-emerald-400 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-200",
-    "translate-y-[calc(-50%_-_1px)] border-r border-b border-emerald-400 bg-emerald-50 fill-emerald-50 dark:border-emerald-700 dark:bg-emerald-950 dark:fill-emerald-950",
+  progress: [
+    "border border-progress-edge bg-progress-fill text-progress-text",
+    "translate-y-[calc(-50%_-_1px)] border-r border-b border-progress-edge bg-progress-fill fill-progress-fill",
   ],
-  amber: [
-    "border border-amber-400 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200",
-    "translate-y-[calc(-50%_-_1px)] border-r border-b border-amber-400 bg-amber-50 fill-amber-50 dark:border-amber-700 dark:bg-amber-950 dark:fill-amber-950",
+  success: [
+    "border border-success-edge bg-success-fill text-success-text",
+    "translate-y-[calc(-50%_-_1px)] border-r border-b border-success-edge bg-success-fill fill-success-fill",
   ],
-  red: [
-    "border border-red-300 bg-red-50 text-destructive dark:border-red-800 dark:bg-red-950",
-    "translate-y-[calc(-50%_-_1px)] border-r border-b border-red-300 bg-red-50 fill-red-50 dark:border-red-800 dark:bg-red-950 dark:fill-red-950",
+  warning: [
+    "border border-warning-edge bg-warning-fill text-warning-text",
+    "translate-y-[calc(-50%_-_1px)] border-r border-b border-warning-edge bg-warning-fill fill-warning-fill",
+  ],
+  critical: [
+    "border border-critical-edge bg-critical-fill text-critical-text",
+    "translate-y-[calc(-50%_-_1px)] border-r border-b border-critical-edge bg-critical-fill fill-critical-fill",
   ],
 };
 
+/** Pass a `tone` when the tooltip is about a state; leave it out otherwise. */
 function TooltipContent({
   className,
   sideOffset = 0,
-  colour,
+  tone,
   children,
   ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Content> & {
-  colour?: TooltipColour | undefined;
+  tone?: Tone | undefined;
 }) {
-  const [body, arrow] = colours[colour ?? "default"];
+  const [body, arrow] = looks[tone ?? "default"];
   return (
     <TooltipPrimitive.Portal>
       <TooltipPrimitive.Content
         data-slot="tooltip-content"
-        data-colour={colour}
+        data-tone={tone}
         sideOffset={sideOffset}
         className={cn(
           "z-50 inline-flex w-fit max-w-xs origin-(--radix-tooltip-content-transform-origin) items-center gap-1.5 rounded-md px-3 py-1.5 text-xs has-data-[slot=kbd]:pr-1.5 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 **:data-[slot=kbd]:relative **:data-[slot=kbd]:isolate **:data-[slot=kbd]:z-50 **:data-[slot=kbd]:rounded-sm data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in-0 data-[state=delayed-open]:zoom-in-95 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",

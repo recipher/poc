@@ -19,7 +19,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-/** The banner as the server renders it: no effects, so in UTC. */
+/** The banner as the server renders it: in UTC, hidden until it loads. */
 function serverRendered(element: React.ReactElement) {
   const container = document.createElement("div");
   container.innerHTML = renderToString(element);
@@ -27,13 +27,13 @@ function serverRendered(element: React.ReactElement) {
 }
 
 describe("the Planned Maintenance banner, as the server renders it", () => {
-  it("says when the suite's Maintenance starts and ends, in UTC", () => {
+  it("says when the suite's Maintenance starts and ends", () => {
     const banner = serverRendered(
       <PlannedMaintenanceBanner at={at} until={until} now={now} />,
     );
 
     expect(banner).toHaveTextContent(
-      "Pock will be under Maintenance from Tue 15 Dec, 18:00 UTC (in 2 h) until 20:00 UTC.",
+      "Pock will be under Maintenance from 15 Dec 2026, 18:00 (in 2 h) until 15 Dec 2026, 20:00.",
     );
   });
 
@@ -43,7 +43,7 @@ describe("the Planned Maintenance banner, as the server renders it", () => {
     );
 
     expect(banner).toHaveTextContent(
-      "Worker will be under Maintenance from Tue 15 Dec, 18:00 UTC (in 2 h).",
+      "Worker will be under Maintenance from 15 Dec 2026, 18:00 (in 2 h).",
     );
   });
 
@@ -53,11 +53,11 @@ describe("the Planned Maintenance banner, as the server renders it", () => {
     );
 
     expect(banner.textContent).toBe(
-      "Pock will be under Maintenance from Tue 15 Dec, 18:00 UTC (in 2 h).",
+      "Pock will be under Maintenance from 15 Dec 2026, 18:00 (in 2 h).",
     );
   });
 
-  it("gives the whole date of an until on another day", () => {
+  it("gives the date of an until on another day", () => {
     const banner = serverRendered(
       <PlannedMaintenanceBanner
         at={at}
@@ -67,7 +67,7 @@ describe("the Planned Maintenance banner, as the server renders it", () => {
     );
 
     expect(banner).toHaveTextContent(
-      "from Tue 15 Dec, 18:00 UTC (in 2 h) until Wed 16 Dec, 02:30 UTC.",
+      "from 15 Dec 2026, 18:00 (in 2 h) until 16 Dec 2026, 02:30.",
     );
   });
 
@@ -82,7 +82,7 @@ describe("the Planned Maintenance banner, as the server renders it", () => {
     );
 
     expect(banner).toHaveTextContent(
-      "Pock will be under Maintenance from Tue 15 Dec, 18:00 UTC (in 2 h) until 20:00 UTC. Upgrading Aurora.",
+      "Pock will be under Maintenance from 15 Dec 2026, 18:00 (in 2 h) until 15 Dec 2026, 20:00. Upgrading Aurora.",
     );
   });
 
@@ -132,8 +132,9 @@ describe("the Planned Maintenance banner, in the browser", () => {
     expect(recoverable).not.toHaveBeenCalled();
     expect(error).not.toHaveBeenCalled();
     // 18:00 and 20:00 UTC are 03:00 and 05:00 the next day in Tokyo.
-    expect(container).toHaveTextContent(/16.*0?3:00.*\(in 2 h\).*0?5:00/);
-    expect(container).not.toHaveTextContent("UTC");
+    expect(container).toHaveTextContent(
+      "from 16 Dec 2026, 03:00 (in 2 h) until 16 Dec 2026, 05:00.",
+    );
     container.remove();
   });
 

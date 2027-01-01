@@ -37,6 +37,14 @@ const byLabel = (_value: string, search: string, keywords?: string[]) =>
     ? 1
     : 0;
 
+/**
+ * Chooses any number from a list with a search box. Each choice submits its own
+ * `name` field, so the server reads them with `getAll`. Use a `Combobox` for one
+ * choice, and `Checkbox`es for a few options that fit in view.
+ *
+ * `emptyLabel` says what choosing none means, such as "All Countries". The button
+ * names up to `maxNamed` choices, then shows `countLabel`.
+ */
 function MultiCombobox({
   name,
   options,
@@ -110,8 +118,9 @@ function MultiCombobox({
       >
         <Command filter={byLabel}>
           <CommandInput placeholder={searchPlaceholder} />
+          {/* Outside the list, which may hold only options. */}
+          <CommandEmpty>Nothing matches.</CommandEmpty>
           <CommandList aria-multiselectable>
-            <CommandEmpty>Nothing matches.</CommandEmpty>
             {options.map((option) => {
               const checked = values.has(option.value);
               return (
@@ -127,7 +136,11 @@ function MultiCombobox({
                     data-state={checked ? "checked" : "unchecked"}
                     className="flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-input shadow-xs data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground dark:bg-input/30 dark:data-[state=checked]:bg-primary"
                   >
-                    {checked && <CheckIcon className="size-4" />}
+                    {checked && (
+                      // Over the highlighted item's own colour for icons,
+                      // which would hide the tick in its box.
+                      <CheckIcon className="size-4 text-primary-foreground!" />
+                    )}
                   </span>
                   <span className="truncate">{option.label}</span>
                 </CommandItem>

@@ -9,41 +9,70 @@ export type FieldControl = {
   "aria-invalid"?: true;
 };
 
+export type GroupControl = FieldControl & { "aria-labelledby": string };
+
 type FormFieldProps = {
   name: string;
   id: string;
   label: string;
   hint?: string;
   error?: string;
-  children: (control: FieldControl) => ReactNode;
-};
+} & (
+  | { group?: false; children: (control: FieldControl) => ReactNode }
+  | { group: true; children: (control: GroupControl) => ReactNode }
+);
 
-/** Reserves space for the hint/error line so layout doesn't shift when an error appears. */
+/**
+ * One field of a form: its label, its control, and a line beneath for a hint or,
+ * in its place, an error. The line's space is always held, so nothing moves when an
+ * error shows. Spread `control` onto the input, which ties the label and line to it:
+ *
+ *     <FormField {...checks.field("name")} label="Name" hint="As on the contract">
+ *       {(control) => <Input {...control} name="name" required />}
+ *     </FormField>
+ *
+ * `checks` is `useInlineChecks`, which decides when each error shows. Errors that
+ * aren't about one field go in an `Alert` above the form.
+ *
+ * Pass `group` when it holds a `RadioGroup`, which a `<label>` can't name: its
+ * `control` then carries the label as `aria-labelledby`.
+ */
 export function FormField({
   name,
   id,
   label,
   hint,
   error,
-  children,
+  ...field
 }: FormFieldProps) {
   const help = `${id}-help`;
+  const labelId = `${id}-label`;
+  const control: FieldControl = {
+    id,
+    "aria-describedby": help,
+    ...(error && { "aria-invalid": true }),
+  };
+  const labelClass = cn(error && "text-critical-text");
   return (
     <div data-field={name} className="flex flex-col gap-1.5">
-      <Label htmlFor={id} className={cn(error && "text-destructive")}>
-        {label}
-      </Label>
-      {children({
-        id,
-        "aria-describedby": help,
-        ...(error && { "aria-invalid": true }),
-      })}
+      {field.group ? (
+        <Label asChild className={labelClass}>
+          <span id={labelId}>{label}</span>
+        </Label>
+      ) : (
+        <Label htmlFor={id} className={labelClass}>
+          {label}
+        </Label>
+      )}
+      {field.group
+        ? field.children({ ...control, "aria-labelledby": labelId })
+        : field.children(control)}
       <p
         id={help}
         aria-live="polite"
         className={cn(
           "min-h-4 text-xs",
-          error ? "font-medium text-destructive" : "text-muted-foreground",
+          error ? "font-medium text-critical-text" : "text-muted-foreground",
         )}
       >
         {error ?? hint}

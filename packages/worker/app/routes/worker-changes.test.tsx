@@ -273,8 +273,8 @@ describe("a Worker's Changes tab", () => {
     expect(fields(added)).toEqual([
       ["Name", "Ines Brandt"],
       ["Role", "Painter"],
-      ["Account", "None"],
-      ["Pay group", "None"],
+      ["Account", "—"],
+      ["Pay group", "—"],
       ["Location", "Leipzig"],
       ["Status", "Active"],
       ["Country", "Germany"],
@@ -287,7 +287,7 @@ describe("a Worker's Changes tab", () => {
     ]);
   });
 
-  it("shows when each Change was, relative to now, with the exact time on hover", async () => {
+  it("shows the exact time of each Change", async () => {
     renderAt(`/workers/${inesId}/changes`);
 
     const [restored] = await changes();
@@ -296,8 +296,7 @@ describe("a Worker's Changes tab", () => {
       "dateTime",
       expect.stringMatching(/^\d{4}-\d\d-\d\dT/),
     );
-    expect(time).toHaveAttribute("title", expect.stringMatching(/\d{4}/));
-    expect(time.textContent).toMatch(/now|second|minute/);
+    expect(time).toHaveTextContent(/^\d+ [A-Z][a-z]{2} \d{4}, \d\d:\d\d$/);
   });
 
   it("starts a History from before it was kept with “History starts here”, by System", async () => {
@@ -372,9 +371,7 @@ describe("a Worker's Changes tab", () => {
       .execute();
     renderAt(`/workers/${lotte.id}/changes`);
 
-    expect(
-      await screen.findByText("No changes recorded yet"),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("No Changes yet")).toBeInTheDocument();
     expect(pane().queryByRole("list", { name: "Changes" })).toBeNull();
   });
 });
@@ -493,7 +490,7 @@ describe("how a Worker's Change shows its fields", () => {
     expect(fields(toBrightside)).toEqual([
       ["Account", "Acme Construction → Brightside Homes"],
     ]);
-    expect(fields(toAcme)).toEqual([["Account", "None → Acme Construction"]]);
+    expect(fields(toAcme)).toEqual([["Account", "— → Acme Construction"]]);
     expect(
       within(toBrightside).getByRole("link", { name: "Acme Construction" }),
     ).toHaveAttribute(
@@ -518,7 +515,7 @@ describe("how a Worker's Change shows its fields", () => {
     renderAt(`/workers/${id}/changes`);
 
     const [edited] = await changes();
-    expect(fields(edited)).toEqual([["Account", "None → Unknown Account"]]);
+    expect(fields(edited)).toEqual([["Account", "— → Unknown Account"]]);
     expect(
       within(edited).getByRole("link", { name: "Unknown Account" }),
     ).toHaveAttribute(
@@ -566,12 +563,12 @@ describe("how a Worker's Change shows its fields", () => {
 });
 
 describe("the Changes tab's pages", () => {
-  it("shows 10 Changes, then Page 1 of 2 with Next to changes-page=2", async () => {
+  it("shows 10 Changes, then 1 to 10 of 13 with Next to changes-page=2", async () => {
     renderAt(`/workers/${paoloId}/changes`);
 
     expect(await changes()).toHaveLength(10);
     expect(heading((await changes())[0])).toBe("EditedAlice");
-    expect(pager().getByText("Page 1 of 2")).toBeInTheDocument();
+    expect(pager().getByText("1 to 10 of 13")).toBeInTheDocument();
     expect(pager().getByRole("link", { name: "Next page" })).toHaveAttribute(
       "href",
       `/workers/${paoloId}/changes?changes-page=2`,
@@ -585,7 +582,7 @@ describe("the Changes tab's pages", () => {
     fireEvent.click(pager().getByRole("link", { name: "Next page" }));
 
     await waitFor(() =>
-      expect(pager().getByText("Page 2 of 2")).toBeInTheDocument(),
+      expect(pager().getByText("11 to 13 of 13")).toBeInTheDocument(),
     );
     expect(screen.getByTestId("location").textContent).toBe(
       `/workers/${paoloId}/changes?q=paolo&size=5&changes-page=2`,
@@ -604,16 +601,15 @@ describe("the Changes tab's pages", () => {
       "href",
       `/workers/${paoloId}?q=paolo&size=5`,
     );
-    expect(pane().getByRole("link", { name: "All Workers" })).toHaveAttribute(
-      "href",
-      "/?q=paolo&size=5",
-    );
+    expect(
+      pane().getByRole("link", { name: "Back to Workers" }),
+    ).toHaveAttribute("href", "/?q=paolo&size=5");
   });
 
   it("shows the last page for one past the end", async () => {
     renderAt(`/workers/${paoloId}/changes?changes-page=9`);
 
     expect(await changes()).toHaveLength(3);
-    expect(pager().getByText("Page 2 of 2")).toBeInTheDocument();
+    expect(pager().getByText("11 to 13 of 13")).toBeInTheDocument();
   });
 });

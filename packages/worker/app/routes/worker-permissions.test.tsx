@@ -30,13 +30,17 @@ import {
   workforceManagerOf,
 } from "../test/fga";
 import { TestRoot } from "../test/test-root";
+import { withServer } from "../test/server-action";
 import Worker, {
   action as workerAction,
+  clientAction as workerClientAction,
+  ErrorBoundary as WorkerError,
   loader as workerLoader,
 } from "./worker";
 import WorkerChanges, { loader as changesLoader } from "./worker-changes";
 import WorkerEdit, {
   action as editAction,
+  ErrorBoundary as EditError,
   loader as editLoader,
 } from "./worker-edit";
 import WorkerNew, {
@@ -130,7 +134,8 @@ function renderAt(url: string, asking: Asking) {
                 path: "/workers/:id",
                 Component: Worker,
                 loader: workerLoader,
-                action: workerAction,
+                action: withServer(workerClientAction, workerAction),
+                ErrorBoundary: WorkerError,
                 children: [
                   {
                     index: true,
@@ -150,6 +155,7 @@ function renderAt(url: string, asking: Asking) {
                 Component: WorkerEdit,
                 loader: editLoader,
                 action: editAction,
+                ErrorBoundary: EditError,
               },
             ],
           },
@@ -158,7 +164,7 @@ function renderAt(url: string, asking: Asking) {
     ] as Parameters<typeof createRoutesStub>[0],
     requestContext(asking),
   );
-  render(<Stub initialEntries={[url]} />);
+  return render(<Stub initialEntries={[url]} />);
 }
 
 /**
@@ -176,7 +182,7 @@ const actionsIn = () =>
 
 const notFound = async () =>
   expect(
-    await screen.findByRole("heading", { name: "Error 404" }),
+    await screen.findByRole("heading", { name: "Worker not found" }),
   ).toBeInTheDocument();
 
 describe("an Administrator", () => {
@@ -307,6 +313,56 @@ describe("Archiving", () => {
 });
 
 describe("a User who may not view the Worker", () => {
+  it("is told just what they are for one that doesn't exist, beside the list", async () => {
+    const said = [];
+    for (const id of [sanne.id, newId()]) {
+      const { unmount } = renderAt(`/workers/${id}?q=luka`, asOwner);
+      await notFound();
+      const pane = screen.getByRole("region", { name: "Selected Worker" });
+      said.push(within(pane).getByRole("heading").parentElement!.textContent);
+      expect(
+        within(pane).getByRole("link", { name: "Back to Workers" }),
+      ).toHaveAttribute("href", "/?q=luka");
+      expect(
+        within(screen.getByRole("region", { name: "Workers" })).getByText(
+          luka.name,
+        ),
+      ).toBeInTheDocument();
+      unmount();
+    }
+    expect(said).toEqual(
+      Array(2).fill(
+        "Worker not foundThe link may be wrong, or you may not have access. Choose another from the list.",
+      ),
+    );
+  });
+
+  it("isn't told a Worker is missing when it's their Archive that's refused", async () => {
+    const seen = ownerOf([brightside.id]);
+    renderAt(`/workers/${luka.id}`, {
+      grants: { ...seen, [`worker:${luka.id}`]: ["can_view"] },
+      stale: seen,
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Archive" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Archive" }));
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      `You no longer have permission to archive ${luka.name}.`,
+    );
+  });
+
+  it("gets a full page with a way back, and no list to choose from, when they see one Worker, or none", async () => {
+    for (const asking of [asWorker, { grants: ownerOf([]) }]) {
+      const { unmount } = renderAt(`/workers/${luka.id}`, asking);
+      await notFound();
+      expect(screen.getByRole("main").textContent).toBe(
+        "Back to WorkersWorker not foundThe link may be wrong, or you may not have access.",
+      );
+      unmount();
+    }
+  });
+
   it("gets Not found for an Archived Worker", async () => {
     const archived = worker("Lotte Peeters");
     await asAlice.archiveWorker(archived.id);
@@ -569,7 +625,7 @@ describe("a Worker's dates", () => {
     expect(field("Start date")).toHaveValue("15 Mar 2021");
     expect(field("Start date")).toHaveAccessibleDescription(notYours);
     expect(field("Leaving date")).toHaveAttribute("readonly");
-    expect(field("Leaving date")).toHaveValue("None");
+    expect(field("Leaving date")).toHaveValue("None yet");
     expect(field("Leaving date")).toHaveAccessibleDescription(notYours);
     expect(within(pane()).queryByLabelText("Service date")).toBeNull();
 
@@ -698,7 +754,7 @@ describe("a Worker's dates", () => {
 describe("adding a Worker", () => {
   it("is Not found for a Worker, who may not add any", async () => {
     renderAt("/workers/new", asWorker);
-    await notFound();
+    await screen.findByRole("heading", { name: "Error 404" });
 
     await expect(addWith({}, asWorker)).rejects.toMatchObject({
       init: { status: 404 },
@@ -848,8 +904,12 @@ describe("an HR team member", () => {
     renderAt("/", { grants: hrTeamMemberOf([]) });
 
     expect(
-      await screen.findByText("Your HR teams cover no Workers yet."),
+      await screen.findByText(
+        "Workers appear here once your HR teams cover them.",
+      ),
     ).toBeInTheDocument();
+    expect(screen.getByText("No Workers yet")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Add a Worker" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Add Worker" })).toBeNull();
   });
 
@@ -952,7 +1012,7 @@ describe("an HR team member", () => {
 
   it("may not add a Worker, move one or choose their Pay group, on the server either", async () => {
     renderAt("/workers/new", asHr);
-    await notFound();
+    await screen.findByRole("heading", { name: "Error 404" });
     await expect(addWith({ country: "GB" }, asHr)).rejects.toMatchObject({
       init: { status: 404 },
     });

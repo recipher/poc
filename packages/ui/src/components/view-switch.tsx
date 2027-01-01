@@ -35,8 +35,9 @@ interface Buttons<Value extends string> extends Shared<Value> {
 }
 
 /**
- * Chooses how a page shows its content. Links when each view has an address;
- * buttons when the choice must show before the address can change.
+ * Chooses how a page shows its content, such as a list or a calendar. Links when
+ * each view has an address; buttons when the choice must show before the address
+ * can change. Use a `TabBar` for different content, and a `RadioGroup` in a form.
  */
 export function ViewSwitch<Value extends string>(
   props: Links<Value> | Buttons<Value>,

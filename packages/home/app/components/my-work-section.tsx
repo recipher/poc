@@ -1,7 +1,7 @@
 import type { AppSlug } from "@poc/chrome/apps";
-import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
 import { Flag } from "@poc/ui/components/flag";
-import { WorkerStatusBadge } from "@poc/ui/components/worker-status-badge";
+import { WorkerStatusBadge } from "@poc/ui/patterns/worker-status-badge";
 import { isCountry } from "@poc/ui/lib/countries";
 
 import type { OwnWorker, Section } from "../data/sections.server";

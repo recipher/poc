@@ -4,7 +4,7 @@ import { cn } from "cn";
 import { Slot } from "radix-ui";
 
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-md border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:focus-visible:ring-destructive/20 dark:aria-invalid:border-destructive dark:aria-invalid:focus-visible:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-md border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-critical-mark aria-invalid:focus-visible:ring-critical-mark/80 dark:aria-invalid:border-critical-mark [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
@@ -16,7 +16,7 @@ const buttonVariants = cva(
         ghost:
           "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
         destructive:
-          "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
+          "bg-critical-fill text-critical-text hover:bg-[color-mix(in_oklch,var(--critical-fill),var(--critical-edge)_40%)] focus-visible:border-critical-mark focus-visible:ring-critical-mark/80",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
@@ -40,6 +40,15 @@ const buttonVariants = cva(
   },
 );
 
+/**
+ * Does something, or with `asChild` around a link, goes somewhere. Use one
+ * `default` for the page's or dialog's main action, `outline` for the others
+ * beside it, and `ghost` for icons and quiet actions in a row. `destructive` is
+ * only for an action that can't be undone: archiving can be, so it isn't.
+ *
+ * An icon alone takes an `icon` size and an `aria-label` that says what it does
+ * and to what. While it saves, disable it and leave its label alone.
+ */
 function Button({
   className,
   variant = "default",

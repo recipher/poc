@@ -185,7 +185,7 @@ describe("adding an Account", () => {
       expect(field(label)).toHaveValue("");
       expect(field(label)).toBeRequired();
     }
-    expect(field("Customer since")).toHaveTextContent("Pick a date");
+    expect(field("Customer since")).toHaveTextContent("Choose a date");
     // A number input with nothing in it has no value.
     expect(field("Seats")).toHaveValue(null);
     expect(field("Seats")).toBeRequired();
@@ -298,7 +298,7 @@ describe("adding an Account", () => {
       ).toHaveAccessibleDescription(error);
     }
     expect(field("Customer since")).toHaveAccessibleDescription(
-      "Choose a date",
+      "Choose a date Choose a date",
     );
     expect(field("Seats")).toHaveAccessibleDescription(
       "Enter a whole number of 0 or more",

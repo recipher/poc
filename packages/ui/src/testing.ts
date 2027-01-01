@@ -33,3 +33,15 @@ export async function pickDate(picker: HTMLElement, iso: string) {
   fireEvent.click(day);
   await focusHandedBack();
 }
+
+/**
+ * Presses a filter's switch in the panel above a list, such as "Show Archived",
+ * and closes the panel.
+ */
+export async function toggleFilter(name: string) {
+  fireEvent.click(screen.getByRole("button", { name: /^Filter/ }));
+  const panel = await screen.findByRole("dialog", { name: /^Filter / });
+  fireEvent.click(within(panel).getByRole("switch", { name }));
+  fireEvent.keyDown(panel, { key: "Escape" });
+  await focusHandedBack();
+}

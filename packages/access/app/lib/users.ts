@@ -32,6 +32,8 @@ export interface UserPage {
   page: number;
   /** At least one. */
   pages: number;
+  /** How many match, on every page together. */
+  total: number;
 }
 
 export interface InviteRequest {

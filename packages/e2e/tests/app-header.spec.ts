@@ -32,8 +32,9 @@ test("Worker's heading sits where its Not found page puts its own", async ({
 // The App header's heading and action take a list column's width, padding
 // and divider (`w-list-column`, `pr-6` and a transparent `border-r`; ADR
 // 0096's App header), so its action's right edge sits exactly above the
-// list's search box's: the pixel promise jsdom can't check.
-test("Worker's Add Worker sits above the end of its list's search box", async ({
+// Filter button's, which ends the row of the list's search: the pixel
+// promise jsdom can't check.
+test("Worker's Add Worker ends where its list's Filter button does", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -45,7 +46,9 @@ test("Worker's Add Worker sits above the end of its list's search box", async ({
   const add = (await app
     .getByRole("link", { name: "Add Worker" })
     .boundingBox())!;
-  const search = (await list.getByRole("searchbox").boundingBox())!;
+  const filter = (await list
+    .getByRole("button", { name: /^Filter/ })
+    .boundingBox())!;
 
-  expect(add.x + add.width).toBeCloseTo(search.x + search.width, 0);
+  expect(add.x + add.width).toBeCloseTo(filter.x + filter.width, 0);
 });

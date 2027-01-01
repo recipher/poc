@@ -333,7 +333,10 @@ describe("Home, for an Administrator", () => {
       shell("/track/pay-runs/01M9H0ME0000000000000PR003"),
     );
     expect(within(last).getByText("Archived")).toBeInTheDocument();
-    expect(within(last).getByText("In progress")).toBeInTheDocument();
+    expect(within(last).getByText("In progress")).toHaveAttribute(
+      "data-tone",
+      "progress",
+    );
     expect(within(last).queryByText("Overdue")).not.toBeInTheDocument();
     expect(
       within(panel).getByRole("link", { name: "View all in Track" }),

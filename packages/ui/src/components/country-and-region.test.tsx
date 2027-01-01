@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { CountryAndRegion, regionValue } from "./country-and-region";
+import { CountryAndRegion } from "./country-and-region";
 
 describe("CountryAndRegion", () => {
   it("names the Region, then its country, after the flag", () => {
@@ -31,16 +31,5 @@ describe("CountryAndRegion", () => {
     );
 
     expect(container).toHaveTextContent(/^United States$/);
-  });
-});
-
-describe("regionValue", () => {
-  it("names a Region", () => {
-    expect(regionValue("DE-BY")).toBe("Bavaria");
-  });
-
-  it("shows none, and anything else, raw", () => {
-    expect(regionValue(null)).toBe("—");
-    expect(regionValue(42)).toBe("42");
   });
 });

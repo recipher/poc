@@ -44,6 +44,12 @@ describe("withoutShellParam", () => {
     expect(withoutShellParam("?_shell=bridge")).toBe("");
     expect(withoutShellParam("")).toBe("");
   });
+
+  it("keeps a parameter that's only on or off as the App writes it", () => {
+    const search = "?archived=&q=a%3D&_shell=bridge";
+    expect(withoutShellParam(search)).toBe("?archived&q=a%3D");
+    expect(withShellParam(search)).toBe("?archived&q=a%3D&_shell=bridge");
+  });
 });
 
 describe("withShellParam", () => {
@@ -59,6 +65,13 @@ describe("shellPath", () => {
     expect(
       shellPath("worker", { path: "/jobs/42", search: "?x=1", hash: "#notes" }),
     ).toBe("/worker/jobs/42?x=1#notes");
+  });
+
+  it("writes a parameter that's only on or off as the App does, and the rest as they came", () => {
+    const search = "?archived=&token=a%20b=&eor=";
+    expect(shellPath("worker", { path: "/", search, hash: "" })).toBe(
+      "/worker?archived&token=a%20b=&eor",
+    );
   });
 
   it("maps the app's root to the bare slug", () => {

@@ -149,7 +149,7 @@ function Candidates() {
       );
     case "failed":
       return (
-        <p className="text-sm text-destructive">
+        <p className="text-sm text-critical-text">
           Couldn’t load the Users. Try again in a moment.
         </p>
       );

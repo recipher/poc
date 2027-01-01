@@ -6,11 +6,11 @@ import {
   isOneOf,
   labelled,
   rawValue,
+  regionValue,
   yesNo,
   type ChangeField,
-} from "@poc/ui/components/changes-tab";
-import { regionValue } from "@poc/ui/components/country-and-region";
-import { WorkerStatusBadge } from "@poc/ui/components/worker-status-badge";
+} from "@poc/ui/patterns/changes-tab";
+import { WorkerStatusBadge } from "@poc/ui/patterns/worker-status-badge";
 import { viewableRecord } from "@poc/fga/react-router.server";
 import { Link, useLocation } from "react-router";
 
@@ -41,11 +41,11 @@ function fieldsOf(
     accountId: {
       label: workerFields.accountId,
       format: (value) =>
-        value === null || typeof value === "string" ? (
+        typeof value === "string" ? (
           <WorkerAccount
             accountId={value}
-            account={(value && accounts[value]) || null}
-            linked={value !== null && viewable.includes(value)}
+            account={accounts[value] ?? null}
+            linked={viewable.includes(value)}
           />
         ) : (
           rawValue(value)
@@ -54,11 +54,10 @@ function fieldsOf(
     payGroupId: {
       label: workerFields.payGroupId,
       format: (value) => {
-        if (value !== null && typeof value !== "string") return rawValue(value);
-        const payGroup = (value && payGroups[value]) || null;
+        if (typeof value !== "string") return rawValue(value);
+        const payGroup = payGroups[value] ?? null;
         return (
           <WorkerPayGroup
-            payGroupId={value}
             payGroup={payGroup}
             linked={payGroup !== null && openable.includes(payGroup.accountId)}
           />
@@ -100,8 +99,17 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
 }
 
 export default function WorkerChanges({ loaderData }: Route.ComponentProps) {
-  const { changes, page, pages, accounts, payGroups, viewable, openable } =
-    loaderData;
+  const {
+    changes,
+    page,
+    pages,
+    size,
+    total,
+    accounts,
+    payGroups,
+    viewable,
+    openable,
+  } = loaderData;
   const { pathname, search } = useLocation();
 
   return (
@@ -109,6 +117,8 @@ export default function WorkerChanges({ loaderData }: Route.ComponentProps) {
       changes={changes}
       page={page}
       pages={pages}
+      size={size}
+      total={total}
       fields={fieldsOf({ accounts, payGroups }, viewable, openable)}
       href={(to) =>
         pathname + tabSearchFor(listSearchOf(search), "changes-page", to)

@@ -200,6 +200,10 @@ export interface WorkerNotesPage {
   page: number;
   /** How many pages the Notes fill: at least 1, even when there are none. */
   pages: number;
+  /** How many Notes a full page holds. */
+  size: number;
+  /** How many Notes there are, on every page together. */
+  total: number;
 }
 
 /** An Account a Worker may be assigned to. */
@@ -1055,7 +1059,8 @@ export function createWorkerData(
       const { count } = await about
         .select((eb) => eb.fn.countAll<string>().as("count"))
         .executeTakeFirstOrThrow();
-      const pages = pagesOf(Number(count), size);
+      const total = Number(count);
+      const pages = pagesOf(total, size);
       const shown = shownPage(page, pages);
       const notes = await about
         .select(noteColumns)
@@ -1064,7 +1069,7 @@ export function createWorkerData(
         .limit(size)
         .offset(offsetOf(shown, size))
         .execute();
-      return { notes: notes.map(toNote), page: shown, pages };
+      return { notes: notes.map(toNote), page: shown, pages, size, total };
     },
 
     async addNote(id, { text }) {

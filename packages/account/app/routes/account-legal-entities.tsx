@@ -1,11 +1,11 @@
-import { InformationCircleIcon, PlusIcon } from "@heroicons/react/16/solid";
+import { PlusIcon } from "@heroicons/react/16/solid";
 import { legalEntityPage, newLegalEntityPage } from "@poc/chrome/record-pages";
 import { canViewLegalEntities, platform } from "@poc/fga";
 import { askFga, recordActions } from "@poc/fga/react-router.server";
 import { ShellLink } from "@poc/frame/react-router";
 import { useNudges } from "@poc/nudge/react-router";
 import { Alert, AlertTitle } from "@poc/ui/components/alert";
-import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
 import { Button } from "@poc/ui/components/button";
 import { Flag } from "@poc/ui/components/flag";
 import { Pager } from "@poc/ui/components/pager";
@@ -63,7 +63,16 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
 export default function AccountLegalEntities({
   loaderData,
 }: Route.ComponentProps) {
-  const { legalEntities, page, pages, accountId, canOpen, canAdd } = loaderData;
+  const {
+    legalEntities,
+    page,
+    pages,
+    size,
+    total,
+    accountId,
+    canOpen,
+    canAdd,
+  } = loaderData;
   const { pathname, search } = useLocation();
   useNudges({ kinds: ["legal-entity"] });
 
@@ -73,7 +82,6 @@ export default function AccountLegalEntities({
     return (
       <div className="flex flex-col gap-4">
         <Alert role="note" className="border-0 bg-transparent px-0">
-          <InformationCircleIcon aria-hidden className="size-4" />
           <AlertTitle>No Legal Entities for this Account.</AlertTitle>
         </Alert>
         {add}
@@ -106,6 +114,8 @@ export default function AccountLegalEntities({
         label="Legal Entities pages"
         page={page}
         pages={pages}
+        size={size}
+        total={total}
         href={(to) =>
           pathname +
           tabSearchFor(listSearchOf(search), "legal-entities-page", to)

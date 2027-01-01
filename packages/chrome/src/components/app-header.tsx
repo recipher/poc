@@ -40,8 +40,8 @@ export function sectionsAt<Entry extends SectionEntry>(
 
 /**
  * From `md`, the heading and action match a list column's box (`md:w-list-column`,
- * `md:pr-6`, transparent `md:border-r`) so the action aligns with the search box
- * below and Sections start directly above the second column. Heading type and
+ * `md:pr-6`, transparent `md:border-r`) so the action ends where the column's
+ * Filter button does, below it, and Sections start directly above the second column. Heading type and
  * row padding come from `status-page.ts` to match loading and error pages.
  */
 export function AppHeader({
@@ -71,6 +71,7 @@ export function AppHeader({
       }
     >
       <div
+        // eslint-disable-next-line poc/no-list-column -- It lines up with the Pattern's column.
         className="flex min-w-0 flex-1 items-end justify-between gap-4 md:w-list-column md:flex-none md:border-r md:border-transparent md:pr-6"
         style={{
           paddingTop: statusHeadingPadding.top,

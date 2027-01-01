@@ -14,6 +14,7 @@ One product made of separately built and deployed web apps, shown to the user in
 - [Time](docs/glossary/time.md): the **Leave** and **Absence** of **Workers**, their **Types**, and the **Policies** that decide them
 - [Track](docs/glossary/track.md): the **Pay runs** that track progress against **Live** **Schedules**, their **Milestones**, and whether they are **Overdue**
 - [Files](docs/glossary/files.md): the **Transfers** and **File requests** by which our **Operations teams** exchange files with **Counterparties**
+- [Design](docs/glossary/design.md): how the **Shell** and every **App** look and are put together: **Tones**, **Category colours**, **Foundations** and **Patterns**
 
 ## Relationships
 

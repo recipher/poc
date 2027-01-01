@@ -124,7 +124,7 @@ describe("a User's Sign-ins", () => {
     renderAt("/users/auth0%7Calice/sign-ins");
 
     const failed = await screen.findByText("Failed");
-    expect(failed).toHaveAttribute("data-variant", "destructive");
+    expect(failed).toHaveAttribute("data-tone", "critical");
     expect(failed.closest("td")).toHaveTextContent("Faileduser is blocked");
   });
 
@@ -235,7 +235,7 @@ describe("paging a User's Sign-ins", () => {
     renderAt("/users/auth0%7Calice/sign-ins");
 
     const pages = await pager();
-    expect(pages.getByText("Page 1 of 3")).toBeVisible();
+    expect(pages.getByText("1 to 10 of 25")).toBeVisible();
     expect(pages.getByRole("button", { name: "Previous page" })).toBeDisabled();
     expect(pages.getByRole("link", { name: "Next page" })).toHaveAttribute(
       "href",
@@ -251,7 +251,7 @@ describe("paging a User's Sign-ins", () => {
     renderAt("/users/auth0%7Calice/sign-ins?sign-ins-page=2");
 
     const pages = await pager();
-    expect(pages.getByText("Page 2 of 3")).toBeVisible();
+    expect(pages.getByText("11 to 20 of 25")).toBeVisible();
     expect(pages.getByRole("link", { name: "Previous page" })).toHaveAttribute(
       "href",
       "/users/auth0%7Calice/sign-ins",
@@ -267,7 +267,7 @@ describe("paging a User's Sign-ins", () => {
     renderAt("/users/auth0%7Calice/sign-ins?sign-ins-page=9");
 
     const pages = await pager();
-    expect(pages.getByText("Page 3 of 3")).toBeVisible();
+    expect(pages.getByText("21 to 25 of 25")).toBeVisible();
     expect(pages.getByRole("button", { name: "Next page" })).toBeDisabled();
     expect(await rows()).toHaveLength(6);
   });

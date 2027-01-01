@@ -2,7 +2,9 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "types": ["node", "vite/client"],
-    "allowImportingTsExtensions": true
+    "allowImportingTsExtensions": true,
+    // The lint rules are JavaScript, and their tests TypeScript.
+    "allowJs": true
   },
   "include": ["src", "scripts", "vitest.config.ts", "vitest.setup.ts"]
 }

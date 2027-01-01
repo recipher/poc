@@ -7,12 +7,6 @@ export const historicalStatuses = ["completed", "cancelled"];
 
 export const closedStates = ["completed", "skipped"];
 
-export const payRunStatusLabels: Partial<Record<string, string>> = {
-  "not-started": "Not started",
-  "in-progress": "In progress",
-  blocked: "Blocked",
-};
-
 export const cycleKindLabels: Partial<Record<string, string>> = {
   supplementary: "Supplementary",
   "off-cycle": "Off-cycle",

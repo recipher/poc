@@ -81,7 +81,7 @@ export function Trail({
               {statusLabels[session.status]}
             </Badge>
             {impersonatedBy && (
-              <Badge variant="destructive">
+              <Badge tone="warning">
                 Impersonated by {impersonatedBy.name}
               </Badge>
             )}

@@ -197,7 +197,7 @@ describe("the Notes tab's pages", () => {
     expect((await notes()).map((note) => shown(note)[1])).toEqual(
       Array.from({ length: 10 }, (_, n) => `Note ${12 - n}`),
     );
-    expect(pager().getByText("Page 1 of 2")).toBeInTheDocument();
+    expect(pager().getByText("1 to 10 of 12")).toBeInTheDocument();
     const next = pager().getByRole("link", { name: "Next page" });
     expect(next).toHaveAttribute(
       "href",
@@ -207,7 +207,7 @@ describe("the Notes tab's pages", () => {
     fireEvent.click(next);
 
     await waitFor(() =>
-      expect(pager().getByText("Page 2 of 2")).toBeInTheDocument(),
+      expect(pager().getByText("11 to 12 of 12")).toBeInTheDocument(),
     );
     expect((await notes()).map((note) => shown(note)[1])).toEqual([
       "Note 2",
@@ -221,7 +221,7 @@ describe("the Notes tab's pages", () => {
     renderAt(`/accounts/${id}/notes?notes-page=9`);
 
     expect(await notes()).toHaveLength(1);
-    expect(pager().getByText("Page 2 of 2")).toBeInTheDocument();
+    expect(pager().getByText("11 to 11 of 11")).toBeInTheDocument();
   });
 });
 
@@ -263,7 +263,7 @@ describe("adding a Note", () => {
     addIt();
 
     await waitFor(() =>
-      expect(pane().getByText("Page 1 of 2")).toBeInTheDocument(),
+      expect(pane().getByText("1 to 10 of 12")).toBeInTheDocument(),
     );
     expect((await notes()).map((note) => shown(note)[1])).toEqual([
       "The newest.",

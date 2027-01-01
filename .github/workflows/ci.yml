@@ -93,6 +93,33 @@ jobs:
       # Each App's tests start the local Postgres in Docker themselves.
       - run: npm test
 
+  # The gallery's examples of the shared parts, drawn and compared with their
+  # pictures (packages/gallery/README.md).
+  platform-gallery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      # A head start, as in platform-test: the check pulls it if this fails.
+      - name: Pull Playwright's Docker image
+        run: |
+          version=$(jq -r '.packages["node_modules/@playwright/test"].version' package-lock.json)
+          docker pull --quiet "mcr.microsoft.com/playwright:v$version-noble" > /dev/null 2>&1 &
+      - run: npm ci
+      - run: npm run gallery:check
+      # Shows each changed picture beside the old one: open its index.html.
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gallery-report
+          path: packages/gallery/playwright-report/
+          if-no-files-found: ignore
+          retention-days: 14
+
   holidays:
     needs: changes
     if: needs.changes.outputs.holidays == 'true'

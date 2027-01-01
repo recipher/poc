@@ -5,9 +5,10 @@ import {
   getDefaultClassNames,
   type CustomComponents,
   type DayButton,
-  type Locale,
+  type Modifiers,
 } from "react-day-picker";
 
+import { formatDateInFull, formatMonth, isoDay, written } from "../lib/date";
 import { Button, buttonVariants } from "./button";
 import {
   ChevronDownIcon,
@@ -15,27 +16,38 @@ import {
   ChevronRightIcon,
 } from "@heroicons/react/16/solid";
 
+const shortMonth = written({ month: "short" });
+
+const dayLabel = (day: Date, modifiers?: Modifiers) =>
+  `${modifiers?.today ? "Today, " : ""}${formatDateInFull(isoDay(day))}`;
+
+/** DayPicker's own labels, in the shared formats: its defaults are American. */
+const labels = {
+  labelDayButton: (day: Date, modifiers: Modifiers) =>
+    `${dayLabel(day, modifiers)}${modifiers.selected ? ", selected" : ""}`,
+  labelGridcell: dayLabel,
+  labelGrid: (month: Date) => formatMonth(isoDay(month)),
+};
+
+/**
+ * A month of days, or several, to choose from on the page itself. In a form use
+ * a `DatePicker`, which opens one from a field and submits an ISO date. Days
+ * here are `Date`s at local midnight: `isoDay` turns one into an ISO date.
+ */
 function Calendar({
   className,
   classNames,
   showOutsideDays = true,
   captionLayout = "label",
   buttonVariant = "ghost",
-  locale,
   formatters,
+  labels: ownLabels,
   components,
   ...props
 }: React.ComponentProps<typeof DayPicker> & {
   buttonVariant?: React.ComponentProps<typeof Button>["variant"];
 }) {
   const defaultClassNames = getDefaultClassNames();
-  const localeDayButton = React.useMemo(
-    () =>
-      function LocaleDayButton(props: React.ComponentProps<typeof DayButton>) {
-        return <CalendarDayButton locale={locale} {...props} />;
-      },
-    [locale],
-  );
 
   return (
     <DayPicker
@@ -47,12 +59,8 @@ function Calendar({
         className,
       )}
       captionLayout={captionLayout}
-      locale={locale}
-      formatters={{
-        formatMonthDropdown: (date) =>
-          date.toLocaleString(locale?.code, { month: "short" }),
-        ...formatters,
-      }}
+      formatters={{ formatMonthDropdown: shortMonth, ...formatters }}
+      labels={{ ...labels, ...ownLabels }}
       classNames={{
         root: cn("w-fit", defaultClassNames.root),
         months: cn(
@@ -100,7 +108,7 @@ function Calendar({
         month_grid: cn("w-full border-collapse", defaultClassNames.month_grid),
         weekdays: cn("flex", defaultClassNames.weekdays),
         weekday: cn(
-          "flex-1 rounded-(--cell-radius) text-[0.8rem] font-normal text-muted-foreground select-none",
+          "flex-1 rounded-(--cell-radius) text-xs font-normal text-muted-foreground select-none",
           defaultClassNames.weekday,
         ),
         week: cn("mt-2 flex w-full", defaultClassNames.week),
@@ -109,7 +117,7 @@ function Calendar({
           defaultClassNames.week_number_header,
         ),
         week_number: cn(
-          "text-[0.8rem] text-muted-foreground select-none",
+          "text-xs text-muted-foreground select-none",
           defaultClassNames.week_number,
         ),
         day: cn(
@@ -128,10 +136,6 @@ function Calendar({
           "relative isolate z-0 rounded-r-(--cell-radius) bg-muted after:absolute after:inset-y-0 after:left-0 after:w-4 after:bg-muted",
           defaultClassNames.range_end,
         ),
-        today: cn(
-          "rounded-(--cell-radius) bg-muted text-foreground data-[selected=true]:rounded-none",
-          defaultClassNames.today,
-        ),
         outside: cn(
           "text-muted-foreground aria-selected:text-muted-foreground",
           defaultClassNames.outside,
@@ -148,7 +152,7 @@ function Calendar({
       components={{
         Root: CalendarRoot,
         Chevron: CalendarChevron,
-        DayButton: localeDayButton,
+        DayButton: CalendarDayButton,
         WeekNumber: CalendarWeekNumber,
         ...components,
       }}
@@ -203,9 +207,8 @@ function CalendarDayButton({
   className,
   day,
   modifiers,
-  locale,
   ...props
-}: React.ComponentProps<typeof DayButton> & { locale?: Partial<Locale> }) {
+}: React.ComponentProps<typeof DayButton>) {
   const defaultClassNames = getDefaultClassNames();
 
   const ref = React.useRef<HTMLButtonElement>(null);
@@ -218,7 +221,7 @@ function CalendarDayButton({
       ref={ref}
       variant="ghost"
       size="icon"
-      data-day={day.date.toLocaleDateString(locale?.code)}
+      data-day={day.isoDate}
       data-selected-single={
         modifiers.selected &&
         !modifiers.range_start &&
@@ -230,6 +233,7 @@ function CalendarDayButton({
       data-range-middle={modifiers.range_middle}
       className={cn(
         "relative isolate z-10 flex aspect-square size-auto w-full min-w-(--cell-size) flex-col gap-1 border-0 leading-none font-normal group-data-[focused=true]/day:relative group-data-[focused=true]/day:z-10 group-data-[focused=true]/day:border-ring group-data-[focused=true]/day:ring-[3px] group-data-[focused=true]/day:ring-ring/50 data-[range-end=true]:rounded-(--cell-radius) data-[range-end=true]:rounded-r-(--cell-radius) data-[range-end=true]:bg-primary data-[range-end=true]:text-primary-foreground data-[range-middle=true]:rounded-none data-[range-middle=true]:bg-muted data-[range-middle=true]:text-foreground data-[range-start=true]:rounded-(--cell-radius) data-[range-start=true]:rounded-l-(--cell-radius) data-[range-start=true]:bg-primary data-[range-start=true]:text-primary-foreground data-[selected-single=true]:bg-primary data-[selected-single=true]:text-primary-foreground dark:hover:text-foreground [&>span]:text-xs [&>span]:opacity-70",
+        modifiers.today && "day-today",
         defaultClassNames.day,
         className,
       )}

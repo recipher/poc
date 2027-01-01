@@ -243,7 +243,7 @@ describe("GET /api/users", () => {
 
     const page = await list("?page=4");
 
-    expect(page).toMatchObject({ page: 1, pages: 1, users: [] });
+    expect(page).toMatchObject({ page: 1, pages: 1, total: 0, users: [] });
   });
 
   it("stops at the last page Auth0 will give of a search past its first 1000", async () => {
@@ -327,6 +327,7 @@ describe("GET /api/users?administrators=1", () => {
     expect(page).toMatchObject({
       page: 1,
       pages: 1,
+      total: 4,
       canManageAdministrators: true,
     });
     expect(management.searchUsers).not.toHaveBeenCalled();
@@ -392,6 +393,7 @@ describe("GET /api/users?administrators=1", () => {
     expect(past).toMatchObject({
       page: 3,
       pages: 3,
+      total: 12,
       users: [],
       emails: ["user11@example.com", "user12@example.com"],
     });

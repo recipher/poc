@@ -3,27 +3,31 @@ import { toEmailKey } from "@poc/events";
 import {
   ownerChangeField,
   toOwnerChange,
-} from "@poc/ui/components/owner-change-dialog";
-import { ProfileSplit } from "@poc/ui/components/profile-split";
-import { RecordProfile } from "@poc/ui/components/record-profile";
+} from "@poc/ui/patterns/owner-change-dialog";
+import { BackLink } from "@poc/ui/patterns/back-link";
+import { ProfileSplit } from "@poc/ui/patterns/profile-split";
+import { RecordProfile } from "@poc/ui/patterns/record-profile";
 import {
   askFga,
   movedOutOfView,
   recordActions,
 } from "@poc/fga/react-router.server";
-import { data, useLocation } from "react-router";
-
-import { WorkerForm } from "../components/worker-form";
-import { workerIdentity } from "../components/worker-identity";
-import { workerDataContext } from "../data/workers.server";
-import { useOneRecord } from "@poc/chrome/one-record";
 import {
   invalidIn,
   leaveUnsaved,
   toastSubmission,
+  useAddressSearch,
   useLeaveUnsaved,
-} from "../lib/submission-toast";
+  useOneRecord,
+} from "@poc/ui/react-router";
+import { data, Link } from "react-router";
+
+import { WorkerForm } from "../components/worker-form";
+import { workerIdentity } from "../components/worker-identity";
+import { WorkerNotFound } from "../components/worker-not-found";
+import { workerDataContext } from "../data/workers.server";
 import { workerPath } from "../lib/worker-path";
+import { workerToasts } from "../lib/worker-toasts";
 import {
   datesEditable,
   isAdministrator,
@@ -150,10 +154,10 @@ export async function clientAction({
   params,
   serverAction,
 }: Route.ClientActionArgs) {
-  const saved = await toastSubmission(serverAction, request);
+  const saved = await toastSubmission(serverAction, request, workerToasts);
   if (saved && "archived" in saved) {
     return leaveUnsaved(
-      `Couldn't save ${saved.archived}: it was Archived by someone else`,
+      `Couldn’t save ${saved.archived}: it was Archived by someone else`,
       workerPath(request, params.id),
     );
   }
@@ -186,10 +190,11 @@ export default function WorkerEdit({
     accountRequired,
     payGroups,
   } = loaderData;
-  const { search } = useLocation();
+  const search = useAddressSearch();
   const oneWorker = useOneRecord();
   useLeaveUnsaved();
 
+  const record = { pathname: `/workers/${worker.id}`, search };
   const form = (
     <WorkerForm
       title={`Edit ${worker.name}`}
@@ -202,7 +207,7 @@ export default function WorkerEdit({
       accountRequired={accountRequired}
       payGroups={payGroups}
       invalid={invalidIn(actionData)}
-      cancelTo={{ pathname: `/workers/${worker.id}`, search }}
+      cancelTo={record}
     />
   );
   return oneWorker ? (
@@ -218,9 +223,18 @@ export default function WorkerEdit({
         />
       }
     >
+      {/* With no list to go back to, it's back to the record. */}
+      <BackLink
+        place={worker.name}
+        renderLink={(props) => <Link to={record} {...props} />}
+      />
       {form}
     </ProfileSplit>
   ) : (
     form
   );
+}
+
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  return <WorkerNotFound error={error} />;
 }

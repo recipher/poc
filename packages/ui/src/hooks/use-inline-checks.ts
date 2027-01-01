@@ -27,6 +27,26 @@ function valuesOf(form: HTMLFormElement) {
   return values;
 }
 
+/**
+ * Decides when each `FormField` of a form shows its error: a field's when the User
+ * leaves it, and every one on submit, when focus goes to the first. Spread `form`
+ * onto the `<form>` and `field(name)` onto each `FormField`. `toFix` counts the
+ * errors on show, once they've tried to submit.
+ *
+ * - `check` is the browser's copy of the server's checks, which stay the
+ *   authority. Share the messages between them, and test that the two agree
+ *   (Worker's `app/lib/worker-checks.ts`).
+ * - `server` is what the server refused: its `errors`, and the `values` it
+ *   refused. Each shows until its value changes.
+ * - A field submitted more than once, as a `MultiCombobox`'s is, reaches `check`
+ *   as its values joined with commas. Join the server's the same way.
+ * - Keep `required` on the controls, for assistive tech: `form` sets
+ *   `noValidate`, so the browser's own bubbles never show.
+ * - `idPrefix` starts each control's id, as in `worker-name`. When the details are
+ *   someone else's, not the User's, browsers must not offer to fill them in, and
+ *   some ignore `autoComplete="off"` on an id such as `name`. So keep the prefix,
+ *   and give text inputs a token browsers don't know, such as `off-worker-name`.
+ */
 export function useInlineChecks<F extends string>({
   fields,
   check,

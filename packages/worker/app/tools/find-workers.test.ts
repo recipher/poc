@@ -207,7 +207,7 @@ describe("find_workers", () => {
       ).toEqual(["Jón Einarsson"]);
     });
 
-    it("counts only the EOR workers when asked, as the list's Show EOR workers does", async () => {
+    it("counts only the EOR workers when asked, as the list's EOR workers filter does", async () => {
       // An Internal Legal Entity pays Callum, who works for Brightside Homes.
       const callum = seeded.find(({ name }) => name === "Callum Reid")!;
       const [legalEntityId, payGroupId] = [newId(), newId()];

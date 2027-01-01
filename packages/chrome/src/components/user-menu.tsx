@@ -214,7 +214,7 @@ export function UserMenu({
           </Button>
         </SheetTrigger>
         <SheetContent side="right" className="w-72">
-          <SheetHeader>
+          <SheetHeader className="pr-12">
             <SheetTitle>{whoLabel}</SheetTitle>
             <SheetDescription>{user.email}</SheetDescription>
           </SheetHeader>

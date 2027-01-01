@@ -2,7 +2,7 @@ import { CheckIcon } from "@heroicons/react/16/solid";
 import { BellIcon, BellSlashIcon } from "@heroicons/react/20/solid";
 import { isPlainClick } from "@poc/frame/click";
 import { Button } from "@poc/ui/components/button";
-import { EmptyState } from "@poc/ui/components/empty-state";
+import { EmptyState } from "@poc/ui/patterns/empty-state";
 import {
   Sheet,
   SheetContent,
@@ -12,11 +12,11 @@ import {
   SheetTrigger,
 } from "@poc/ui/components/sheet";
 import { Spinner } from "@poc/ui/components/spinner";
+import { Moment } from "@poc/ui/components/moment";
 import { cn } from "@poc/ui/lib/utils";
 import { useId, useState } from "react";
 
 import { findApp } from "../apps";
-import { timeAgo } from "../time-ago";
 
 /**
  * How many Notifications the sheet shows at most, whatever it's given (as
@@ -93,14 +93,14 @@ export function NotificationBell({ bell }: { bell?: LiveBell }) {
           {unread > 0 && (
             <span
               aria-hidden
-              className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] leading-none font-semibold text-white"
+              className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-unread px-1 text-2xs leading-none font-semibold text-on-unread"
             >
               {unread > 99 ? "99+" : unread}
             </span>
           )}
         </Button>
       </SheetTrigger>
-      <SheetContent side="right" className="flex w-96 flex-col max-sm:w-full">
+      <SheetContent side="right" className="max-sm:data-[side=right]:w-full">
         <BellSheet bell={bell} close={() => openSheet(false)} />
       </SheetContent>
     </Sheet>
@@ -254,7 +254,8 @@ function NotificationRow({
         </span>
         <span>{body}</span>
         <span className="text-xs text-muted-foreground">
-          {app?.label ?? notification.app} · {timeAgo(createdAt, now)}
+          {app?.label ?? notification.app} ·{" "}
+          <Moment at={createdAt} show="ago" now={now} />
         </span>
       </span>
     </a>

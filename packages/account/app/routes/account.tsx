@@ -1,9 +1,9 @@
 import { ArrowUturnLeftIcon, PencilIcon } from "@heroicons/react/16/solid";
 import { ArrowLeftIcon } from "@heroicons/react/20/solid";
 import { Button } from "@poc/ui/components/button";
-import { ProfileSplit } from "@poc/ui/components/profile-split";
-import { RecordHeader } from "@poc/ui/components/record-header";
-import { RecordProfile } from "@poc/ui/components/record-profile";
+import { ProfileSplit } from "@poc/ui/patterns/profile-split";
+import { RecordHeader } from "@poc/ui/patterns/record-header";
+import { RecordProfile } from "@poc/ui/patterns/record-profile";
 import { TabBar } from "@poc/ui/components/tab-bar";
 import { useNudges } from "@poc/nudge/react-router";
 import { askFga, recordActions } from "@poc/fga/react-router.server";
@@ -14,7 +14,7 @@ import { ArchiveAccount } from "../components/archive-account";
 import { accountDataContext } from "../data/accounts.server";
 import { accountPageActions } from "../lib/account-actions.server";
 import { toAccount } from "../lib/account-form.server";
-import { useOneRecord } from "@poc/chrome/one-record";
+import { useOneRecord } from "@poc/ui/react-router";
 import { useListSearch } from "../lib/search";
 import { toastSubmission } from "../lib/submission-toast";
 

@@ -104,7 +104,7 @@ export type TimePickerI18nOverrides = {
 
 export const DEFAULT_TIME_PICKER_I18N: TimePickerI18nConfig = {
   labels: {
-    placeholder: "Select time",
+    placeholder: "Choose a time",
     hour: "Hour",
     minute: "Minute",
     second: "Second",
@@ -603,6 +603,18 @@ export type TimePickerProps = {
   children?: ReactNode;
 };
 
+/**
+ * Chooses a time of day with no zone, in a 24-hour clock unless told otherwise,
+ * and submits it under `name`. By itself it's a button that opens columns to pick
+ * from. To let the User type it as well, which is quicker for many times in a row:
+ *
+ *     <TimePicker name="start" aria-label="Start">
+ *       <TimePickerInput className="w-32" />
+ *       <TimePickerContent />
+ *     </TimePicker>
+ *
+ * Use a `DatePicker` for a day, and plain number fields for a length of time.
+ */
 export function TimePicker({
   value,
   defaultValue = null,
@@ -872,17 +884,20 @@ export function TimePickerTrigger({
 }: TimePickerTriggerProps) {
   const context = useTimePickerContext("TimePickerTrigger");
   const labelledBy = props["aria-labelledby"] ?? context.labelledBy;
+  const label = props["aria-label"] ?? context.label;
   const buttonProps = {
     variant,
     disabled: context.disabled,
-    "aria-label": context.label,
     "aria-describedby": context.describedBy,
     ...(context.invalid && { "aria-invalid": true, "data-invalid": "" }),
     ...props,
+    "aria-label": label,
     /* The value stays in the name: a label alone replaces a button's text. */
     "aria-labelledby": labelledBy
       ? `${labelledBy} ${context.id}-value`
-      : undefined,
+      : label
+        ? `${context.id} ${context.id}-value`
+        : undefined,
     id: context.id,
     ref: (node: HTMLButtonElement | null) => {
       context.registerFocusTarget(node);
@@ -1246,12 +1261,20 @@ const LABEL_CLASS =
 const LIST_CLASS =
   "group/time-picker-list relative flex h-[calc(var(--time-picker-option-height)*var(--time-picker-rows,5)+var(--spacing)*(var(--time-picker-rows,5)-1)+var(--time-picker-list-padding)*2)] flex-col gap-1 overflow-y-auto overscroll-contain px-2 py-(--time-picker-list-padding) outline-none [scrollbar-width:none] data-empty:focus-visible:outline-solid data-empty:focus-visible:outline-2 data-empty:focus-visible:-outline-offset-2 data-empty:focus-visible:outline-ring data-fade:[mask-image:linear-gradient(to_bottom,transparent,#000_var(--time-picker-fade-start,0px),#000_calc(100%-var(--time-picker-fade-end,0px)),transparent)] data-overflow-start:[--time-picker-fade-start:var(--time-picker-fade-size,var(--time-picker-option-height))] data-overflow-end:[--time-picker-fade-end:var(--time-picker-fade-size,var(--time-picker-option-height))] [&::-webkit-scrollbar]:hidden";
 
-/* Radius and type follow the shadcn Select item, and the keyboard ring
-   follows the shadcn Button's focus ring in each style; the list's padding
-   leaves room for it. The filled pill for the value is this primitive's own:
-   a select marks its choice with a check. */
+/* Radius and type follow the shadcn Select item. The filled pill for the value
+   is this primitive's own: a select marks its choice with a check. */
 const OPTION_CLASS =
-  "flex h-(--time-picker-option-height) shrink-0 cursor-default items-center justify-center tabular-nums transition-[color,background-color,box-shadow] duration-100 select-none not-aria-selected:hover:bg-accent not-aria-selected:hover:text-accent-foreground aria-selected:bg-primary aria-selected:font-medium aria-selected:text-primary-foreground aria-disabled:pointer-events-none aria-disabled:opacity-50 forced-colors:aria-selected:bg-[Highlight] forced-colors:aria-selected:text-[HighlightText] forced-colors:group-focus-visible/time-picker-list:data-highlighted:outline-solid forced-colors:group-focus-visible/time-picker-list:data-highlighted:outline-2 group-focus-visible/time-picker-list:data-highlighted:ring-3 ring-ring/50 rounded-sm text-sm";
+  "relative flex h-(--time-picker-option-height) shrink-0 cursor-default items-center justify-center tabular-nums transition-[color,background-color,box-shadow] duration-100 select-none aria-selected:bg-primary aria-selected:font-medium aria-selected:text-primary-foreground aria-disabled:pointer-events-none aria-disabled:opacity-50 forced-colors:aria-selected:bg-[Highlight] forced-colors:aria-selected:text-[HighlightText] forced-colors:group-focus-visible/time-picker-list:data-highlighted:outline-solid forced-colors:group-focus-visible/time-picker-list:data-highlighted:outline-2 rounded-sm text-sm";
+
+/* A time to choose, under the pointer or the keys: as in every other list. */
+const OPTION_HIGHLIGHT_CLASS =
+  "hover:highlight-mark hover:bg-accent hover:text-accent-foreground group-focus-visible/time-picker-list:data-highlighted:highlight-mark group-focus-visible/time-picker-list:data-highlighted:bg-accent group-focus-visible/time-picker-list:data-highlighted:text-accent-foreground";
+
+/* The chosen time, and any in a picker that can't be changed, has the Button's
+   focus ring instead: the mark looks like a notch in the pill. The list's
+   padding leaves room for it. */
+const OPTION_RING_CLASS =
+  "group-focus-visible/time-picker-list:data-highlighted:ring-3 ring-ring/50";
 
 /* Marks which ends of a list have rows scrolled out of view, for the fade.
    Written to the DOM directly: it changes every scroll frame and nothing
@@ -1561,7 +1584,12 @@ export function TimePickerColumn({
             data-highlighted={index === highlightIndex ? "" : undefined}
             data-slot="time-picker-option"
             onClick={editable ? () => pick(option) : undefined}
-            className={OPTION_CLASS}
+            className={cn(
+              OPTION_CLASS,
+              editable && index !== selectedIndex
+                ? OPTION_HIGHLIGHT_CLASS
+                : OPTION_RING_CLASS,
+            )}
           >
             {option.label}
           </div>

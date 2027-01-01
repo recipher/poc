@@ -1,4 +1,3 @@
-import { InformationCircleIcon } from "@heroicons/react/16/solid";
 import {
   askFga,
   fgaContext,
@@ -203,7 +202,6 @@ export default function AccountMembers({
         // A `note`, not an `alert`: an empty tab is nothing to interrupt a
         // screen reader for.
         <Alert role="note" className="border-0 bg-transparent px-0">
-          <InformationCircleIcon aria-hidden className="size-4" />
           <AlertTitle>No Account members yet.</AlertTitle>
         </Alert>
       ) : (

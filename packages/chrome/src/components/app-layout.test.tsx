@@ -226,10 +226,10 @@ describe("AppLayout", () => {
     if (!sidebar) throw new Error("sidebar not rendered");
 
     const separator = within(mainListOf(sidebar)).getByRole("separator");
-    expect(separator.nextElementSibling).toContainElement(
+    expect(separator.closest("li")).toContainElement(
       within(mainListOf(sidebar)).getByRole("link", { name: "Holidays" }),
     );
-    expect(separator.previousElementSibling).toContainElement(
+    expect(separator.closest("li")!.previousElementSibling).toContainElement(
       within(mainListOf(sidebar)).getByRole("link", { name: "Account" }),
     );
   });
@@ -240,9 +240,7 @@ describe("AppLayout", () => {
 
     const separators = within(mainListOf(sidebar)).getAllByRole("separator");
     expect(separators).toHaveLength(1);
-    expect(
-      separators[0].nextElementSibling?.nextElementSibling,
-    ).toContainElement(
+    expect(separators[0].closest("li")!.nextElementSibling).toContainElement(
       within(mainListOf(sidebar)).getByRole("link", { name: "Access" }),
     );
   });

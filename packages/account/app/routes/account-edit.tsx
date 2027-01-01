@@ -1,10 +1,10 @@
 import { toEmailKey } from "@poc/events";
-import { ProfileSplit } from "@poc/ui/components/profile-split";
+import { ProfileSplit } from "@poc/ui/patterns/profile-split";
 import {
   ownerChangeField,
   toOwnerChange,
-} from "@poc/ui/components/owner-change-dialog";
-import { RecordProfile } from "@poc/ui/components/record-profile";
+} from "@poc/ui/patterns/owner-change-dialog";
+import { RecordProfile } from "@poc/ui/patterns/record-profile";
 import {
   askFga,
   movedOutOfView,
@@ -19,7 +19,7 @@ import { accountPageActions } from "../lib/account-actions.server";
 import { readAccount, toAccount } from "../lib/account-form.server";
 import { accountPath } from "../lib/account-path";
 import { emailChangeOffered } from "@poc/auth/email-change.server";
-import { useOneRecord } from "@poc/chrome/one-record";
+import { useOneRecord } from "@poc/ui/react-router";
 import { keepListSearch, useListSearch } from "../lib/search";
 import {
   invalidIn,

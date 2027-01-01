@@ -10,7 +10,9 @@ SST v4 monorepo on AWS (`eu-west-2`): the Shell and the Apps it frames, plus sha
 
 ## Checks
 
-Run from the root before calling work done: `npm run typecheck`, `npm run lint`, `npm run knip`, `npm test`, `npm run format:check`; CI runs them on every pull request (`.github/workflows/ci.yml`). Run the e2e suite on demand with `npm run e2e`, one run per machine (see `packages/e2e/README.md`), and coverage with `npm run test:coverage` (see `docs/development/local.md#test-coverage`). `npm test` and `npm run e2e` need Docker running, for the local Postgres.
+Run from the root before calling work done: `npm run typecheck`, `npm run lint`, `npm run knip`, `npm test`, `npm run format:check`; CI runs them on every pull request (`.github/workflows/ci.yml`). Run the e2e suite on demand with `npm run e2e`, one run per machine (see `packages/e2e/README.md`), and coverage with `npm run test:coverage` (see `docs/development/local.md#test-coverage`). `npm test` and `npm run e2e` need Docker running, for the local Postgres; `npm run gallery:check` needs it for the browser.
+
+A pull request that changes how anything in `packages/ui` looks also runs `npm run gallery:check`, as CI does: it compares the shared parts with their pictures. If a picture changed on purpose, run `npm run gallery:pictures`, commit the new ones, and say in the pull request which changed and why (`packages/gallery/README.md`).
 
 A pull request that changes the Assistant's prompt, a Tool's description or `note`, or a model id pastes the summary of `npm run assistant:checks`, the live checks: they call Bedrock with your credentials at about $2 a full run, so nothing else runs them (`packages/assistant/README.md`, Live checks).
 
@@ -25,7 +27,8 @@ The root checks don't cover `external/`: run an External App's own checks from i
 
 ## Conventions
 
-- Shared UI goes in `packages/ui`, the navigation and header in `packages/chrome`; app-specific components go in that app's `app/components`. Import shared pieces as `@poc/ui/components/<name>`, `@poc/ui/lib/utils` and `@poc/ui/globals.css`.
+- Shared UI goes in `packages/ui`, the navigation and header in `packages/chrome`; app-specific components go in that app's `app/components`. Import shared pieces as `@poc/ui/components/<name>`, `@poc/ui/patterns/<name>` (`packages/ui/README.md` says which folder holds what), `@poc/ui/lib/utils` and `@poc/ui/globals.css`.
+- **Building or changing any page or component that Users see**: read `docs/design-system.md` first, for the patterns to reuse and the choices between them.
 - Add a shadcn component with `npx shadcn add <name> -c packages/shell`, which routes it into `packages/ui`, then swap its `lucide-react` icons for Heroicons: `16/solid` at `size-4`, `20/solid` at `size-5`, and add it to the coverage excludes in `packages/ui/vitest.config.ts`. Lint rejects lucide and 24px icons, and database imports outside an App's `app/data`.
 - Apps keep `vitest.config.ts` separate from `vite.config.ts`, because the React Router Vite plugin doesn't run under Vitest. Tests sit beside the code.
 

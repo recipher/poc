@@ -93,7 +93,7 @@ function expectNoList() {
     screen.queryByRole("link", { name: "Add Worker" }),
   ).not.toBeInTheDocument();
   expect(
-    screen.queryByRole("link", { name: "All Workers" }),
+    screen.queryByRole("link", { name: "Back to Workers" }),
   ).not.toBeInTheDocument();
 }
 
@@ -135,6 +135,9 @@ describe("a Worker who sees only themselves", () => {
     ).toBeInTheDocument();
     expect(left.queryByRole("textbox")).not.toBeInTheDocument();
     expect(screen.getAllByRole("textbox").length).toBeGreaterThan(0);
+    expect(
+      screen.getByRole("link", { name: "Back to Sanne Visser" }),
+    ).toHaveAttribute("href", `/workers/${sanne.id}`);
     expectNoList();
   });
 
@@ -164,17 +167,32 @@ describe("a Worker who sees only themselves", () => {
 });
 
 describe("an Account Owner of one Worker", () => {
+  const luka = worker("Luka Kovačević");
+  const ownerOfLuka: Grants = {
+    ...ownerOf([brightside.id]),
+    // Only Luka: as if Brightside had one Worker.
+    ...Object.fromEntries(
+      workers
+        .filter((each) => each.accountId === brightside.id && each !== luka)
+        .map(({ id }) => [`worker:${id}`, []]),
+    ),
+  };
+
+  it("adds another on a full page, with a way back", async () => {
+    renderAt("/workers/new", ownerOfLuka);
+
+    const page = within(await screen.findByRole("main"));
+    expect(
+      page.getByRole("heading", { name: "New Worker" }),
+    ).toBeInTheDocument();
+    expect(page.getByRole("link", { name: "Back to Workers" })).toHaveAttribute(
+      "href",
+      "/",
+    );
+  });
+
   it("gets its profile with every action FGA allows", async () => {
-    const luka = worker("Luka Kovačević");
-    renderAt(`/workers/${luka.id}`, {
-      ...ownerOf([brightside.id]),
-      // Only Luka: as if Brightside had one Worker.
-      ...Object.fromEntries(
-        workers
-          .filter((each) => each.accountId === brightside.id && each !== luka)
-          .map(({ id }) => [`worker:${id}`, []]),
-      ),
-    });
+    renderAt(`/workers/${luka.id}`, ownerOfLuka);
 
     const left = await profile();
     expect(left.getByRole("link", { name: "Edit" })).toBeInTheDocument();
@@ -187,11 +205,11 @@ describe("an Account Owner whose Accounts have no Workers", () => {
   it("gets an empty state with Add Worker", async () => {
     renderAt("/", ownerOfNone());
 
-    expect(
-      await screen.findByText(
-        "No Workers on your Accounts yet. Add one to see them here.",
-      ),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("No Workers yet")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Add a Worker" })).toHaveAttribute(
+      "href",
+      "/workers/new",
+    );
     expect(screen.getByRole("link", { name: "Add Worker" })).toHaveAttribute(
       "href",
       "/workers/new",
@@ -199,12 +217,17 @@ describe("an Account Owner whose Accounts have no Workers", () => {
     expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
   });
 
-  it("adds from it", async () => {
+  it("adds from it, with a way back to the list", async () => {
     renderAt("/workers/new", ownerOfNone());
 
     expect(
       await screen.findByRole("heading", { name: "New Worker" }),
     ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("main")).getByRole("link", {
+        name: "Back to Workers",
+      }),
+    ).toHaveAttribute("href", "/");
     expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
   });
 });

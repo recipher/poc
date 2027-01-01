@@ -16,7 +16,7 @@ import { expect, test } from "./test";
 
 const heading = "Worker is under Maintenance";
 const message = "The Worker is moving to a new database.";
-const expected = /Expected back 1 January 2099 at 21:00 GMT\+9 · in \d+ h/;
+const expected = /Expected back 1 Jan 2099, 21:00 GMT\+9 · in \d+ h/;
 const rest = "The rest of Pock is still open — pick another App from the menu.";
 
 test.use({ locale: "en-GB", timezoneId: "Asia/Tokyo" });
@@ -151,7 +151,7 @@ test.describe("an App under Maintenance, without JavaScript", () => {
     await page.goto(`${maintenanceUrls.worker}/workers`);
 
     await expect(
-      page.getByText("Expected back 12:00 UTC on 1 January 2099"),
+      page.getByText("Expected back 1 Jan 2099, 12:00 UTC"),
     ).toBeVisible();
   });
 });
@@ -188,7 +188,7 @@ test.describe("the whole suite's Planned Maintenance", () => {
     await page.goto(`${maintenanceUrls.shell}/home`);
 
     const banner = page.getByText(
-      /^Pock will be under Maintenance from Fri 2 Jan, 03:00 \(in \d+ days\) until 05:00\. Upgrading Aurora\.$/,
+      /^Pock will be under Maintenance from 2 Jan 2099, 03:00 \(in \d+ days\) until 2 Jan 2099, 05:00\. Upgrading Aurora\.$/,
     );
     await expect(banner).toBeVisible();
     await expect(apps(page)).toBeVisible();
@@ -203,7 +203,7 @@ test.describe("an App's Planned Maintenance", () => {
   // The Shell framing the Worker has Account's announced, from 09:00 UTC,
   // which is 18:00 in Tokyo, with no until; and the suite's.
   const account =
-    /^Account will be under Maintenance from Thu 1 Jan, 18:00 \(in \d+ days\)\. Moving Accounts to a new database\.$/;
+    /^Account will be under Maintenance from 1 Jan 2099, 18:00 \(in \d+ days\)\. Moving Accounts to a new database\.$/;
   const suite = /^Pock will be under Maintenance from /;
 
   test("has the Shell show its banner beside the suite's above the frame, and mark it in the navigation, until another App is shown", async ({
@@ -278,6 +278,10 @@ test.describe("Planned Maintenance announced while the Shell is open", () => {
   // its way to the page, as if an operator had just run `announce`.
   const home = /^Home will be under Maintenance from /;
   const suite = /^Pock will be under Maintenance from /;
+  // In Tokyo's time only once the Shell has hydrated, and so is polling: its
+  // server draws the moment in UTC, hidden and unlabelled.
+  const suiteHydrated =
+    /^Pock will be under Maintenance from 2 Jan 2099, 03:00 /;
   const homeAnnouncement = { at: "2099-01-01T12:00:00Z" };
 
   /**
@@ -310,9 +314,7 @@ test.describe("Planned Maintenance announced while the Shell is open", () => {
     const poll = await routePoll(page);
     await page.clock.install();
     await page.goto(`${maintenanceUrls.shell}/home`);
-    // Hydrated, and so polling, once the banner leaves UTC for Tokyo time.
-    await expect(page.getByText(suite)).toBeVisible();
-    await expect(page.getByText(suite)).not.toContainText("UTC");
+    await expect(page.getByText(suiteHydrated)).toBeVisible();
     await expect(page.getByText(home)).toHaveCount(0);
 
     poll.announced = true;
@@ -344,7 +346,7 @@ test.describe("Planned Maintenance announced while the Shell is open", () => {
     await expect(
       app.getByRole("heading", { level: 1, name: "Account" }),
     ).toBeVisible();
-    await expect(core.getByText(suite)).not.toContainText("UTC");
+    await expect(core.getByText(suiteHydrated)).toBeVisible();
 
     poll.announced = true;
     // Shown again: the tab is visible, as a headless one always is. Again

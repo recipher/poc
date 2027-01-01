@@ -5,33 +5,44 @@ import { fgaContext, mayCreate } from "@poc/fga/react-router.server";
 import { Button } from "@poc/ui/components/button";
 import { AppHeader } from "@poc/chrome/components/app-header";
 import { NotPermitted } from "@poc/chrome/components/not-permitted";
-import { oneRecordOutlet } from "@poc/chrome/one-record";
-import { EmptyState } from "@poc/ui/components/empty-state";
-import { cn } from "@poc/ui/lib/utils";
-import { Flag } from "@poc/ui/components/flag";
-import { Pager } from "@poc/ui/components/pager";
-import { SearchInput } from "@poc/ui/components/search-input";
-import { WorkerStatusBadge } from "@poc/ui/components/worker-status-badge";
+import {
+  oneRecordOutlet,
+  useAddressFilters,
+  useAddressSearch,
+} from "@poc/ui/react-router";
+import { CouldntLoad, NoMatch, NothingYet } from "@poc/ui/patterns/empty-state";
+import {
+  cleared,
+  type Filter,
+  inUse,
+  showArchived,
+} from "@poc/ui/patterns/filters";
+import { ListAndDetail } from "@poc/ui/patterns/list-and-detail";
+import { WorkerStatusBadge } from "@poc/ui/patterns/worker-status-badge";
 import { useNudges } from "@poc/nudge/react-router";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import {
   Link,
-  NavLink,
   Outlet,
   redirect,
   useLocation,
+  useParams,
   useRevalidator,
 } from "react-router";
 
+import { BackToWorkers } from "../components/back-to-workers";
 import { workerDataContext } from "../data/workers.server";
 import { unknownCopy } from "../lib/copies";
 import { notPermittedReason } from "../lib/not-permitted";
+import { workerNoun } from "../lib/noun";
 import { isHrTeamMember } from "../lib/worker-actions.server";
 import {
   type ListSearch,
+  listSearchOf,
   listSearchOfRequest,
+  narrowed,
   searchFor,
-  useSearch,
+  useListSearch,
 } from "../lib/search";
 
 import type { Route } from "./+types/workers";
@@ -62,6 +73,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       workers: [],
       page: 1,
       pages: 1,
+      total: 0,
     };
   }
   if (visible !== "all" && visible.length === 0) {
@@ -102,24 +114,6 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   };
 }
 
-function emptyMessage({ query, archived, misassigned, eor }: ListSearch) {
-  const workers = [
-    archived && "Archived",
-    misassigned && "Misassigned",
-    eor ? "EOR workers" : "Workers",
-  ]
-    .filter(Boolean)
-    .join(" ");
-  return query.trim() ? (
-    <>
-      No {workers} match{" "}
-      <strong className="font-semibold text-foreground">{query}</strong>.
-    </>
-  ) : (
-    `No ${workers}.`
-  );
-}
-
 export function meta() {
   return [{ title: "Workers" }];
 }
@@ -127,19 +121,11 @@ export function meta() {
 function Unavailable() {
   const revalidator = useRevalidator();
   return (
-    <div role="alert" className="flex items-center gap-4">
-      <p className="text-sm text-muted-foreground">
-        Worker couldn’t check which Workers you can see. Try again in a moment.
-      </p>
-      <Button
-        size="sm"
-        variant="outline"
-        disabled={revalidator.state === "loading"}
-        onClick={() => void revalidator.revalidate()}
-      >
-        Try again
-      </Button>
-    </div>
+    <CouldntLoad
+      noun={workerNoun}
+      retrying={revalidator.state === "loading"}
+      onRetry={() => void revalidator.revalidate()}
+    />
   );
 }
 
@@ -169,6 +155,11 @@ export default function Workers({ loaderData }: Route.ComponentProps) {
   return <WorkersList {...loaderData} />;
 }
 
+function AddWorkerLink(props: Omit<ComponentProps<typeof Link>, "to">) {
+  const search = useAddressSearch();
+  return <Link {...props} to={{ pathname: "/workers/new", search }} />;
+}
+
 function WorkerPage({
   canCreate = false,
   children,
@@ -176,7 +167,6 @@ function WorkerPage({
   canCreate?: boolean;
   children: ReactNode;
 }) {
-  const { search } = useLocation();
   return (
     <div className="flex min-h-svh flex-col">
       <AppHeader
@@ -184,10 +174,10 @@ function WorkerPage({
         action={
           canCreate && (
             <Button size="sm" asChild>
-              <Link to={{ pathname: "/workers/new", search }}>
+              <AddWorkerLink>
                 <PlusIcon aria-hidden className="size-4" />
                 Add Worker
-              </Link>
+              </AddWorkerLink>
             </Button>
           )
         }
@@ -210,36 +200,45 @@ function NoWorkers({
   hrTeamMember: boolean;
 }) {
   const { pathname } = useLocation();
-  if (pathname === "/" && !canCreate && !hrTeamMember) {
+  const permitted = canCreate || hrTeamMember;
+  if (pathname === "/" && !permitted) {
     return <NotPermitted app="Worker" reason={notPermittedReason} />;
   }
   return (
     <WorkerPage canCreate={canCreate}>
-      <main className="flex flex-1 flex-col p-6">
+      <main className="flex flex-1 flex-col gap-4 p-6">
         {pathname === "/" ? (
-          <EmptyState icon={UsersIcon}>
-            {canCreate
-              ? "No Workers on your Accounts yet. Add one to see them here."
-              : "Your HR teams cover no Workers yet."}
-          </EmptyState>
+          <NothingYet
+            icon={UsersIcon}
+            noun={workerNoun}
+            {...(canCreate
+              ? { renderAdd: (props) => <AddWorkerLink {...props} /> }
+              : { line: "Workers appear here once your HR teams cover them." })}
+          />
         ) : (
-          <Outlet />
+          <>
+            {permitted && <BackToWorkers />}
+            <Outlet />
+          </>
         )}
       </main>
     </WorkerPage>
   );
 }
 
-const filterNames = { misassigned: "Misassigned", eor: "EOR workers" };
+const misassignedFilter: Filter = {
+  kind: "switch",
+  name: "misassigned",
+  label: "Misassigned",
+};
+const eorFilter: Filter = { kind: "switch", name: "eor", label: "EOR workers" };
 
-function filterLabel(filter: keyof typeof filterNames, list: ListSearch) {
-  if (!list[filter]) return `Show ${filterNames[filter]}`;
-  const other = filter === "eor" ? "misassigned" : "eor";
-  return list[other] ? `Show all ${filterNames[other]}` : "Show all";
-}
-
-const filterLink =
-  "text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline";
+/** What the loader narrows the list by, which is each filter's parameter too. */
+const filterValues = ({ archived, misassigned, eor }: ListSearch) => ({
+  archived,
+  misassigned,
+  eor,
+});
 
 function WorkersList({
   query,
@@ -253,104 +252,100 @@ function WorkersList({
   workers,
   page,
   pages,
+  total,
 }: Extract<Route.ComponentProps["loaderData"], { view: "list" }>) {
-  const { pathname, search } = useLocation();
-  const selected = pathname !== "/";
-  const onSearch = useSearch();
+  const { pathname } = useLocation();
+  const current = useListSearch();
+  const { id } = useParams();
+  const shows =
+    pathname === "/"
+      ? "list"
+      : /\/(new|edit)\/?$/.test(pathname)
+        ? "form"
+        : "record";
+  const address = useAddressFilters();
+  // Ahead of the rows while they load, which `list` says.
+  const asked = listSearchOf(address.search);
+  const search = searchFor(asked);
+  const loading = search !== current;
   const list: ListSearch = { query, archived, misassigned, eor, page, size };
-  const toggled = (filter: "archived" | keyof typeof filterNames) => ({
-    pathname: "/",
-    search: searchFor({ ...list, [filter]: !list[filter], page: 1 }),
-  });
+  const offered = [
+    ...(administrator ? [misassignedFilter] : []),
+    eorFilter,
+    showArchived,
+  ];
+  // Nothing to choose while there are none, or the list couldn't load.
+  const choosable = !unavailable && (workers.length > 0 || narrowed(list));
 
   return (
     <WorkerPage canCreate={canCreate}>
-      <main className="flex flex-1 flex-col gap-6 px-6 md:flex-row">
-        <section
-          aria-label="Workers"
-          className={cn(
-            "flex flex-col gap-4 py-6 md:flex md:w-list-column md:shrink-0 md:border-r md:pr-6",
-            selected && "hidden",
-          )}
-        >
-          <SearchInput
-            label="Search Workers"
-            placeholder="Name or role"
-            value={query}
-            onSearch={onSearch}
-          />
-          {unavailable ? (
+      <ListAndDetail
+        noun={workerNoun}
+        shows={shows}
+        selected={id}
+        backHref={`/${search}`}
+        search={{
+          query: asked.query,
+          onSearch: (typed) => address.change({ q: typed.trim() }),
+          placeholder: "Name or role",
+        }}
+        filters={{
+          offered,
+          values: filterValues(asked),
+          onChange: address.change,
+        }}
+        rows={workers.map((worker) => ({
+          id: worker.id,
+          href: `/workers/${worker.id}${search}`,
+          title: worker.name,
+          country: worker.country,
+          details: [
+            [
+              worker.role,
+              worker.accountId && (worker.account?.name ?? unknownCopy.account),
+            ]
+              .filter(Boolean)
+              .join(" · "),
+          ],
+          badges: <WorkerStatusBadge status={worker.status} />,
+        }))}
+        loading={loading}
+        empty={
+          unavailable ? (
             <Unavailable />
-          ) : workers.length > 0 ? (
-            <ul className="flex flex-col gap-1">
-              {workers.map((worker) => (
-                <li key={worker.id}>
-                  <NavLink
-                    to={{ pathname: `/workers/${worker.id}`, search }}
-                    className={({ isActive }) =>
-                      cn(
-                        "flex items-center justify-between gap-3 rounded-md px-3 py-2 hover:bg-muted",
-                        isActive && "bg-muted",
-                      )
-                    }
-                  >
-                    <span className="flex min-w-0 flex-1 items-center gap-3">
-                      <Flag
-                        country={worker.country}
-                        className="h-4 w-auto shrink-0"
-                      />
-                      <span className="flex flex-col">
-                        <span className="font-medium">{worker.name}</span>
-                        <span className="text-sm text-muted-foreground">
-                          {[
-                            worker.role,
-                            worker.accountId &&
-                              (worker.account?.name ?? unknownCopy.account),
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </span>
-                      </span>
-                    </span>
-                    <WorkerStatusBadge status={worker.status} />
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
+          ) : narrowed(list) ? (
+            <NoMatch
+              noun={workerNoun}
+              query={query}
+              filters={inUse(offered, filterValues(list))}
+              onClear={() => address.change({ q: "", ...cleared(offered) })}
+            />
           ) : (
-            <p className="text-sm text-muted-foreground">
-              {emptyMessage(list)}
-            </p>
-          )}
-          <Pager
-            page={page}
-            pages={pages}
-            href={(to) => pathname + searchFor({ ...list, page: to })}
-            renderLink={({ href, ...props }) => (
-              <Link to={href} preventScrollReset {...props} />
-            )}
-          />
-          <div className="flex flex-wrap gap-x-4 gap-y-1">
-            <Link to={toggled("archived")} className={filterLink}>
-              {archived ? "Hide Archived" : "Show Archived"}
-            </Link>
-            {administrator && (
-              <Link to={toggled("misassigned")} className={filterLink}>
-                {filterLabel("misassigned", list)}
-              </Link>
-            )}
-            <Link to={toggled("eor")} className={filterLink}>
-              {filterLabel("eor", list)}
-            </Link>
-          </div>
-        </section>
-        <section
-          aria-label="Selected Worker"
-          className={cn("min-w-0 flex-1 py-6 md:block", !selected && "hidden")}
-        >
-          <Outlet />
-        </section>
-      </main>
+            <NothingYet
+              icon={UsersIcon}
+              noun={workerNoun}
+              renderAdd={
+                canCreate ? (props) => <AddWorkerLink {...props} /> : undefined
+              }
+            />
+          )
+        }
+        paging={{
+          page,
+          // Only while it loads: an address past the last page shows the last.
+          asked: loading ? asked.page : page,
+          pages,
+          size,
+          total,
+          href: (to) =>
+            pathname + searchFor({ ...(loading ? asked : list), page: to }),
+        }}
+        renderLink={({ href, ...props }, { keepScroll }) => (
+          <Link to={href} preventScrollReset={keepScroll} {...props} />
+        )}
+      >
+        {(shows !== "list" || choosable) && <Outlet />}
+      </ListAndDetail>
     </WorkerPage>
   );
 }
