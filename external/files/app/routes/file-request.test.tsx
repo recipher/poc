@@ -1,7 +1,14 @@
+import { dismissToasts } from "@poc/ui/components/sonner";
 import { testDb } from "@poc/db/testing";
 import { administratorGrants } from "@poc/fga/testing";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import type { AskRequest } from "../lib/file-requests";
@@ -16,6 +23,8 @@ import {
   teamId,
 } from "../test/data";
 import { contextOf, location, renderAt } from "../test/render";
+import { findNote } from "../test/notes";
+import { expectNoToast, findToast } from "../test/toasts";
 import { testStorage } from "../test/storage";
 import { action, meta } from "./file-request";
 
@@ -59,8 +68,11 @@ describe("asking for files", () => {
     );
     titled("December hours");
     const ask = screen.getByRole("button", { name: "Ask Oliver Bennett" });
-    expect(ask).toBeDisabled();
-    fireEvent.click(screen.getByRole("checkbox", { name: "Payroll input" }));
+    fireEvent.click(ask);
+    const kind = screen.getByRole("checkbox", { name: "Payroll input" });
+    expect(kind).toHaveAccessibleDescription("Choose at least one File kind");
+    expect(kind).toHaveFocus();
+    fireEvent.click(kind);
     fireEvent.click(ask);
 
     expect(
@@ -102,9 +114,13 @@ describe("asking for files", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Payroll result" }));
     await press("Ask Northgate Payroll Services");
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Nobody there can use Files yet",
+    // Beside whom it's about, until someone else is chosen.
+    await waitFor(() =>
+      expect(
+        screen.getByRole("radiogroup", { name: "Who from" }),
+      ).toHaveAccessibleDescription(/^Nobody there can use Files yet/),
     );
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("is only for members of a team", async () => {
@@ -112,7 +128,7 @@ describe("asking for files", () => {
 
     expect(
       await screen.findByText(
-        "Only members of a Payroll team can ask for files.",
+        "Only members of a Payroll team can ask for files",
       ),
     ).toBeVisible();
   });
@@ -149,7 +165,14 @@ describe("a File request's page", () => {
     renderAt(`/requests/${id}`, staff);
     await screen.findByRole("heading", { name: "November hours" });
 
-    await press("Edit");
+    fireEvent.click(screen.getByRole("link", { name: "Edit" }));
+    await screen.findByRole("heading", { name: "Edit File request" });
+    expect(location()).toBe(`/requests/${id}/edit`);
+    titled("  ");
+    await press("Save");
+    expect(screen.getByLabelText("Title")).toHaveAccessibleDescription(
+      "Enter a title",
+    );
     titled("All of November");
     await press("Save");
     expect(
@@ -157,13 +180,91 @@ describe("a File request's page", () => {
         "Edited by Olivia Marsh: title now “All of November”",
       ),
     ).toBeVisible();
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(location()).toBe(`/requests/${id}`);
+    expect(await findToast("status")).toHaveTextContent(/^File request saved$/);
+    dismissToasts();
 
     await press("Complete");
     await press("Complete", within(await screen.findByRole("dialog")));
 
     expect(await screen.findByText("Completed by Olivia Marsh")).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    await waitFor(async () =>
+      expect(await findToast("status")).toHaveTextContent(
+        /^File request completed$/,
+      ),
+    );
+    expect(screen.queryByRole("link", { name: "Edit" })).toBeNull();
+  });
+
+  it("keeps an edit's words when it was closed meanwhile, and says so", async () => {
+    const id = await asked(files, request);
+    renderAt(`/requests/${id}/edit`, staff);
+    await screen.findByRole("heading", { name: "Edit File request" });
+    titled("All of November");
+    await files.closeFileRequest(id, "completed");
+    await press("Save");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Not savedThis File request has already been Completed or Cancelled.",
+    );
+    expect(screen.getByLabelText("Title")).toHaveValue("All of November");
+    await expectNoToast();
+  });
+
+  it("says beside the due date that it has passed", async () => {
+    const id = await asked(files, request);
+    await files.editFileRequest(id, {
+      title: "November hours",
+      kinds: ["payroll_input"],
+      dueOn: null,
+    });
+    renderAt(`/requests/${id}/edit`, staff);
+    await screen.findByRole("heading", { name: "Edit File request" });
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-03-10T12:00Z") });
+    fireEvent.click(screen.getByLabelText("Due date (optional)"));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /\b5 March 2026/ }),
+    );
+    vi.useRealTimers();
+    await press("Save");
+
+    await waitFor(() =>
+      expect(
+        screen.getByLabelText("Due date (optional)"),
+      ).toHaveAccessibleDescription(/Choose a due date that hasn’t passed/),
+    );
+  });
+
+  it("goes back to where it was opened from, filters and all", async () => {
+    const id = await asked(files, request);
+    const from = "?in=everything&type=asked";
+    renderAt(`/requests/${id}${from}`, staff);
+    expect(
+      await screen.findByRole("link", { name: "Back to Everything" }),
+    ).toHaveAttribute("href", "/everything?type=asked");
+
+    fireEvent.click(screen.getByRole("link", { name: "Edit" }));
+    expect(
+      await screen.findByRole("link", { name: "Back to November hours" }),
+    ).toHaveAttribute("href", `/requests/${id}${from}`);
+    await press("Save");
+    await screen.findByRole("heading", { name: "November hours" });
+    expect(location()).toBe(`/requests/${id}${from}`);
+  });
+
+  it("has no edit page once it's closed, nor for who can't change it", async () => {
+    const id = await asked(files, request);
+    renderAt(`/requests/${id}/edit`, administrator);
+    expect(
+      await screen.findByRole("heading", { name: "File request not found" }),
+    ).toBeVisible();
+    cleanup();
+
+    await files.closeFileRequest(id, "completed");
+    renderAt(`/requests/${id}/edit`, staff);
+    expect(
+      await screen.findByRole("heading", { name: "File request not found" }),
+    ).toBeVisible();
   });
 
   it("is cancelled only once that's confirmed", async () => {
@@ -174,7 +275,8 @@ describe("a File request's page", () => {
     await press("Cancel request");
     const dialog = within(await screen.findByRole("dialog"));
     expect((await files.readFileRequest(id))!.status).toBe("open");
-    await press("Cancel request", dialog);
+    expect(dialog.getByRole("button", { name: "Keep it open" })).toBeVisible();
+    await press("Cancel", dialog);
 
     expect(await screen.findByText("Cancelled by Olivia Marsh")).toBeVisible();
   });
@@ -204,12 +306,12 @@ describe("a File request's page", () => {
     fireEvent.change(dialog.getByLabelText("Reason"), {
       target: { value: "It named someone" },
     });
-    await press("Erase for good", dialog);
+    await press("Erase", dialog);
 
     expect(
       await screen.findByRole("heading", { name: "Payroll input" }),
     ).toBeVisible();
-    expect(screen.getByRole("alert")).toHaveTextContent("It named someone");
+    expect(await findNote()).toHaveTextContent("It named someone");
     expect(screen.getByText("Title erased by Alice")).toBeVisible();
     expect(screen.getByText("Completed")).toBeVisible();
     expect(screen.queryByRole("button")).toBeNull();
@@ -224,7 +326,9 @@ describe("a File request's page", () => {
       grants: ownGrants("Oliver Bennett"),
     });
 
-    expect(await screen.findByRole("heading", { name: "404" })).toBeVisible();
+    expect(
+      await screen.findByRole("heading", { name: "File request not found" }),
+    ).toBeVisible();
   });
 
   it("takes no change another site's form could send", async () => {

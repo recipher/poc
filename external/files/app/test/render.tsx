@@ -8,6 +8,7 @@ import { createRoutesStub, RouterContextProvider } from "react-router";
 import type { DB } from "../../db/types.ts";
 import { filesDataContext } from "../data/files.server";
 import Counterparty, {
+  ErrorBoundary as CounterpartyError,
   loader as counterpartyLoader,
   meta as counterpartyMeta,
 } from "../routes/counterparty";
@@ -16,23 +17,38 @@ import Everything, {
   loader as everythingLoader,
   meta as everythingMeta,
 } from "../routes/everything";
+import EditFileRequest, {
+  action as editFileRequestAction,
+  clientAction as editFileRequestClientAction,
+  ErrorBoundary as EditFileRequestError,
+  loader as editFileRequestLoader,
+  meta as editFileRequestMeta,
+  shouldRevalidate as editFileRequestShouldRevalidate,
+} from "../routes/edit-file-request";
 import FileRequest, {
+  ErrorBoundary as FileRequestError,
   action as fileRequestAction,
+  clientAction as fileRequestClientAction,
   loader as fileRequestLoader,
   meta as fileRequestMeta,
 } from "../routes/file-request";
-import { action as eraseFileRequestAction } from "../routes/file-request-erase";
+import {
+  action as eraseFileRequestAction,
+  clientAction as eraseFileRequestClientAction,
+} from "../routes/file-request-erase";
 import Misdeliveries, {
   loader as misdeliveriesLoader,
   meta as misdeliveriesMeta,
 } from "../routes/misdeliveries";
 import NewFileRequest, {
   action as newFileRequestAction,
+  clientAction as newFileRequestClientAction,
   loader as newFileRequestLoader,
   meta as newFileRequestMeta,
 } from "../routes/new-file-request";
 import NewTransfer, {
   action as newTransferAction,
+  clientAction as newTransferClientAction,
   loader as newTransferLoader,
   meta as newTransferMeta,
 } from "../routes/new-transfer";
@@ -44,18 +60,30 @@ import PersonDownloads, {
 import Sections, { loader as sectionsLoader } from "../routes/sections";
 import SendToUs, {
   action as sendToUsAction,
+  clientAction as sendToUsClientAction,
   loader as sendToUsLoader,
   meta as sendToUsMeta,
 } from "../routes/send-to-us";
 import ToDo, { loader as toDoLoader, meta as toDoMeta } from "../routes/to-do";
 import Transfer, {
+  ErrorBoundary as TransferError,
   action as transferAction,
+  clientAction as transferClientAction,
   loader as transferLoader,
   meta as transferMeta,
 } from "../routes/transfer";
-import { action as eraseTransferAction } from "../routes/transfer-erase";
-import { action as mistakeAction } from "../routes/transfer-mistake";
-import { action as recallAction } from "../routes/transfer-recall";
+import {
+  action as eraseTransferAction,
+  clientAction as eraseTransferClientAction,
+} from "../routes/transfer-erase";
+import {
+  action as mistakeAction,
+  clientAction as mistakeClientAction,
+} from "../routes/transfer-mistake";
+import {
+  action as recallAction,
+  clientAction as recallClientAction,
+} from "../routes/transfer-recall";
 import YourFiles, {
   loader as yourFilesLoader,
   meta as yourFilesMeta,
@@ -66,6 +94,7 @@ import {
   memberGrants,
   testUser,
 } from "./data";
+import { withServer } from "./server-action";
 import type { TestStorage } from "./storage";
 import { TestRoot, TestRootError } from "./test-root";
 
@@ -128,6 +157,7 @@ export function renderAt(
               {
                 path: "counterparties/:type/:counterpartyId",
                 Component: Counterparty,
+                ErrorBoundary: CounterpartyError,
                 loader: counterpartyLoader,
                 meta: counterpartyMeta,
               },
@@ -135,22 +165,38 @@ export function renderAt(
                 path: "transfers/new",
                 Component: NewTransfer,
                 loader: newTransferLoader,
-                action: newTransferAction,
+                action: withServer(newTransferClientAction, newTransferAction),
                 meta: newTransferMeta,
               },
               {
                 path: "requests/new",
                 Component: NewFileRequest,
                 loader: newFileRequestLoader,
-                action: newFileRequestAction,
+                action: withServer(
+                  newFileRequestClientAction,
+                  newFileRequestAction,
+                ),
                 meta: newFileRequestMeta,
               },
               {
                 path: "requests/:fileRequestId",
                 Component: FileRequest,
+                ErrorBoundary: FileRequestError,
                 loader: fileRequestLoader,
-                action: fileRequestAction,
+                action: withServer(fileRequestClientAction, fileRequestAction),
                 meta: fileRequestMeta,
+              },
+              {
+                path: "requests/:fileRequestId/edit",
+                Component: EditFileRequest,
+                ErrorBoundary: EditFileRequestError,
+                loader: editFileRequestLoader,
+                action: withServer(
+                  editFileRequestClientAction,
+                  editFileRequestAction,
+                ),
+                shouldRevalidate: editFileRequestShouldRevalidate,
+                meta: editFileRequestMeta,
               },
               {
                 path: "your-files",
@@ -162,31 +208,38 @@ export function renderAt(
                 path: "your-files/send",
                 Component: SendToUs,
                 loader: sendToUsLoader,
-                action: sendToUsAction,
+                action: withServer(sendToUsClientAction, sendToUsAction),
                 meta: sendToUsMeta,
               },
               {
                 path: "transfers/:transferId",
                 Component: Transfer,
+                ErrorBoundary: TransferError,
                 loader: transferLoader,
-                action: transferAction,
+                action: withServer(transferClientAction, transferAction),
                 meta: transferMeta,
               },
               {
                 path: "transfers/:transferId/recall",
-                action: recallAction,
+                action: withServer(recallClientAction, recallAction),
               },
               {
                 path: "transfers/:transferId/mistake",
-                action: mistakeAction,
+                action: withServer(mistakeClientAction, mistakeAction),
               },
               {
                 path: "transfers/:transferId/erase",
-                action: eraseTransferAction,
+                action: withServer(
+                  eraseTransferClientAction,
+                  eraseTransferAction,
+                ),
               },
               {
                 path: "requests/:fileRequestId/erase",
-                action: eraseFileRequestAction,
+                action: withServer(
+                  eraseFileRequestClientAction,
+                  eraseFileRequestAction,
+                ),
               },
               {
                 path: "misdeliveries",

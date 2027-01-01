@@ -21,3 +21,24 @@ export const downloadNoun: Noun = {
   a: "a",
   it: "it",
 };
+
+export const transferNoun: Noun = {
+  one: "Transfer",
+  many: "Transfers",
+  a: "a",
+  it: "it",
+};
+
+export const fileRequestNoun: Noun = {
+  one: "File request",
+  many: "File requests",
+  a: "a",
+  it: "it",
+};
+
+export const counterpartyNoun: Noun = {
+  one: "Counterparty",
+  many: "Counterparties",
+  a: "a",
+  it: "it",
+};

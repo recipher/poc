@@ -17,6 +17,7 @@ import {
   testUser,
 } from "../test/data";
 import { contextOf, location, renderAt } from "../test/render";
+import { findNote } from "../test/notes";
 import { testStorage } from "../test/storage";
 import { loader as sectionsLoader } from "./sections";
 import { loader, meta } from "./your-files";
@@ -87,7 +88,7 @@ describe("a Counterparty's page", () => {
     await end(db, storage, id, "THREATS_FOUND", "payslip.pdf");
     renderAt("/your-files", own);
 
-    const notice = await screen.findByRole("alert");
+    const notice = await findNote();
     expect(notice).toHaveTextContent("payslip.pdf: It contains malware.");
     expect(notice).toHaveTextContent("send them all again");
   });
@@ -115,7 +116,7 @@ describe("a Counterparty's page", () => {
     const transfer = within(
       await screen.findByRole("article", { name: "November hours" }),
     );
-    expect(transfer.getByRole("alert")).toHaveTextContent(
+    expect(transfer.getByRole("note")).toHaveTextContent(
       "Ask UK Payroll Team about it.",
     );
     expect(transfer.queryByRole("button", { name: /^Download/ })).toBeNull();
@@ -151,12 +152,12 @@ describe("a Counterparty's page", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Recall" }));
     const dialog = within(await screen.findByRole("dialog"));
     fireEvent.click(dialog.getByRole("radio", { name: "Wrong file" }));
-    fireEvent.click(dialog.getByRole("button", { name: "Recall Transfer" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Recall" }));
 
     const article = within(
       await screen.findByRole("article", { name: "Wrong passport" }),
     );
-    expect(await article.findByRole("alert")).toHaveTextContent(
+    expect(await article.findByRole("note")).toHaveTextContent(
       "This Transfer was RecalledWrong file",
     );
     expect(article.queryByRole("button")).toBeNull();
@@ -271,7 +272,7 @@ describe("We need from you", () => {
   it("says when there's nothing", async () => {
     renderAt("/your-files", own);
 
-    expect(await screen.findByText("Nothing at the moment.")).toBeVisible();
+    expect(await screen.findByText("No File requests to answer")).toBeVisible();
   });
 });
 
@@ -324,14 +325,16 @@ describe("our staff's pages, to a Counterparty", () => {
     const { id } = await available(db, storage);
     renderAt(`/transfers/${id}`, own);
 
-    expect(await screen.findByRole("heading", { name: "404" })).toBeVisible();
+    expect(
+      await screen.findByRole("heading", { name: "Transfer not found" }),
+    ).toBeVisible();
   });
 
   it("don't let them send to anyone", async () => {
     renderAt("/transfers/new", own);
 
     expect(
-      await screen.findByText("Only members of a Payroll team can send files."),
+      await screen.findByText("Only members of a Payroll team can send files"),
     ).toBeVisible();
   });
 });
@@ -341,7 +344,7 @@ it("says so to someone who exchanges files with nobody", async () => {
 
   expect(
     await screen.findByText(
-      "You don’t exchange files with our Operations teams.",
+      "You don’t exchange files with our Operations teams",
     ),
   ).toBeVisible();
   expect(screen.queryByRole("link", { name: "Send files" })).toBeNull();
@@ -400,7 +403,10 @@ describe("a possible mistake", () => {
     const tell = dialog.getByRole("button", {
       name: "Tell the Administrators",
     });
-    expect(tell).toBeDisabled();
+    fireEvent.click(tell);
+    expect(
+      dialog.getByLabelText("What happened to the copies?"),
+    ).toHaveAccessibleDescription("Say what happened");
     fireEvent.change(dialog.getByLabelText("What happened to the copies?"), {
       target: { value: "I sent it on" },
     });
@@ -437,7 +443,7 @@ describe("a possible mistake", () => {
     const article = within(
       await screen.findByRole("article", { name: "My passport" }),
     );
-    expect(article.getByRole("alert")).toHaveTextContent(
+    expect(article.getByRole("note")).toHaveTextContent(
       /Someone at UK Payroll Team says this isn’t for them.*Not one of ours/,
     );
     fireEvent.click(article.getByRole("button", { name: "Answer" }));

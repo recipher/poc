@@ -1,34 +1,36 @@
-import { useId } from "react";
+import { FormField } from "@poc/ui/components/form-field";
+import { RadioGroup, RadioGroupItem } from "@poc/ui/components/radio-group";
 
+import type { FieldProps } from "./save-form";
+
+/** One reason of a few, sent as the field's own name. */
 export function Reasons<Reason extends string>({
-  legend,
+  field,
+  label,
   labels,
-  value,
   onChange,
-  disabled,
 }: {
-  legend: string;
+  field: FieldProps;
+  label: string;
   labels: Readonly<Record<Reason, string>>;
-  value: Reason | undefined;
-  onChange: (reason: Reason) => void;
-  disabled: boolean;
+  onChange?: (reason: Reason) => void;
 }) {
-  const name = useId();
   return (
-    <fieldset disabled={disabled} className="flex flex-col gap-2">
-      <legend className="mb-2 font-medium">{legend}</legend>
-      {(Object.keys(labels) as Reason[]).map((reason) => (
-        <label key={reason} className="flex items-center gap-3">
-          <input
-            type="radio"
-            name={name}
-            className="accent-primary"
-            checked={value === reason}
-            onChange={() => onChange(reason)}
-          />
-          {labels[reason]}
-        </label>
-      ))}
-    </fieldset>
+    <FormField {...field} group label={label}>
+      {(control) => (
+        <RadioGroup
+          {...control}
+          name={field.name}
+          required
+          onValueChange={(value) => onChange?.(value as Reason)}
+        >
+          {(Object.keys(labels) as Reason[]).map((reason) => (
+            <RadioGroupItem key={reason} value={reason}>
+              {labels[reason]}
+            </RadioGroupItem>
+          ))}
+        </RadioGroup>
+      )}
+    </FormField>
   );
 }

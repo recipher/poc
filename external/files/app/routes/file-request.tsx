@@ -1,33 +1,43 @@
 import { useNudges } from "@poc/nudge/react-router";
 import { Alert, AlertDescription, AlertTitle } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
+import { DetailList } from "@poc/ui/components/detail-list";
 import { Moment } from "@poc/ui/components/moment";
 import { formatDate } from "@poc/ui/lib/date";
+import { NothingYet } from "@poc/ui/patterns/empty-state";
+import { RecordHeader } from "@poc/ui/patterns/record-header";
+import { InboxArrowDownIcon } from "@heroicons/react/20/solid";
 import { data, Link } from "react-router";
 
+import { BackToList } from "../components/back-to";
 import { CloseFileRequest } from "../components/close-file-request";
-import { EditFileRequest } from "../components/edit-file-request";
 import { EraseFileRequestTitle } from "../components/erase";
-import { Fact } from "../components/fact";
 import { FileRequestBadges } from "../components/file-request-badges";
 import {
   LegalEntityName,
   OperationsTeamName,
 } from "../components/record-names";
 import { CounterpartyLink, RecordLink } from "../components/record-link";
+import { FileRequestNotFound } from "../components/not-found";
 import { TransferStatusBadge } from "../components/transfer-status-badge";
 import type { FileRequest as FileRequestRecord } from "../data/files.server";
 import { type FileKind, kindsText } from "../lib/file-kinds";
 import {
-  changeSchema,
+  type CloseRequest,
+  closeSchema,
+  editFileRequestPath,
   type FileRequestAnswer,
   type FileRequestStatus,
   fileRequestStatuses,
   wantedText,
 } from "../lib/file-requests";
 import { askFiles } from "../lib/files-data.server";
+import { closedToasts } from "../lib/files-toasts";
 import { jsonOf } from "../lib/json-request.server";
+import { transferNoun } from "../lib/nouns";
 import { withRecipient } from "../lib/recipient-address";
+import { useRecordHref } from "../lib/staff-pages";
+import { postedIn, toastSave } from "../lib/toast-save";
 import {
   counterpartyTypes,
   newTransferPath,
@@ -49,13 +59,19 @@ export async function action({
   request,
   context,
 }: Route.ActionArgs): Promise<FileRequestAnswer> {
-  const change = await jsonOf(request, changeSchema);
-  const changed = await askFiles(context, (files) =>
-    "closeAs" in change
-      ? files.closeFileRequest(id, change.closeAs)
-      : files.editFileRequest(id, change),
+  const { closeAs } = await jsonOf(request, closeSchema);
+  const closed = await askFiles(context, (files) =>
+    files.closeFileRequest(id, closeAs),
   );
-  return { failure: changed.ok ? undefined : changed.failure };
+  return { failure: closed.ok ? undefined : closed.failure };
+}
+
+export async function clientAction({
+  request,
+  serverAction,
+}: Route.ClientActionArgs) {
+  const { closeAs } = await postedIn<CloseRequest>(request);
+  return toastSave(serverAction, closedToasts[closeAs]);
 }
 
 /**
@@ -64,34 +80,49 @@ export async function action({
  */
 export const meta = () => [{ title: "File request" }];
 
+export const ErrorBoundary = FileRequestNotFound;
+
 export default function FileRequest({ loaderData }: Route.ComponentProps) {
   const { fileRequest } = loaderData;
   // What answers it nudges it too.
   useNudges({ kinds: ["file-request"], id: fileRequest.id });
+  const href = useRecordHref();
   const { counterparty, legalEntity, operationsTeam, status, asks } =
     fileRequest;
   return (
     <article className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <h2 className="min-w-0 text-xl font-semibold break-words">
+      <BackToList />
+      <RecordHeader
+        title={
+          <span className="wrap-anywhere">
             {fileRequest.title ?? wantedText(fileRequest.kinds)}
-          </h2>
-          <FileRequestBadges fileRequest={fileRequest} />
-        </div>
-        {asks && status === "open" && (
-          <div className="flex flex-wrap gap-2">
-            <CloseFileRequest as="cancelled" />
-            <EditFileRequest fileRequest={fileRequest} />
-            <CloseFileRequest as="completed" />
+          </span>
+        }
+        badges={<FileRequestBadges fileRequest={fileRequest} />}
+        actions={
+          <div className="flex gap-2">
+            {asks && status === "open" && (
+              <>
+                <CloseFileRequest as="cancelled" />
+                <Button size="sm" variant="outline" asChild>
+                  <Link to={href(editFileRequestPath(fileRequest.id))}>
+                    Edit
+                  </Link>
+                </Button>
+                <CloseFileRequest as="completed" />
+              </>
+            )}
+            {fileRequest.erasable && (
+              <EraseFileRequestTitle id={fileRequest.id} />
+            )}
           </div>
-        )}
-        {fileRequest.erasable && <EraseFileRequestTitle id={fileRequest.id} />}
-      </header>
+        }
+        details={[]}
+      />
       <div className="grid items-start gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="flex min-w-0 flex-col gap-6">
           {fileRequest.title === null && (
-            <Alert>
+            <Alert role="note">
               <AlertTitle>This File request’s title was erased</AlertTitle>
               <AlertDescription>
                 <p className="break-words whitespace-pre-wrap">
@@ -103,41 +134,66 @@ export default function FileRequest({ loaderData }: Route.ComponentProps) {
           <Received fileRequest={fileRequest} />
           <WhatHappened fileRequest={fileRequest} />
         </div>
-        <dl className="flex flex-col gap-4 text-sm lg:border-l lg:pl-6">
-          <Fact label="Asked of">
-            <CounterpartyLink counterparty={counterparty} />
-            <span className="block text-muted-foreground">
-              {counterpartyTypes[counterparty.type]}
-            </span>
-            {asks && operationsTeam && (
-              <Button size="sm" variant="outline" className="mt-2" asChild>
-                <Link
-                  to={withRecipient(newTransferPath, {
-                    counterparty,
-                    ...(legalEntity
-                      ? { legalEntityId: legalEntity.id }
-                      : { operationsTeamId: operationsTeam.id }),
-                  })}
-                >
-                  Send them files
-                </Link>
-              </Button>
-            )}
-          </Fact>
-          <Fact label="Asked">
-            <Moment at={fileRequest.askedAt} uk /> by {fileRequest.askedBy.name}
-          </Fact>
-          <Fact label="Wanted">{wantedText(fileRequest.kinds)}</Fact>
-          <Fact label="Due">
-            {fileRequest.dueOn ? formatDate(fileRequest.dueOn) : "No date"}
-          </Fact>
-          <Fact label="Legal Entity">
-            <LegalEntityName legalEntity={legalEntity} />
-          </Fact>
-          <Fact label="Operations team">
-            <OperationsTeamName operationsTeam={operationsTeam} />
-          </Fact>
-        </dl>
+        <div className="lg:border-l lg:pl-6">
+          <DetailList
+            details={[
+              {
+                label: "Asked of",
+                value: (
+                  <>
+                    <CounterpartyLink counterparty={counterparty} />
+                    <span className="block text-muted-foreground">
+                      {counterpartyTypes[counterparty.type]}
+                    </span>
+                    {asks && operationsTeam && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="mt-2"
+                        asChild
+                      >
+                        <Link
+                          to={withRecipient(newTransferPath, {
+                            counterparty,
+                            ...(legalEntity
+                              ? { legalEntityId: legalEntity.id }
+                              : { operationsTeamId: operationsTeam.id }),
+                          })}
+                        >
+                          Send them files
+                        </Link>
+                      </Button>
+                    )}
+                  </>
+                ),
+              },
+              {
+                label: "Asked",
+                value: (
+                  <>
+                    <Moment at={fileRequest.askedAt} uk /> by{" "}
+                    {fileRequest.askedBy.name}
+                  </>
+                ),
+              },
+              { label: "Wanted", value: wantedText(fileRequest.kinds) },
+              {
+                label: "Due",
+                value: fileRequest.dueOn
+                  ? formatDate(fileRequest.dueOn)
+                  : "No date",
+              },
+              {
+                label: "Legal Entity",
+                value: <LegalEntityName legalEntity={legalEntity} />,
+              },
+              {
+                label: "Operations team",
+                value: <OperationsTeamName operationsTeam={operationsTeam} />,
+              },
+            ]}
+          />
+        </div>
       </div>
     </article>
   );
@@ -154,7 +210,11 @@ function Received({
         Received
       </h3>
       {answers.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nothing yet.</p>
+        <NothingYet
+          icon={InboxArrowDownIcon}
+          noun={transferNoun}
+          line="What they send in answer appears here."
+        />
       ) : (
         <ul className="divide-y rounded-md border text-sm">
           {answers.map((answer) => (
