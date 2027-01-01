@@ -7,7 +7,12 @@ import { Link } from "react-router";
 import { datesNamed, weekdayShortText } from "../lib/days";
 import { stateNames } from "../lib/time-off";
 import { categoryColour } from "../lib/type-colours";
-import type { OffToday, ShownDayOff, WhosOff } from "../lib/whos-off";
+import {
+  allWeekApart,
+  type OffToday,
+  type ShownDayOff,
+  type WhosOff,
+} from "../lib/whos-off";
 
 type Day = WhosOff["weeks"][number][number];
 
@@ -99,16 +104,19 @@ const DayName = ({ date, today }: { date: string; today: string }) => (
   </span>
 );
 
+/** Those off on a day, or all week, as `label` says. */
 const People = ({
-  day: { date, off },
+  label,
+  off,
   ...props
 }: {
-  day: Day;
+  label: string;
+  off: readonly ShownDayOff[];
   search: string;
   large?: boolean;
   className?: string;
 }) => (
-  <ul aria-label={weekdayShortText(date)} className={props.className}>
+  <ul aria-label={label} className={props.className}>
     {off.map((one) => (
       <OffPerson
         key={`${one.workerId}:${one.typeName}:${one.half}`}
@@ -163,7 +171,8 @@ export function WhosOffRegion({
                     <p className="text-xs text-muted-foreground">{nobodyOff}</p>
                   ) : (
                     <People
-                      day={day}
+                      label={weekdayShortText(day.date)}
+                      off={day.off}
                       search={search}
                       className="flex flex-col gap-2"
                     />
@@ -180,8 +189,9 @@ export function WhosOffRegion({
 
 /**
  * Who's off in place of Team's list, on a phone: one week at a time, this week
- * first, with its days as rows. This week starts from today, so that it's the
- * first thing in view, with the days before it after the rest.
+ * first. Those off all week come first, once, then its days as rows. This week
+ * starts from today, so that it's the first day in view, with the days before it
+ * after the rest.
  */
 export function WhosOffByWeek({
   whosOff: { weeks, today },
@@ -192,7 +202,7 @@ export function WhosOffByWeek({
 }) {
   const id = useId();
   const [shown, setShown] = useState(thisWeek);
-  const days = weeks[shown]!;
+  const { allWeek, days } = allWeekApart(weeks[shown]!);
   const from = Math.max(
     0,
     days.findIndex(({ date }) => date === today),
@@ -200,7 +210,13 @@ export function WhosOffByWeek({
   const earlier = days.slice(0, from);
   const daysOf = (days: readonly Day[]) =>
     days.map((day) => (
-      <PhoneDay key={day.date} day={day} today={today} search={search} />
+      <PhoneDay
+        key={day.date}
+        day={day}
+        today={today}
+        nobody={allWeek.length > 0 ? "Nobody else off" : nobodyOff}
+        search={search}
+      />
     ));
   return (
     <section aria-labelledby={id}>
@@ -227,6 +243,12 @@ export function WhosOffByWeek({
           onClick={() => setShown(shown + 1)}
         />
       </div>
+      {allWeek.length > 0 && (
+        <>
+          <h3 className={phoneHeading}>All week</h3>
+          <PhonePeople label="All week" off={allWeek} search={search} />
+        </>
+      )}
       {daysOf(days.slice(from))}
       {earlier.length > 0 && (
         <>
@@ -255,32 +277,42 @@ const WeekStep = ({
   </Button>
 );
 
+const phoneHeading =
+  "flex items-baseline gap-2 border-b bg-muted/50 px-6 py-1.5 text-sm font-medium";
+
+const PhonePeople = (props: {
+  label: string;
+  off: readonly ShownDayOff[];
+  search: string;
+}) => <People {...props} large className="divide-y border-b" />;
+
+/** A day's people, or `nobody`, in words, on one line with its date. */
 function PhoneDay({
-  day,
+  day: { date, off },
   today,
+  nobody,
   search,
 }: {
   day: Day;
   today: string;
+  nobody: string;
   search: string;
 }) {
-  const nobody = day.off.length === 0;
+  const empty = off.length === 0;
   return (
     <>
       <h3
-        aria-current={day.date === today ? "date" : undefined}
+        aria-current={date === today ? "date" : undefined}
         className={cn(
-          "flex items-baseline gap-2 border-b px-6 text-sm",
-          nobody
-            ? "py-3 text-muted-foreground"
-            : "bg-muted/50 py-1.5 font-medium",
+          phoneHeading,
+          empty && "bg-transparent py-3 font-normal text-muted-foreground",
         )}
       >
-        <DayName date={day.date} today={today} />
-        {nobody && ` ${nobodyOff}`}
+        <DayName date={date} today={today} />
+        {empty && ` ${nobody}`}
       </h3>
-      {!nobody && (
-        <People day={day} search={search} large className="divide-y border-b" />
+      {!empty && (
+        <PhonePeople label={weekdayShortText(date)} off={off} search={search} />
       )}
     </>
   );

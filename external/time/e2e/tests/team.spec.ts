@@ -98,10 +98,15 @@ test.describe(`${users.tom.name}, an Account Owner`, () => {
     await expect(page.getByRole("searchbox")).toBeHidden();
     await expect(page.getByRole("button", { name: /^Filter/ })).toBeHidden();
     const off = page.getByRole("region", { name: /^Who’s off: This week/ });
-    // Today, Monday, is the first day there.
-    await expect(off.getByRole("heading", { level: 3 }).first()).toContainText(
-      "Mon 15 Jun",
-    );
+    // Those off all week come first, once, then today, Monday.
+    const headings = off.getByRole("heading", { level: 3 });
+    await expect(headings.first()).toHaveText("All week");
+    await expect(headings.nth(1)).toContainText("Mon 15 Jun");
+    const allWeek = off
+      .getByRole("list", { name: "All week" })
+      .getByRole("link");
+    const name = (await allWeek.first().getAttribute("aria-label"))!;
+    await expect(off.getByRole("link", { name, exact: true })).toHaveCount(1);
     // Luka's request is the week after next.
     for (let week = 0; week < 2; week += 1) {
       await page.getByRole("button", { name: "Next week" }).click();
