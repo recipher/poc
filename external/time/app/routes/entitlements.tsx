@@ -311,8 +311,8 @@ function RollingCell({
 const listed = ({ query, page, view, filter, coming }: EntitlementsSearch) =>
   JSON.stringify([query.trim(), page, view, filter, coming]);
 
-const cell = "border-b px-3 py-2";
-const heading = cn(cell, "text-sm whitespace-nowrap");
+const cellClass = "border-b px-3 py-2";
+const heading = cn(cellClass, "text-sm whitespace-nowrap");
 
 const placeholder = "Name, Account or Country";
 
@@ -547,7 +547,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                             <PlainHead
                               scope="row"
                               className={cn(
-                                cell,
+                                cellClass,
                                 "sticky left-0 z-10 bg-background font-normal",
                                 row.id === worker && "bg-muted",
                               )}
@@ -566,7 +566,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                             </PlainHead>
                             <PlainCell
                               className={cn(
-                                cell,
+                                cellClass,
                                 "text-xs whitespace-nowrap text-muted-foreground",
                               )}
                             >
@@ -582,7 +582,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                                   <PlainCell
                                     key={type.id}
                                     className={cn(
-                                      cell,
+                                      cellClass,
                                       "px-4 text-muted-foreground",
                                     )}
                                   >
@@ -639,7 +639,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                                 // cell however tall its row.
                                 <PlainCell
                                   key={type.id}
-                                  className={cn(cell, "h-px p-0.5")}
+                                  className={cn(cellClass, "h-px p-0.5")}
                                 >
                                   <button
                                     type="button"
@@ -670,7 +670,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                               );
                             })}
                             {anyArrivals && (
-                              <PlainCell className={cn(cell, "p-0.5")}>
+                              <PlainCell className={cn(cellClass, "p-0.5")}>
                                 <ArrivalsCell
                                   row={row}
                                   adjust={(arrival) =>
@@ -683,7 +683,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                               </PlainCell>
                             )}
                             {anyOccasions && (
-                              <PlainCell className={cn(cell, "p-0.5")}>
+                              <PlainCell className={cn(cellClass, "p-0.5")}>
                                 <OccasionsCell
                                   row={row}
                                   adjust={(occasion) =>
@@ -696,7 +696,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                               </PlainCell>
                             )}
                             {anyRolling && (
-                              <PlainCell className={cn(cell, "p-0.5")}>
+                              <PlainCell className={cn(cellClass, "p-0.5")}>
                                 <RollingCell
                                   row={row}
                                   today={today}

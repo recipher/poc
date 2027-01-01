@@ -349,7 +349,10 @@ function PatternTable({
               {weeks.length > 1 ? `Week ${i + 1}` : ""}
             </PlainHead>
             {week.map((length, day) => (
-              <PlainCell key={day} className="px-1 py-0.5 text-center">
+              <PlainCell
+                key={day}
+                className="px-1 py-0.5 text-center align-middle"
+              >
                 <span
                   className={cn(
                     "inline-block w-14 rounded px-1 py-0.5",

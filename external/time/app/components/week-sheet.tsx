@@ -389,7 +389,10 @@ function DayRow({
         onOpen && "cursor-pointer hover:bg-accent",
       )}
     >
-      <PlainHead scope="row" className={cell}>
+      <PlainHead
+        scope="row"
+        className={cn(cell, !working && "text-muted-foreground")}
+      >
         {onOpen ? (
           // The row's own click opens it, this one's too.
           <button

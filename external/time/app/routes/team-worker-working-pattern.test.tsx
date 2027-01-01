@@ -152,7 +152,7 @@ describe("the Working pattern tab", () => {
       await screen.findByRole("button", { name: "Add a Working pattern" }),
     );
     const dialog = within(await screen.findByRole("dialog"));
-    fireEvent.change(dialog.getByLabelText("Week 1, Mon"), {
+    fireEvent.change(dialog.getByLabelText("Week 1, Tue"), {
       target: { value: "25h" },
     });
     const next = dialog.getByRole("button", { name: "See what it does" });
@@ -161,6 +161,7 @@ describe("the Working pattern tab", () => {
       await dialog.findByText(/Give each day a length such as 7h30/),
     ).toBeVisible();
     expect(dialog.getByText("Step 1 of 2")).toBeVisible();
+    expect(dialog.getByLabelText("Week 1, Tue")).toHaveFocus();
 
     for (const day of ["Mon", "Tue", "Wed", "Thu", "Fri"]) {
       fireEvent.change(dialog.getByLabelText(`Week 1, ${day}`), {

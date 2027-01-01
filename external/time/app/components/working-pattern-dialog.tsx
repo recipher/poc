@@ -82,6 +82,8 @@ export function WorkingPatternDialog({
   const { refusal, saving } = usePatternSaved(fetcher, onClose);
 
   const minutes = cells.flat().map(parseLength);
+  // The grid's own error takes focus to the first length that's wrong.
+  const shown = Math.max(0, minutes.indexOf(null));
   const checks = useInlineChecks({
     fields: patternFields,
     idPrefix: id,
@@ -244,7 +246,7 @@ export function WorkingPatternDialog({
                           {week.map((cell, d) => (
                             <PlainCell key={d} className="px-0.5 py-0.5">
                               <Input
-                                {...(w === 0 && d === 0 && { id: firstId })}
+                                {...(w * 7 + d === shown && { id: firstId })}
                                 aria-label={`Week ${w + 1}, ${weekdayNames[d]}`}
                                 value={cell}
                                 placeholder="–"
@@ -253,7 +255,7 @@ export function WorkingPatternDialog({
                                   setCell(w, d, event.target.value)
                                 }
                                 className={cn(
-                                  "h-8 w-16 text-center tabular-nums",
+                                  "h-8 w-16 px-1 text-center tabular-nums",
                                   (parseLength(cell) ?? 0) > 0 &&
                                     "bg-primary/5",
                                 )}
