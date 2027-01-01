@@ -46,7 +46,9 @@ async function exportsByPath(
   };
   const files = (await readdir(directory, { recursive: true }))
     .map((file) => `./${file.split(sep).join("/")}`)
-    .filter((file) => /^\.\/src\/.*\.tsx?$/.test(file) && !testFile.test(file));
+    .filter(
+      (file) => /^\.\/src\/.*\.(js|tsx?)$/.test(file) && !testFile.test(file),
+    );
   for (const [key, target] of Object.entries(manifest.exports ?? {})) {
     const [start, end] = target.split("*");
     for (const file of files) {
