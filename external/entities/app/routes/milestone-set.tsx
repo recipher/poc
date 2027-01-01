@@ -1,4 +1,9 @@
 import { TabBar } from "@poc/ui/components/tab-bar";
+import {
+  leaveUnsaved,
+  toastSubmission,
+  useLeaveUnsaved,
+} from "@poc/ui/react-router";
 import { data, Link, Outlet, redirect, useLocation } from "react-router";
 
 import {
@@ -15,11 +20,7 @@ import {
   milestoneSetsPath,
   useMilestoneSetSearch,
 } from "../lib/milestone-set-search";
-import {
-  leaveUnsaved,
-  toastSubmission,
-  useLeaveUnsaved,
-} from "../lib/submission-toast";
+import { recordFailure, recordToasts } from "../lib/record-toasts";
 
 import type { Route } from "./+types/milestone-set";
 
@@ -38,14 +39,10 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   return { milestoneSet };
 }
 
-const verbs = {
-  "make-default": "make default",
-  archive: "archive",
-  restore: "restore",
-} as const;
+const intents = ["make-default", "archive", "restore"] as const;
 
-const isIntent = (value: unknown): value is keyof typeof verbs =>
-  typeof value === "string" && Object.hasOwn(verbs, value);
+const isIntent = (value: unknown): value is (typeof intents)[number] =>
+  intents.some((intent) => intent === value);
 
 export async function action({
   request,
@@ -81,17 +78,11 @@ export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  const form = await request.clone().formData();
-  const written = await toastSubmission(
-    serverAction,
-    request,
-    "milestoneSetName",
-  );
+  const submitted = await request.clone().formData();
+  const written = await toastSubmission(serverAction, request, recordToasts);
   if (written && "refused" in written) {
-    const intent = form.get("intent");
-    const verb = isIntent(intent) ? verbs[intent] : verbs.archive;
     return leaveUnsaved(
-      `Couldn’t ${verb} ${String(form.get("milestoneSetName"))}: ${written.refused}`,
+      `${recordFailure(submitted)}: ${written.refused}`,
       written.page,
     );
   }

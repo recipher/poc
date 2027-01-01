@@ -1,7 +1,14 @@
-import { Alert, AlertTitle } from "@poc/ui/components/alert";
+import { NothingYet } from "@poc/ui/patterns/empty-state";
+import {
+  invalidIn,
+  leaveUnsaved,
+  toastSubmission,
+  useLeaveUnsaved,
+} from "@poc/ui/react-router";
 import { data, redirect } from "react-router";
 
 import { AddMemberForm } from "../components/add-member-form";
+import { OperationsTeamIcon } from "../components/record-icons";
 import { RemoveMember } from "../components/remove-member";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { fieldErrors } from "../data/legal-entity-input.server";
@@ -11,6 +18,7 @@ import {
   requireAdministratorToWrite,
 } from "../lib/fga.server";
 import { memberFields, memberRefusals } from "../lib/members";
+import { memberNoun } from "../lib/nouns";
 import { operationsTeamOf } from "../lib/operations-team.server";
 import { operationsTeamsPath } from "../lib/operations-team-search";
 import {
@@ -18,12 +26,7 @@ import {
   operatesLegalEntities,
   type OperationsTeam,
 } from "../lib/operations-teams";
-import {
-  invalidIn,
-  leaveUnsaved,
-  toastSubmission,
-  useLeaveUnsaved,
-} from "../lib/submission-toast";
+import { nameIn, recordToasts } from "../lib/record-toasts";
 
 import type { Route } from "./+types/operations-team-members";
 
@@ -87,11 +90,11 @@ export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  const form = await request.clone().formData();
-  const written = await toastSubmission(serverAction, request, "email");
+  const submitted = await request.clone().formData();
+  const written = await toastSubmission(serverAction, request, recordToasts);
   if (written && "refused" in written) {
     return leaveUnsaved(
-      `Couldn’t add ${String(form.get("email"))}: ${written.refused}`,
+      `Couldn’t add ${nameIn(submitted)}: ${written.refused}`,
       written.page,
     );
   }
@@ -118,7 +121,7 @@ function removalOf({ kind, name, archived }: OperationsTeam) {
     : covered && !archived
       ? `They can no longer see the ${covered} ${name} covers, unless another team covers them.`
       : `They’re no longer a member of ${name}.`;
-  return `${loses} ${archived ? "It’s Archived, so you can’t add them again." : "You can add them again."}`;
+  return `${loses} ${archived ? "It’s Archived, so you can’t add them again until it’s restored." : "You can add them again."}`;
 }
 
 export default function OperationsTeamMembers({
@@ -140,9 +143,7 @@ export default function OperationsTeamMembers({
         />
       )}
       {members.length === 0 ? (
-        <Alert role="note" className="border-0 bg-transparent px-0">
-          <AlertTitle>This Operations team has no members yet.</AlertTitle>
-        </Alert>
+        <NothingYet icon={OperationsTeamIcon} noun={memberNoun} />
       ) : (
         <ul aria-label="Members" className="flex max-w-md flex-col divide-y">
           {members.map(({ email }) => (
@@ -151,10 +152,7 @@ export default function OperationsTeamMembers({
               className="flex items-center justify-between gap-4 py-2"
             >
               <span className="text-sm break-all">{email}</span>
-              <RemoveMember
-                email={email}
-                consequence={removalOf(operationsTeam)}
-              />
+              <RemoveMember email={email} text={removalOf(operationsTeam)} />
             </li>
           ))}
         </ul>

@@ -1,5 +1,5 @@
 import { ChangesTab, rawValue, yesNo } from "@poc/ui/patterns/changes-tab";
-import { isDate } from "@poc/ui/lib/date";
+import { formatDate, isDate } from "@poc/ui/lib/date";
 import { data, Link, useLocation } from "react-router";
 
 import { entitiesDataContext } from "../data/legal-entities.server";
@@ -16,7 +16,7 @@ import {
   payPeriodLabel,
   type PayPeriodStructure,
 } from "../lib/schedules/pay-periods";
-import { formatWeekdayDate, type PayFrequency } from "../lib/pay-groups";
+import { type PayFrequency } from "../lib/pay-groups";
 import { scheduleKeyOf } from "../lib/schedules/schedule-keys";
 
 import type { Route } from "./+types/schedules-pay-group-changes";
@@ -179,7 +179,7 @@ export default function SchedulesPayGroupChanges({
           label: "Pay date",
           format: (value) =>
             typeof value === "string" && isDate(value)
-              ? formatWeekdayDate(value)
+              ? formatDate(value, { weekday: true })
               : rawValue(value),
         },
         milestoneSet: { label: "Milestone set" },

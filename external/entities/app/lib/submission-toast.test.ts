@@ -91,18 +91,6 @@ describe("toastSubmission", () => {
     );
   });
 
-  it("names the version a revert went back to", async () => {
-    await toastSubmission(
-      async () => redirect("/milestones/x"),
-      submitted({ intent: "revert", milestoneSetName: "Busy", version: "2" }),
-      "milestoneSetName",
-    );
-
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Reverted Busy to version 2",
-    );
-  });
-
   it("says nothing when the server refuses the form, which the page shows why", async () => {
     const refused = { errors: { legalName: "Required" }, values: {} };
 

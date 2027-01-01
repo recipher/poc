@@ -50,7 +50,7 @@ function milestonesValue(value: unknown) {
   if (!Array.isArray(value) || !value.every(isMilestone)) {
     return rawValue(value);
   }
-  if (value.length === 0) return "None";
+  if (value.length === 0) return "—";
   return (
     <ol aria-label="Milestones" className="flex flex-col gap-1">
       {milestonesWithGaps(value).map((milestone) => (

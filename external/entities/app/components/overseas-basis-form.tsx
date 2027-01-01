@@ -12,7 +12,8 @@ import {
 import { Textarea } from "@poc/ui/components/textarea";
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
 import { useState } from "react";
-import { Form, useNavigation } from "react-router";
+import { useSubmission } from "@poc/ui/react-router";
+import { Form } from "react-router";
 
 import {
   checkOverseasBasis,
@@ -43,10 +44,7 @@ export function OverseasBasisForm({
   today: string;
   invalid?: OverseasBasisFormErrors;
 }) {
-  const navigation = useNavigation();
-  const saving =
-    navigation.state === "submitting" &&
-    navigation.formData?.get("intent") === "record-basis";
+  const { running: saving } = useSubmission({ intent: "record-basis" });
   const checks = useInlineChecks<Field>({
     fields: overseasBasisFields,
     check: (values) => checkOverseasBasis(values, today),

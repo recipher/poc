@@ -4,7 +4,8 @@ import { FormField } from "@poc/ui/components/form-field";
 import { Input } from "@poc/ui/components/input";
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
 import { useState } from "react";
-import { Form, useNavigation } from "react-router";
+import { useSubmission } from "@poc/ui/react-router";
+import { Form } from "react-router";
 
 import {
   checkDomain,
@@ -21,10 +22,7 @@ export type DomainFormErrors = {
 };
 
 export function AddDomainForm({ invalid }: { invalid?: DomainFormErrors }) {
-  const navigation = useNavigation();
-  const adding =
-    navigation.state === "submitting" &&
-    navigation.formData?.get("intent") === "add-domain";
+  const { running: adding } = useSubmission({ intent: "add-domain" });
   const checks = useInlineChecks<DomainField>({
     fields: domainFields,
     check: checkDomain,

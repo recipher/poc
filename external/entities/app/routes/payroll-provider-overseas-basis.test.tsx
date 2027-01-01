@@ -139,8 +139,8 @@ describe("a Payroll provider's Overseas basis tab", () => {
       await screen.findByRole("list", { name: "Changes" }),
     ).getAllByRole("listitem");
     const shown = `UK international data transfer agreement, for Ireland, until ${formatDate(reviewDate)}Reference: DPA-14Note: Agreed by the DPO`;
-    expect(removed).toHaveTextContent(`${shown} → None`);
-    expect(recorded).toHaveTextContent(`None → ${shown}`);
+    expect(removed).toHaveTextContent(`${shown} → —`);
+    expect(recorded).toHaveTextContent(`— → ${shown}`);
   });
 
   it("says when it ended, keeping it to record again with a new date", async () => {

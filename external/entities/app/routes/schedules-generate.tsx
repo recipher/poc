@@ -9,6 +9,7 @@ import {
   SelectValue,
 } from "@poc/ui/components/select";
 import { useState } from "react";
+import { useLeaveUnsaved } from "@poc/ui/react-router";
 import {
   createPath,
   data,
@@ -63,11 +64,8 @@ import {
   type PayPeriod,
 } from "../lib/schedules/pay-periods";
 import { cycleKeyFrom } from "../lib/schedules/schedule-keys";
-import {
-  toastSaveUnlessArchived,
-  useLeaveUnsaved,
-  type ArchivedMeanwhile,
-} from "../lib/submission-toast";
+import type { ArchivedMeanwhile } from "../lib/record-toasts";
+import { toastSaveUnlessArchived } from "../lib/submission-toast";
 
 import type { UnmadeReason } from "../lib/schedules/schedule";
 

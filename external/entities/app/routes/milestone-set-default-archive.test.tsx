@@ -284,7 +284,7 @@ describe("archiving a Milestone set", () => {
       name: "Archive Spare?",
     });
     expect(dialog).toHaveTextContent(
-      "Pay groups that name it keep it, but it can’t be newly chosen. You can restore it from Show Archived.",
+      "Pay groups that name it keep it, but it can’t be newly chosen. To restore it, turn on Show Archived under Filter.",
     );
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await waitFor(() =>
@@ -337,18 +337,21 @@ describe("archiving a Milestone set", () => {
     ["the network fails", networkFailure],
     ["the server fails", serverError],
   ])(
-    "keeps the page as it was when %s, with an error toast",
+    "keeps the dialog open when %s, saying so, to try again",
     async (_, server) => {
       const id = await addSpare();
       renderAt(`/milestones/${id}`, data, { server });
 
       await archive("Spare");
 
-      expect(await screen.findByRole("alert")).toHaveTextContent(
+      const dialog = screen.getByRole("dialog");
+      expect(await within(dialog).findByRole("alert")).toHaveTextContent(
         "Couldn’t archive Spare: something went wrong. Try again.",
       );
       expect(queryToast("status")).toBeNull();
-      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(queryToast("alert")).toBeNull();
+      fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
       expect(within(await header("Spare")).queryByText("Archived")).toBeNull();
     },
   );

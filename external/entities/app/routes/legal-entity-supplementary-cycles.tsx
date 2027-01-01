@@ -2,6 +2,7 @@ import { PlusIcon } from "@heroicons/react/16/solid";
 import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
 import { Button } from "@poc/ui/components/button";
 import { useState } from "react";
+import { leaveUnsaved, useLeaveUnsaved } from "@poc/ui/react-router";
 import { data, Link, redirect, useLocation } from "react-router";
 
 import { isAdministrator } from "../lib/fga.server";
@@ -30,11 +31,7 @@ import {
   supplementaryCyclesTabOf,
   supplementaryCycleEditOf,
 } from "../lib/supplementary-cycles";
-import {
-  leaveUnsaved,
-  toastSubmission,
-  useLeaveUnsaved,
-} from "../lib/submission-toast";
+import { toastSubmission } from "../lib/submission-toast";
 
 import type { Route } from "./+types/legal-entity-supplementary-cycles";
 

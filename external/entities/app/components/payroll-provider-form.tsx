@@ -5,11 +5,12 @@ import { RegionSelect, regionField } from "@poc/ui/components/region-select";
 import { FormField } from "@poc/ui/components/form-field";
 import { FormSection } from "@poc/ui/components/form-section";
 import { Input } from "@poc/ui/components/input";
+import { RadioGroup, RadioGroupItem } from "@poc/ui/components/radio-group";
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
 import { countryName, isCountry, type Country } from "@poc/ui/lib/countries";
-import { cn } from "@poc/ui/lib/utils";
+import { useSubmission } from "@poc/ui/react-router";
 import { useState } from "react";
-import { Form, Link, useNavigation, type To } from "react-router";
+import { Form, Link, type To } from "react-router";
 
 import {
   checkPayrollProvider,
@@ -44,7 +45,7 @@ export function PayrollProviderForm({
   invalid,
   cancelTo,
 }: PayrollProviderFormProps) {
-  const saving = useNavigation().state === "submitting";
+  const { running: saving } = useSubmission({});
   const checks = useInlineChecks<Field>({
     fields: payrollProviderFields,
     check: checkPayrollProvider,
@@ -62,8 +63,6 @@ export function PayrollProviderForm({
   );
   const region = regionField(chosenCountry);
   const regionValue = values ? values.region : payrollProvider?.region;
-  const kindField = checks.field("kind");
-  const kindHelp = `${kindField.id}-help`;
 
   return (
     <Form
@@ -89,55 +88,23 @@ export function PayrollProviderForm({
             />
           )}
         </FormField>
-        {/* A radio pair, so it's a group labelled Kind, not one control. */}
-        <div data-field="kind" className="flex flex-col gap-1.5">
-          <span
-            id={`${kindField.id}-label`}
-            className={cn(
-              "text-sm leading-none font-medium",
-              kindField.error && "text-destructive",
-            )}
-          >
-            Kind
-          </span>
-          <div
-            role="radiogroup"
-            aria-labelledby={`${kindField.id}-label`}
-            aria-describedby={kindHelp}
-            aria-invalid={kindField.error ? true : undefined}
-            className="flex gap-6 py-1"
-          >
-            {payrollProviderKinds.map((each, index) => (
-              <label
-                key={each}
-                className="flex items-center gap-2 text-sm font-normal"
-              >
-                <input
-                  type="radio"
-                  name="kind"
-                  value={each}
-                  // The first takes the field's id, so Save can go to it.
-                  id={index === 0 ? kindField.id : undefined}
-                  defaultChecked={kind === each}
-                  className="size-4 accent-primary"
-                />
-                {payrollProviderKindNames[each]}
-              </label>
-            ))}
-          </div>
-          <p
-            id={kindHelp}
-            aria-live="polite"
-            className={cn(
-              "min-h-4 text-xs",
-              kindField.error
-                ? "font-medium text-destructive"
-                : "text-muted-foreground",
-            )}
-          >
-            {kindField.error}
-          </p>
-        </div>
+        <FormField {...checks.field("kind")} group label="Kind">
+          {(control) => (
+            <RadioGroup
+              {...control}
+              name="kind"
+              defaultValue={kind}
+              required
+              className="flex-row flex-wrap"
+            >
+              {payrollProviderKinds.map((each) => (
+                <RadioGroupItem key={each} value={each}>
+                  {payrollProviderKindNames[each]}
+                </RadioGroupItem>
+              ))}
+            </RadioGroup>
+          )}
+        </FormField>
         <FormField {...checks.field("country")} label="Country">
           {(control) => (
             <CountrySelect

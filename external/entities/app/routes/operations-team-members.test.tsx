@@ -62,9 +62,7 @@ describe("an Operations team's Members tab", () => {
   it("adds a member, empties the form and shows them, with a toast", async () => {
     const { url } = await teamOf();
     renderAt(url, data);
-    expect(
-      await screen.findByText("This Operations team has no members yet."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("No members yet")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Members" })).toHaveAttribute(
       "aria-current",
       "page",
@@ -166,7 +164,7 @@ describe("an Operations team's Members tab", () => {
     );
     expect(
       await screen.findByText(
-        `They’re no longer a member of ${name}. It’s Archived, so you can’t add them again.`,
+        `They’re no longer a member of ${name}. It’s Archived, so you can’t add them again until it’s restored.`,
       ),
     ).toBeVisible();
     expect(screen.queryByText(/files/i)).toBeNull();
@@ -184,9 +182,7 @@ describe("an Operations team's Members tab", () => {
 
     await remove("pam@ours.test");
 
-    expect(
-      await screen.findByText("This Operations team has no members yet."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("No members yet")).toBeInTheDocument();
   });
 
   it("says so, and shows the team as it is now, when it was Archived since the page opened", async () => {
@@ -229,6 +225,7 @@ describe("an Operations team's Members tab", () => {
 
     expect((await screen.findAllByText("Members"))[0]).toBeVisible();
     expect(await screen.findAllByText("pam@ours.test")).toHaveLength(2);
-    expect(screen.getAllByText(/None/)).toHaveLength(2);
+    // And the Region it was added without.
+    expect(screen.getAllByText(/—/)).toHaveLength(3);
   });
 });

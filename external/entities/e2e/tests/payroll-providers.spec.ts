@@ -175,9 +175,7 @@ test("an Administrator lists a Payroll provider's domain and adds a member, whos
   await page.getByRole("button", { name: "Remove paytech.test" }).click();
   await expect(dialog).toContainText("This ends 1 membership at it");
   await dialog.getByRole("button", { name: "Remove" }).click();
-  await expect(
-    page.getByText("This Payroll provider has no members yet."),
-  ).toBeVisible();
+  await expect(page.getByText("No members yet")).toBeVisible();
   await expectAccess(false);
 });
 

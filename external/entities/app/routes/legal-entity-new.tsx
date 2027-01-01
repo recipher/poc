@@ -1,3 +1,4 @@
+import { invalidIn, toastSubmission } from "@poc/ui/react-router";
 import { redirect } from "react-router";
 
 import {
@@ -33,7 +34,7 @@ import {
   listSearchOf,
   useListSearch,
 } from "../lib/search";
-import { invalidIn, toastSubmission } from "../lib/submission-toast";
+import { recordToasts } from "../lib/record-toasts";
 
 import type { Route } from "./+types/legal-entity-new";
 
@@ -117,7 +118,7 @@ export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  return toastSubmission(serverAction, request, "legalName");
+  return toastSubmission(serverAction, request, recordToasts);
 }
 
 export function meta() {

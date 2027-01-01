@@ -1,3 +1,4 @@
+import { invalidIn, useLeaveUnsaved } from "@poc/ui/react-router";
 import { data, redirect } from "react-router";
 
 import {
@@ -21,11 +22,9 @@ import {
   payrollProviderNameTaken,
 } from "../lib/payroll-providers";
 import {
-  invalidIn,
   toastSaveUnlessArchived,
-  useLeaveUnsaved,
   type ArchivedMeanwhile,
-} from "../lib/submission-toast";
+} from "../lib/record-toasts";
 
 import type { Route } from "./+types/payroll-provider-edit";
 
@@ -89,7 +88,7 @@ export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  return toastSaveUnlessArchived(serverAction, request, "payrollProviderName");
+  return toastSaveUnlessArchived(serverAction, request);
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {

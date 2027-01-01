@@ -1,3 +1,4 @@
+import { invalidIn } from "@poc/ui/react-router";
 import { data, redirect } from "react-router";
 
 import { requireLegalEntityManager } from "../lib/legal-entity-access.server";
@@ -10,7 +11,7 @@ import {
   supplementaryCyclesTabIn,
 } from "../data/supplementary-cycle-save.server";
 import { milestoneSetKindOf } from "../lib/pay-group-milestone-sets";
-import { invalidIn, toastSaveUnlessArchived } from "../lib/submission-toast";
+import { toastSaveUnlessArchived } from "../lib/submission-toast";
 
 import type { Route } from "./+types/supplementary-cycle-edit";
 

@@ -6,6 +6,7 @@ import type { Detail } from "@poc/ui/components/detail-list";
 import { RecordHeader } from "@poc/ui/patterns/record-header";
 import { TabBar } from "@poc/ui/components/tab-bar";
 import { Fragment } from "react";
+import { toastSubmission } from "@poc/ui/react-router";
 import { data, Link, Outlet, redirect, useLocation } from "react-router";
 
 import { isAdministrator } from "../lib/fga.server";
@@ -42,7 +43,7 @@ import {
   legalEntityPageOf,
   useListSearch,
 } from "../lib/search";
-import { toastSubmission } from "../lib/submission-toast";
+import { recordToasts } from "../lib/record-toasts";
 
 import type { Route } from "./+types/legal-entity";
 
@@ -163,7 +164,7 @@ export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  return toastSubmission(serverAction, request, "legalName");
+  return toastSubmission(serverAction, request, recordToasts);
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -183,10 +184,10 @@ function payGroupsDetail(
         only.payDates
       ) : addTo ? (
         <Link to={addTo} className="underline">
-          None
+          None yet
         </Link>
       ) : (
-        "None"
+        "None yet"
       ),
     };
   }
@@ -265,7 +266,7 @@ export default function LegalEntity({ loaderData }: Route.ComponentProps) {
   };
   const registrationNumber: Detail = {
     label: "Registration number",
-    value: legalEntity.registrationNumber ?? "None",
+    value: legalEntity.registrationNumber ?? "None yet",
   };
 
   return (

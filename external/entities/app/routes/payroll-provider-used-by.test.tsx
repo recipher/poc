@@ -151,13 +151,13 @@ describe("/providers/:id, its Used by tab", () => {
     ).toHaveAttribute("href", `/entities/${recipherBv}`);
   });
 
-  it("says when nothing uses it, in a note", async () => {
+  it("says when nothing uses it", async () => {
     renderAt(`/providers/${lohnwerk}`, data);
 
     const page = await screen.findByRole("article");
-    expect(await within(page).findByRole("note")).toHaveTextContent(
-      "No Legal Entity or Pay group uses this Payroll provider yet.",
-    );
+    expect(
+      await within(page).findByText("No Legal Entities yet"),
+    ).toBeVisible();
     expect(within(page).queryByRole("list", { name: "Legal Entities" })).toBe(
       null,
     );
@@ -170,9 +170,7 @@ describe("/providers/:id, its Used by tab", () => {
 
     const page = await screen.findByRole("article");
     expect(
-      await within(page).findByText(
-        "No Legal Entity or Pay group uses this Payroll provider yet.",
-      ),
+      await within(page).findByText("No Legal Entities yet"),
     ).toBeVisible();
   });
 });
@@ -250,9 +248,7 @@ describe("/providers/:id, its Used by tab's Pay groups", () => {
 
     const page = await screen.findByRole("article");
     expect(
-      await within(page).findByText(
-        "No Legal Entity or Pay group uses this Payroll provider yet.",
-      ),
+      await within(page).findByText("No Legal Entities yet"),
     ).toBeVisible();
   });
 

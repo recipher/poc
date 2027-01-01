@@ -381,6 +381,11 @@ describe("/milestones/new", () => {
     expect(
       within(rows()[0]!).getByText("Choose at least one Party"),
     ).toBeVisible();
+    expect(
+      within(
+        within(rows()[0]!).getByRole("group", { name: "Parties" }),
+      ).getAllByRole("checkbox")[0],
+    ).toHaveAccessibleDescription("Choose at least one Party");
   });
 
   it("holds a Quarterly set's gaps to one quarterly Pay period, 92 days", async () => {

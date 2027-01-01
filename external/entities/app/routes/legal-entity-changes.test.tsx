@@ -159,7 +159,7 @@ describe("/entities/:id/changes, its Changes", () => {
     });
   });
 
-  it("names the Account it belongs to by its current name, and a blank number None", async () => {
+  it("names the Account it belongs to by its current name, and a blank number as a dash", async () => {
     const id = await add(brightside, "Brightside SAS");
     await owner
       .updateTable("accountCopies")
@@ -171,11 +171,11 @@ describe("/entities/:id/changes, its Changes", () => {
     const added = (await changes()).at(-1);
     expect(fieldsOf(added!)).toMatchObject({
       "Belongs to": "Brightside Living",
-      "Registration number": "None",
+      "Registration number": "—",
     });
   });
 
-  it("shows a Closure added and removed by its weekday, date and name, or None", async () => {
+  it("shows a Closure added and removed by its weekday, date and name, or a dash", async () => {
     const id = await add("internal", "Closed SAS");
     const party = { party: "legalEntity", id } as const;
     await data.addClosure(party, { date: "2026-12-24", name: "Christmas Eve" });
@@ -186,15 +186,15 @@ describe("/entities/:id/changes, its Changes", () => {
     const [removed, unnamed, added] = await changes();
     expect(added).toHaveTextContent(/^Edited\s*Alice/);
     expect(fieldsOf(added!)).toEqual({
-      Closure: "None → Thu 24 Dec 2026 · Christmas Eve",
+      Closure: "— → Thu 24 Dec 2026 · Christmas Eve",
     });
-    expect(fieldsOf(unnamed!)).toEqual({ Closure: "None → Fri 14 Aug 2026" });
+    expect(fieldsOf(unnamed!)).toEqual({ Closure: "— → Fri 14 Aug 2026" });
     expect(fieldsOf(removed!)).toEqual({
-      Closure: "Thu 24 Dec 2026 · Christmas Eve → None",
+      Closure: "Thu 24 Dec 2026 · Christmas Eve → —",
     });
   });
 
-  it("shows a Worked Holiday added and removed by its weekday and date, or None", async () => {
+  it("shows a Worked Holiday added and removed by its weekday and date, or a dash", async () => {
     const id = await add("internal", "Worked SAS");
     const party = { party: "legalEntity", id } as const;
     await data.addWorkedHoliday(party, "2026-12-25");
@@ -203,10 +203,10 @@ describe("/entities/:id/changes, its Changes", () => {
 
     const [removed, added] = await changes();
     expect(fieldsOf(added!)).toEqual({
-      "Worked Holiday": "None → Fri 25 Dec 2026",
+      "Worked Holiday": "— → Fri 25 Dec 2026",
     });
     expect(fieldsOf(removed!)).toEqual({
-      "Worked Holiday": "Fri 25 Dec 2026 → None",
+      "Worked Holiday": "Fri 25 Dec 2026 → —",
     });
   });
 
@@ -309,7 +309,7 @@ describe("/entities/:id/changes, its Changes", () => {
     expect(fieldsOf(edited!)).toEqual({
       Name: "Weekly → Monthly salaried",
       "Pay frequency": "Fortnightly → Monthly",
-      "Period start": "Mon 5 Jan 2026 → None",
+      "Period start": "Mon 5 Jan 2026 → —",
       "Pay date rule":
         "on the last Friday of the period → on the 25th of the month",
     });
@@ -394,7 +394,7 @@ describe("/entities/:id/changes, its Changes", () => {
     expect(fieldsOf(backfilled!)).toEqual({
       Name: "Monthly",
       "Pay frequency": "Monthly",
-      "Period start": "None",
+      "Period start": "—",
       "Pay date rule": "on the last day of the period",
       Archived: "No",
     });
