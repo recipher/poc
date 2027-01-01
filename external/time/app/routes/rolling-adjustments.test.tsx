@@ -2,6 +2,7 @@ import { userContext } from "@poc/auth/react-router.server";
 import { memoryPublisher } from "@poc/events/server";
 import { fgaContext } from "@poc/fga/react-router.server";
 import { administratorGrants, fakeAsker } from "@poc/fga/testing";
+import { pickDate } from "@poc/ui/testing";
 import {
   cleanup,
   fireEvent,
@@ -92,7 +93,12 @@ const field = (dialog: Dialog, name: string) =>
 const type = (dialog: Dialog, name: string, value: string) =>
   fireEvent.change(field(dialog, name), { target: { value } });
 const dates = (dialog: Dialog, value: string) =>
-  fireEvent.change(dialog.getByLabelText("Date"), { target: { value } });
+  pickDate(dialog.getByLabelText("Date"), value);
+/** What the form would send as its date. */
+const dated = (dialog: Dialog) =>
+  dialog
+    .getByRole("form", { name: "Adjustment" })
+    .querySelector<HTMLInputElement>('input[name="date"]')!;
 
 /** Gives `reason`, sends the form and waits for it to close. */
 async function sends(dialog: Dialog, reason: string) {
@@ -117,14 +123,13 @@ describe("Adjustments to a Rolling period", () => {
     );
 
     const first = await dialogFor(worker, "Carer’s leave");
-    expect(first.getByLabelText("Date")).toHaveValue(today);
-    expect(first.getByLabelText("Date")).toHaveAttribute("min", "2020-01-06");
+    expect(dated(first)).toHaveValue(today);
     expect(
       first.getByText(
         "It counts for each day from 15 Jun 2026 to 14 Jun 2027.",
       ),
     ).toBeVisible();
-    dates(first, "2026-03-01");
+    await dates(first, "2026-03-01");
     expect(
       first.getByText("It counts for each day from 1 Mar 2026 to 28 Feb 2027."),
     ).toBeVisible();
@@ -145,7 +150,7 @@ describe("Adjustments to a Rolling period", () => {
     );
     fireEvent.click(second.getByRole("button", { name: /^Counter this/ }));
     expect(field(second, "Days")).toHaveValue(-1.5);
-    expect(second.getByLabelText("Date")).toHaveValue("2026-03-01");
+    expect(dated(second)).toHaveValue("2026-03-01");
     await sends(second, "Not needed");
     expect(await cell(worker, "Carer’s leave")).toHaveTextContent(
       /[^.]5 days left$/,
@@ -207,7 +212,7 @@ describe("Adjustments to a Rolling period", () => {
     ).toBeVisible();
     type(dialog, "Days", "2");
     expect(dialog.getByText("Over with it: 11–12 May 2026.")).toBeVisible();
-    dates(dialog, "2026-05-11");
+    await dates(dialog, "2026-05-11");
     expect(dialog.getByText("With it, no day is over.")).toBeVisible();
     await sends(dialog, "A second relative");
 
@@ -289,7 +294,8 @@ describe("Adjustments to a Rolling period", () => {
     opened(worker);
 
     const dialog = await dialogFor(worker, "Carer’s leave");
-    dates(dialog, "");
+    // The picker always gives a date, so as another page might send none.
+    dated(dialog).value = "";
     fireEvent.click(dialog.getByRole("button", { name: "Adjust" }));
     expect(
       await dialog.findByText("Days in halves, added or taken away, never 0"),
@@ -298,10 +304,13 @@ describe("Adjustments to a Rolling period", () => {
     expect(dialog.getByText("Give the date it counts by")).toBeVisible();
 
     type(dialog, "Days", "1");
-    dates(dialog, "2020-01-05");
+    await expect(dates(dialog, "2020-01-05")).rejects.toThrow(/doesn't offer/);
+    fireEvent.keyDown(screen.getByRole("grid"), { key: "Escape" });
     fireEvent.change(dialog.getByRole("textbox", { name: "Reason" }), {
       target: { value: "Early" },
     });
+    // Nor does it offer that day, so as another page might send it.
+    dated(dialog).value = "2020-01-05";
     fireEvent.click(dialog.getByRole("button", { name: "Adjust" }));
     expect(
       await dialog.findByText("That’s before their Start date"),

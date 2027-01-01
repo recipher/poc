@@ -21,6 +21,7 @@ import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
 import { insertYearlyAddition } from "../data/yearly-additions.server";
 import { dialogClosed } from "../test/dialog";
+import { expectNoToast, findToast } from "../test/toasts";
 import { location, renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
 import { setUpDay } from "../test/set-up-day.ts";
@@ -559,6 +560,13 @@ describe("refusing time off", () => {
     expect(
       await asking.findByText("Annual leave can’t start before 15 Jun 2026"),
     ).toBeVisible();
+    // Beside its field, which is gone to and says it.
+    const first = asking.getByRole("button", { name: "First day" });
+    expect(first).toHaveFocus();
+    expect(first).toHaveAccessibleDescription(
+      "1 Jun 2026 Annual leave can’t start before 15 Jun 2026",
+    );
+    await expectNoToast();
   });
 
   it("says what other Time off it overlaps, naming it", async () => {
@@ -719,6 +727,9 @@ describe("what a Worker does to their Time off", () => {
     renderAt(`/my-time-off/2026?timeoff=${requested.id}`, data, ownerOf(sanne));
 
     fireEvent.click((await opened()).getByRole("button", { name: "Withdraw" }));
+    expect(await findToast("status")).toHaveTextContent(
+      "Withdrew the request for Annual leave",
+    );
 
     const shown = await opened();
     expect(await shown.findByText("Cancelled")).toBeVisible();
@@ -781,11 +792,25 @@ describe("what a Worker does to their Time off", () => {
     const booked = await held(sanne, "2026-12-07", "2026-12-08", "approved");
     renderAt(`/my-time-off/2026?timeoff=${booked.id}`, data, ownerOf(sanne));
 
-    fireEvent.click(
-      (await opened()).getByRole("button", { name: "Cancel Time off" }),
+    const shown = await opened();
+    fireEvent.click(shown.getByRole("button", { name: "Cancel Time off" }));
+    const question = within(
+      shown.getByRole("group", { name: "Cancel Annual leave?" }),
     );
+    expect(question.getByText(/You can’t undo this/)).toBeVisible();
 
-    expect(await (await opened()).findByText("Cancelled")).toBeVisible();
+    // Never mind leaves it be, and gives focus back.
+    fireEvent.click(question.getByRole("button", { name: "Never mind" }));
+    const cancel = shown.getByRole("button", { name: "Cancel Time off" });
+    expect(cancel).toHaveFocus();
+    expect(shown.getByText("Approved")).toBeVisible();
+
+    fireEvent.click(cancel);
+    fireEvent.click(shown.getByRole("button", { name: "Cancel it" }));
+    expect(await shown.findByText("Cancelled")).toBeVisible();
+    expect(await findToast("status")).toHaveTextContent(
+      "Cancelled Annual leave",
+    );
   });
 
   it("says an Approver can, where the Worker may do nothing", async () => {
@@ -2093,7 +2118,7 @@ describe("asking for leave for an Arrival", () => {
       "Saturday 10 October 2026",
     );
     await chooseOption(asking, "Type", /^Maternity leave \(in /);
-    const which = asking.getByRole("group", { name: "Which Arrival?" });
+    const which = asking.getByRole("radiogroup", { name: "Which Arrival?" });
     expect(
       within(which).getByRole("radio", { name: "Birth, due 5 Oct 2026" }),
     ).toBeChecked();
@@ -2183,7 +2208,8 @@ describe("asking for leave for an Arrival", () => {
     );
     fireEvent.click(
       asking.getByRole("radio", {
-        name: "Placement (adoption or fostering to adopt)",
+        name: "Placement",
+        description: "Adoption, or fostering to adopt",
       }),
     );
     expect(asking.getByLabelText("Expected date")).toBeInTheDocument();

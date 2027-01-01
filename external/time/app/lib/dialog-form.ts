@@ -3,9 +3,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFetcher } from "react-router";
 
 import type { PolicyFormResult } from "./policy-forms";
-
-/** For a raw radio or checkbox, until the last has moved onto the shared ones. */
-export const tickClass = "shrink-0 size-4 accent-primary";
+import { useGoToWrong } from "./use-saving-fetcher";
 
 /** How long a form's fields stay as they are before what they'd do is asked, in ms. */
 export const settled = 400;
@@ -41,8 +39,11 @@ export function useDialogForm<T = never>(
     ...(result && failed !== undefined && { form: failed }),
   };
   const server = useMemo(() => invalid && refusedAs(invalid), [invalid]);
+  const form = useGoToWrong(saved ? undefined : result);
   return {
     fetcher,
+    /** For a form without `useInlineChecks`, to go to what the action refused. */
+    form,
     saving: fetcher.state !== "idle",
     /** The action's answer, if it refused it. */
     invalid,

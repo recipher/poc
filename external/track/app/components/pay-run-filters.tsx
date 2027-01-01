@@ -1,4 +1,4 @@
-import { DatePicker } from "@poc/ui/components/date-picker";
+import { DateRange } from "@poc/ui/components/date-range";
 import { formatDate, formatDateRange } from "@poc/ui/lib/date";
 import { payRunStatusStates } from "@poc/ui/patterns/pay-run-status-badge";
 import type { Filter, FilterValues } from "@poc/ui/patterns/filters";
@@ -89,26 +89,18 @@ const payDateFilter = (
   label: "Pay date",
   chip: payDateChip(filters),
   control: (
-    <div className="grid grid-cols-2 gap-2">
-      <DatePicker
-        name="from"
-        aria-label="Pay date from"
-        placeholder="From"
-        value={filters.payDateFrom ?? ""}
-        max={filters.payDateTo}
-        onValueChange={(day) => change({ from: day || undefined })}
-        className="h-8 min-w-0"
-      />
-      <DatePicker
-        name="to"
-        aria-label="Pay date to"
-        placeholder="To"
-        value={filters.payDateTo ?? ""}
-        min={filters.payDateFrom}
-        onValueChange={(day) => change({ to: day || undefined })}
-        className="h-8 min-w-0"
-      />
-    </div>
+    <DateRange
+      size="sm"
+      first={{ name: "from", label: "Pay date from", placeholder: "From" }}
+      last={{ name: "to", label: "Pay date to", placeholder: "To" }}
+      value={{
+        first: filters.payDateFrom ?? "",
+        last: filters.payDateTo ?? "",
+      }}
+      onValueChange={({ first, last }) =>
+        change({ from: first || undefined, to: last || undefined })
+      }
+    />
   ),
 });
 

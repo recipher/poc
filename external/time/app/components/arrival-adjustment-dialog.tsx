@@ -1,9 +1,6 @@
 import { Button } from "@poc/ui/components/button";
 import { FormField } from "@poc/ui/components/form-field";
-import { Input } from "@poc/ui/components/input";
-import { Label } from "@poc/ui/components/label";
 import { Textarea } from "@poc/ui/components/textarea";
-import { cn } from "@poc/ui/lib/utils";
 import { useId, useState } from "react";
 
 import {
@@ -19,10 +16,16 @@ import {
 } from "../lib/units";
 import { addDays, shortDayText } from "../lib/days";
 import { useDialogForm } from "../lib/dialog-form";
+import { toastFields } from "../lib/time-off-toasts";
 import { Entry } from "./adjustment-dialog";
 import { AdjustmentEntry } from "./adjustment-entry";
-import { HoursAndMinutes } from "./hours-and-minutes";
-import { Buttons, FormDialog, FormError } from "./policy-dialogs/dialog-parts";
+import { HoursAndMinutes, WeeksAndDays } from "./number-parts";
+import {
+  Buttons,
+  FormDialog,
+  FormError,
+  HiddenFields,
+} from "./policy-dialogs/dialog-parts";
 
 export interface AdjustedArrival {
   worker: { id: string; name: string };
@@ -93,74 +96,6 @@ function MadeUp({ arrival }: { arrival: ArrivalEntitlement }) {
   );
 }
 
-/** Weeks and days, each a field of `name`, in a group with its error. */
-export function WeeksAndDays({
-  legend,
-  name,
-  weeks,
-  days,
-  hint,
-  error,
-  step = 1,
-}: {
-  legend: string;
-  name: string;
-  weeks?: [string, (value: string) => void];
-  days: [string, (value: string) => void];
-  hint: string;
-  error: string | undefined;
-  step?: number;
-}) {
-  const id = useId();
-  const help = `${id}-help`;
-  const field = (
-    label: string,
-    suffix: "Weeks" | "Days",
-    [value, setValue]: [string, (value: string) => void],
-  ) => (
-    <div className="flex flex-col gap-1.5">
-      <Label htmlFor={`${id}-${suffix}`}>{label}</Label>
-      <Input
-        id={`${id}-${suffix}`}
-        name={`${name}${suffix}`}
-        type="number"
-        step={suffix === "Days" ? step : 1}
-        className="w-24"
-        aria-describedby={help}
-        {...(error ? { "aria-invalid": true } : {})}
-        value={value}
-        onChange={(event) => setValue(event.target.value)}
-      />
-    </div>
-  );
-  return (
-    <fieldset className="flex flex-col gap-1.5">
-      <legend
-        className={cn(
-          "mb-1.5 text-sm font-medium",
-          error && "text-destructive",
-        )}
-      >
-        {legend}
-      </legend>
-      <div className="flex gap-3">
-        {weeks && field("Weeks", "Weeks", weeks)}
-        {field("Days", "Days", days)}
-      </div>
-      <p
-        id={help}
-        aria-live="polite"
-        className={cn(
-          "min-h-4 text-xs",
-          error ? "font-medium text-destructive" : "text-muted-foreground",
-        )}
-      >
-        {error ?? hint}
-      </p>
-    </fieldset>
-  );
-}
-
 function ArrivalAdjustmentForm({
   adjusted,
   close,
@@ -169,7 +104,7 @@ function ArrivalAdjustmentForm({
   close: () => void;
 }) {
   const id = useId();
-  const { fetcher, saving, errors, values } = useDialogForm(close);
+  const { fetcher, form, saving, errors, values } = useDialogForm(close);
   const { worker, arrival } = adjusted;
   const { unit, allowance } = arrival;
   const inWeeks = unit === "weeks";
@@ -200,6 +135,7 @@ function ArrivalAdjustmentForm({
 
   return (
     <fetcher.Form
+      ref={form}
       method="post"
       // The action is the authority, its errors shown by each field.
       noValidate
@@ -208,6 +144,9 @@ function ArrivalAdjustmentForm({
     >
       <MadeUp arrival={arrival} />
       <input type="hidden" name="intent" value="add-arrival-adjustment" />
+      <HiddenFields
+        fields={toastFields("adjust", `${worker.name}’s ${arrival.typeName}`)}
+      />
       <input type="hidden" name="workerId" value={worker.id} />
       <input type="hidden" name="arrivalId" value={arrival.arrivalId} />
       <input type="hidden" name="typeId" value={arrival.typeId} />

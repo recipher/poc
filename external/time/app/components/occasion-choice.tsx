@@ -6,7 +6,7 @@ import {
   SelectValue,
 } from "@poc/ui/components/select";
 import { DatePicker } from "@poc/ui/components/date-picker";
-import { cn } from "@poc/ui/lib/utils";
+import { FormField } from "@poc/ui/components/form-field";
 import { useId } from "react";
 
 import {
@@ -24,7 +24,7 @@ import {
 } from "../lib/occasions";
 import { yourApproversAre } from "../lib/approvers";
 import { newOccasionChoice, type TimeOffField } from "../lib/time-off-forms";
-import { Field } from "./field";
+import { Choice } from "./field";
 
 export function WhatItsFor({
   occasions,
@@ -64,52 +64,21 @@ export function WhatItsFor({
       {occasions.length === 0 ? (
         <input type="hidden" name="occasion" value={newOccasionChoice} />
       ) : (
-        <fieldset className="flex flex-col gap-1.5">
-          <legend className="mb-1.5 text-sm font-medium">
-            Is it for something already here?
-          </legend>
-          {[
+        <Choice
+          name="occasion"
+          label="Is it for something already here?"
+          value={which}
+          onChange={onWhich}
+          options={[
             ...occasions.map((occasion) => ({
               value: occasion.id,
               label: whatForText(whatForOf(occasion)),
-              note: occasionLineText(occasionFiguresOf(occasion, worker)),
+              hint: occasionLineText(occasionFiguresOf(occasion, worker)),
             })),
-            {
-              value: newOccasionChoice,
-              label: "No, something new",
-              note: undefined,
-            },
-          ].map(({ value, label, note }) => (
-            <label
-              key={value}
-              className={cn(
-                "flex cursor-pointer gap-2 rounded-md border px-3 py-2 text-sm",
-                which === value && "border-primary bg-muted/50",
-              )}
-            >
-              <input
-                type="radio"
-                name="occasion"
-                value={value}
-                checked={which === value}
-                onChange={() => onWhich(value)}
-              />
-              <span>
-                {label}
-                {note && (
-                  <span className="block text-xs text-muted-foreground">
-                    {note}
-                  </span>
-                )}
-              </span>
-            </label>
-          ))}
-          {errors.occasion && (
-            <p className="text-sm text-destructive" role="alert">
-              {errors.occasion}
-            </p>
-          )}
-        </fieldset>
+            { value: newOccasionChoice, label: "No, something new" },
+          ]}
+          error={errors.occasion}
+        />
       )}
       {isNew && (
         <>
@@ -122,20 +91,12 @@ export function WhatItsFor({
               error={errors.occasionCase}
             />
           )}
-          <Field
+          <OccasionDate
             id={`${id}-date`}
-            label="The day it happens or began"
+            value={date}
+            onChange={onDate}
             error={errors.occasionDate}
-          >
-            <DatePicker
-              id={`${id}-date`}
-              name="occasionDate"
-              value={date}
-              onValueChange={onDate}
-              required
-              aria-invalid={errors.occasionDate ? true : undefined}
-            />
-          </Field>
+          />
           {(names.length === 0 || picked) &&
             occasions.some((one) => isSameAgain(whatForOf(one), what)) && (
               <p
@@ -176,24 +137,61 @@ export function CaseField({
   error: string | undefined;
 }) {
   return (
-    <Field id={id} label="What is it for?" error={error}>
-      <input type="hidden" name="occasionCase" value={picked} />
-      <Select value={picked} onValueChange={onPick}>
-        <SelectTrigger
-          id={id}
-          className="w-full"
-          aria-invalid={error ? true : undefined}
-        >
-          <SelectValue placeholder={unpicked} />
-        </SelectTrigger>
-        <SelectContent>
-          {names.map((name) => (
-            <SelectItem key={name} value={name}>
-              {name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </Field>
+    <FormField
+      name="occasionCase"
+      id={id}
+      label="What is it for?"
+      {...(error && { error })}
+    >
+      {(control) => (
+        <>
+          <input type="hidden" name="occasionCase" value={picked} />
+          <Select value={picked} onValueChange={onPick}>
+            <SelectTrigger {...control} className="w-full">
+              <SelectValue placeholder={unpicked} />
+            </SelectTrigger>
+            <SelectContent>
+              {names.map((name) => (
+                <SelectItem key={name} value={name}>
+                  {name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </>
+      )}
+    </FormField>
+  );
+}
+
+/** The day an Occasion happens or began, sent as `occasionDate`. */
+export function OccasionDate({
+  id,
+  value,
+  onChange,
+  error,
+}: {
+  id: string;
+  value: string;
+  onChange: (date: string) => void;
+  error: string | undefined;
+}) {
+  return (
+    <FormField
+      name="occasionDate"
+      id={id}
+      label="The day it happens or began"
+      {...(error && { error })}
+    >
+      {(control) => (
+        <DatePicker
+          {...control}
+          name="occasionDate"
+          value={value}
+          onValueChange={onChange}
+          required
+        />
+      )}
+    </FormField>
   );
 }
