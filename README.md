@@ -197,6 +197,21 @@ These are 5 of the 16 pairs, and the one picture with no “before”. The rest:
 
 28 gallery pictures changed too: [see them in the diff](https://github.com/recipher/poc/compare/4b01bc802...f343e1356).
 
+## One paging, in Worker
+
+Notes and Changes page as the list beside them does: which rows of how many, with both arrows together on the right. Each “before” is the branch with the code review’s fixes.
+
+| | Before | After |
+| --- | --- | --- |
+| Notes | <img src="paging/before/record-notes-desktop-light.png" width="360"> | <img src="paging/after/record-notes-desktop-light.png" width="360"> |
+| The same, on a phone in dark | <img src="paging/before/record-notes-phone-dark.png" width="180"> | <img src="paging/after/record-notes-phone-dark.png" width="180"> |
+| Changes | <img src="paging/before/record-changes-desktop-light.png" width="360"> | <img src="paging/after/record-changes-desktop-light.png" width="360"> |
+| The same, in dark | <img src="paging/before/record-changes-desktop-dark.png" width="360"> | <img src="paging/after/record-changes-desktop-dark.png" width="360"> |
+
+These are 4 of the 16 pairs. The rest: [before](paging/before) and [after](paging/after). The 8 of the list, and of a Worker with no Notes, show no change.
+
+14 gallery pictures changed too: [see them in the diff](https://github.com/recipher/poc/compare/bec163988...b454b8a61).
+
 ## No pictures
 
 #1662, #1668, #1670, #1671 and #1672 change nothing that shows.
