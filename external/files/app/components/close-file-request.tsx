@@ -5,13 +5,23 @@ import { fileRequestRefusals } from "../lib/file-requests";
 import { useSave } from "../lib/use-save";
 
 const ways = {
-  completed: { button: "Complete", verb: "Complete", variant: "default" },
-  cancelled: { button: "Cancel request", verb: "Cancel", variant: "ghost" },
+  completed: {
+    button: "Complete",
+    verb: "Complete",
+    variant: "default",
+    dismiss: undefined,
+  },
+  cancelled: {
+    button: "Cancel request",
+    verb: "Cancel",
+    variant: "ghost",
+    dismiss: "Keep it open",
+  },
 } as const;
 
 export function CloseFileRequest({ as }: { as: keyof typeof ways }) {
   const save = useSave(fileRequestRefusals);
-  const { button, verb, variant } = ways[as];
+  const { button, verb, variant, dismiss } = ways[as];
   return (
     <ConfirmDialog
       trigger={
@@ -21,9 +31,9 @@ export function CloseFileRequest({ as }: { as: keyof typeof ways }) {
       }
       verb={verb}
       record="this File request"
-      text="They can’t answer it after this, and it can’t be opened again. What they’ve sent stays."
+      text="They can’t answer it after this. What they’ve sent stays. You can’t undo this."
       irreversible
-      dismiss="Keep it open"
+      dismiss={dismiss}
       running={save.running}
       error={save.error}
       renderForm={(props) => (

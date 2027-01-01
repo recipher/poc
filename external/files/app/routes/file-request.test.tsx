@@ -275,10 +275,29 @@ describe("a File request's page", () => {
     await press("Cancel request");
     const dialog = within(await screen.findByRole("dialog"));
     expect((await files.readFileRequest(id))!.status).toBe("open");
+    expect(screen.getByRole("dialog")).toHaveAccessibleDescription(
+      /You can’t undo this\.$/,
+    );
     expect(dialog.getByRole("button", { name: "Keep it open" })).toBeVisible();
     await press("Cancel", dialog);
 
     expect(await screen.findByText("Cancelled by Olivia Marsh")).toBeVisible();
+  });
+
+  it("is completed only once that's confirmed, or left by Cancel", async () => {
+    const id = await asked(files, request);
+    renderAt(`/requests/${id}`, staff);
+    await screen.findByRole("heading", { name: "November hours" });
+
+    await press("Complete");
+    const dialog = within(await screen.findByRole("dialog"));
+    await press("Cancel", dialog);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect((await files.readFileRequest(id))!.status).toBe("open");
+
+    await press("Complete");
+    await press("Complete", within(await screen.findByRole("dialog")));
+    expect(await screen.findByText("Completed by Olivia Marsh")).toBeVisible();
   });
 
   it("can only be read by an Administrator who isn't a member", async () => {
