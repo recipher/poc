@@ -184,6 +184,9 @@ describe("a Holiday's URL", () => {
     expect(
       await screen.findByRole("heading", { name: "Holiday not found" }),
     ).toBeInTheDocument();
+    expect(
+      screen.getByText("The link may be wrong, or you may not have access."),
+    ).toBeInTheDocument();
     expect(holidaysColumn()).toBeInTheDocument();
     expect(countriesColumn()).toBeInTheDocument();
     expect(
@@ -240,8 +243,7 @@ describe("a Holiday's columns", () => {
     const name = within(holidayColumn()).getByRole("heading", {
       name: "Christmas Day",
     });
-    expect(toYear!.parentElement).toBe(name.parentElement);
-    expect(toYear!.nextElementSibling).toBe(name);
+    expect(toYear!.nextElementSibling).toContainElement(name);
   });
 
   it("highlights the open Holiday in the list", async () => {

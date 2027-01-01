@@ -312,7 +312,7 @@ describe("a Country's year's calendar", () => {
 
   it("is gone with Add open", async () => {
     await shown("/countries/gb/2026/holidays/new");
-    await screen.findByRole("region", { name: "New holiday" });
+    await screen.findByRole("region", { name: "New Holiday" });
 
     expect(
       screen.queryByRole("region", { name: "Calendar" }),

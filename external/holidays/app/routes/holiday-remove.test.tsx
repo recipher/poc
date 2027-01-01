@@ -115,6 +115,11 @@ describe("removing a Holiday", () => {
     ).not.toBeInTheDocument();
 
     await remove("Christmas Day");
+    expect(
+      within(
+        screen.getByRole("dialog", { name: "Remove Christmas Day?" }),
+      ).getByRole("button", { name: "Remove" }),
+    ).toBeDisabled();
 
     // While the dialog is open, the rest of the page is hidden from queries.
     await waitFor(() =>
@@ -129,6 +134,12 @@ describe("removing a Holiday", () => {
     expect(
       holiday("Christmas Day").queryByRole("button", { name: "Remove" }),
     ).not.toBeInTheDocument();
+    // Remove went with the dialog that asked, so focus is on the Holiday.
+    await waitFor(() =>
+      expect(
+        screen.getByRole("article", { name: "Christmas Day" }),
+      ).toHaveFocus(),
+    );
     await waitFor(() => expect(rows().join()).not.toContain("Christmas Day"));
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Removed Christmas Day",
@@ -305,7 +316,7 @@ describe("a Remove or restore that fails unexpectedly", () => {
     ["the network drops", networkFailure],
     ["the server errs", serverError],
   ])(
-    "keeps a Remove's page as it was when %s, with an error toast",
+    "keeps Remove's dialog open when %s, saying so inside, for another try",
     async (_, server) => {
       const burns = await added("Burns Night", "2026-01-25");
       renderAt(`/countries/gb/2026/holidays/${burns.id}`, data, { server });
@@ -313,11 +324,19 @@ describe("a Remove or restore that fails unexpectedly", () => {
 
       await remove("Burns Night");
 
-      expect(await screen.findByRole("alert")).toHaveTextContent(
+      const dialog = within(
+        screen.getByRole("dialog", { name: "Remove Burns Night?" }),
+      );
+      expect(await dialog.findByRole("alert")).toHaveTextContent(
         "Couldn’t remove Burns Night: something went wrong. Try again.",
       );
       expect(screen.queryByRole("status")).not.toBeInTheDocument();
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(dialog.getByRole("button", { name: "Remove" })).toBeEnabled();
+
+      fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+      await waitFor(() =>
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+      );
       expect(
         holiday("Burns Night").getByRole("button", { name: "Remove" }),
       ).toBeInTheDocument();

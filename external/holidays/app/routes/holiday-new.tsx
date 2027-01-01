@@ -1,4 +1,5 @@
 import { countryName } from "@poc/ui/lib/countries";
+import { invalidIn, toastSubmission } from "@poc/ui/react-router";
 import { data, redirect, useParams } from "react-router";
 
 import { BackLink } from "../components/back-link";
@@ -16,8 +17,8 @@ import {
   holidayPath,
   yearOfParam,
 } from "../lib/country";
+import { holidayToasts } from "../lib/holiday-toasts";
 import { keepListSearch, listSearchOf, useListSearch } from "../lib/search";
-import { invalidIn, toastSubmission } from "../lib/submission-toast";
 
 import type { Route } from "./+types/holiday-new";
 
@@ -53,11 +54,11 @@ export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  return toastSubmission(serverAction, request);
+  return toastSubmission(serverAction, request, holidayToasts);
 }
 
 export function meta() {
-  return [{ title: "New holiday · Holidays" }];
+  return [{ title: "New Holiday · Holidays" }];
 }
 
 export default function HolidayNew({
@@ -77,7 +78,7 @@ export default function HolidayNew({
       className="flex flex-col gap-4"
     >
       <HolidayForm
-        title="New holiday"
+        title="New Holiday"
         back={
           <BackLink
             to={back}

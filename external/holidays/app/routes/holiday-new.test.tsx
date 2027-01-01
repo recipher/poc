@@ -29,7 +29,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const form = () => within(screen.getByRole("region", { name: "New holiday" }));
+const form = () => within(screen.getByRole("region", { name: "New Holiday" }));
 const field = (label: RegExp | string) => form().getByLabelText(label);
 
 function type(label: RegExp | string, value: string) {
@@ -52,7 +52,7 @@ const leave = (label: RegExp | string) => fireEvent.focusOut(field(label));
 /** Opens Add for the United Kingdom's 2026, with the Countries' search. */
 async function openAdd(search = "?q=uni") {
   renderAt(`/countries/gb/2026/holidays/new${search}`, data);
-  await screen.findByRole("region", { name: "New holiday" });
+  await screen.findByRole("region", { name: "New Holiday" });
 }
 
 /** The error shown for, and describing, the field labelled `label`. */
@@ -85,7 +85,7 @@ describe("adding a Holiday", () => {
     );
     fireEvent.click(add);
 
-    await screen.findByRole("region", { name: "New holiday" });
+    await screen.findByRole("region", { name: "New Holiday" });
     expect(field("Name")).toHaveValue("");
     for (const label of ["Date", /Observed date/]) {
       expect(field(label)).toHaveTextContent("Choose a date");
@@ -190,7 +190,7 @@ describe("adding a Holiday", () => {
     expect(back).toHaveAttribute("href", "/countries/gb/2026?q=uni");
     expect(shownAt(back)).toEqual({ sm: true, md: false, lg: false });
     expect(back.nextElementSibling).toBe(
-      form().getByRole("heading", { name: "New holiday" }),
+      form().getByRole("heading", { name: "New Holiday" }),
     );
 
     fireEvent.click(form().getByRole("link", { name: "Cancel" }));
@@ -202,7 +202,7 @@ describe("announcing an Add", () => {
   it("bumps its Country-year and announces it with the Holiday in it", async () => {
     // Ireland's 2026, which no other test here writes to.
     renderAt("/countries/ie/2026/holidays/new", data);
-    await screen.findByRole("region", { name: "New holiday" });
+    await screen.findByRole("region", { name: "New Holiday" });
 
     type("Name", "St Brigid's Day");
     await pickDate(field("Date"), "2026-02-02");
@@ -297,7 +297,7 @@ describe("Add's validation", () => {
     "keeps the form as it was with an error toast when %s",
     async (_, server) => {
       renderAt("/countries/gb/2026/holidays/new", data, { server });
-      await screen.findByRole("region", { name: "New holiday" });
+      await screen.findByRole("region", { name: "New Holiday" });
       type("Name", "Christmas Day");
       await pickDate(field("Date"), "2026-12-25");
 

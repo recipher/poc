@@ -112,7 +112,7 @@ export function HolidayForm({
         </h2>
       </div>
       {intent && <input type="hidden" name="intent" value={intent} />}
-      <FormSection title="The holiday">
+      <FormSection title="The Holiday">
         {row(
           "name",
           "Name",
@@ -137,7 +137,7 @@ export function HolidayForm({
               defaultValue={invalid?.values.regions ?? holiday?.regions}
               emptyLabel="Nationwide"
               countLabel={(count) => `${count} Regions`}
-              searchPlaceholder="Search regions"
+              searchPlaceholder="Search Regions"
             />
           ))}
       </FormSection>

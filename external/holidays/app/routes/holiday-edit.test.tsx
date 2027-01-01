@@ -280,7 +280,7 @@ describe("an Edit and a Remove at once", () => {
     save("Halloween");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn’t save Halloween: it was removed by someone else",
+      "Couldn’t save Halloween: it was Removed by someone else",
     );
     const page = within(
       await screen.findByRole("article", { name: "Halloween" }),

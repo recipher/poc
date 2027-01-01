@@ -1,4 +1,10 @@
 import { countryName } from "@poc/ui/lib/countries";
+import {
+  invalidIn,
+  leaveUnsaved,
+  toastSubmission,
+  useLeaveUnsaved,
+} from "@poc/ui/react-router";
 import { data, redirect } from "react-router";
 
 import { BackLink } from "../components/back-link";
@@ -12,14 +18,8 @@ import { holidaysDataContext } from "../data/holidays.server";
 import { backClasses } from "../lib/columns";
 import { countryYearPath, holidayPath } from "../lib/country";
 import { notFound } from "../lib/not-found";
+import { holidayToasts, refusals } from "../lib/holiday-toasts";
 import { keepListSearch, useListSearch } from "../lib/search";
-import {
-  invalidIn,
-  leaveUnsaved,
-  refusals,
-  toastSubmission,
-  useLeaveUnsaved,
-} from "../lib/submission-toast";
 
 import type { Route } from "./+types/holiday-edit";
 
@@ -89,7 +89,7 @@ export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  const saved = await toastSubmission(serverAction, request);
+  const saved = await toastSubmission(serverAction, request, holidayToasts);
   if (saved && "refused" in saved) {
     return leaveUnsaved(
       `Couldn’t save ${saved.name}: ${refusals[saved.refused]}`,
