@@ -1,5 +1,6 @@
 import { Button } from "@poc/ui/components/button";
-import { Form, useNavigation } from "react-router";
+import { useSubmission } from "@poc/ui/react-router";
+import { Form } from "react-router";
 
 import type { BulkGeneration } from "../data/bulk-generations.server";
 import { BulkGenerationRunning } from "./bulk-generation-running";
@@ -15,7 +16,7 @@ export function BulkGenerationStopped({
   bulkGeneration: BulkGeneration;
   runningId?: string;
 }) {
-  const submitting = useNavigation().state === "submitting";
+  const { running: submitting } = useSubmission({});
   const left = cycles.total - cycles.done;
   return (
     <div className="flex flex-col items-start gap-3 text-sm">

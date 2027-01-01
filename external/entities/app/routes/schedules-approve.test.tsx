@@ -8,6 +8,7 @@ import type { Country } from "@poc/ui/lib/countries";
 
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
+import { chooseYear, expectYear } from "../test/choose-year";
 import { location, renderAt } from "../test/render";
 import {
   addSchedulablePayGroup,
@@ -102,25 +103,23 @@ async function liveAndReplaced(from: Country, to: Country) {
 }
 
 describe("approving Drafts from the Schedules tab", () => {
-  it("marks each Draft New or Replaces version n, with its changed dates as Live → Draft and its changed inputs named", async () => {
+  it("marks each Draft New or Replaces version n, with its changed dates beside their Live ones and its changed inputs named", async () => {
     const { payGroupId } = await liveAndReplaced("FR", "BE");
 
     renderAt(`/schedules/${payGroupId}`, data);
 
     const december = await row("Dec 2026");
     expect(december).toHaveAttribute("data-status", "draft");
-    expect(within(december).getByText("Replaces version 1")).toBeVisible();
+    expect(within(december).getByText("Draft · Replaces v1")).toBeVisible();
     expect(
       within(december).getByText("Payroll provider’s Country FR → BE"),
     ).toBeVisible();
     const chip = (name: string) =>
       december.querySelector(`[data-milestone="${name}"]`);
-    expect(chip("Funding")).toHaveTextContent(
-      "Funding Tue 29 Dec → Mon 28 Dec",
-    );
+    expect(chip("Funding")).toHaveTextContent("Funding Tue 29 Dec Mon 28 Dec");
     expect(chip("Pay date")).toHaveTextContent("Pay date Thu 31 Dec");
     const january = await row("Jan 2027");
-    expect(within(january).getByText("New")).toBeVisible();
+    expect(within(january).getByText("Draft · New")).toBeVisible();
   });
 
   it("chooses or unchooses every Draft at once from the header, which shows some chosen as mixed", async () => {
@@ -210,19 +209,17 @@ describe("approving Drafts from the Schedules tab", () => {
       expect.arrayContaining([
         [
           "",
-          "",
           "Thu 31 Dec",
           "",
           "Version 2 LiveApproved by Alice, 11 Dec 2026Pay run",
-          "Funding Mon 28 Dec→Pay date Thu 31 Dec",
+          "Funding Mon 28 DecPay date Thu 31 Dec",
         ],
         [
-          "",
           "",
           "Thu 31 Dec",
           "",
           "Version 1 SupersededApproved by Alice, 11 Dec 2026",
-          "Funding Tue 29 Dec→Pay date Thu 31 Dec",
+          "Funding Tue 29 DecPay date Thu 31 Dec",
         ],
       ]),
     );
@@ -412,10 +409,9 @@ describe("Out of date Drafts, and discarding Drafts", () => {
     const january = await row("Jan 2027");
     expect(january).toHaveAttribute("data-status", "draft");
     expect(january).toHaveAttribute("data-out-of-date", "true");
-    expect(january.querySelector("td")).toHaveClass("bg-red-600");
     expect(
       within(january).getByText("Draft · New · Out of date"),
-    ).toBeInTheDocument();
+    ).toHaveAttribute("data-tone", "critical");
     expect(await row("Dec 2026")).not.toHaveAttribute("data-out-of-date");
   });
 
@@ -535,13 +531,7 @@ describe("Out of date Drafts, and discarding Drafts", () => {
     await row("Dec 2026");
 
     fireEvent.click(await viewButton("Year"));
-    const years = () =>
-      within(
-        within(
-          screen.getByRole("region", { name: "Selected Pay group" }),
-        ).getByRole("group", { name: "Year" }),
-      );
-    fireEvent.click(years().getByRole("button", { name: "2027" }));
+    await chooseYear("2027");
     const payDay = async () =>
       within(await pane()).getByRole("button", { name: "Fri 29 Jan 2027" });
     expect(await payDay()).toHaveAttribute("data-mark", "pay-date");
@@ -561,10 +551,7 @@ describe("Out of date Drafts, and discarding Drafts", () => {
       expect(await payDay()).not.toHaveAttribute("data-mark"),
     );
     expect(await viewButton("Year")).toHaveAttribute("aria-pressed", "true");
-    expect(years().getByRole("button", { name: "2027" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    expectYear("2027");
   });
 
   it("counts each Pay group's Drafts and Out of date ones in the list", async () => {

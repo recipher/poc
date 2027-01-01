@@ -61,8 +61,8 @@ const parties: CalendarParty[] = [
   },
 ];
 
-const regular = { name: "Regular", swatch: "bg-indigo-600" };
-const bonus = { name: "Quarterly bonus", swatch: "bg-orange-500" };
+const regular = { name: "Regular", swatch: "bg-category-1" };
+const bonus = { name: "Quarterly bonus", swatch: "bg-category-2" };
 
 const periods: CalendarPeriod[] = [
   {
@@ -242,7 +242,7 @@ describe("the Month calendar", () => {
     expect(chipsOn("Thu 31 Dec 2026")).toHaveLength(1);
   });
 
-  it("marks a moved Milestone with a dot and says why", async () => {
+  it("marks a moved Milestone with an arrow and says why", async () => {
     renderMonth({
       periods: [
         {
@@ -258,7 +258,7 @@ describe("the Month calendar", () => {
       ],
     });
     const [chip] = chipsOn("Thu 24 Dec 2026");
-    expect(chip!.querySelector("[data-moved]")).not.toBeNull();
+    expect(chip!.querySelector("svg[data-moved]")).not.toBeNull();
     expect((await tooltipOf(chip!)).text).toContain(
       "Moved from Fri 25 Dec (Christmas Day: Legal Entity, GB)",
     );
@@ -273,9 +273,14 @@ describe("the Month calendar", () => {
   it("flags each period's first day with its status, its Cycle shown by its swatch", async () => {
     const { onPeriod } = renderMonth();
     const flag = within(day("Tue 1 Dec 2026")).getByRole("button", {
-      name: "Regular Dec ’26 starts",
+      name: "Regular Dec ’26 starts, Live v1",
     });
-    // The swatch shows the Cycle; its name is only read out.
+    // The bar shows the Cycle and the dot its status; their names are read out.
+    expect(flag.querySelectorAll("[data-swatch]")).toHaveLength(1);
+    expect(flag.querySelector("[data-slot=status-dot]")).toHaveAttribute(
+      "data-tone",
+      "success",
+    );
     expect(flag).toHaveTextContent(/^Dec ’26 starts$/);
     expect(await tooltipOf(flag)).toEqual({
       text: expect.stringContaining("Live v1"),
@@ -286,6 +291,41 @@ describe("the Month calendar", () => {
     ).toBeNull();
     fireEvent.click(flag);
     expect(onPeriod).toHaveBeenCalledWith("regular/2026-12-01");
+  });
+
+  it("flags a period with no Schedule with no status dot, saying so", () => {
+    renderMonth({
+      periods: [{ ...periods[0]!, status: { kind: "none" }, dates: [] }],
+    });
+    const flag = within(day("Tue 1 Dec 2026")).getByRole("button", {
+      name: "Regular Dec ’26 starts, No Schedule",
+    });
+    expect(flag.querySelector("[data-slot=status-dot]")).toBeNull();
+  });
+
+  it("hatches a Closure, and draws a line along the top of a Holiday or Closure for each Party keeping it", () => {
+    renderMonth({
+      parties: [
+        {
+          ...parties[0]!,
+          closures: [{ date: "2026-12-24", name: "Christmas Eve" }],
+        },
+        ...parties.slice(1),
+      ],
+    });
+    const keeping = (label: string) =>
+      [...day(label).querySelectorAll("[data-keeping]")].map((line) =>
+        line.getAttribute("data-keeping"),
+      );
+    expect(day("Thu 24 Dec 2026")).toHaveAttribute("data-closure");
+    expect(keeping("Thu 24 Dec 2026")).toEqual(["legalEntity"]);
+    expect(day("Fri 25 Dec 2026")).not.toHaveAttribute("data-closure");
+    expect(keeping("Fri 25 Dec 2026")).toEqual([
+      "legalEntity",
+      "account",
+      "payrollProvider",
+    ]);
+    expect(keeping("Tue 29 Dec 2026")).toEqual([]);
   });
 
   it("shows a Holiday once, with whose it is", () => {
@@ -363,10 +403,10 @@ describe("the Month calendar, by Cycle", () => {
     renderMonth({ periods: byCycle });
     const [regularPayDate, bonusPayDate] = chipsOn("Thu 31 Dec 2026");
     expect(regularPayDate!.querySelector("[data-swatch]")).toHaveClass(
-      "bg-indigo-600",
+      "bg-category-1",
     );
     expect(bonusPayDate!.querySelector("[data-swatch]")).toHaveClass(
-      "bg-orange-500",
+      "bg-category-2",
     );
     expect(bonusPayDate).toHaveTextContent("Pay date Oct – Dec ’26");
     expect((await tooltipOf(bonusPayDate!)).text).toContain(
@@ -388,9 +428,9 @@ describe("the Month calendar, by Cycle", () => {
     fireEvent.click(screen.getByRole("button", { name: "Previous month" }));
     fireEvent.click(screen.getByRole("button", { name: "Previous month" }));
     const flag = within(day("Thu 1 Oct 2026")).getByRole("button", {
-      name: "Quarterly bonus Oct – Dec ’26 starts",
+      name: "Quarterly bonus Oct – Dec ’26 starts, Draft · New",
     });
-    expect(flag.querySelector("[data-swatch]")).toHaveClass("bg-orange-500");
+    expect(flag.querySelector("[data-swatch]")).toHaveClass("bg-category-2");
   });
 
   it("marks the chips on a day with dates from more than one Cycle, saying so", async () => {

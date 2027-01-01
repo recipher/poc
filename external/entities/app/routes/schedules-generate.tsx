@@ -10,6 +10,7 @@ import {
 } from "@poc/ui/components/select";
 import { useState } from "react";
 import { useLeaveUnsaved } from "@poc/ui/react-router";
+import { useSubmission } from "@poc/ui/react-router";
 import {
   createPath,
   data,
@@ -17,7 +18,6 @@ import {
   redirect,
   type To,
   useLocation,
-  useNavigation,
 } from "react-router";
 
 import {
@@ -477,7 +477,7 @@ function GenerateFields({
   cancel: To;
 }) {
   const { periods, range, milestoneSet, unmade } = chosen;
-  const generating = useNavigation().state === "submitting";
+  const { running: generating } = useSubmission({});
   const [from, setFrom] = useState(range.from);
   const [to, setTo] = useState(range.to);
   const years = [...new Set(periods.map(({ year }) => year))];

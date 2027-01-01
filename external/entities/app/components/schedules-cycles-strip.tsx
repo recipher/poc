@@ -10,6 +10,7 @@ import { cn } from "@poc/ui/lib/utils";
 import { Link } from "react-router";
 
 import { OffCyclePanel, type OffCyclePanelOf } from "./off-cycle-panel";
+import { CycleSwatch } from "./schedules-calendar";
 import type { TimelineCycle } from "./schedules-timeline";
 
 export interface ShownCycle extends TimelineCycle {
@@ -69,13 +70,7 @@ export function CyclesStrip({
                 onClick={() => toggle(cycle.id)}
                 className="flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-0.5 hover:bg-muted"
               >
-                <span
-                  aria-hidden
-                  className={cn(
-                    "inline-block size-2.5 shrink-0 rounded-full",
-                    cycle.swatch,
-                  )}
-                />
+                <CycleSwatch cycle={cycle} />
                 {cycle.name}
                 {cycle.archived && <ArchivedBadge />}
               </button>

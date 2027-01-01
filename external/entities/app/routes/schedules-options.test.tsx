@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
 import { regularCycleOf } from "../lib/schedules/schedule-keys";
+import { chooseYear } from "../test/choose-year";
 import { location, renderAt } from "../test/render";
 import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules";
 
@@ -75,7 +76,7 @@ describe("the Schedules tab's options in the address", () => {
     await reaches(`${page}?q=payroll&view=month&hide-holidays=legalEntity`);
 
     fireEvent.click(await button("Year"));
-    fireEvent.click(await button("2027"));
+    await chooseYear("2027");
     await reaches(
       `${page}?q=payroll&view=year&year=2027&hide-holidays=legalEntity`,
     );
@@ -84,7 +85,7 @@ describe("the Schedules tab's options in the address", () => {
   it("opens as a link says", async () => {
     const { page } = await scheduled("LV");
     renderAt(
-      `${page}?view=month&month=2027-01&hide=regular&hide-holidays=legalEntity&archived-cycles`,
+      `${page}?view=month&month=2027-01&hide=regular&hide-holidays=legalEntity`,
       data,
     );
 
@@ -97,7 +98,7 @@ describe("the Schedules tab's options in the address", () => {
       "aria-pressed",
       "false",
     );
-    expect(await toggle("Show Archived")).toBeChecked();
+    expect(await toggle("Show Archived")).not.toBeChecked();
   });
 
   it("shows today's month for one the calendar doesn't reach", async () => {

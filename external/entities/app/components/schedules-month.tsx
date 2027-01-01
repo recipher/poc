@@ -1,17 +1,20 @@
 import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
+import { StatusDot } from "@poc/ui/components/status-dot";
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from "@poc/ui/components/tooltip";
+import { formatDate, formatMonth } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
 import { isoWeekdays, isoWeekdayShortNames } from "@poc/ui/lib/working-weeks";
 
 import {
   calendarDayOf,
-  dateOf,
+  chipLookOf,
+  hasClosure,
   milestonesByDay,
   monthDays,
   monthOf,
@@ -19,13 +22,10 @@ import {
   partiesInWords,
   periodNameOf,
   shortPeriodLabel,
-  toneOf,
-  tones,
   type CalendarParty,
   type CalendarPeriod,
   type DayMilestone,
 } from "../lib/schedules/calendar";
-import { isoWeekdayOf } from "../lib/schedules/days";
 import { clashInWords } from "../lib/schedules/clashes";
 import { dayLabel } from "../lib/schedules/pay-periods";
 import type { Party } from "../lib/milestone-sets";
@@ -36,15 +36,15 @@ import {
   CalendarKey,
   ClashMark,
   CycleSwatch,
-  PartyDots,
+  HolidayLine,
+  MovedMark,
+  PartyRings,
   PartyToggles,
+  ScheduleChip,
 } from "./schedules-calendar";
 
-const monthFormat = new Intl.DateTimeFormat("en-GB", {
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-});
+/** Words on a Closure's stripes, which can't be read across them. */
+const clearOfStripes = "rounded-sm bg-background";
 
 export function SchedulesMonth({
   parties,
@@ -110,9 +110,7 @@ export function SchedulesMonth({
               <ChevronRightIcon aria-hidden className="size-4" />
             </Button>
           </span>
-          <h3 className="w-40 text-lg font-semibold">
-            {monthFormat.format(dateOf(month))}
-          </h3>
+          <h3 className="w-40 text-lg font-semibold">{formatMonth(month)}</h3>
           <Button
             size="sm"
             variant="ghost"
@@ -140,21 +138,23 @@ export function SchedulesMonth({
               <div
                 key={day}
                 role="group"
-                aria-label={`${dayLabel(day)} ${day.slice(0, 4)}`}
+                aria-label={formatDate(day, { weekday: true })}
                 data-non-working={nonWorking || undefined}
+                data-closure={hasClosure(holidays) || undefined}
                 className={cn(
-                  "flex min-h-28 min-w-0 flex-col gap-1 border-r border-b p-1 [&:nth-child(7n)]:border-r-0",
-                  nonWorking && "bg-muted/60",
+                  "relative flex min-h-28 min-w-0 flex-col gap-1 border-r border-b p-1 [&:nth-child(7n)]:border-r-0",
+                  nonWorking && "day-non-working",
+                  hasClosure(holidays) && "day-closure",
                   monthOf(day) !== month && "opacity-40",
                 )}
               >
+                <HolidayLine holidays={holidays} />
                 <div className="flex items-start justify-between gap-1">
                   <span
                     className={cn(
                       "shrink-0 px-1 font-medium",
-                      isoWeekdayOf(day) > 5 && "text-muted-foreground",
-                      day === today &&
-                        "rounded-full bg-foreground text-background",
+                      hasClosure(holidays) && clearOfStripes,
+                      day === today && "day-today text-foreground",
                     )}
                   >
                     {Number(day.slice(8))}
@@ -176,9 +176,12 @@ export function SchedulesMonth({
                     key={name}
                     data-holiday
                     title={partiesInWords(keeping, parties)}
-                    className="flex items-center gap-1 px-1 text-[11px] text-muted-foreground"
+                    className={cn(
+                      "flex items-center gap-1 px-1 text-2xs text-muted-foreground",
+                      hasClosure(holidays) && clearOfStripes,
+                    )}
                   >
-                    <PartyDots parties={keeping} />
+                    <PartyRings parties={keeping} />
                     <span className="truncate">{name}</span>
                   </span>
                 ))}
@@ -213,19 +216,13 @@ function PeriodFlag({
         <button
           type="button"
           onClick={() => onPeriod(period.key)}
-          aria-label={`${period.cycle.name} ${shortPeriodLabel(period.label)} starts`}
-          className="flex max-w-full min-w-0 cursor-pointer items-center gap-1 rounded px-1 text-[11px] text-muted-foreground hover:bg-muted"
+          aria-label={`${period.cycle.name} ${shortPeriodLabel(period.label)} starts, ${statusInWords(period.status)}`}
+          className="flex max-w-full min-w-0 cursor-pointer items-center gap-1 rounded text-2xs text-muted-foreground hover:bg-muted sm:px-1"
         >
-          <span
-            aria-hidden
-            className={cn(
-              "inline-block h-3 w-1 shrink-0 rounded-sm",
-              period.status.kind === "none"
-                ? "bg-muted-foreground/30"
-                : tones[toneOf(period.status)].stripe,
-            )}
-          />
           <CycleSwatch cycle={period.cycle} />
+          {period.status.kind !== "none" && (
+            <StatusDot tone={statusTone(period.status)} />
+          )}
           <span className="truncate">
             {shortPeriodLabel(period.label)} starts
           </span>
@@ -239,18 +236,16 @@ function PeriodFlag({
 }
 
 function MilestoneChip({
-  period,
-  date,
-  ghost,
   clash,
   onPeriod,
+  ...milestone
 }: DayMilestone & { clash: boolean; onPeriod: (key: string) => void }) {
-  const tone = toneOf(period.status);
+  const { period, date, ghost } = milestone;
   const label = (
     <>
       <span className="min-w-0 truncate">{date.milestone}</span>{" "}
       {/* The period gives way before the Milestone does; the tooltip has it in full. */}
-      <span className="min-w-0 shrink-[9999] truncate opacity-60">
+      <span className="min-w-0 shrink-[9999] truncate font-normal">
         {shortPeriodLabel(period.label)}
       </span>
     </>
@@ -258,34 +253,24 @@ function MilestoneChip({
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <button
-          type="button"
+        <ScheduleChip
+          milestone={milestone}
           onClick={() => onPeriod(period.key)}
-          data-tone={tone}
+          data-tone={chipLookOf(period.status)}
           data-clash={clash || undefined}
           data-ghost={ghost || undefined}
           data-pay-date={(date.payDate && !ghost) || undefined}
           data-faded={period.unchosen || undefined}
-          className={cn(
-            "flex min-w-0 cursor-pointer items-center gap-1 rounded border px-1.5 py-0.5 text-left text-[11px]",
-            ghost
-              ? "border-dashed border-muted-foreground/40 text-muted-foreground"
-              : tones[tone].chip,
-            date.payDate && !ghost && "font-semibold",
-            period.unchosen && "opacity-50",
-          )}
+          className="items-center gap-0.5 overflow-hidden px-0.5 py-0.5 text-2xs sm:gap-1 sm:px-1.5"
         >
-          {!ghost && <CycleSwatch cycle={period.cycle} />}
           {ghost ? <s className="flex min-w-0 gap-1">{label}</s> : label}
-          {clash && <ClashMark />}
-          {!ghost && date.moved && (
-            <span
-              data-moved
-              aria-hidden
-              className="size-1.5 shrink-0 rounded-full bg-sky-500"
-            />
+          {(clash || (!ghost && date.moved)) && (
+            <span className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
+              {clash && <ClashMark />}
+              {!ghost && date.moved && <MovedMark />}
+            </span>
           )}
-        </button>
+        </ScheduleChip>
       </TooltipTrigger>
       <TooltipContent tone={statusTone(period.status)}>
         <span className="flex flex-col gap-0.5">
