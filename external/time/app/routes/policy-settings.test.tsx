@@ -178,6 +178,7 @@ describe("a Policy's Holidays", () => {
         await grid("Lesotho")
       ).findByRole("button", { name: "Archive Archivable leave" }),
     );
+    await press(await dialog(), "Archive");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "The Lesotho Policy floats its Holidays into that Type: make them Fixed there, or float them into another Type, first",
@@ -204,6 +205,7 @@ describe("a Policy's Holidays", () => {
         await grid("Liberia")
       ).findByRole("button", { name: "Archive Doubly floated leave" }),
     );
+    await press(await dialog(), "Archive");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "The Liberia Policy and 1 more float their Holidays into that Type: make them Fixed there, or float them into another Type, first",

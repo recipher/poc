@@ -45,8 +45,8 @@ const theirs = async () =>
     accountId: null,
   }))!;
 const marked = () =>
-  within(screen.getByRole("navigation", { name: "Policies list" }))
-    .queryAllByRole("link", { name: /newer template/ })
+  within(screen.getByRole("region", { name: "Policies" }))
+    .queryAllByRole("link", { name: /Newer template/ })
     .map((link) => link.getAttribute("href"));
 const noNote = () =>
   expect(screen.queryByRole("region", { name: /newer version/ })).toBeNull();

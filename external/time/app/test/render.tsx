@@ -73,6 +73,7 @@ import PoliciesNoRegion, {
 import Policy, {
   action as policyAction,
   clientAction as policyClientAction,
+  ErrorBoundary as PolicyError,
   loader as policyLoader,
 } from "../routes/policy";
 import Sections, { loader as sectionsLoader } from "../routes/sections";
@@ -311,12 +312,14 @@ export function renderAt(
                     Component: Policy,
                     loader: policyLoader,
                     action: withServer(policyClientAction, policyAction),
+                    ErrorBoundary: PolicyError,
                   },
                   {
                     path: ":country/regions/:region/:accountId?",
                     Component: Policy,
                     loader: policyLoader,
                     action: withServer(policyClientAction, policyAction),
+                    ErrorBoundary: PolicyError,
                   },
                 ],
               },

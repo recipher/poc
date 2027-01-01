@@ -25,6 +25,23 @@ for (const width of [390, 320]) {
   });
 }
 
+test("goes from the list to a Policy and back to the list as it was, on a phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, `${timeUrl}/policies`);
+  const list = page.getByRole("region", { name: "Policies" });
+  await list.getByRole("searchbox", { name: "Search Policies" }).fill("korea");
+  await expect(list.getByText("1 to 1 of 1")).toBeVisible();
+  await list.getByRole("link", { name: /^South Korea/ }).click();
+  await expect(page).toHaveURL(`${timeUrl}/policies/KR?q=korea`);
+  await expect(list).toBeHidden();
+
+  await page.getByRole("link", { name: "Back to Policies" }).click();
+  await expect(page).toHaveURL(`${timeUrl}/policies?q=korea`);
+  await expect(list.getByText("1 to 1 of 1")).toBeVisible();
+});
+
 for (const width of [1280, 390, 320]) {
   test(`shows the whole of what a Waiting period does, ${width} px wide`, async ({
     page,

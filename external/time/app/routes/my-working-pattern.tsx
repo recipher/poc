@@ -1,3 +1,4 @@
+import { BackLink } from "@poc/ui/patterns/back-link";
 import { Link, redirect } from "react-router";
 
 import { TimeHeader } from "../components/time-header";
@@ -27,14 +28,12 @@ export default function MyWorkingPattern({ loaderData }: Route.ComponentProps) {
     <>
       <TimeHeader />
       <main className="flex flex-1 flex-col gap-6 p-6">
-        <header className="flex flex-col gap-1">
-          <h2 className="text-lg font-semibold">My Working pattern</h2>
-          <Link
-            to={sectionPaths.myTime}
-            className="text-sm text-muted-foreground underline"
-          >
-            Back to My time off
-          </Link>
+        <header className="flex flex-col gap-3">
+          <BackLink
+            place="My time off"
+            renderLink={(props) => <Link to={sectionPaths.myTime} {...props} />}
+          />
+          <h2 className="text-xl font-semibold">My Working pattern</h2>
         </header>
         <WorkingPatterns
           name={worker.name}

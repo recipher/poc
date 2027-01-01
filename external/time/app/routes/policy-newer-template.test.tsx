@@ -124,12 +124,10 @@ describe("a Policy adopted from a template that has changed since", () => {
     await addedPolicy("DK", seededAccount("Acme Construction"));
     await opened("/policies/DK");
 
-    const list = within(
-      screen.getByRole("navigation", { name: "Policies list" }),
-    );
+    const list = within(screen.getByRole("region", { name: "Policies" }));
     expect(
       list
-        .getAllByRole("link", { name: /newer template/ })
+        .getAllByRole("link", { name: /Newer template/ })
         .map((link) => link.getAttribute("href")),
     ).toEqual(["/policies/DK"]);
   });
@@ -171,7 +169,7 @@ describe("a Policy adopted from a template that has changed since", () => {
 
     await waitFor(noNote);
     await waitFor(() =>
-      expect(screen.queryByRole("link", { name: /newer template/ })).toBeNull(),
+      expect(screen.queryByRole("link", { name: /Newer template/ })).toBeNull(),
     );
     expect(await denmark()).toEqual({
       ...before,

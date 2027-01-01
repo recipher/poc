@@ -32,7 +32,7 @@ export function CountryTemplateNote({
   if (there && !there.empty) return null;
   const name = countryName(country);
   return (
-    <p className="text-[13px] text-muted-foreground">
+    <p className="text-sm text-muted-foreground">
       {there
         ? `The Policy for ${inText(name)} sets nothing yet: ${possessive(name)} template can be adopted from that Policy’s page.`
         : `This adds a Policy for ${inText(name)} too, setting nothing. ${atStart(possessive(name))} template can be adopted afterwards, from that Policy’s page.`}

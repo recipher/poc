@@ -21,3 +21,18 @@ export const accountNoun: Noun = {
   a: "an",
   it: "it",
 };
+
+export const policyNoun: Noun = {
+  one: "Policy",
+  many: "Policies",
+  a: "a",
+  it: "it",
+};
+
+/** A Country's or a Region's template. */
+export const templateNoun: Noun = {
+  one: "template",
+  many: "templates",
+  a: "a",
+  it: "it",
+};

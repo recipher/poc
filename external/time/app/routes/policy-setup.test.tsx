@@ -645,7 +645,7 @@ describe("leaving the page", () => {
     await review(page);
     expect(closing()).toBe(true);
 
-    fireEvent.click(page.getByRole("link", { name: "Policies" }));
+    fireEvent.click(page.getByRole("link", { name: "Back to Policies" }));
     fireEvent.click(
       within(await leaveDialog()).getByRole("button", { name: "Stay" }),
     );
@@ -654,12 +654,12 @@ describe("leaving the page", () => {
     expect(row(page, "Timesheet").getByText("Optional")).toBeVisible();
 
     // Dismissing it stays too.
-    fireEvent.click(page.getByRole("link", { name: "Policies" }));
+    fireEvent.click(page.getByRole("link", { name: "Back to Policies" }));
     fireEvent.keyDown(await leaveDialog(), { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(location()).toBe("/policies/set-up/LA");
 
-    fireEvent.click(page.getByRole("link", { name: "Policies" }));
+    fireEvent.click(page.getByRole("link", { name: "Back to Policies" }));
     fireEvent.click(
       within(await leaveDialog()).getByRole("button", { name: "Leave" }),
     );
@@ -682,7 +682,7 @@ describe("leaving the page", () => {
     // Opened, and left as it is.
     await setHere(page, "Timesheet");
     expect(closing()).toBe(false);
-    fireEvent.click(page.getByRole("link", { name: "Policies" }));
+    fireEvent.click(page.getByRole("link", { name: "Back to Policies" }));
     await waitFor(() => expect(location()).toBe("/policies/default"));
   });
 });
@@ -771,7 +771,7 @@ describe("what the Shell is told would be lost", () => {
     await review(page);
     await waitFor(() => expect(told()).toEqual(lost));
 
-    fireEvent.click(page.getByRole("link", { name: "Policies" }));
+    fireEvent.click(page.getByRole("link", { name: "Back to Policies" }));
     const dialog = within(await screen.findByRole("alertdialog"));
     fireEvent.click(dialog.getByRole("button", { name: "Leave" }));
     await waitFor(() => expect(location()).toBe("/policies/default"));

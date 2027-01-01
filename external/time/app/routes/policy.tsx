@@ -1,5 +1,7 @@
+import { toastSubmission } from "@poc/ui/react-router";
 import { data, redirect } from "react-router";
 
+import { PolicyNotFound } from "../components/not-found";
 import { NoPolicy, PolicyPage } from "../components/policy-page";
 import { entitlementsDataContext } from "../data/entitlements.server";
 import {
@@ -22,8 +24,9 @@ import {
   requireAdministratorToWrite,
   requirePolicies,
 } from "../lib/sections.server";
+import { policyToasts } from "../lib/policy-toasts";
 import { todayContext } from "../lib/today.server";
-import { actionKeepingDialog } from "../lib/warning-action";
+import { actionKeepingDialog, isSaved } from "../lib/warning-action";
 
 import type { Route } from "./+types/policy";
 
@@ -108,7 +111,12 @@ export function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  return actionKeepingDialog(request, serverAction);
+  return toastSubmission(
+    () => actionKeepingDialog(request, serverAction),
+    request,
+    policyToasts,
+    isSaved,
+  );
 }
 
 /** A Country, Region or Account Policy, or "No Policy for … yet" with Add. */
@@ -119,4 +127,8 @@ export default function Policy({ loaderData }: Route.ComponentProps) {
   ) : (
     <NoPolicy name={name} fresh={fresh} />
   );
+}
+
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  return <PolicyNotFound error={error} />;
 }

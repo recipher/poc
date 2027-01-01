@@ -15,9 +15,11 @@ import {
 } from "../data/policies.server";
 import { createEntitlementsData } from "../data/entitlements.server";
 import { createTimeData, timeDataContext } from "../data/workers.server";
+import { press } from "../test/press";
 import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
 import { setUpDay } from "../test/set-up-day.ts";
+import { findToast } from "../test/toasts";
 import { worker } from "../test/worker.ts";
 import { action } from "./policies-default";
 import { noCarryOver } from "../lib/policies";
@@ -575,6 +577,14 @@ describe("renaming, Archiving and restoring a Type", () => {
       await (
         await grid()
       ).findByRole("button", { name: "Archive Retired leave" }),
+    );
+    const asked = await dialog();
+    expect(
+      asked.getByRole("heading", { name: "Archive Retired leave?" }),
+    ).toBeVisible();
+    await press(asked, "Archive");
+    expect(await findToast("status")).toHaveTextContent(
+      "Archived Retired leave",
     );
     await waitFor(async () =>
       expect(

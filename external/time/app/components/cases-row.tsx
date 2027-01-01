@@ -10,6 +10,7 @@ import { caseAmountText, casesIn, casesShown, casesText } from "../lib/cases";
 import { resolveType } from "../lib/effective-policy";
 import type { OccasionUnit, Type } from "../lib/policies";
 import { AboveGives, AddedTag } from "./case-marks";
+import { PlainCell, PlainHead, PlainRow } from "./plain-table";
 import type { GridLayer } from "./policy-grid";
 
 export function CasesRow({
@@ -24,13 +25,13 @@ export function CasesRow({
   const policy = stack.at(-1)!;
   const cell = "block w-full rounded px-2 py-1.5 text-left";
   return (
-    <tr>
-      <th
+    <PlainRow>
+      <PlainHead
         scope="row"
-        className="sticky left-0 z-10 border-b bg-background py-2 pr-3 pl-4 text-left align-top font-normal"
+        className="sticky left-0 z-10 border-b bg-background py-2 pr-3 pl-4 font-normal"
       >
         Cases
-      </th>
+      </PlainHead>
       {stack.map((layer, index) => {
         const listed = casesIn(
           resolveType(stack.slice(0, index + 1), type.id)?.settings,
@@ -77,12 +78,9 @@ export function CasesRow({
         );
         const own = layer.id === policy.id;
         return (
-          <td
+          <PlainCell
             key={layer.id}
-            className={cn(
-              "border-b border-l p-0.5 align-top",
-              own && "bg-primary/5",
-            )}
+            className={cn("border-b border-l p-0.5", own && "bg-primary/5")}
           >
             {own && !type.archived && listed ? (
               <button
@@ -102,10 +100,10 @@ export function CasesRow({
             ) : (
               <span className={cell}>{content}</span>
             )}
-          </td>
+          </PlainCell>
         );
       })}
-    </tr>
+    </PlainRow>
   );
 }
 
