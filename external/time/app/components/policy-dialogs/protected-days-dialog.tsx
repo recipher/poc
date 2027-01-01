@@ -1,11 +1,5 @@
 import { FormField } from "@poc/ui/components/form-field";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@poc/ui/components/select";
+import { Select, SelectTrigger, SelectValue } from "@poc/ui/components/select";
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
 import { useState } from "react";
 
@@ -18,7 +12,6 @@ import {
   type Protector,
   type Type,
 } from "../../lib/policies";
-import { monthsText } from "../../lib/days";
 import { useDialogForm } from "../../lib/dialog-form";
 import { checkPart } from "../../lib/policy-checks";
 import { type Standing, partFields } from "../../lib/type-settings/parts";
@@ -29,6 +22,7 @@ import {
   standingOf,
   titleName,
 } from "./dialog-values";
+import { KeptForChoices } from "./kept-for-choices";
 import { Tick } from "./tick";
 import { inText, possessive } from "../../lib/place-names";
 
@@ -202,14 +196,7 @@ function ProtectedDaysForm({
                         >
                           <SelectValue />
                         </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="never">For good</SelectItem>
-                          {protectedExpiryMonths.map((months) => (
-                            <SelectItem key={months} value={String(months)}>
-                              For {monthsText(months)}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
+                        <KeptForChoices months={protectedExpiryMonths} />
                       </Select>
                     </>
                   )}

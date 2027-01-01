@@ -49,9 +49,8 @@ const cellOf = (minutes: number) =>
   minutes === 0 ? "" : durationText(minutes);
 
 /**
- * Adds a pattern, or edits `editing.pattern`'s date or days: In force
- * from, Repeats every 1 to 4 weeks (a week added copying the last), and a
- * grid of lengths, then a second step that says what it does before it's saved.
+ * Adds a pattern, or edits `editing.pattern`'s date or days. It says what that
+ * does to the Worker's Time off and Balances before anything is saved.
  */
 export function WorkingPatternDialog({
   name,

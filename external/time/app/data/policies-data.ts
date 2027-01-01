@@ -8,6 +8,7 @@ import type {
   SetupEffect,
   SwitchEffect,
 } from "../lib/counting-change.ts";
+import type { Paged } from "../lib/paged.ts";
 import type {
   LeaveYearUnit,
   Family,
@@ -195,12 +196,8 @@ export interface ListedPolicy {
   empty: boolean;
 }
 
-export interface WorkersUnderPage {
+export interface WorkersUnderPage extends Paged {
   workers: WorkerUnder[];
-  page: number;
-  pages: number;
-  size: number;
-  total: number;
 }
 
 export interface WorkerUnder {

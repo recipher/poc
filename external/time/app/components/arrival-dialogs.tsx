@@ -25,7 +25,7 @@ import {
   HiddenFields,
 } from "./policy-dialogs/dialog-parts";
 import type { ArrivalEditing } from "../lib/arrival-opening";
-import { Said } from "./said";
+import { SaidHistory } from "./said";
 
 export function ArrivalEditNotes({
   arrival,
@@ -146,16 +146,7 @@ export function ArrivalDialog({
             : "Its date is in, so only an Approver can change it."}
         </p>
       )}
-      <section aria-label="History" className="flex flex-col gap-1 text-sm">
-        <h3 className="font-medium">History</h3>
-        <ul className="flex flex-col gap-1 text-muted-foreground">
-          {history.map((line) => (
-            <li key={line.id}>
-              <Said words={line.words} />
-            </li>
-          ))}
-        </ul>
-      </section>
+      <SaidHistory lines={history} />
     </FormDialog>
   );
 }
