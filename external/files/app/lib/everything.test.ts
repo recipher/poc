@@ -76,6 +76,8 @@ it.each([
   ["/counterparties/worker/1", true],
   ["/transfers/new", false],
   ["/requests/new", false],
+  [`/requests/${id}/edit`, true],
+  [`/transfers/${id}/edit`, false],
   ["/everything", false],
 ])("%s is a record's page: %s", (path, is) => {
   expect(isRecordPage(path)).toBe(is);

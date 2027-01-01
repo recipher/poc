@@ -19,6 +19,7 @@ import {
   renderAt,
   type RenderOptions,
 } from "../test/render";
+import { findToast } from "../test/toasts";
 import { testStorage } from "../test/storage";
 import { action as uploadsAction } from "./transfer-uploads";
 
@@ -87,6 +88,7 @@ describe("sending to us", () => {
     await pressSend();
 
     const mine = await screen.findByRole("article", { name: "My hours" });
+    expect(await findToast("status")).toHaveTextContent(/^Transfer sent$/);
     expect(location()).toBe("/your-files");
     expect(within(mine).getByText("Checking")).toBeVisible();
     const { transfers } = await filesDataOf(
@@ -103,7 +105,10 @@ describe("sending to us", () => {
     const options = openAs("Harbour Property Group");
     await fill("Two companies");
     await waitFor(() => expect(screen.queryByText("Checking…")).toBeNull());
-    expect(send()).toBeDisabled();
+    fireEvent.click(send());
+    expect(
+      screen.getByRole("combobox", { name: "Legal Entity" }),
+    ).toHaveAccessibleDescription("Choose a Legal Entity");
 
     await pick("Legal Entity", "Harbour Property Group Ltda.");
     expect(screen.getByText("Portugal Payroll Team")).toBeVisible();
@@ -127,7 +132,10 @@ describe("sending to us", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "You’re not Connected to a Legal Entity",
     );
-    expect(send()).toBeDisabled();
+    fireEvent.click(send());
+    expect(
+      screen.getByRole("combobox", { name: "Who are you sending for?" }),
+    ).toHaveAccessibleDescription("Choose someone you can send for");
 
     // Connected to none, so it waits for an Administrator.
     await pick("Who are you sending for?", "Hannah Price (Worker)");
@@ -158,7 +166,7 @@ describe("sending to us", () => {
 
     expect(
       await screen.findByText(
-        "You don’t exchange files with our Operations teams.",
+        "You don’t exchange files with our Operations teams",
       ),
     ).toBeVisible();
     expect(screen.queryByRole("form")).toBeNull();

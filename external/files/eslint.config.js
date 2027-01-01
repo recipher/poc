@@ -107,12 +107,6 @@ export default defineConfig([
     },
   },
   {
-    // Still to come, with the forms.
-    files: ["app/components/{reasons,counterparty-picker}.tsx"],
-    plugins: { poc },
-    rules: { "poc/no-raw-radio": "off" },
-  },
-  {
     // SST loads its global types through this reference.
     files: ["sst.config.ts"],
     rules: { "@typescript-eslint/triple-slash-reference": "off" },

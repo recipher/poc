@@ -137,15 +137,15 @@ it("opens one to its people and timeline, and settles one who has left", async (
 
   fireEvent.click(
     within(people).getByRole("button", {
-      name: "Mark Oliver’s copies settled",
+      name: "Mark settled: Oliver’s copies",
     }),
   );
   const dialog = within(await screen.findByRole("dialog"));
-  const submit = dialog.getByRole("button", { name: "Mark settled" });
+  const submit = dialog.getByRole("button", { name: "Mark" });
   const note = dialog.getByLabelText("What was agreed?");
-  expect(submit).toBeDisabled();
   fireEvent.change(note, { target: { value: "  " } });
-  expect(submit).toBeDisabled();
+  fireEvent.click(submit);
+  expect(note).toHaveAccessibleDescription("Say what was agreed");
   fireEvent.change(note, { target: { value: "He showed us" } });
   fireEvent.click(submit);
 
@@ -156,7 +156,7 @@ it("opens one to its people and timeline, and settles one who has left", async (
   expect(screen.getByRole("region", { name: "Timeline" })).toHaveTextContent(
     /copies marked settled outside Files by Alice/,
   );
-  expect(screen.queryByRole("button", { name: /settled$/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Mark settled/ })).toBeNull();
 
   fireEvent.click(screen.getByRole("link", { name: /^Close/ }));
   await screen.findByRole("link", { name: /^Details of/ });

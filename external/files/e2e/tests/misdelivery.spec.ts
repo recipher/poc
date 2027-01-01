@@ -32,7 +32,9 @@ test("one that isn't for them is Reported, agreed to be a mistake, and its copie
 
   await open(olivia, filesUrl);
   await olivia.getByRole("link", { name: `Answer: ${title}` }).click();
-  await expect(olivia.getByRole("alert")).toContainText("Not our people");
+  await expect(olivia.getByRole("article").getByRole("note")).toContainText(
+    "Not our people",
+  );
   await olivia.getByRole("button", { name: "Answer" }).click();
   const answer = olivia.getByRole("dialog");
   await answer

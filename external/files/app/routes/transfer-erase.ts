@@ -4,6 +4,8 @@ import { z } from "zod";
 import { type EraseAnswer, eraseRequestSchema } from "../lib/erasing";
 import { askFiles } from "../lib/files-data.server";
 import { jsonOf } from "../lib/json-request.server";
+import { erasedToasts } from "../lib/files-toasts";
+import { toastSave } from "../lib/toast-save";
 
 import type { Route } from "./+types/transfer-erase";
 
@@ -19,6 +21,10 @@ export async function action({
     files.eraseTransfer(id, reason),
   );
   return { failure: erased.ok ? undefined : erased.failure };
+}
+
+export async function clientAction({ serverAction }: Route.ClientActionArgs) {
+  return toastSave(serverAction, erasedToasts.transfer);
 }
 
 export function loader() {

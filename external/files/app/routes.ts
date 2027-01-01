@@ -14,6 +14,7 @@ export default [
     route("transfers/:transferId", "routes/transfer.tsx"),
     route("requests/new", "routes/new-file-request.tsx"),
     route("requests/:fileRequestId", "routes/file-request.tsx"),
+    route("requests/:fileRequestId/edit", "routes/edit-file-request.tsx"),
     route("your-files", "routes/your-files.tsx"),
     route("your-files/send", "routes/send-to-us.tsx"),
     route("misdeliveries", "routes/misdeliveries.tsx"),

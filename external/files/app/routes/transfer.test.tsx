@@ -19,6 +19,8 @@ import {
 } from "../test/data";
 import { sample, zip } from "../test/made-up";
 import { renderAt } from "../test/render";
+import { findToast } from "../test/toasts";
+import { findNote, noteNow } from "../test/notes";
 import { testStorage } from "../test/storage";
 import { meta } from "./transfer";
 
@@ -77,7 +79,9 @@ it("isn't found for a member of another team", async () => {
     grants: memberGrants("Portugal Payroll Team"),
   });
 
-  expect(await screen.findByRole("heading", { name: "404" })).toBeVisible();
+  expect(
+    await screen.findByRole("heading", { name: "Transfer not found" }),
+  ).toBeVisible();
 });
 
 it("says so when FGA doesn't answer, rather than Not found", async () => {
@@ -94,7 +98,7 @@ describe("once it's Refused", () => {
     await end(refused, "THREATS_FOUND", "bad.pdf");
     renderAt(`/transfers/${refused}`, { db, storage });
 
-    const notice = await screen.findByRole("alert");
+    const notice = await findNote();
     expect(notice).toHaveTextContent("These files weren’t accepted");
     expect(
       within(notice)
@@ -138,9 +142,9 @@ describe("once it's Refused", () => {
     await end(refused, "NO_THREATS_FOUND", name);
     renderAt(`/transfers/${refused}`, { db, storage });
 
-    expect(
-      within(await screen.findByRole("alert")).getByRole("listitem"),
-    ).toHaveTextContent(`${name}: ${why}`);
+    expect(within(await findNote()).getByRole("listitem")).toHaveTextContent(
+      `${name}: ${why}`,
+    );
   });
 
   it("isn't found for the Worker it was to", async () => {
@@ -153,7 +157,9 @@ describe("once it's Refused", () => {
       grants: { [`${type}:${id}`]: ["can_view", "can_exchange_files"] },
     });
 
-    expect(await screen.findByRole("heading", { name: "404" })).toBeVisible();
+    expect(
+      await screen.findByRole("heading", { name: "Transfer not found" }),
+    ).toBeVisible();
   });
 });
 
@@ -163,7 +169,7 @@ it("says when it became Available, by nobody", async () => {
 
   const happened = await screen.findByRole("region", { name: "What happened" });
   expect(happened).toHaveTextContent(/Available$/);
-  expect(screen.queryByRole("alert")).toBeNull();
+  expect(within(screen.getByRole("article")).queryByRole("note")).toBeNull();
 });
 
 it("has an Administrator give one with no Legal Entity to a team", async () => {
@@ -183,7 +189,10 @@ it("has an Administrator give one with no Legal Entity to a team", async () => {
   expect(
     await screen.findByText(/^Nobody on our side can read the message/),
   ).toBeVisible();
-  fireEvent.click(screen.getByRole("combobox", { name: "Give to" }));
+  fireEvent.click(screen.getByRole("button", { name: "Give to this team" }));
+  const teams = screen.getByRole("combobox", { name: "Give to" });
+  expect(teams).toHaveAccessibleDescription("Choose an Operations team");
+  fireEvent.click(teams);
   fireEvent.click(
     await screen.findByRole("option", { name: "UK Payroll Team" }),
   );
@@ -192,6 +201,7 @@ it("has an Administrator give one with no Legal Entity to a team", async () => {
   expect(
     await screen.findByText(`Given to UK Payroll Team by ${testUser.name}`),
   ).toBeVisible();
+  expect(await findToast("status")).toHaveTextContent("Operations team saved");
   // Which it can still be moved from.
   expect(screen.getByRole("combobox", { name: "Move to" })).toBeVisible();
 });
@@ -221,8 +231,11 @@ describe("recalling", () => {
 
     fireEvent.click(await recallButton());
     const dialog = within(await screen.findByRole("dialog"));
-    const submit = dialog.getByRole("button", { name: "Recall Transfer" });
-    expect(submit).toBeDisabled();
+    const submit = dialog.getByRole("button", { name: "Recall" });
+    fireEvent.click(submit);
+    expect(
+      dialog.getByRole("radiogroup", { name: "Why?" }),
+    ).toHaveAccessibleDescription("Choose a reason");
     for (const radio of dialog.getAllByRole("radio")) {
       expect(radio).not.toBeChecked();
     }
@@ -232,13 +245,14 @@ describe("recalling", () => {
     });
     fireEvent.click(submit);
 
-    const notice = await screen.findByRole("alert");
+    const notice = await findNote();
     expect(notice).toHaveTextContent("This Transfer was Recalled");
     expect(notice).toHaveTextContent("Wrong recipient");
     expect(notice).toHaveTextContent("Meant for Hannah");
     expect(notice).toHaveTextContent("Oliver Bennett can see that it was");
     expect(screen.getByText(`Recalled by ${testUser.name}`)).toBeVisible();
     expect(screen.queryByRole("dialog")).toBeNull();
+    expect(await findToast("status")).toHaveTextContent(/^Transfer recalled$/);
     expect(screen.queryByRole("button", { name: "Recall" })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Download/ })).toBeNull();
   });
@@ -249,7 +263,11 @@ describe("recalling", () => {
     fireEvent.click(await recallButton());
     fireEvent.click(await screen.findByRole("radio", { name: "Wrong file" }));
     await end(id, "THREATS_FOUND", "payslip.pdf");
-    fireEvent.click(screen.getByRole("button", { name: "Recall Transfer" }));
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Recall",
+      }),
+    );
 
     expect(
       await screen.findByText("These files weren’t accepted"),
@@ -286,7 +304,7 @@ describe("recalling", () => {
     expect(
       await screen.findByRole("heading", { name: "1 payslip" }),
     ).toBeVisible();
-    expect(screen.getByRole("alert")).toHaveTextContent(
+    expect(noteNow()).toHaveTextContent(
       "Oliver Bennett recalled this Transfer",
     );
     expect(screen.getByText("File name hidden")).toBeVisible();
@@ -348,22 +366,23 @@ describe("erasing", () => {
     expect(screen.getByRole("dialog")).toHaveTextContent(
       "A report of the breach may need its title and file names",
     );
-    const submit = dialog.getByRole("button", { name: "Erase for good" });
-    expect(submit).toBeDisabled();
+    const submit = dialog.getByRole("button", { name: "Erase" });
     const reason = dialog.getByLabelText("Reason");
     fireEvent.change(reason, { target: { value: "  " } });
-    expect(submit).toBeDisabled();
+    fireEvent.click(submit);
+    expect(reason).toHaveAccessibleDescription("Enter a reason");
     fireEvent.change(reason, { target: { value: "The Account asked" } });
     fireEvent.click(submit);
 
     expect(
       await screen.findByRole("heading", { name: "1 payslip" }),
     ).toBeVisible();
-    const notice = screen.getByRole("alert");
+    const notice = noteNow();
     expect(notice).toHaveTextContent("This Transfer was Erased");
     expect(notice).toHaveTextContent("The Account asked");
     expect(screen.getByText("File name erased")).toBeVisible();
     expect(screen.getByText("Erased by Alice")).toBeVisible();
+    expect(await findToast("status")).toHaveTextContent(/^Transfer erased$/);
     expect(screen.queryByRole("dialog")).toBeNull();
     // It may still turn out to have been a mistake.
     expect(
@@ -382,9 +401,7 @@ describe("erasing", () => {
 
     // Our members too, why included.
     renderAt(`/transfers/${id}`, { db, storage });
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "The Account asked",
-    );
+    expect(await findNote()).toHaveTextContent("The Account asked");
     cleanup();
 
     // Its Counterparty only that it was.
@@ -447,23 +464,25 @@ describe("a possible mistake", () => {
 
   it("is answered as right, which opens it again", async () => {
     const { dialog } = await reported();
-    expect(screen.getByRole("alert", { hidden: true })).toHaveTextContent(
+    expect(noteNow(true)).toHaveTextContent(
       /Oliver says this isn’t for them.*Meant for Hannah.*72 hours/,
     );
-    const submit = dialog.getByRole("button", { name: "Open it again" });
-    expect(submit).toBeDisabled();
+    fireEvent.click(dialog.getByRole("button", { name: "Open it again" }));
+    expect(
+      dialog.getByRole("radiogroup", { name: "Was it right?" }),
+    ).toHaveAccessibleDescription("Choose an answer");
     fireEvent.click(dialog.getByRole("radio", { name: "Yes, it’s right" }));
     fireEvent.change(dialog.getByLabelText("Note (optional)"), {
       target: { value: "It is yours" },
     });
-    fireEvent.click(submit);
+    fireEvent.click(dialog.getByRole("button", { name: "Open it again" }));
 
     await vi.waitFor(() =>
-      expect(screen.getByRole("alert")).toHaveTextContent(
+      expect(noteNow()).toHaveTextContent(
         `${testUser.name} says this is right`,
       ),
     );
-    expect(screen.getByRole("alert")).toHaveTextContent("It is yours");
+    expect(noteNow()).toHaveTextContent("It is yours");
     expect(screen.queryByText("Reported")).toBeNull();
     expect(screen.getByRole("button", { name: "Recall" })).toBeVisible();
     expect(happened()).toHaveTextContent(
@@ -480,7 +499,7 @@ describe("a possible mistake", () => {
     fireEvent.click(dialog.getByRole("button", { name: "Recall Transfer" }));
 
     expect(await screen.findByText("Misdelivery")).toBeVisible();
-    expect(screen.getByRole("alert")).toHaveTextContent(
+    expect(noteNow()).toHaveTextContent(
       "This Transfer was RecalledWrong recipient",
     );
     expect(
@@ -505,14 +524,10 @@ describe("a possible mistake", () => {
     );
     const dialog = within(await screen.findByRole("dialog"));
     fireEvent.click(dialog.getByRole("radio", { name: "Wrong file" }));
-    fireEvent.click(
-      dialog.getByRole("button", { name: "Mark as a Misdelivery" }),
-    );
+    fireEvent.click(dialog.getByRole("button", { name: "Mark" }));
 
     expect(await screen.findByText("Misdelivery")).toBeVisible();
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "This was a mistakeWrong file",
-    );
+    expect(noteNow()).toHaveTextContent("This was a mistakeWrong file");
     expect(screen.getByText("Expired", { selector: "span" })).toBeVisible();
     expect(happened()).toHaveTextContent(
       `Marked as a Misdelivery by ${testUser.name}`,
@@ -536,6 +551,8 @@ describe("a possible mistake", () => {
     expect(
       await screen.findByText("Reported as not for this team"),
     ).toBeVisible();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(await findToast("status")).toHaveTextContent("Transfer reported");
     expect(screen.queryByRole("button", { name: /^Download/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Answer" })).toBeNull();
   });
@@ -595,6 +612,9 @@ describe("a possible mistake", () => {
     expect(
       await screen.findByText("You’ve told us you deleted your copies"),
     ).toBeVisible();
+    expect(await findToast("status")).toHaveTextContent(
+      "Copies confirmed deleted",
+    );
     expect(
       screen.queryByRole("region", { name: "Copies to be deleted" }),
     ).toBeNull();
