@@ -1,3 +1,5 @@
+import { onImport } from "./imports.js";
+
 /** React Router's and Next.js's packages, but not `next-themes`. */
 const framework =
   /^(?:(?:react-router|react-router-dom|next)(?:\/|$)|@(?:react-router|next)\/)/;
@@ -18,18 +20,10 @@ export const noFramework = {
     schema: [],
   },
   create(context) {
-    /** Every form naming a module holds it in `source`: an import's type too. */
-    function check({ source }) {
-      if (source?.type === "Literal" && framework.test(source.value)) {
-        context.report({ node: source, messageId: "framework" });
+    return onImport((node, source) => {
+      if (framework.test(source)) {
+        context.report({ node, messageId: "framework" });
       }
-    }
-    return {
-      ImportDeclaration: check,
-      ExportNamedDeclaration: check,
-      ExportAllDeclaration: check,
-      ImportExpression: check,
-      TSImportType: check,
-    };
+    });
   },
 };
