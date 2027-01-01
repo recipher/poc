@@ -273,7 +273,7 @@ describe("the Month calendar", () => {
   it("flags each period's first day with its status, its Cycle shown by its swatch", async () => {
     const { onPeriod } = renderMonth();
     const flag = within(day("Tue 1 Dec 2026")).getByRole("button", {
-      name: "Regular Dec ’26 starts, Live v1",
+      name: "Starts Dec ’26, Regular, Live v1",
     });
     // The bar shows the Cycle and the dot its status; their names are read out.
     expect(flag.querySelectorAll("[data-swatch]")).toHaveLength(1);
@@ -281,13 +281,13 @@ describe("the Month calendar", () => {
       "data-tone",
       "success",
     );
-    expect(flag).toHaveTextContent(/^Dec ’26 starts$/);
+    expect(flag).toHaveTextContent(/^Starts Dec ’26$/);
     expect(await tooltipOf(flag)).toEqual({
       text: expect.stringContaining("Live v1"),
       tone: "success",
     });
     expect(
-      within(day("Wed 2 Dec 2026")).queryByRole("button", { name: /starts/ }),
+      within(day("Wed 2 Dec 2026")).queryByRole("button", { name: /^Starts/ }),
     ).toBeNull();
     fireEvent.click(flag);
     expect(onPeriod).toHaveBeenCalledWith("regular/2026-12-01");
@@ -298,7 +298,7 @@ describe("the Month calendar", () => {
       periods: [{ ...periods[0]!, status: { kind: "none" }, dates: [] }],
     });
     const flag = within(day("Tue 1 Dec 2026")).getByRole("button", {
-      name: "Regular Dec ’26 starts, No Schedule",
+      name: "Starts Dec ’26, Regular, No Schedule",
     });
     expect(flag.querySelector("[data-slot=status-dot]")).toBeNull();
   });
@@ -428,7 +428,7 @@ describe("the Month calendar, by Cycle", () => {
     fireEvent.click(screen.getByRole("button", { name: "Previous month" }));
     fireEvent.click(screen.getByRole("button", { name: "Previous month" }));
     const flag = within(day("Thu 1 Oct 2026")).getByRole("button", {
-      name: "Quarterly bonus Oct – Dec ’26 starts, Draft · New",
+      name: "Starts Oct – Dec ’26, Quarterly bonus, Draft · New",
     });
     expect(flag.querySelector("[data-swatch]")).toHaveClass("bg-category-2");
   });

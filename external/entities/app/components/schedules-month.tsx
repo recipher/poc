@@ -216,7 +216,7 @@ function PeriodFlag({
         <button
           type="button"
           onClick={() => onPeriod(period.key)}
-          aria-label={`${period.cycle.name} ${shortPeriodLabel(period.label)} starts, ${statusInWords(period.status)}`}
+          aria-label={`Starts ${shortPeriodLabel(period.label)}, ${period.cycle.name}, ${statusInWords(period.status)}`}
           className="flex max-w-full min-w-0 cursor-pointer items-center gap-1 rounded text-2xs text-muted-foreground hover:bg-muted sm:px-1"
         >
           <CycleSwatch cycle={period.cycle} />
@@ -224,7 +224,7 @@ function PeriodFlag({
             <StatusDot tone={statusTone(period.status)} />
           )}
           <span className="truncate">
-            {shortPeriodLabel(period.label)} starts
+            Starts {shortPeriodLabel(period.label)}
           </span>
         </button>
       </TooltipTrigger>
