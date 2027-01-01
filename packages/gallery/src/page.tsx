@@ -68,7 +68,12 @@ function Gallery({ examples, initial }: { examples: string[]; initial: View }) {
         </nav>
       </div>
       {/* A frame, so that an open dialog covers its example, not the list. */}
-      <iframe key={stage} src={stage} title={view.example} className="flex-1" />
+      <iframe
+        key={stage}
+        src={stage}
+        title={view.example}
+        className={view.example.endsWith("OnAPhone") ? "w-97.5" : "flex-1"}
+      />
     </div>
   );
 }
