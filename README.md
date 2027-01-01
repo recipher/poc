@@ -439,6 +439,24 @@ Trails are a list and a Trail, in the reader’s zone. Access’s Users have the
 
 These are 5 of the 46 pairs. The rest: [before](1703/before) and [after](1703/after).
 
+## #1698 and #1699: Holidays
+
+Countries, a Country’s Holidays and the one open are the shared list with its new third column. The calendar draws the shared kinds of day, and below 1024px a switch leads to it.
+
+| | Before | After |
+| --- | --- | --- |
+| A Country’s year | <img src="1698/before/year-desktop-light.png" width="360"> | <img src="1698/after/year-desktop-light.png" width="360"> |
+| The same, in dark | <img src="1698/before/year-desktop-dark.png" width="360"> | <img src="1698/after/year-desktop-dark.png" width="360"> |
+| With Show removed | <img src="1698/before/year-removed-desktop-light.png" width="360"> | <img src="1698/after/year-removed-desktop-light.png" width="360"> |
+| The calendar on a phone, which it couldn’t reach before | <img src="1698/before/year-calendar-phone-light.png" width="180"> | <img src="1698/after/year-calendar-phone-light.png" width="180"> |
+| A Corrected Holiday on a phone | <img src="1698/before/holiday-corrected-phone-light.png" width="180"> | <img src="1698/after/holiday-corrected-phone-light.png" width="180"> |
+| The same, on a tablet | <img src="1698/before/holiday-corrected-tablet-light.png" width="260"> | <img src="1698/after/holiday-corrected-tablet-light.png" width="260"> |
+| Restoring it | <img src="1698/before/restore-dialog-desktop-light.png" width="360"> | <img src="1698/after/restore-dialog-desktop-light.png" width="360"> |
+| Sync | <img src="1698/before/sync-desktop-light.png" width="360"> | <img src="1698/after/sync-desktop-light.png" width="360"> |
+| Working weeks on a phone | <img src="1698/before/working-weeks-phone-light.png" width="180"> | <img src="1698/after/working-weeks-phone-light.png" width="180"> |
+
+These are 9 of the 125 pairs. The rest: [before](1698/before) and [after](1698/after). Eight more, of a highlighted day and of a day with one Holiday Removed, are in “after” alone.
+
 ## No pictures
 
 #1662, #1668, #1670, #1671 and #1672 change nothing that shows.
