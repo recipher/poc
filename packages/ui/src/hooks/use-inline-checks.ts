@@ -25,6 +25,18 @@ function opens(from: Element, to: Element | null) {
   return Boolean(to && list && document.getElementById(list)?.contains(to));
 }
 
+/** `shown` without what's now right, and nothing it didn't hold. */
+function stillWrong<F extends string>(
+  shown: FieldErrors<F>,
+  found: FieldErrors<F>,
+) {
+  const fields = (Object.keys(shown) as F[]).filter((field) => shown[field]);
+  if (fields.every((field) => found[field] === shown[field])) return shown;
+  return Object.fromEntries(
+    fields.map((field) => [field, found[field]]),
+  ) as FieldErrors<F>;
+}
+
 function valuesOf(form: HTMLFormElement) {
   const values: Record<string, string> = {};
   for (const [key, value] of new FormData(form)) {
@@ -36,8 +48,9 @@ function valuesOf(form: HTMLFormElement) {
 /**
  * Decides when each `FormField` of a form shows its error: a field's when the User
  * leaves it, and every one on submit, when focus goes to the first. Spread `form`
- * onto the `<form>` and `field(name)` onto each `FormField`. `toFix` counts the
- * errors on show, once they've tried to submit.
+ * onto the `<form>` and `field(name)` onto each `FormField`. An error goes once any
+ * field's change puts it right. `toFix` counts the errors on show, once they've
+ * tried to submit.
  *
  * - `check` is the browser's copy of the server's checks, which stay the
  *   authority. Share the messages between them, and test that the two agree
@@ -104,14 +117,15 @@ export function useInlineChecks<F extends string>({
   // Select and Combobox update their value on render after click/key without firing
   // change, as does a hidden input drawn from what's typed.
   const recheckSoon = (event: FormEvent<HTMLFormElement>) => {
-    if (!tried) return;
     const form = event.currentTarget;
-    setTimeout(() => setErrors(latest.current(form)));
+    setTimeout(() => {
+      const found = latest.current(form);
+      setErrors((was) => (tried ? found : stillWrong(was, found)));
+    });
   };
 
   const onChange = (event: FormEvent<HTMLFormElement>) => {
-    if (!tried) return;
-    setErrors(wrongIn(event.currentTarget));
+    if (tried) setErrors(wrongIn(event.currentTarget));
     recheckSoon(event);
   };
 
