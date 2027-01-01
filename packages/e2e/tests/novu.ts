@@ -42,7 +42,17 @@ async function get(path: string, search: Record<string, string>) {
   return ((await response.json()) as { data: unknown[] }).data;
 }
 
+/**
+ * `email`'s in-app Notifications. Throws while Novu has no subscriber for
+ * it, which its first trigger makes, so ask inside `toPass`.
+ *
+ * It asks for the subscriber at `/v2/subscribers` first, which Novu doesn't
+ * cache. `/v1/messages` caches its lookup for about two hours, a missing
+ * subscriber too, and Novu clears that just before it makes one: asked in
+ * between, it would answer 404 for the rest of the run.
+ */
 export async function notificationsFor(email: string): Promise<Message[]> {
+  await call(e2eNovu(), "GET", subscriberPath(email));
   return (await get("/v1/messages", {
     channel: "in_app",
     subscriberId: email,
