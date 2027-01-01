@@ -4,7 +4,8 @@ import {
   type States,
 } from "../lib/state-badge";
 
-const statuses: States = {
+/** Each status the badge knows, which Track tests against its own list. */
+const payRunStatusStates: States = {
   "not-started": { label: "Not started", tone: "neutral" },
   "in-progress": { label: "In progress", tone: "progress" },
   blocked: { label: "Blocked", tone: "critical" },
@@ -21,7 +22,7 @@ function PayRunStatusBadge({
   status,
   ...props
 }: StateBadgeProps & { status: string }) {
-  return <StateBadge states={statuses} state={status} {...props} />;
+  return <StateBadge states={payRunStatusStates} state={status} {...props} />;
 }
 
-export { PayRunStatusBadge };
+export { PayRunStatusBadge, payRunStatusStates };
