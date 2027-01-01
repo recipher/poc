@@ -190,9 +190,11 @@ function HeadsPage() {
                   size="sm"
                   variant="ghost"
                   className="-ml-2.5 max-md:hidden"
-                  aria-label={`Filter by ${label}${values[name] ? `, ${chosen} chosen` : ""}`}
                 >
-                  {label}
+                  <span aria-hidden>{label}</span>
+                  <span className="sr-only">
+                    {`Filter by ${label}${values[name] ? `, ${chosen} chosen` : ""}`}
+                  </span>
                   <FunnelIcon
                     aria-hidden
                     className="size-4 text-muted-foreground"
