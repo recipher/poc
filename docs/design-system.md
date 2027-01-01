@@ -14,7 +14,7 @@ Import each from `@poc/ui/patterns/<name>`.
 
 - **`archived-badge`**: marks an Archived record
 - **`changes-tab`**: a record’s History, paged
-- **`empty-state`**: an icon and a line where there’s nothing to show
+- **`empty-state`**: the messages where there’s nothing to show: no match, nothing yet, nothing chosen, couldn’t load and not found
 - **`owner-change-dialog`**: asks whether a new Owner email is a New Owner or the Same person
 - **`pay-run-status-badge`**: a Pay run’s status
 - **`record-header`**: a record’s name, badges, actions and details, across the top
@@ -49,13 +49,12 @@ Ask “are you sure?” when an action can’t easily be undone, or when it affe
 ## Wording
 
 - **Titles have no full stop**, though a question keeps its question mark. Lines beneath them are sentences, and have one.
-- **Glossary terms keep their capitals**: “No Workers yet”.
+- **Glossary terms keep their capitals**: “Pay run”, in an App’s `Noun` too.
 - **“Choose”**, never “Select” or “Pick”, placeholders included.
-- **Nothing yet**: “No Workers yet”, with a button to add one if the User can. If they can’t, add a line only when it can say what makes them appear: “Pay runs appear here once a Schedule is Live.” One empty value or cell says “None yet”.
-- **No match**: “No Workers match”, then what was searched for and filtered by, and a button to clear it.
-- **Nothing chosen**: “Choose a Worker”.
-- **Couldn’t load**: “Couldn’t load Workers”, with “Try again”. The raw error goes to the logs, never the page.
-- **Not found**: “Worker not found”, then “The link may be wrong, or you may not have access.” Always give both causes, so that a hidden record isn’t revealed.
+- **Empty states** have their wording in [the `empty-state` Pattern](#patterns). An App writes only its noun, and for a list the User can’t add to, a line that says what makes its records appear, if it can: “Pay runs appear here once a Schedule is Live.”
+- **One empty value or cell** says “None yet”.
+- **A raw error** goes to the logs, never the page.
+- **A record the User may not see** is answered exactly as one that doesn’t exist, so that it isn’t revealed.
 - **A link back names where it goes**: “Back to Workers”.
 
 ## Dates and moments

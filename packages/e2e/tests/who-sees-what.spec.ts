@@ -50,11 +50,11 @@ async function expectNotFound(page: Page, path: string) {
   await expect(page.locator("iframe")).toHaveCount(0);
 }
 
-/** That Worker answers Not found at `path`, inside the Shell. */
-async function expectNotInWorker(page: Page, path: string) {
+/** That Worker says it finds no such Worker at `path`, inside the Shell. */
+async function expectWorkerNotFound(page: Page, path: string) {
   await page.goto(`${urls.shell}${path}`);
   await expect(
-    appIn(page).getByText("Not found", { exact: true }),
+    appIn(page).getByRole("heading", { name: "Worker not found" }),
   ).toBeVisible();
 }
 
@@ -347,11 +347,7 @@ test.describe("an Account Owner", () => {
   test("gets Not found for a Worker of an Account he doesn't own", async ({
     page,
   }) => {
-    await page.goto(`${urls.shell}/worker/workers/${sanneWorkerId}`);
-
-    await expect(
-      appIn(page).getByText("Not found", { exact: true }),
-    ).toBeVisible();
+    await expectWorkerNotFound(page, `/worker/workers/${sanneWorkerId}`);
   });
 });
 
@@ -721,7 +717,10 @@ test.describe("an HR team member", () => {
     await expect(rows).toHaveText(theirs.map((name) => new RegExp(name)));
     await expect(app.getByRole("link", { name: "Add Worker" })).toHaveCount(0);
 
-    await expectNotInWorker(page, "/worker/workers/new");
+    await page.goto(`${urls.shell}/worker/workers/new`);
+    await expect(
+      appIn(page).getByText("Not found", { exact: true }),
+    ).toBeVisible();
   });
 
   test("opens a covered Worker, whose Account she sees but can't open or change", async ({
@@ -745,7 +744,7 @@ test.describe("an HR team member", () => {
   });
 
   test("gets Not found for a Worker in another Country", async ({ page }) => {
-    await expectNotInWorker(page, `/worker/workers/${sanneWorkerId}`);
+    await expectWorkerNotFound(page, `/worker/workers/${sanneWorkerId}`);
   });
 
   test("is told of the same Workers, and no others, by the Assistant", async ({
