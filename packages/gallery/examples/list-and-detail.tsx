@@ -1,6 +1,10 @@
 import { UsersIcon } from "@heroicons/react/20/solid";
 import { Button } from "@poc/ui/components/button";
 import { ViewSwitch } from "@poc/ui/components/view-switch";
+import {
+  type LoadingStage,
+  LoadingStageProvider,
+} from "@poc/ui/lib/loading-stage";
 import type { Noun } from "@poc/ui/lib/noun";
 import {
   CouldntLoad,
@@ -52,7 +56,8 @@ type Props = Partial<React.ComponentProps<typeof ListAndDetail>>;
 function Page({ opens, children, ...props }: Props & { opens?: string }) {
   const { noun = worker, rows = workers } = props;
   const [selected, setSelected] = useState(opens);
-  const record = rows.find(({ id }) => id === selected);
+  const record =
+    "count" in rows ? undefined : rows.find(({ id }) => id === selected);
   return (
     <div className="flex min-h-svh flex-col">
       <ListAndDetail
@@ -313,4 +318,62 @@ export function NotFound() {
       <RecordNotFound icon={UsersIcon} noun={worker} />
     </Page>
   );
+}
+
+/** The next page is on its way, which the buttons step from already. */
+function Loading({ stage, ...props }: Props & { stage: LoadingStage }) {
+  return (
+    <LoadingStageProvider value={stage}>
+      <Page
+        loading
+        paging={{
+          page: 2,
+          asked: 3,
+          pages: 3,
+          size: 5,
+          total: 14,
+          href: (page) => `#page-${page}`,
+        }}
+        {...props}
+      />
+    </LoadingStageProvider>
+  );
+}
+
+export function LoadingAtFirst() {
+  return <Loading stage="unnoticed" />;
+}
+
+export function LoadingWithOldRows() {
+  return <Loading stage="shown" />;
+}
+
+export function LoadingSlowly() {
+  return <Loading stage="slow" />;
+}
+
+export function LoadingSlowlyOnAPhone() {
+  return <Loading stage="slow" />;
+}
+
+/** A new search, after one that found nothing. */
+export function LoadingAfterNoMatch() {
+  return (
+    <Loading
+      stage="shown"
+      search={{ query: "silva", onSearch: () => {} }}
+      rows={[]}
+      empty={<NoMatch noun={worker} query="smith" onClear={() => {}} />}
+    />
+  );
+}
+
+const awaited = { count: 5, country: true, details: 1, badges: true };
+
+export function LoadingWithNoRows() {
+  return <Loading stage="shown" rows={awaited} paging={undefined} />;
+}
+
+export function LoadingWithNoRowsSlowlyOnAPhone() {
+  return <Loading stage="slow" rows={awaited} paging={undefined} />;
 }

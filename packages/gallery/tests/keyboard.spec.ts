@@ -384,3 +384,29 @@ test("removing a filter’s chip moves focus to the next, then to the Filter but
     page.getByRole("button", { name: "Filter", exact: true }),
   ).toBeFocused();
 });
+
+test("an old row opens from the keys while the list loads, and the rest is in reach", async ({
+  mount,
+  page,
+}) => {
+  await mount("list-and-detail/LoadingSlowly");
+  await page.getByRole("searchbox", { name: "Search Workers" }).focus();
+  await page.keyboard.press("Tab");
+  const first = page.getByRole("link", { name: /Ana Silva/ });
+  await expect(first).toBeFocused();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Ben Okafor" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Ben Okafor/ })).toBeFocused();
+});
+
+test("Tab passes over grey rows", async ({ mount, page }) => {
+  await mount("list-and-detail/LoadingWithNoRows");
+  const search = page.getByRole("searchbox", { name: "Search Workers" });
+  await search.focus();
+  await page.keyboard.press("Tab");
+  await expect(search).not.toBeFocused();
+  await expect(
+    page.getByRole("region", { name: "Workers" }).locator(":focus"),
+  ).toHaveCount(0);
+});
