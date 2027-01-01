@@ -68,3 +68,23 @@ Legal Entities, Payroll providers, Operations teams and Milestone sets take the 
 | An older version on a phone, in dark | <img src="1695/before/milestone-set-version-phone-dark.png" width="180"> | <img src="1695/after/milestone-set-version-phone-dark.png" width="180"> |
 
 These are 13 of the 112 pairs. The rest: [before](1695/before) and [after](1695/after).
+
+## #1696: Entities’ Schedules calendars
+
+A Schedule’s chip is tinted by its status, with its Cycle as a bar on its left edge. Parties are rings, an arrow marks a date moved off a non-working day, and a Closure is hatched. Two looks weren’t in the prototype, and wait for Johnny’s approval.
+
+| | Before | After |
+| --- | --- | --- |
+| **To approve: the “period starts” flag**, now the Cycle’s bar, then a status dot (on 1, 4, 18 and 28 January) | <img src="1696/before/close-month-wide-light.png" width="700"> | <img src="1696/after/close-month-wide-light.png" width="700"> |
+| The same, in dark | <img src="1696/before/close-month-wide-dark.png" width="700"> | <img src="1696/after/close-month-wide-dark.png" width="700"> |
+| **To approve: the List view**: no status stripe, a status badge, and arrows only for moved dates | <img src="1696/before/close-list-wide-light.png" width="700"> | <img src="1696/after/close-list-wide-light.png" width="700"> |
+| The same, in dark | <img src="1696/before/close-list-wide-dark.png" width="700"> | <img src="1696/after/close-list-wide-dark.png" width="700"> |
+| The Year view, tinted by status, with its Cycles along the bottom | <img src="1696/before/close-year-wide-light.png" width="500"> | <img src="1696/after/close-year-wide-light.png" width="500"> |
+| The same, in dark | <img src="1696/before/close-year-wide-dark.png" width="500"> | <img src="1696/after/close-year-wide-dark.png" width="500"> |
+| The year select, in place of the row of buttons | <img src="1696/before/calendar-year-select-wide-light.png" width="500"> | <img src="1696/after/calendar-year-select-wide-light.png" width="500"> |
+| A chosen day | <img src="1696/before/calendar-year-day-wide-light.png" width="500"> | <img src="1696/after/calendar-year-day-wide-light.png" width="500"> |
+| Show Archived, now only the Archived Cycles | <img src="1696/before/calendar-list-archived-wide-light.png" width="500"> | <img src="1696/after/calendar-list-archived-wide-light.png" width="500"> |
+| The Month view on a phone | <img src="1696/before/close-month-phone-light.png" width="240"> | <img src="1696/after/close-month-phone-light.png" width="240"> |
+| The Year view on a phone, in dark | <img src="1696/before/close-year-phone-dark.png" width="240"> | <img src="1696/after/close-year-phone-dark.png" width="240"> |
+
+These are 11 of the 48 pairs. The rest: [before](1696/before) and [after](1696/after).
