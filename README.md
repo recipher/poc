@@ -481,6 +481,27 @@ One date range for every first and last day, stacked on a phone. Each error is b
 
 These are 16 of the 92 pairs. The rest: [before](1690/before) and [after](1690/after).
 
+## #1691: Time’s Timesheets, Entitlements and Working patterns
+
+Every table left is the shared one, and Carry-overs have the shared filters. What happened at a moment shows in the reader’s zone; the days Time counts by don’t move. Saving a Timesheet or a Working pattern says so in a toast.
+
+| | Before | After |
+| --- | --- | --- |
+| Entitlements | <img src="1691/before/entitlements-desktop-light.png" width="360"> | <img src="1691/after/entitlements-desktop-light.png" width="360"> |
+| Carry-overs, its filters in the shared panel | <img src="1691/before/carry-overs-desktop-light.png" width="360"> | <img src="1691/after/carry-overs-desktop-light.png" width="360"> |
+| The same, on a phone | <img src="1691/before/carry-overs-phone-light.png" width="180"> | <img src="1691/after/carry-overs-phone-light.png" width="180"> |
+| Nothing matches | <img src="1691/before/carry-overs-no-match-desktop-light.png" width="360"> | <img src="1691/after/carry-overs-no-match-desktop-light.png" width="360"> |
+| A day open on the Week sheet, in dark | <img src="1691/before/timesheet-open-day-desktop-dark.png" width="360"> | <img src="1691/after/timesheet-open-day-desktop-dark.png" width="360"> |
+| A Worker’s Timesheet with a Correction | <img src="1691/before/worker-timesheet-changed-desktop-light.png" width="360"> | <img src="1691/after/worker-timesheet-changed-desktop-light.png" width="360"> |
+| Working patterns on a phone, which ran off the side | <img src="1691/before/worker-two-patterns-phone-light.png" width="180"> | <img src="1691/after/worker-two-patterns-phone-light.png" width="180"> |
+| A day’s length that’s wrong | <img src="1691/before/pattern-wrong-desktop-light.png" width="360"> | <img src="1691/after/pattern-wrong-desktop-light.png" width="360"> |
+| The same, on a phone | <img src="1691/before/pattern-wrong-phone-light.png" width="180"> | <img src="1691/after/pattern-wrong-phone-light.png" width="180"> |
+| Removing a Working pattern, in dark | <img src="1691/before/pattern-remove-desktop-dark.png" width="360"> | <img src="1691/after/pattern-remove-desktop-dark.png" width="360"> |
+| When Time off was asked for, to the minute | <img src="1691/before/time-off-requested-desktop-light.png" width="360"> | <img src="1691/after/time-off-requested-desktop-light.png" width="360"> |
+| A Yearly addition not found | <img src="1691/before/yearly-addition-not-found-desktop-light.png" width="360"> | <img src="1691/after/yearly-addition-not-found-desktop-light.png" width="360"> |
+
+These are 12 of the 152 pairs. The rest: [before](1691/before) and [after](1691/after).
+
 ## #1692 and #1693: Account
 
 In their own pull request. Each “before” is `main`. Account moves onto the shared list, filter, dialogs and Notes, and its Closures and holidays onto a new shared editor.
