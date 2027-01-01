@@ -99,6 +99,11 @@ describe.each(["light", "dark"] as const)("the %s theme", (theme) => {
     expect(contrast("muted-foreground", surface)).toBeGreaterThanOrEqual(4.5);
   });
 
+  it("shows the mark on the row that's open in a list", () => {
+    for (const surface of ["background", "muted"])
+      expect(contrast("primary", surface)).toBeGreaterThanOrEqual(3);
+  });
+
   // Axe can't measure text on a Closure's stripes.
   it("has a date that can be read on every kind of day", () => {
     for (const surface of ["background", "muted", "hatch"])

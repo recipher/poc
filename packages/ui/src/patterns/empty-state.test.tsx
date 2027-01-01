@@ -2,6 +2,7 @@ import { UsersIcon } from "@heroicons/react/20/solid";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { BesideListProvider } from "../lib/beside-list";
 import type { Noun } from "../lib/noun";
 import {
   CouldntLoad,
@@ -153,7 +154,11 @@ describe("CouldntLoad", () => {
 
 describe("RecordNotFound", () => {
   it("gives both possible causes, as the pane's heading", () => {
-    render(<RecordNotFound icon={UsersIcon} noun={worker} besideList />);
+    render(
+      <BesideListProvider value>
+        <RecordNotFound icon={UsersIcon} noun={worker} />
+      </BesideListProvider>,
+    );
 
     expect(
       screen.getByRole("heading", { name: "Worker not found" }),

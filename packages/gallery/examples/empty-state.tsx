@@ -1,4 +1,5 @@
 import { CheckCircleIcon, UsersIcon } from "@heroicons/react/20/solid";
+import { BesideListProvider } from "@poc/ui/lib/beside-list";
 import type { Noun } from "@poc/ui/lib/noun";
 import {
   CouldntLoad,
@@ -118,7 +119,11 @@ export function PartCouldntLoad() {
 }
 
 export function NotFoundBesideItsList() {
-  return <RecordNotFound icon={UsersIcon} noun={worker} besideList />;
+  return (
+    <BesideListProvider value>
+      <RecordNotFound icon={UsersIcon} noun={worker} />
+    </BesideListProvider>
+  );
 }
 
 export function NotFoundOnItsOwn() {

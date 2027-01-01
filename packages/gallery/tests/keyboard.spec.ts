@@ -235,3 +235,92 @@ test("an empty list’s button is the first stop, and Enter presses it", async (
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Add a Worker" })).toBeFocused();
 });
+
+test("a list’s focus stays on the row that opens a record beside it", async ({
+  mount,
+  page,
+}) => {
+  await mount("list-and-detail/NothingOpen");
+  const row = page.getByRole("link", { name: /Ben Okafor/ });
+  await row.focus();
+  await page.keyboard.press("Enter");
+
+  await expect(page.getByRole("heading", { name: "Ben Okafor" })).toBeVisible();
+  await expect(row).toBeFocused();
+  await expect(
+    page.getByRole("link", { name: "Back to Workers" }),
+  ).toBeHidden();
+});
+
+test("on a phone, a list’s focus goes to the record, through the page loaded, and back to the row left", async ({
+  mount,
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 320 });
+  await mount("list-and-detail/ListOnAPhone");
+  await page.getByRole("link", { name: /Chloe Martin/ }).focus();
+  await page.keyboard.press("Enter");
+  const record = page.getByRole("region", { name: "Selected Worker" });
+  await expect(record).toBeFocused();
+  await expect(page.getByText("8 of 14", { exact: true })).toBeVisible();
+
+  const next = page.getByRole("link", { name: "Next Worker" });
+  for (let stops = 0; stops < 4; stops++) {
+    if (await next.evaluate(isFocused)) break;
+    await page.keyboard.press("Tab");
+  }
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("9 of 14", { exact: true })).toBeVisible();
+  await expect(next).toBeFocused();
+  // The last of the page loaded, though the list goes on.
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("10 of 14", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Next Worker" }),
+  ).toBeDisabled();
+  await expect(record).toBeFocused();
+
+  await page.keyboard.press("Tab");
+  await expect(
+    page.getByRole("link", { name: "Back to Workers" }),
+  ).toBeFocused();
+  await page.keyboard.press("Enter");
+  const row = page.getByRole("link", { name: /Elif Kaya/ });
+  await expect(row).toBeFocused();
+  await expect(row).toBeInViewport({ ratio: 1 });
+});
+
+test("a list’s paging stays at the bottom, clear of the row with focus", async ({
+  mount,
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 320 });
+  await mount("list-and-detail/NothingOpen");
+  const pages = page.getByRole("navigation", { name: "Pages" });
+  const { y, height } = (await pages.boundingBox())!;
+  expect(y + height).toBeCloseTo(320, 0);
+
+  const rows = page.getByRole("listitem").getByRole("link");
+  await page.getByRole("searchbox").focus();
+  for (let at = 0; at < 5; at++) {
+    await page.keyboard.press("Tab");
+    const row = rows.nth(at);
+    await expect(row).toBeFocused();
+    const box = (await row.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(
+      (await pages.boundingBox())!.y,
+    );
+  }
+});
+
+test("a list’s focus goes to the list when the button pressed goes with its message", async ({
+  mount,
+  page,
+}) => {
+  await mount("list-and-detail/NoMatches");
+  await page.getByRole("button", { name: "Clear search" }).focus();
+  await page.keyboard.press("Enter");
+
+  await expect(page.getByText("Ana Silva")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Workers" })).toBeFocused();
+});

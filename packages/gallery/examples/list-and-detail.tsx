@@ -1,0 +1,300 @@
+import { UsersIcon } from "@heroicons/react/20/solid";
+import { Button } from "@poc/ui/components/button";
+import { ViewSwitch } from "@poc/ui/components/view-switch";
+import type { Noun } from "@poc/ui/lib/noun";
+import {
+  CouldntLoad,
+  NoMatch,
+  NothingChosen,
+  NothingYet,
+  RecordNotFound,
+} from "@poc/ui/patterns/empty-state";
+import { ListAndDetail } from "@poc/ui/patterns/list-and-detail";
+import type { ListRow } from "@poc/ui/patterns/list-and-detail";
+import { PayRunStatusBadge } from "@poc/ui/patterns/pay-run-status-badge";
+import { RecordHeader } from "@poc/ui/patterns/record-header";
+import { WorkerStatusBadge } from "@poc/ui/patterns/worker-status-badge";
+import { useState } from "react";
+
+const worker: Noun = { one: "Worker", many: "Workers", a: "a", it: "they" };
+const payRun: Noun = { one: "Pay run", many: "Pay runs", a: "a", it: "it" };
+
+const people = [
+  ["Ana Silva", "PT", "Carpenter", "Acme Construction", "Active"],
+  ["Ben Okafor", "GB", "Site manager", "Acme Construction", "On leave"],
+  ["Chloe Martin", "FR", "Electrician", "Brightside Homes", "Active"],
+  ["Dara Byrne", "IE", "Roofer", "Brightside Homes", "Active"],
+  ["Elif Kaya", "TR", "Quantity surveyor", "Brightside Homes", "Inactive"],
+] as const;
+
+const workers: ListRow[] = people.map(
+  ([title, country, role, account, status]) => ({
+    id: title.split(" ")[0]!.toLowerCase(),
+    href: `#${title.split(" ")[0]!.toLowerCase()}`,
+    title,
+    country,
+    details: [`${role} · ${account}`],
+    badges: <WorkerStatusBadge status={status} />,
+  }),
+);
+
+type Props = Partial<React.ComponentProps<typeof ListAndDetail>>;
+
+/**
+ * Few enough rows to fit the window: a picture is of the whole page, so paging
+ * that's stuck to the window's end would be drawn over a longer list.
+ *
+ * An App's page, with its state for a router: what's pressed opens. As tall as the
+ * window, as an App's is.
+ */
+function Page({ opens, children, ...props }: Props & { opens?: string }) {
+  const { noun = worker, rows = workers } = props;
+  const [selected, setSelected] = useState(opens);
+  const record = rows.find(({ id }) => id === selected);
+  return (
+    <div className="flex min-h-svh flex-col">
+      <ListAndDetail
+        noun={noun}
+        shows={selected ? "record" : "list"}
+        selected={selected}
+        backHref="#"
+        search={{
+          query: "",
+          onSearch: () => {},
+          placeholder: "Name or role",
+        }}
+        rows={rows}
+        empty={null}
+        paging={{
+          page: 2,
+          pages: 3,
+          size: 5,
+          total: 14,
+          href: () => `#${selected ?? ""}`,
+        }}
+        renderLink={({ href, ...link }) => (
+          <a
+            {...link}
+            href={href}
+            onClick={(event) => {
+              event.preventDefault();
+              setSelected(href.slice(1) || undefined);
+            }}
+          />
+        )}
+        {...props}
+      >
+        {children ??
+          (record ? (
+            <RecordHeader
+              title={record.title}
+              badges={record.badges}
+              actions={
+                <Button size="sm" variant="outline">
+                  Edit
+                </Button>
+              }
+              details={[
+                { label: "Email", value: "someone@example.com" },
+                { label: "Start date", value: "3 March 2025" },
+              ]}
+            />
+          ) : (
+            <NothingChosen icon={UsersIcon} noun={{ one: noun.one, a: "a" }} />
+          ))}
+      </ListAndDetail>
+    </div>
+  );
+}
+
+export function NothingOpen() {
+  return <Page />;
+}
+
+export function RecordOpen() {
+  return <Page opens="chloe" />;
+}
+
+export function ListOnAPhone() {
+  return <Page />;
+}
+
+export function RecordOnAPhone() {
+  return <Page opens="chloe" />;
+}
+
+export function LastOfThePageOnAPhone() {
+  return <Page opens="elif" />;
+}
+
+/** Opened from a link, so its place in the list isn't known. */
+export function NotOnTheLoadedPageOnAPhone() {
+  return (
+    <Page shows="record" selected="zoe">
+      <RecordHeader title="Zoë Ziegler" details={[]} />
+    </Page>
+  );
+}
+
+export function FormOnAPhone() {
+  return (
+    <Page shows="form" selected="chloe">
+      <h2 className="text-xl font-semibold">Edit Chloe Martin</h2>
+    </Page>
+  );
+}
+
+const payRuns: ListRow[] = [
+  {
+    id: "march",
+    href: "#march",
+    title:
+      "Brightside Homes monthly salaried · Brightside Homes (Northern Ireland) Ltd",
+    details: [
+      "Regular · 26 Mar 2027",
+      "Next: Payroll approved, 18 Mar 2027",
+      "Operations, then the Account",
+    ],
+    badges: (
+      <>
+        <PayRunStatusBadge status="in-progress" />
+        <PayRunStatusBadge status="completed" />
+      </>
+    ),
+  },
+  {
+    id: "long",
+    href: "#long",
+    title: "Donaudampfschifffahrtsgesellschaftskapitänswitwenrente",
+    details: ["Supplementary · 31 Mar 2027"],
+    badges: <PayRunStatusBadge status="in-progress" />,
+  },
+];
+
+function PayRuns() {
+  const [views, setViews] = useState({ shape: "list", when: "active" });
+  return (
+    <Page
+      noun={payRun}
+      rows={payRuns}
+      opens="march"
+      views={
+        <>
+          <ViewSwitch
+            label="Pay runs view"
+            fill
+            current={views.shape}
+            views={[
+              { value: "progress", label: "Progress" },
+              { value: "list", label: "List" },
+            ]}
+            onChoose={(shape) => setViews({ ...views, shape })}
+          />
+          <ViewSwitch
+            label="When"
+            fill
+            current={views.when}
+            views={[
+              { value: "active", label: "Active" },
+              { value: "historical", label: "Historical" },
+            ]}
+            onChoose={(when) => setViews({ ...views, when })}
+          />
+        </>
+      }
+      paging={{ page: 1, pages: 1, size: 5, total: 2, href: () => "#" }}
+    />
+  );
+}
+
+export function ViewsAndLongNames() {
+  return <PayRuns />;
+}
+
+export function Grouped() {
+  return (
+    <Page
+      rows={people.map(([, , role, account], at) => ({
+        ...workers[at]!,
+        details: [role],
+        group: account,
+      }))}
+      paging={undefined}
+    />
+  );
+}
+
+/** One row has no page to open, but something to press. */
+export function RowWithNoPage() {
+  return (
+    <Page
+      noun={{ one: "User", many: "Users" }}
+      rows={[
+        { id: "ana", href: "#ana", title: "Ana Silva" },
+        {
+          id: "ben@example.com",
+          title: "ben@example.com",
+          details: ["No User yet"],
+          badges: (
+            <Button
+              size="sm"
+              variant="outline"
+              aria-label="Remove ben@example.com"
+            >
+              Remove
+            </Button>
+          ),
+        },
+      ]}
+      paging={undefined}
+    />
+  );
+}
+
+/** Pressing "Clear search" brings the rows back. */
+export function NoMatches() {
+  const [query, setQuery] = useState("smith");
+  return (
+    <Page
+      search={{ query, onSearch: setQuery }}
+      rows={query ? [] : workers}
+      empty={
+        <NoMatch noun={worker} query={query} onClear={() => setQuery("")} />
+      }
+    />
+  );
+}
+
+export function Empty() {
+  return (
+    <Page
+      search={undefined}
+      rows={[]}
+      empty={
+        <NothingYet
+          icon={UsersIcon}
+          noun={worker}
+          renderAdd={(props) => <a href="#new" {...props} />}
+        />
+      }
+    >
+      {false}
+    </Page>
+  );
+}
+
+export function Failed() {
+  return (
+    <Page rows={[]} empty={<CouldntLoad noun={worker} onRetry={() => {}} />}>
+      {false}
+    </Page>
+  );
+}
+
+export function NotFound() {
+  return (
+    <Page shows="record" selected="gone">
+      <RecordNotFound icon={UsersIcon} noun={worker} />
+    </Page>
+  );
+}

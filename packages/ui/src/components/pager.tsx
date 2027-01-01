@@ -10,9 +10,39 @@ export interface PagerLinkProps {
 }
 
 /**
+ * One step back or on: a link, or a disabled button at the end, where there's no
+ * `href`. For a list's pages use `Pager`. `ListAndDetail` has its own of both.
+ */
+export function PagerStep({
+  direction,
+  label,
+  href,
+  variant = "outline",
+  renderLink,
+}: {
+  direction: "previous" | "next";
+  label: string;
+  href: string | undefined;
+  variant?: "outline" | "ghost";
+  renderLink: (props: PagerLinkProps) => React.ReactElement;
+}) {
+  const Icon = direction === "previous" ? ChevronLeftIcon : ChevronRightIcon;
+  const icon = <Icon aria-hidden className="size-4" />;
+  return href === undefined ? (
+    <Button variant={variant} size="icon-sm" disabled aria-label={label}>
+      {icon}
+    </Button>
+  ) : (
+    <Button variant={variant} size="icon-sm" asChild aria-label={label}>
+      {renderLink({ href, children: icon })}
+    </Button>
+  );
+}
+
+/**
  * Previous and next links through a list's numbered pages, each at its own
  * address. `renderLink` draws the App's own link, and must pass on every prop it's
- * given. Leave it out for a single page. Two on one page need a `label` each.
+ * given. A list beside its record has its paging in `ListAndDetail`. Leave it out for a single page. Two on one page need a `label` each.
  */
 export function Pager({
   page,
@@ -27,32 +57,26 @@ export function Pager({
   renderLink: (props: PagerLinkProps) => React.ReactElement;
   label?: string;
 }) {
-  const end = (to: number, label: string, icon: React.ReactNode) =>
-    to < 1 || to > pages ? (
-      <Button variant="outline" size="icon-sm" disabled aria-label={label}>
-        {icon}
-      </Button>
-    ) : (
-      <Button variant="outline" size="icon-sm" asChild aria-label={label}>
-        {renderLink({ href: href(to), children: icon })}
-      </Button>
-    );
+  const to = (page: number) =>
+    page < 1 || page > pages ? undefined : href(page);
 
   return (
     <nav aria-label={label} className="flex items-center justify-between gap-3">
-      {end(
-        page - 1,
-        "Previous page",
-        <ChevronLeftIcon aria-hidden className="size-4" />,
-      )}
+      <PagerStep
+        direction="previous"
+        label="Previous page"
+        href={to(page - 1)}
+        renderLink={renderLink}
+      />
       <span className="text-sm text-muted-foreground">
         Page {page} of {pages}
       </span>
-      {end(
-        page + 1,
-        "Next page",
-        <ChevronRightIcon aria-hidden className="size-4" />,
-      )}
+      <PagerStep
+        direction="next"
+        label="Next page"
+        href={to(page + 1)}
+        renderLink={renderLink}
+      />
     </nav>
   );
 }

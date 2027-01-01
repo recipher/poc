@@ -252,8 +252,8 @@
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
   /*
-    A list column's width (`w-list-column`): the list beside an App's detail
-    pane, and @poc/chrome's App header's heading and action above it, which
+    A list column's width (`w-list-column`): what's in `ListAndDetail`'s list,
+    with its divider and the space before it, and @poc/chrome's App header's heading and action above it, which
     line up with it.
   */
   --container-list-column: 20rem;
