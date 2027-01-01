@@ -1,7 +1,6 @@
 import type { Author } from "@poc/db";
-import { Flag } from "@poc/ui/components/flag";
+import { CountryWithFlag } from "@poc/ui/components/country-with-flag";
 import { Moment } from "@poc/ui/components/moment";
-import { countryName } from "@poc/ui/lib/countries";
 import { Link } from "react-router";
 
 import { countryYearPath } from "../lib/country";
@@ -34,12 +33,9 @@ export function FailedCountries({
             to={{ pathname: countryYearPath(failure.country, year), search }}
             className="flex items-center gap-3 rounded-md px-2 py-1 hover:bg-muted"
           >
-            <Flag
-              country={failure.country}
-              decorative
-              className="h-4 w-auto shrink-0"
-            />
-            <span className="font-medium">{countryName(failure.country)}</span>
+            <span className="font-medium">
+              <CountryWithFlag country={failure.country} />
+            </span>
             <span className="text-muted-foreground">
               {failureText(failure)}
             </span>

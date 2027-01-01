@@ -4,7 +4,7 @@ import {
   GlobeEuropeAfricaIcon,
 } from "@heroicons/react/20/solid";
 import { Button } from "@poc/ui/components/button";
-import { Flag } from "@poc/ui/components/flag";
+import { CountryWithFlag } from "@poc/ui/components/country-with-flag";
 import { Moment } from "@poc/ui/components/moment";
 import { YearSelect } from "@poc/ui/components/year-select";
 import { countryName } from "@poc/ui/lib/countries";
@@ -171,13 +171,8 @@ export default function CountryYear({ loaderData }: Route.ComponentProps) {
       header={
         <>
           <div className="flex items-start justify-between gap-3">
-            <h2 className="flex min-w-0 items-center gap-2 text-xl font-semibold">
-              <Flag
-                country={country}
-                decorative
-                className="h-4 w-auto shrink-0"
-              />
-              {countryName(country)}
+            <h2 className="min-w-0 text-xl font-semibold">
+              <CountryWithFlag country={country} />
             </h2>
             <Button size="sm" asChild>
               {addLink({
