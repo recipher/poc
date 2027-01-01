@@ -144,14 +144,6 @@ test("an Administrator generates a year, sees the Generation's result, and appro
   for (const month of months.slice(3)) {
     await expect(rowOf(page, month)).toHaveAttribute("data-status", "draft");
   }
-  // Each row's status stripe keeps its width, however many Milestone
-  // columns the grid has.
-  const stripe = await rowOf(page, months[0])
-    .getByRole("cell")
-    .first()
-    .boundingBox();
-  expect(stripe!.width).toBeGreaterThanOrEqual(4);
-
   // The result now says which were approved.
   await page.getByRole("link", { name: "Generations", exact: true }).click();
   await page
@@ -416,7 +408,6 @@ test("an Administrator Archives a Supplementary cycle with Drafts, finds it read
   await expect(strip.getByRole("listitem")).toHaveText(["Regular"]);
   await page.getByRole("switch", { name: "Show Archived" }).click();
   await expect(strip.getByRole("listitem")).toHaveText([
-    "Regular",
     /Monthly commission\s*Archived/,
   ]);
   await expect(page.getByRole("checkbox")).toHaveCount(0);
@@ -506,7 +497,7 @@ test("an Administrator adds a Quarterly Supplementary cycle, generates it, sees 
   // Each quarter's Pay date falls on its last month's, and so do the
   // Milestones the seeded default sets count back from it: clashes, each
   // flagged, none refused.
-  const clashes = page.getByRole("region", {
+  const clashes = page.getByRole("note", {
     name: /^\d+ days have dates from more than one Cycle$/,
   });
   await expect(
@@ -741,7 +732,6 @@ test("an Administrator calls off a Live Off-cycle by Archiving it, and finds its
   await expect(rowOf(page, "Spot bonus")).toHaveCount(0);
   await page.getByRole("switch", { name: "Show Archived" }).click();
   await expect(strip.getByRole("listitem")).toHaveText([
-    "Regular",
     /Spot bonus\s*Archived/,
   ]);
   const offCycle = rowOf(page, "Spot bonus");

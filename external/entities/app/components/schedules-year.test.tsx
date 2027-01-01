@@ -6,10 +6,11 @@ import type { Party } from "../lib/milestone-sets";
 import type { Calendar } from "../lib/schedules/schedule";
 
 import {
-  tones,
+  chipLooks,
   type CalendarParty,
   type CalendarPeriod,
 } from "../lib/schedules/calendar";
+import { chooseYear } from "../test/choose-year";
 import { SchedulesYear } from "./schedules-year";
 
 const calendar: Calendar = {
@@ -61,8 +62,8 @@ const parties: CalendarParty[] = [
   },
 ];
 
-const regular = { name: "Regular", swatch: "bg-indigo-600" };
-const bonus = { name: "Quarterly bonus", swatch: "bg-orange-500" };
+const regular = { name: "Regular", swatch: "bg-category-1" };
+const bonus = { name: "Quarterly bonus", swatch: "bg-category-2" };
 
 const periods: CalendarPeriod[] = [
   {
@@ -137,9 +138,9 @@ const day = (label: string) => screen.getByRole("button", { name: label });
 
 const month = (label: string) => screen.getByRole("group", { name: label });
 
-const underlines = (label: string) =>
-  [...day(label).querySelectorAll("[data-underline]")].map((line) =>
-    line.getAttribute("data-underline"),
+const linesOn = (label: string) =>
+  [...day(label).querySelectorAll("[data-keeping]")].map((line) =>
+    line.getAttribute("data-keeping"),
   );
 
 async function tooltipOf(trigger: Element) {
@@ -165,18 +166,10 @@ async function openTooltip(trigger: Element) {
 }
 
 describe("the Year calendar", () => {
-  it("shows today's year as twelve months, with a button per year of its span", () => {
+  it("shows today's year as twelve months, with a choice of the years of its span", async () => {
     renderYear();
-    const years = screen.getByRole("group", { name: "Year" });
-    expect(
-      within(years)
-        .getAllByRole("button")
-        .map((button) => button.textContent),
-    ).toEqual(["2026", "2027"]);
-    expect(within(years).getByRole("button", { name: "2026" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    const select = screen.getByRole("combobox", { name: "Year" });
+    expect(select).toHaveTextContent("2026");
     expect(month("January 2026")).toBeInTheDocument();
     expect(month("December 2026")).toBeInTheDocument();
     expect(screen.getAllByRole("group", { name: /^\w+ 2026$/ })).toHaveLength(
@@ -186,42 +179,46 @@ describe("the Year calendar", () => {
       28,
     );
 
-    fireEvent.click(within(years).getByRole("button", { name: "2027" }));
+    fireEvent.keyDown(select, { key: "Enter" });
+    expect(
+      (await screen.findAllByRole("option")).map((each) => each.textContent),
+    ).toEqual(["2026", "2027"]);
+    fireEvent.click(screen.getByRole("option", { name: "2027" }));
     expect(month("January 2027")).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "January 2026" })).toBeNull();
   });
 
-  it("marks a Pay date, bold, and other Milestones, in the Month calendar's chip colours by status", () => {
+  it("marks a Pay date, bold, and other Milestones, in the Month calendar's chip colours by status", async () => {
     renderYear();
     expect(day("Thu 31 Dec 2026")).toHaveAttribute("data-mark", "pay-date");
     expect(day("Thu 31 Dec 2026")).toHaveAttribute("data-tone", "live");
     expect(day("Thu 31 Dec 2026")).toHaveClass(
       "font-semibold",
-      ...tones.live.chip.split(" "),
+      ...chipLooks.live.split(" "),
     );
     expect(day("Tue 29 Dec 2026")).toHaveAttribute("data-mark", "milestone");
     expect(day("Tue 29 Dec 2026")).toHaveAttribute("data-tone", "live");
-    expect(day("Tue 29 Dec 2026")).toHaveClass(...tones.live.chip.split(" "));
+    expect(day("Tue 29 Dec 2026")).toHaveClass(...chipLooks.live.split(" "));
     expect(day("Tue 29 Dec 2026")).not.toHaveClass("font-semibold");
     expect(day("Thu 26 Nov 2026")).toHaveAttribute("data-mark", "milestone");
     expect(day("Thu 26 Nov 2026")).toHaveAttribute("data-tone", "out-of-date");
     expect(day("Thu 26 Nov 2026")).toHaveClass(
-      ...tones["out-of-date"].chip.split(" "),
+      ...chipLooks["out-of-date"].split(" "),
     );
     expect(day("Wed 30 Dec 2026")).not.toHaveAttribute("data-mark");
 
-    fireEvent.click(screen.getByRole("button", { name: "2027" }));
+    await chooseYear("2027");
     expect(day("Fri 29 Jan 2027")).toHaveAttribute("data-mark", "pay-date");
     expect(day("Fri 29 Jan 2027")).toHaveAttribute("data-tone", "draft");
-    expect(day("Fri 29 Jan 2027")).toHaveClass(...tones.draft.chip.split(" "));
+    expect(day("Fri 29 Jan 2027")).toHaveClass(...chipLooks.draft.split(" "));
   });
 
-  it("fades the Drafts not chosen", () => {
+  it("fades the Drafts not chosen", async () => {
     renderYear({
       periods: [periods[1]!, { ...periods[2]!, unchosen: true }],
     });
     expect(day("Thu 31 Dec 2026")).not.toHaveAttribute("data-faded");
-    fireEvent.click(screen.getByRole("button", { name: "2027" }));
+    await chooseYear("2027");
     expect(day("Fri 29 Jan 2027")).toHaveAttribute("data-faded");
   });
 
@@ -244,16 +241,45 @@ describe("the Year calendar", () => {
     expect(day("Tue 29 Dec 2026")).toHaveAttribute("data-mark", "ghost");
   });
 
-  it("underlines a Holiday in the colours of the Parties keeping it", () => {
+  it("linesOn a Holiday in the colours of the Parties keeping it", () => {
     renderYear();
-    expect(underlines("Fri 25 Dec 2026")).toEqual([
+    expect(linesOn("Fri 25 Dec 2026")).toEqual([
       "legalEntity",
       "account",
       "payrollProvider",
     ]);
-    expect(underlines("Mon 28 Dec 2026")).toEqual(["legalEntity", "account"]);
-    expect(underlines("Mon 30 Nov 2026")).toEqual(["legalEntity"]);
-    expect(underlines("Tue 29 Dec 2026")).toEqual([]);
+    expect(linesOn("Mon 28 Dec 2026")).toEqual(["legalEntity", "account"]);
+    expect(linesOn("Mon 30 Nov 2026")).toEqual(["legalEntity"]);
+    expect(linesOn("Tue 29 Dec 2026")).toEqual([]);
+  });
+
+  it("hatches a Closure, and marks a moved date with an arrow", () => {
+    renderYear({
+      parties: [
+        {
+          ...parties[0]!,
+          closures: [{ date: "2026-12-24", name: "Christmas Eve" }],
+        },
+      ],
+      periods: [
+        {
+          ...periods[1]!,
+          dates: [
+            {
+              milestone: "Funding",
+              on: "2026-12-23",
+              moved: "Moved from Thu 24 Dec",
+            },
+          ],
+        },
+      ],
+    });
+    expect(day("Thu 24 Dec 2026")).toHaveAttribute("data-closure");
+    expect(linesOn("Thu 24 Dec 2026")).toEqual(["legalEntity"]);
+    expect(day("Wed 23 Dec 2026")).not.toHaveAttribute("data-closure");
+    expect(
+      day("Wed 23 Dec 2026").querySelector("svg[data-moved]"),
+    ).not.toBeNull();
   });
 
   it("leaves a Party's Holidays out when it's toggled off", () => {
@@ -263,29 +289,28 @@ describe("the Year calendar", () => {
     expect(
       within(toggles).getByRole("button", { name: /Legal Entity/ }),
     ).toHaveAttribute("aria-pressed", "false");
-    expect(underlines("Fri 25 Dec 2026")).toEqual([
-      "account",
-      "payrollProvider",
-    ]);
-    expect(underlines("Mon 30 Nov 2026")).toEqual([]);
+    expect(linesOn("Fri 25 Dec 2026")).toEqual(["account", "payrollProvider"]);
+    expect(linesOn("Mon 30 Nov 2026")).toEqual([]);
   });
 
   it("says in a tooltip everything on a day", async () => {
     renderYear();
     const text = await tooltipOf(day("Mon 30 Nov 2026"));
     expect(text).toContain("St Andrew’s Day: Legal Entity");
-    expect(text).toContain("Pay date · Regular Nov 2026");
+    expect(text).toContain(
+      "Pay date · Regular Nov 2026: Draft · Replaces v1 · Out of date",
+    );
   });
 
   it("colours a day's tooltip by its Schedule's status, as the Month calendar's are", async () => {
     renderYear();
     expect(await tooltipToneOf(day("Mon 30 Nov 2026"))).toBe("critical");
     expect(await tooltipToneOf(day("Thu 31 Dec 2026"))).toBe("success");
-    fireEvent.click(screen.getByRole("button", { name: "2027" }));
+    await chooseYear("2027");
     expect(await tooltipToneOf(day("Fri 29 Jan 2027"))).toBe("progress");
   });
 
-  it("lists under each month the Pay periods starting in it, with their status", () => {
+  it("lists under each month the Pay periods starting in it, with their status", async () => {
     const { onPeriod } = renderYear();
     const december = within(month("December 2026"));
     const [dec] = december.getAllByRole("listitem");
@@ -299,7 +324,7 @@ describe("the Year calendar", () => {
     fireEvent.click(within(dec!).getByRole("button"));
     expect(onPeriod).toHaveBeenCalledWith("regular/2026-12-01");
 
-    fireEvent.click(screen.getByRole("button", { name: "2027" }));
+    await chooseYear("2027");
     expect(
       within(month("February 2027")).getByRole("listitem"),
     ).toHaveTextContent("Regular Feb 2027No Schedule");
@@ -357,16 +382,16 @@ describe("the Year calendar, by Cycle", () => {
 
   const swatchesOn = (label: string) =>
     [...day(label).querySelectorAll("[data-swatch]")].map(
-      (swatch) => swatch.className.match(/bg-\w+-\d+/)?.[0],
+      (swatch) => swatch.className.match(/bg-category-\d/)?.[0],
     );
 
   it("marks each day with its Cycles' swatches, and names them in its tooltip", async () => {
     renderYear({ periods: byCycle });
     expect(swatchesOn("Thu 31 Dec 2026")).toEqual([
-      "bg-indigo-600",
-      "bg-orange-500",
+      "bg-category-1",
+      "bg-category-2",
     ]);
-    expect(swatchesOn("Tue 22 Dec 2026")).toEqual(["bg-orange-500"]);
+    expect(swatchesOn("Tue 22 Dec 2026")).toEqual(["bg-category-2"]);
     const text = await tooltipOf(day("Thu 31 Dec 2026"));
     expect(text).toContain("Pay date · Regular Dec 2026");
     expect(text).toContain("Pay date · Quarterly bonus Oct – Dec 2026");
@@ -376,7 +401,7 @@ describe("the Year calendar, by Cycle", () => {
     const { onPeriod } = renderYear({ periods: byCycle });
     const october = within(month("October 2026")).getByRole("listitem");
     expect(october).toHaveTextContent("Quarterly bonus Oct – Dec 2026");
-    expect(october.querySelector("[data-swatch]")).toHaveClass("bg-orange-500");
+    expect(october.querySelector("[data-swatch]")).toHaveClass("bg-category-2");
 
     fireEvent.click(day("Thu 31 Dec 2026"));
     const chosen = within(screen.getByRole("region", { name: "Chosen day" }));

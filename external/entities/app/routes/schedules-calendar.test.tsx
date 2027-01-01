@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
+import { chooseYear, expectYear } from "../test/choose-year";
 import { renderAt } from "../test/render";
 import {
   addAccountPayGroup,
@@ -186,12 +187,7 @@ describe("the Schedules tab's views", () => {
     expect(
       shown.getByRole("button", { name: /^Approve 2: 2 new/ }),
     ).toBeInTheDocument();
-    const years = shown.getByRole("group", { name: "Year" });
-    expect(
-      within(years)
-        .getAllByRole("button")
-        .map((button) => button.textContent),
-    ).toEqual(["2026", "2027"]);
+    expectYear("2026");
     expect(
       shown.getByRole("button", { name: "Thu 31 Dec 2026" }),
     ).toHaveAttribute("data-mark", "pay-date");
@@ -199,7 +195,7 @@ describe("the Schedules tab's views", () => {
       shown.getByRole("button", { name: "Mon 28 Dec 2026" }),
     ).toHaveAttribute("data-mark", "milestone");
 
-    fireEvent.click(within(years).getByRole("button", { name: "2027" }));
+    await chooseYear("2027");
     expect(
       within(shown.getByRole("group", { name: "January 2027" })).getByRole(
         "listitem",
@@ -218,7 +214,7 @@ describe("the Schedules tab's views", () => {
 
     await view("Year");
     let shown = await pane();
-    fireEvent.click(shown.getByRole("button", { name: "2027" }));
+    await chooseYear("2027");
     fireEvent.click(
       within(
         within(shown.getByRole("group", { name: "January 2027" })).getByRole(
@@ -236,11 +232,8 @@ describe("the Schedules tab's views", () => {
 
     await view("Year");
     shown = await pane();
-    expect(shown.getByRole("button", { name: "2027" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    fireEvent.click(shown.getByRole("button", { name: "2026" }));
+    expectYear("2027");
+    await chooseYear("2026");
     fireEvent.click(shown.getByRole("button", { name: "Thu 31 Dec 2026" }));
     fireEvent.click(
       within(shown.getByRole("region", { name: "Chosen day" })).getByRole(

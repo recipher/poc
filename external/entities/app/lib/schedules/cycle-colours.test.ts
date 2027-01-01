@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { partyColours, tones } from "./calendar";
-import { cycleSwatches, cycleSwatchesOf } from "./cycle-colours";
+import { cycleSwatchesOf } from "./cycle-colours";
 
 describe("cycleSwatchesOf", () => {
   it("gives the Regular cycle the first swatch, then Supplementary cycles, then Off-cycles, each by creation", () => {
@@ -13,40 +12,23 @@ describe("cycleSwatchesOf", () => {
     ]);
 
     expect([...swatches]).toEqual([
-      ["regular", "bg-indigo-600"],
-      ["quarterly", "bg-orange-500"],
-      ["commission", "bg-lime-600"],
-      ["bonus", "bg-yellow-800"],
+      ["regular", "bg-category-1"],
+      ["quarterly", "bg-category-2"],
+      ["commission", "bg-category-3"],
+      ["bonus", "bg-category-4"],
     ]);
   });
 
   it("starts the palette again past its last swatch", () => {
     const swatches = cycleSwatchesOf(
-      ["a", "b", "c", "d", "e", "f"].map((id) => ({
+      ["a", "b", "c", "d", "e", "f", "g"].map((id) => ({
         id,
         kind: "supplementary" as const,
         createdAt: "2026-01-01",
       })),
     );
 
-    expect(swatches.get("f")).toBe("bg-indigo-600");
-  });
-
-  it("shares no colour with a status, the moved-date blue or a Party", () => {
-    const hues = (classes: string) =>
-      [...classes.matchAll(/bg-([a-z]+)-\d+/g)].map(([, hue]) => hue);
-    const taken = new Set([
-      ...Object.values(tones).flatMap(({ chip, stripe }) =>
-        hues(`${chip} ${stripe}`),
-      ),
-      ...Object.values(partyColours).flatMap(({ dot, soft }) =>
-        hues(`${dot} ${soft}`),
-      ),
-      "sky",
-    ]);
-
-    for (const swatch of cycleSwatches) {
-      expect(taken).not.toContain(hues(swatch)[0]);
-    }
+    expect(swatches.get("f")).toBe("bg-category-6");
+    expect(swatches.get("g")).toBe("bg-category-1");
   });
 });

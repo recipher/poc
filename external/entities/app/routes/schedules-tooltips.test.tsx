@@ -145,7 +145,7 @@ describe("a Pay period's status tooltip", () => {
     });
   });
 
-  it("stripes each period as the calendars colour it: Live green, a Draft amber", async () => {
+  it("badges each period in the Tone the calendars tint it", async () => {
     const added = await addSchedulablePayGroup(owner, data, "MT");
     await holdCountryYears(owner, "MT", { 2026: {}, 2027: {} });
     await generate(added.payGroupId, "2026-12-01", "2026-12-01");
@@ -155,13 +155,19 @@ describe("a Pay period's status tooltip", () => {
     renderAt(`/schedules/${added.payGroupId}`, data);
     await showPeriodsWithoutASchedule();
 
-    const stripe = async (label: string) =>
-      (await row(label)).querySelector("td")!;
-    expect(await stripe("Dec 2026")).toHaveClass("bg-emerald-500");
-    expect(await stripe("Jan 2027")).toHaveClass("bg-amber-500");
-    expect(await stripe("Feb 2027")).not.toHaveClass(
-      "bg-emerald-500",
-      "bg-amber-500",
+    const badge = async (label: string, status: string) =>
+      within(await row(label)).getByText(status);
+    expect(await badge("Dec 2026", "Live v1")).toHaveAttribute(
+      "data-tone",
+      "success",
+    );
+    expect(await badge("Jan 2027", "Draft · New")).toHaveAttribute(
+      "data-tone",
+      "progress",
+    );
+    expect(await badge("Feb 2027", "No Schedule")).toHaveAttribute(
+      "data-tone",
+      "neutral",
     );
   });
 

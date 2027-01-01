@@ -1,3 +1,5 @@
+import { formatDate } from "@poc/ui/lib/date";
+
 import {
   isCountedInMonths,
   periodMonths,
@@ -166,17 +168,6 @@ function daySpan(first: string, last: string) {
   return `${start.day}–${end.day} ${monthOf(end)} ${end.year}`;
 }
 
-const dayFormat = new Intl.DateTimeFormat("en-GB", {
-  weekday: "short",
-  day: "numeric",
-  month: "short",
-  timeZone: "UTC",
-});
-
-/**
- * A Schedule's date as the grid shows it, `Wed 30 Dec`: its row's period
- * gives the year. Fixed to one locale and time zone, so the server and the
- * browser render the same text.
- */
+/** A Schedule's date as the List shows it, `Wed 30 Dec`: its row's period gives the year. */
 export const dayLabel = (iso: string) =>
-  dayFormat.format(new Date(`${iso}T00:00:00Z`));
+  formatDate(iso, { weekday: true, year: false });

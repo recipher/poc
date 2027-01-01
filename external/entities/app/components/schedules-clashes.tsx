@@ -1,8 +1,8 @@
-import { ExclamationTriangleIcon } from "@heroicons/react/16/solid";
+import { Alert, AlertDescription, AlertTitle } from "@poc/ui/components/alert";
+import { formatDate } from "@poc/ui/lib/date";
 import { useId } from "react";
 
 import type { Clash, ClashingSchedule } from "../lib/schedules/clashes";
-import { dayLabel } from "../lib/schedules/pay-periods";
 import type { TabEntry } from "../lib/schedules/timeline-entries";
 
 export type ClashingEntry = ClashingSchedule & { entry: TabEntry };
@@ -14,32 +14,27 @@ export function Clashes({
 }) {
   const heading = useId();
   return (
-    <section
-      aria-labelledby={heading}
-      className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950"
-    >
-      <h3 id={heading} className="flex items-center gap-2 font-medium">
-        <ExclamationTriangleIcon
-          aria-hidden
-          className="size-4 text-amber-600"
-        />
+    <Alert role="note" tone="warning" aria-labelledby={heading}>
+      <AlertTitle id={heading}>
         {clashes.length === 1
           ? "1 day has dates from more than one Cycle"
           : `${clashes.length} days have dates from more than one Cycle`}
-      </h3>
-      <ul className="mt-1 ml-6 list-disc text-xs">
-        {clashes.map(({ day, dates }) => (
-          <li key={day}>
-            {dayLabel(day)} {day.slice(0, 4)}:{" "}
-            {dates
-              .map(
-                ({ schedule: { entry }, milestone }) =>
-                  `${entry.cycle.name} ${entry.label} ${milestone}`,
-              )
-              .join(", ")}
-          </li>
-        ))}
-      </ul>
-    </section>
+      </AlertTitle>
+      <AlertDescription>
+        <ul className="ml-4 list-disc text-xs">
+          {clashes.map(({ day, dates }) => (
+            <li key={day}>
+              {formatDate(day, { weekday: true })}:{" "}
+              {dates
+                .map(
+                  ({ schedule: { entry }, milestone }) =>
+                    `${entry.cycle.name} ${entry.label} ${milestone}`,
+                )
+                .join(", ")}
+            </li>
+          ))}
+        </ul>
+      </AlertDescription>
+    </Alert>
   );
 }
