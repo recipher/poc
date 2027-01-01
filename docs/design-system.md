@@ -13,6 +13,7 @@ In an External App, read the comments in its own copy, `node_modules/@poc/ui`, w
 Import each from `@poc/ui/patterns/<name>`.
 
 - **`archived-badge`**: marks an Archived record
+- **`back-link`**: the way back from a full page, above its heading
 - **`changes-tab`**: a record’s History, paged
 - **`confirm-dialog`**: asks “are you sure?” about one action on one record, with the standard words for archiving
 - **`empty-state`**: the messages where there’s nothing to show: no match, nothing yet, nothing chosen, couldn’t load and not found
@@ -63,7 +64,7 @@ Ask “are you sure?” when an action can’t easily be undone, or when it affe
 - **One empty value or cell** says “None yet”.
 - **A raw error** goes to the logs, never the page.
 - **A record the User may not see** is answered exactly as one that doesn’t exist, so that it isn’t revealed.
-- **A link back names where it goes**: “Back to Workers”. [The `list-and-detail` Pattern](#patterns) has its own, on a phone, and needs none beside the list.
+- **A full page has a link back**, above its heading: [the `back-link` Pattern](#patterns). [The `list-and-detail` Pattern](#patterns) has its own, on a phone, and needs none beside the list.
 
 ## Dates and moments
 

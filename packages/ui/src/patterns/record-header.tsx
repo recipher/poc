@@ -1,26 +1,23 @@
-import * as React from "react";
+import type * as React from "react";
 
+import { type Detail, DetailList } from "../components/detail-list";
 import { cn } from "../lib/utils";
-
-export interface RecordDetail {
-  label: string;
-  value: React.ReactNode;
-}
 
 export interface RecordIdentity {
   title: React.ReactNode;
   badges?: React.ReactNode;
   actions?: React.ReactNode;
   summary?: React.ReactNode;
-  details: RecordDetail[];
+  details: Detail[];
 }
 
 /**
  * The top of a record shown beside its list, in a `ListAndDetail`, or on a
- * full-width page: its name, badges, actions and a box of details. `back` is a
- * full page's link back, before the name: a `ListAndDetail` has its own. Beside a
- * page's own form or tabs, in a `ProfileSplit`, use a `RecordProfile`, which takes
- * the same `RecordIdentity` in a narrow column.
+ * full-width page: its name, badges, actions and a `DetailList` in a box. On a full
+ * page put a `BackLink` above it. `back` is only for a list-and-detail page that isn't
+ * a `ListAndDetail` yet, whose arrow back sits before the name. Beside a page's own
+ * form or tabs, in a `ProfileSplit`, use a `RecordProfile`, which takes the same
+ * `RecordIdentity` in a narrow column.
  */
 function RecordHeader({
   title,
@@ -59,14 +56,9 @@ function RecordHeader({
         {actions}
       </div>
       {details.length > 0 && (
-        <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 rounded-md bg-muted/40 p-3 text-sm">
-          {details.map((detail) => (
-            <React.Fragment key={detail.label}>
-              <dt className="text-muted-foreground">{detail.label}</dt>
-              <dd>{detail.value}</dd>
-            </React.Fragment>
-          ))}
-        </dl>
+        <div className="rounded-md bg-muted/40 p-3">
+          <DetailList details={details} />
+        </div>
       )}
     </header>
   );
