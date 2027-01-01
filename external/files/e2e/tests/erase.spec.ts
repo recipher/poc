@@ -1,7 +1,7 @@
 import { filesUrl, users } from "../config.ts";
 import { pageOf, transfer } from "../counterparty.ts";
 import { becomes, sendTextFile } from "../send.ts";
-import { expect, open, test } from "../test.ts";
+import { expect, expectToast, open, test } from "../test.ts";
 
 test("an Administrator erases a Transfer, and neither side is left with what it was", async ({
   browser,
@@ -22,13 +22,16 @@ test("an Administrator erases a Transfer, and neither side is left with what it 
   const dialog = alice.getByRole("dialog");
   await expect(dialog).toContainText("A report of the breach may need");
   await dialog.getByLabel("Reason").fill(reason);
-  await dialog.getByRole("button", { name: "Erase for good" }).click();
+  await dialog.getByRole("button", { name: "Erase" }).click();
   await expect(dialog).toHaveCount(0);
+  await expectToast(alice, "Transfer erased");
   await expect(alice.getByText(`Erased by ${users.alice.name}`)).toBeVisible();
 
   // The team is told why, and the Counterparty only that it was.
   const staffPage = await olivia.reload();
-  await expect(olivia.getByRole("alert")).toContainText(reason);
+  await expect(olivia.getByRole("article").getByRole("note")).toContainText(
+    reason,
+  );
   const theirPage = await paula.reload();
   await expect(
     paula.getByText("This Transfer was Erased").first(),

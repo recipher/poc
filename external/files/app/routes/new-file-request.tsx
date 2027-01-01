@@ -2,7 +2,7 @@ import { UserGroupIcon } from "@heroicons/react/20/solid";
 import { EmptyState } from "@poc/ui/patterns/empty-state";
 import { redirect, useNavigation, useSearchParams } from "react-router";
 
-import { BackTo } from "../components/back-to";
+import { BackToList } from "../components/back-to";
 import { AskForm } from "../components/ask-form";
 import {
   askSchema,
@@ -47,7 +47,7 @@ export default function NewFileRequest({ loaderData }: Route.ComponentProps) {
   if (loaderData.operationsTeams.length === 0) {
     return (
       <>
-        <BackTo place="To do" to="/" />
+        <BackToList />
         <EmptyState icon={UserGroupIcon}>
           Only members of a Payroll team can ask for files
         </EmptyState>
@@ -56,7 +56,7 @@ export default function NewFileRequest({ loaderData }: Route.ComponentProps) {
   }
   return (
     <div className="flex flex-col gap-6">
-      <BackTo place="To do" to="/" />
+      <BackToList />
       <AskForm
         {...loaderData}
         // Another Legal Entity's, until it has loaded.

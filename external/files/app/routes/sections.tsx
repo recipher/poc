@@ -102,7 +102,10 @@ export default function Sections({ loaderData }: Route.ComponentProps) {
         <WhileLoading loading={loading !== undefined} label={loading}>
           <Outlet
             context={
-              { administrator: loaderData.administrator } satisfies PageContext
+              {
+                staff: loaderData.staff,
+                administrator: loaderData.administrator,
+              } satisfies PageContext
             }
           />
         </WhileLoading>

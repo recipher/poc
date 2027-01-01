@@ -328,6 +328,9 @@ describe("our staff's pages, to a Counterparty", () => {
     expect(
       await screen.findByRole("heading", { name: "Transfer not found" }),
     ).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "Back to Your files" }),
+    ).toHaveAttribute("href", "/your-files");
   });
 
   it("don't let them send to anyone", async () => {
