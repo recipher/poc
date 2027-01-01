@@ -72,7 +72,9 @@ test.describe("recording a week", () => {
     await page
       .getByRole("button", { name: "Copy last week into empty days" })
       .click();
-    await expect(page.getByRole("status")).toHaveText("Filled 2 days.");
+    await expect(
+      page.getByText("Filled the empty days from last week"),
+    ).toBeVisible();
     await expect(row(page, "Mon 8 Jun")).toContainText("09:00–13:00");
     await expect(row(page, "Tue 9 Jun")).toContainText("13:45–17:30");
     await expect(row(page, "Wed 10 Jun")).not.toContainText(":");
