@@ -92,10 +92,12 @@ describe("forAdministrators", () => {
   it("answers 503 when FGA is unavailable, never a 403", async () => {
     askers.get(alice.email)!.unavailable = true;
     const handler = vi.fn(async () => Response.json({}));
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
 
     const response = await call(handler);
 
     expect(response.status).toBe(503);
+    expect(error).toHaveBeenCalledWith("FGA is unavailable", expect.any(Error));
     expect(await response.json()).toEqual({
       error: "FGA is unavailable: try again in a moment",
     });
@@ -116,33 +118,43 @@ describe("forAdministrators", () => {
 
   it("answers 503 without the Management API's link", async () => {
     link.management = undefined;
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
 
     const response = await call(async () => Response.json({}));
 
     expect(response.status).toBe(503);
+    expect(error).toHaveBeenCalledWith(
+      "Access isn't linked to the Management API",
+    );
   });
 
-  it.each([400, 404, 409])(
-    "passes the Management API's %i on, with its message",
-    async (status) => {
-      const response = await call(refusedWith(status));
+  it("passes the Management API's 404 on", async () => {
+    const response = await call(refusedWith(404));
 
-      expect(response.status).toBe(status);
-      expect(await response.json()).toEqual({
-        error: `refused with ${status}`,
-      });
-    },
-  );
+    expect(response.status).toBe(404);
+  });
 
-  it.each([401, 403, 429, 500, 503])(
-    "answers the Management API's %i as a 502, and logs why",
-    async (status) => {
+  it.each([
+    [400, 400],
+    [401, 502],
+    [403, 502],
+    [409, 502],
+    [429, 502],
+    [500, 502],
+    [503, 502],
+  ])(
+    "answers the Management API's %i as a %i, its reason in the log alone",
+    async (status, answered) => {
       const error = vi.spyOn(console, "error").mockImplementation(() => {});
 
       const response = await call(refusedWith(status));
 
-      expect(response.status).toBe(502);
-      expect(error).toHaveBeenCalledWith("Auth0 refused", expect.any(Error));
+      expect(response.status).toBe(answered);
+      expect(await response.json()).toEqual({ error: "Auth0 refused" });
+      expect(error).toHaveBeenCalledWith(
+        "Auth0 refused",
+        expect.objectContaining({ message: `refused with ${status}` }),
+      );
     },
   );
 

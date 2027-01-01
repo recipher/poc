@@ -32,11 +32,9 @@ export default function UsersLayout({
   const { asked, search, change } = useAskedList();
   const selected = useSelectedId();
   const pathname = usePathname();
-  const users = useUsers(asked);
+  const { query: users, answered: shown } = useUsers(asked);
   const { data } = users;
   const loading = users.isPlaceholderData;
-  // What the rows are, which while they load isn't what was asked for.
-  const shown = data?.answers ?? asked;
   const noun = shown.administrators ? administratorNoun : userNoun;
   // Each view starts at its first page, keeping the search, size and the User
   // selected open.
@@ -51,7 +49,7 @@ export default function UsersLayout({
           <Button size="sm" asChild>
             <Link href={`/users/new${search}`}>
               <PlusIcon aria-hidden className="size-4" />
-              Invite user
+              Invite User
             </Link>
           </Button>
         }

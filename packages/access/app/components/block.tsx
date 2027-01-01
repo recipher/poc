@@ -53,7 +53,7 @@ export function Block({ user }: { user: UserDetails }) {
       record={displayName(user)}
       text={
         <p>
-          A block takes effect at their next sign-in, within an hour. Their
+          A block takes effect at their next Sign-in, within an hour. Their
           current Session continues until then. You can unblock them again.
         </p>
       }

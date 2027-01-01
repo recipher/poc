@@ -383,26 +383,26 @@ describe("the Administrators view", () => {
 });
 
 describe("inviting from the App header", () => {
-  it("offers Invite user, linking to the Invite page and keeping the search", async () => {
+  it("offers Invite User, linking to the Invite page and keeping the search", async () => {
     fakeApi([alice]);
     renderAt("/?q=a&page=2");
 
     expect(
       within(screen.getByRole("banner")).getByRole("link", {
-        name: "Invite user",
+        name: "Invite User",
       }),
     ).toHaveAttribute("href", "/users/new?q=a&page=2");
     // It's the App header's alone: the list column has no Invite of its own.
     expect(list().queryByRole("link", { name: /Invite/ })).toBeNull();
   });
 
-  it("keeps Invite user while the Invite page is open", async () => {
+  it("keeps Invite User while the Invite page is open", async () => {
     fakeApi([alice]);
     renderAt("/users/new");
 
     expect(
       within(screen.getByRole("banner")).getByRole("link", {
-        name: "Invite user",
+        name: "Invite User",
       }),
     ).toBeInTheDocument();
   });

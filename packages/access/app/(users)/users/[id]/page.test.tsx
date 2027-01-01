@@ -205,6 +205,15 @@ describe("a User's Permissions tab", () => {
     );
     expect(screen.queryByRole("switch")).toBeNull();
   });
+
+  it("says why there are none for a User with no email, with nothing to try again", async () => {
+    const noEmail = "This User has no email, which FGA knows them by.";
+    fakeApi([bob]).refuse(409, noEmail, "/api/users/auth0%7Cbob/permissions");
+    renderAt("/users/auth0%7Cbob");
+
+    expect(await screen.findByText(noEmail)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
 });
 
 describe("what a User owns", () => {

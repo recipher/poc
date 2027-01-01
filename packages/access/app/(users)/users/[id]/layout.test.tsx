@@ -5,7 +5,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { usersQuery } from "../../../lib/queries";
 import { pageSize, selfBlockRefusal } from "../../../lib/users";
@@ -73,6 +73,11 @@ async function confirmBlock() {
 }
 
 describe("a User's page", () => {
+  beforeEach(() => {
+    vi.stubEnv("TZ", "Asia/Tokyo");
+    return () => vi.unstubAllEnvs();
+  });
+
   it("heads the page with their name, a Blocked badge and their action", async () => {
     fakeApi([bob]);
     renderAt("/users/auth0%7Cbob");
@@ -118,7 +123,6 @@ describe("a User's page", () => {
   });
 
   it("shows their details in the header, in the reader's zone", async () => {
-    vi.stubEnv("TZ", "Asia/Tokyo");
     fakeApi([alice]);
     renderAt("/users/auth0%7Calice");
 
@@ -133,7 +137,6 @@ describe("a User's page", () => {
     expect(detail("Last sign-in")).toHaveTextContent("1 Dec 2026, 23:05");
     expect(detail("Sign-ins")).toHaveTextContent("3");
     expect(detail("User id")).toHaveTextContent("auth0|alice");
-    vi.unstubAllEnvs();
   });
 
   it("says what a User without a name, a verified email or a sign-in doesn't have", async () => {
@@ -241,7 +244,7 @@ describe("blocking a User", () => {
     );
     expect(
       dialog.getByText(
-        "A block takes effect at their next sign-in, within an hour. Their current Session continues until then. You can unblock them again.",
+        "A block takes effect at their next Sign-in, within an hour. Their current Session continues until then. You can unblock them again.",
       ),
     ).toBeVisible();
     expect(buttonLabels(dialog)).toEqual(["Cancel", "Block"]);
@@ -360,7 +363,7 @@ describe("blocking a User", () => {
     renderAt("/users/auth0%7Calice");
 
     await screen.findByRole("button", { name: "Block" });
-    api.refuse(409, "Not today");
+    api.refuse(502, "Not today");
     const dialog = await confirmBlock();
 
     expect(await dialog.findByRole("alert")).toHaveTextContent(
@@ -369,6 +372,19 @@ describe("blocking a User", () => {
     expect(screen.getByRole("dialog")).toBeVisible();
     expect(dialog.getByRole("button", { name: "Block" })).toBeEnabled();
     expect(blockedBadge()).toBeNull();
+  });
+
+  it("says why when it's Access that refused, as trying again won't help", async () => {
+    const api = fakeApi([alice]);
+    renderAt("/users/auth0%7Calice");
+
+    await screen.findByRole("button", { name: "Block" });
+    api.refuse(409, selfBlockRefusal);
+    const dialog = await confirmBlock();
+
+    expect(await dialog.findByRole("alert")).toHaveTextContent(
+      "Couldn’t block Alice Archer. You can’t block yourself.",
+    );
   });
 
   it("stays open while it blocks them, so an error isn't lost", async () => {

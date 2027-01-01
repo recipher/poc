@@ -12,13 +12,13 @@ import {
   TableHeader,
   TableRow,
 } from "@poc/ui/components/table";
-import { CouldntLoad, EmptyState } from "@poc/ui/patterns/empty-state";
+import { EmptyState } from "@poc/ui/patterns/empty-state";
 import { WhileLoading } from "@poc/ui/patterns/while-loading";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { FocusKept } from "../../../../components/focus-kept";
 import { GreyLines } from "../../../../components/grey-lines";
+import { LoadFailed } from "../../../../components/load-failed";
 import { useSignIns } from "../../../../lib/queries";
 import {
   signInsSearchFor,
@@ -34,22 +34,11 @@ import {
 
 export default function UserSignInsPage() {
   const id = useUserId();
-  const { data, isPlaceholderData, isError, isFetching, refetch } = useSignIns(
-    id,
-    useSignInsPage(),
-  );
+  const signIns = useSignIns(id, useSignInsPage());
+  const { data, isPlaceholderData } = signIns;
 
-  if (isError) {
-    return (
-      <FocusKept>
-        <CouldntLoad
-          noun={{ many: "Sign-ins" }}
-          part
-          retrying={isFetching}
-          onRetry={() => void refetch()}
-        />
-      </FocusKept>
-    );
+  if (signIns.isError) {
+    return <LoadFailed query={signIns} what="Sign-ins" part />;
   }
   return (
     <WhileLoading

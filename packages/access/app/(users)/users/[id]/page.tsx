@@ -1,13 +1,12 @@
 "use client";
 
 import { accountPage, workerPage } from "@poc/chrome/record-pages";
-import { CouldntLoad } from "@poc/ui/patterns/empty-state";
 import { WhileLoading } from "@poc/ui/patterns/while-loading";
 import { useQuery } from "@tanstack/react-query";
 
 import { AdministratorSwitch } from "../../../components/administrator-switch";
-import { FocusKept } from "../../../components/focus-kept";
 import { GreyLines } from "../../../components/grey-lines";
+import { LoadFailed } from "../../../components/load-failed";
 import { OperationsTeams } from "../../../components/operations-teams";
 import { RecordLinks } from "../../../components/record-links";
 import { permissionsQuery, useLoadedUser } from "../../../lib/queries";
@@ -22,16 +21,7 @@ export default function PermissionsPage() {
 
   // Before what it last had: who may do what must never be out of date.
   if (permissions.isError) {
-    return (
-      <FocusKept>
-        <CouldntLoad
-          noun={{ many: "their Permissions" }}
-          part
-          retrying={permissions.isFetching}
-          onRetry={() => void permissions.refetch()}
-        />
-      </FocusKept>
-    );
+    return <LoadFailed query={permissions} what="their Permissions" part />;
   }
   const loading = !permissions.data || !user;
   return (

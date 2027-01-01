@@ -64,7 +64,7 @@ test.describe("blocking a User", () => {
     });
     await expect(
       confirmation.getByText(
-        "A block takes effect at their next sign-in, within an hour. Their current Session continues until then. You can unblock them again.",
+        "A block takes effect at their next Sign-in, within an hour. Their current Session continues until then. You can unblock them again.",
       ),
     ).toBeVisible();
     await confirmation.getByRole("button", { name: "Block" }).click();

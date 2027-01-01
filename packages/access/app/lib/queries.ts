@@ -1,10 +1,12 @@
 import { toastError, toastSuccess } from "@poc/ui/components/sonner";
 import {
+  keepPreviousData,
   type QueryClient,
   useMutation,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { useState } from "react";
 
 import { api } from "./api";
 import { couldnt } from "./couldnt";
@@ -47,19 +49,19 @@ export function usersQuery({
   };
 }
 
-/** The list, with the page before it until the one asked for comes. */
-export function useUsers(list: ListSearch) {
-  return useQuery({
+/**
+ * The list, with the page before it until the one asked for comes. `answered` is
+ * the list that page is of.
+ */
+export function useUsers(list: Required<ListSearch>) {
+  const query = useQuery({
     ...usersQuery(list),
-    placeholderData: (
-      before: UserPage | undefined,
-      query: { queryKey: readonly unknown[] } | undefined,
-    ) =>
-      before && {
-        ...before,
-        answers: query?.queryKey[1] as UserPage["answers"],
-      },
+    placeholderData: keepPreviousData,
   });
+  const [answered, setAnswered] = useState(list);
+  const arrived = query.isSuccess && !query.isPlaceholderData;
+  if (arrived && searchFor(answered) !== searchFor(list)) setAnswered(list);
+  return { query, answered };
 }
 
 const administratorsViewKey = [...usersKey, { administrators: true }] as const;
@@ -103,10 +105,8 @@ export function signInsQuery(id: string, page: number) {
 export function useSignIns(id: string, page: number) {
   return useQuery({
     ...signInsQuery(id, page),
-    placeholderData: (
-      before: SignInPage | undefined,
-      query: { queryKey: readonly unknown[] } | undefined,
-    ) => (query?.queryKey[1] === id ? before : undefined),
+    placeholderData: (before, query) =>
+      query?.queryKey[1] === id ? before : undefined,
   });
 }
 
@@ -248,8 +248,8 @@ export function useEndConnections(user: UserDetails) {
       });
       toastSuccess(`Ended ${displayName(user)}’s Connections`);
     },
-    onError: () =>
-      toastError(couldnt(`end ${displayName(user)}’s Connections`)),
+    onError: (error) =>
+      toastError(couldnt(`end ${displayName(user)}’s Connections`, error)),
   });
 }
 
@@ -275,9 +275,9 @@ export function useSetBlocked(user: UserDetails) {
       }
       toastSuccess(`${blocked ? "Blocked" : "Unblocked"} ${displayName(user)}`);
     },
-    onError: (_error, { blocked }) => {
+    onError: (error, { blocked }) => {
       // Blocking asks in a dialog, which says so itself.
-      if (!blocked) toastError(couldnt(`unblock ${displayName(user)}`));
+      if (!blocked) toastError(couldnt(`unblock ${displayName(user)}`, error));
     },
   });
 }

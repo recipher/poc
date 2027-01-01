@@ -10,18 +10,18 @@ import { couldnt } from "./couldnt";
  */
 export function useConfirmed(doing: string, act: () => Promise<unknown>) {
   const [running, setRunning] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [error, setError] = useState<unknown>();
 
   function run(event: React.FormEvent) {
     event.preventDefault();
     setRunning(true);
     act().then(
       () => {
-        setFailed(false);
+        setError(undefined);
         setRunning(false);
       },
-      () => {
-        setFailed(true);
+      (error: unknown) => {
+        setError(error);
         setRunning(false);
       },
     );
@@ -29,7 +29,7 @@ export function useConfirmed(doing: string, act: () => Promise<unknown>) {
 
   return {
     running,
-    error: failed && couldnt(doing),
+    error: error !== undefined && couldnt(doing, error),
     renderForm: (props: AppFormProps) => <form {...props} onSubmit={run} />,
   };
 }

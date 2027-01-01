@@ -34,8 +34,6 @@ export interface UserPage {
   pages: number;
   /** How many match, on every page together. */
   total: number;
-  /** The list it answers, where that isn't the one now asked for. */
-  answers?: Required<ListSearch>;
 }
 
 export interface InviteRequest {

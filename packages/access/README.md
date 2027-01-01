@@ -46,7 +46,7 @@ FGA knows a User by email ([ADR 0033](../../docs/adr/0033-fga-knows-a-user-by-em
 - **Next’s `useParams` gives the User’s id still encoded**, so `app/lib/search.ts` decodes it.
 - **Access’s paging helpers (`app/lib/users.ts`) aren’t `@poc/db/paging`’s**, so Access stays independent of `@poc/db` (they’re laxer: any integer `Number` reads counts).
 - **No page imports `@poc/ui/react-router`**, which a Next.js App can’t use: `app/lib/search.ts` keeps the list’s search in the address, and `app/lib/confirmed.tsx` runs what a `ConfirmDialog` asks about.
-- **The API’s reason for a failure never reaches the page**, as it may be Auth0’s: `app/api/administrators.server.ts` logs it. The one exception is an invite’s email that’s taken, which Access words itself.
+- **Only a 409 tells the User why**, as only Access sends one, in its own words. Auth0’s and FGA’s reasons stay in the logs (`app/api/administrators.server.ts`).
 - **Toasts are drawn in Access’s own frame**, never the Shell’s, so they work in Isolation too.
 - **`openNextVersion` is pinned** (`infra/access.ts` says why).
 - **`next.config.ts` reads `distDir` from `NEXT_DIST_DIR`**, since `next dev` locks its own and the e2e suite runs others beside `sst dev`’s.

@@ -3,7 +3,7 @@
 import { UsersIcon } from "@heroicons/react/20/solid";
 import { Moment } from "@poc/ui/components/moment";
 import { TabBar } from "@poc/ui/components/tab-bar";
-import { CouldntLoad, RecordNotFound } from "@poc/ui/patterns/empty-state";
+import { RecordNotFound } from "@poc/ui/patterns/empty-state";
 import { RecordHeader } from "@poc/ui/patterns/record-header";
 import { WhileLoading } from "@poc/ui/patterns/while-loading";
 import { useQuery } from "@tanstack/react-query";
@@ -23,8 +23,8 @@ import {
 import { AdministratorBadge } from "../../../components/administrator-badge";
 import { Block, ConnectionsLeft, Unblock } from "../../../components/block";
 import { BlockedBadge } from "../../../components/blocked-badge";
-import { FocusKept } from "../../../components/focus-kept";
 import { GreyLines } from "../../../components/grey-lines";
+import { LoadFailed } from "../../../components/load-failed";
 
 export default function SelectedUserLayout({
   children,
@@ -33,7 +33,8 @@ export default function SelectedUserLayout({
 }) {
   const id = useUserId();
   const { search } = useListSearch();
-  const { data: user, error, isFetching, refetch } = useUser(id);
+  const query = useUser(id);
+  const { data: user, error } = query;
   const onSignIns = usePathname().endsWith("/sign-ins");
   const loading = !user && !error;
 
@@ -43,6 +44,8 @@ export default function SelectedUserLayout({
       <WhileLoading
         loading={loading}
         label="User"
+        // A failure says itself.
+        result={() => (user ? "User loaded" : "")}
         placeholder={loading && <GreyLines />}
         className="flex flex-col gap-4"
       >
@@ -73,13 +76,7 @@ export default function SelectedUserLayout({
             {children}
           </>
         ) : (
-          <FocusKept>
-            <CouldntLoad
-              noun={{ many: "this User" }}
-              retrying={isFetching}
-              onRetry={() => void refetch()}
-            />
-          </FocusKept>
+          <LoadFailed query={query} what="this User" />
         )}
       </WhileLoading>
     </article>

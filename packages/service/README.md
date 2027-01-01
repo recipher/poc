@@ -42,7 +42,6 @@ Page views are kept for 90 days after `received`, and one User’s can be erased
 See `app/routes/trails.tsx` and `app/routes/trail.tsx` for search precedence and lane layout.
 
 - **Times are in the reader’s zone**, to the second on a Trail. So two people comparing notes from different zones read different clocks: the Session id is what they share.
-- **A pasted Session id becomes its User’s `sub`** in the search, beside its Trail. Kept as it was, it would send every other Trail in the list back to its own.
 - **A User doesn’t see their own Session id**: support finds a Session by User and time, so no page shows a User theirs.
 - **A Page view whose App isn’t a Platform App** represents leaving for an Unmigrated Application: its Location is a plain external link opening in a new tab rather than a `ShellLink`.
 - **e2e’s `trail.spec.ts` reads the Trail by its ARIA table roles and cells**: preserve them when changing `app/components/trail.tsx`.

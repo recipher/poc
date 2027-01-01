@@ -46,18 +46,19 @@ export function useAskedList() {
   const search = searchFor(asked);
 
   // Read as each change is made: a search comes a moment after it's typed, and
-  // must keep a change made in between.
-  const latest = useRef(asked);
+  // must keep a change made, or a User opened, in between.
+  const latest = useRef({ asked, pathname });
   useEffect(() => {
-    latest.current = asked;
+    latest.current = { asked, pathname };
   });
 
   return {
     asked,
     search,
     change: (changed: Partial<ListSearch>) => {
-      const next = { ...latest.current, ...changed, page: 1 };
-      latest.current = next;
+      const { pathname } = latest.current;
+      const next = { ...latest.current.asked, ...changed, page: 1 };
+      latest.current = { asked: next, pathname };
       setChange(next);
       router.replace(pathname + searchFor(next), { scroll: false });
     },

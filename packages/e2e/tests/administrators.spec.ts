@@ -125,11 +125,11 @@ test.describe("removing oneself", () => {
   });
 });
 
-// The Users list's All / Administrators filter, which reads FGA's
+// The Users list's All / Administrators views, which reads FGA's
 // Administrators and looks each email up in the stub's Management API. An
 // email granted outside Access, with no User, is a throwaway one of this
 // test's own, so no other spec sees it.
-test.describe("the Administrators filter", () => {
+test.describe("the Administrators view", () => {
   const userless = `no-user-yet-${Date.now()}@example.com`;
 
   test.afterAll(async () => {
@@ -148,13 +148,13 @@ test.describe("the Administrators filter", () => {
     await grantAdministrator(userless);
     await page.goto(`${urls.shell}/access`);
     const app = appIn(page);
-    const filter = app.getByRole("group", { name: "Show" });
-    await expect(filter.getByRole("link", { name: "All" })).toHaveAttribute(
+    const views = app.getByRole("group", { name: "Show" });
+    await expect(views.getByRole("link", { name: "All" })).toHaveAttribute(
       "aria-current",
       "page",
     );
 
-    await filter.getByRole("link", { name: "Administrators" }).click();
+    await views.getByRole("link", { name: "Administrators" }).click();
 
     await expect(page).toHaveURL(`${urls.shell}/access?administrators=1`);
     const aliceRow = rows(app).filter({ hasText: alice.email });

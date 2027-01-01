@@ -15,11 +15,13 @@ export interface AdministratorContext<Params> {
   params: Params;
 }
 
+/** A 409's `error` is shown to the User, so write it as a sentence for them. */
 export function refuse(status: number, error: string) {
   return Response.json({ error } satisfies ApiErrorBody, { status });
 }
 
-function fgaUnavailable() {
+function fgaUnavailable(error: FgaUnavailable) {
+  console.error("FGA is unavailable", error);
   return refuse(503, "FGA is unavailable: try again in a moment");
 }
 
@@ -57,10 +59,11 @@ export function forAdministrators<Params = Record<string, never>>(
       permitted = await mayUseAccess(user);
     } catch (error) {
       if (!(error instanceof FgaUnavailable)) throw error;
-      return fgaUnavailable();
+      return fgaUnavailable(error);
     }
     if (!permitted) return refuse(403, "only Administrators can use Access");
     if (!management) {
+      console.error("Access isn't linked to the Management API");
       return refuse(503, "the Management API isn't configured");
     }
     try {
@@ -70,14 +73,12 @@ export function forAdministrators<Params = Record<string, never>>(
         params: await params,
       });
     } catch (error) {
-      if (error instanceof FgaUnavailable) return fgaUnavailable();
+      if (error instanceof FgaUnavailable) return fgaUnavailable(error);
       if (!(error instanceof ManagementError)) throw error;
-      const status = [400, 404, 409].includes(error.status)
-        ? error.status
-        : 502;
-      // The page says only that something went wrong.
-      if (status === 502) console.error("Auth0 refused", error);
-      return refuse(status, error.message);
+      if (error.status === 404) return refuse(404, "not found");
+      // Its reason is Auth0's, so it's for the logs and never the page.
+      console.error("Auth0 refused", error);
+      return refuse(error.status === 400 ? 400 : 502, "Auth0 refused");
     }
   };
 }
