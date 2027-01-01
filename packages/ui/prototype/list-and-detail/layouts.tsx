@@ -16,10 +16,10 @@ import { Badges, Dates, FilterSelect, groups, ItemFlag, type List, link, Record 
 
 export type Variant = "A" | "B" | "C" | "D";
 export const names: { [V in Variant]: string } = { A: "Everything on show", B: "One Filter button", C: "Bar across the top", D: "Chosen mix" };
-const Search = ({ list, className }: { list: List; className?: string }) => <SearchInput label={`Search ${list.page.many}`} placeholder={list.page.placeholder} value={list.query} onSearch={list.search} className={className} />;
-const Views = ({ list, fill }: { list: List; fill?: boolean }) => <>{list.page.views.map((v, n) => <ViewSwitch key={v.label} label={v.label} current={list.views[n]!} fill={fill} views={v.options.map((o) => ({ value: o, label: o }))} onChoose={(o) => list.setView(n, o)} />)}</>;
-const isPhone = () => matchMedia("(max-width: 767px)").matches;
-const Bold = ({ children }: { children: ReactNode }) => <strong className="font-semibold text-foreground">{children}</strong>;
+export const Search = ({ list, className }: { list: List; className?: string }) => <SearchInput label={`Search ${list.page.many}`} placeholder={list.page.placeholder} value={list.query} onSearch={list.search} className={className} />;
+export const Views = ({ list, fill }: { list: List; fill?: boolean }) => <>{list.page.views.map((v, n) => <ViewSwitch key={v.label} label={v.label} current={list.views[n]!} fill={fill} views={v.options.map((o) => ({ value: o, label: o }))} onChoose={(o) => list.setView(n, o)} />)}</>;
+export const isPhone = () => matchMedia("(max-width: 767px)").matches;
+export const Bold = ({ children }: { children: ReactNode }) => <strong className="font-semibold text-foreground">{children}</strong>;
 
 /* A: today's column, made the same everywhere. Every filter shows; messages are one line where the list would be. */
 export function LayoutA({ list }: { list: List }) {
@@ -74,10 +74,10 @@ export function LayoutA({ list }: { list: List }) {
 }
 
 /* B: search and one button. What's narrowing the list shows as chips; count and paging stay at the column's foot. */
-function Message({ icon: Icon, title, children, action }: { icon: typeof FunnelIcon; title: ReactNode; children?: ReactNode; action?: ReactNode }) {
+export function Message({ icon: Icon, title, children, action }: { icon: typeof FunnelIcon; title: ReactNode; children?: ReactNode; action?: ReactNode }) {
   return <div className="flex flex-col items-center gap-2 px-4 py-12 text-center text-sm"><Icon aria-hidden className="size-5 text-muted-foreground" /><p className="font-medium">{title}</p>{children && <p className="text-balance text-muted-foreground">{children}</p>}{action && <div className="pt-1">{action}</div>}</div>;
 }
-function FilterPanel({ list }: { list: List }) {
+export function FilterPanel({ list }: { list: List }) {
   return (
     <div className="flex flex-col gap-3 text-sm">
       {list.page.filters.map((f) => f.kind === "check"

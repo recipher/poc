@@ -1,0 +1,8 @@
+@import "../list-and-detail/styles.css";
+@source "./**/*.tsx";
+@source "../list-and-detail/**/*.tsx";
+@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(350%); } }
+.slide { animation: slide 1.1s ease-in-out infinite; }
+/* Reduced motion (#1652): everything off but spinners. */
+.still *:not(.animate-spin) { animation: none !important; transition: none !important; }
+.still .slide { width: 100%; }
