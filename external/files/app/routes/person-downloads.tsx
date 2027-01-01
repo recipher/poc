@@ -152,6 +152,7 @@ function Theirs({
   const { from, to } = asked;
   const change = (changed: PersonDownloadsAsked) =>
     navigate(personDownloadsHref({ ...asked, page: undefined, ...changed }), {
+      replace: true,
       preventScrollReset: true,
     });
   return (

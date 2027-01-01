@@ -224,6 +224,11 @@ describe("their Downloads", () => {
     await waitFor(async () => expect(await rows()).toHaveLength(1));
 
     expect(location()).toBe(at(dee.id, "&from=2026-12-02&to=2026-12-02"));
+    // So that Back leaves the person, not each choice of dates.
+    expect(screen.getByTestId("location")).toHaveAttribute(
+      "data-navigated",
+      "REPLACE",
+    );
   });
 
   it("ignore a date in the address that isn't one", async () => {
