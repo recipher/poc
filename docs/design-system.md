@@ -91,7 +91,7 @@ A **date** is a calendar day, such as a Pay date: it has no zone, and reads the 
 
 Everything in `@poc/ui` and `@poc/chrome` meets WCAG 2.2 AA, in light and dark, with two accepted gaps. While either is there, never claim full AA:
 
-- **Pale input borders**, whose contrast is about 1.3 in light and 1.5 in dark where 3 is needed.
+- **Pale input borders**, whose contrast is about 1.3 in light and 1.5 in dark where 3 is needed. The edges of an unticked checkbox or radio and of a switched-off switch use the same colour.
 - **What’s dimmed while its replacement loads**, such as a list’s old rows, which stay usable: its text is below the 4.5 needed until the new rows come.
 
 An App’s own page is outside that promise, and has these to get right itself:
