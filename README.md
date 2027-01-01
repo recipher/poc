@@ -371,6 +371,41 @@ People off from Monday to Friday are listed once, at the top, instead of under e
 
 These are 4 of the 6 pairs. The rest: [before](1686-all-week/before) and [after](1686-all-week/after).
 
+## #1687: Time’s Policies and Country Templates
+
+Policies are on the shared list, which now counts Policies and not Countries, with a flag and a place on each row. A Policy’s name is larger. Its settings, and the templates, are in the shared table at the usual text size. Removing a Policy and Archiving a Type ask first.
+
+| | Before | After |
+| --- | --- | --- |
+| The Policies list, with the Default open | <img src="1687/before/policies-desktop-light.png" width="360"> | <img src="1687/after/policies-desktop-light.png" width="360"> |
+| The same, on a phone | <img src="1687/before/policies-phone-light.png" width="180"> | <img src="1687/after/policies-phone-light.png" width="180"> |
+| Searching for “united” | <img src="1687/before/policies-search-desktop-light.png" width="360"> | <img src="1687/after/policies-search-desktop-light.png" width="360"> |
+| Nothing matches | <img src="1687/before/policies-no-match-desktop-light.png" width="360"> | <img src="1687/after/policies-no-match-desktop-light.png" width="360"> |
+| California’s Policy, in dark | <img src="1687/before/policy-region-desktop-dark.png" width="360"> | <img src="1687/after/policy-region-desktop-dark.png" width="360"> |
+| An Account’s Policy, with Cases | <img src="1687/before/policy-marks-desktop-light.png" width="360"> | <img src="1687/after/policy-marks-desktop-light.png" width="360"> |
+| An empty Policy, on a phone | <img src="1687/before/policy-empty-phone-light.png" width="180"> | <img src="1687/after/policy-empty-phone-light.png" width="180"> |
+| No Policy yet | <img src="1687/before/policy-none-desktop-light.png" width="360"> | <img src="1687/after/policy-none-desktop-light.png" width="360"> |
+| Workers with no Region | <img src="1687/before/policies-no-region-desktop-light.png" width="360"> | <img src="1687/after/policies-no-region-desktop-light.png" width="360"> |
+| Policy not found | <img src="1687/before/policy-not-found-desktop-light.png" width="360"> | <img src="1687/after/policy-not-found-desktop-light.png" width="360"> |
+| The Templates, filtered | <img src="1687/before/templates-filtered-desktop-light.png" width="360"> | <img src="1687/after/templates-filtered-desktop-light.png" width="360"> |
+| The same, on a phone in dark | <img src="1687/before/templates-filtered-phone-dark.png" width="180"> | <img src="1687/after/templates-filtered-phone-dark.png" width="180"> |
+| No templates match | <img src="1687/before/templates-no-match-desktop-light.png" width="360"> | <img src="1687/after/templates-no-match-desktop-light.png" width="360"> |
+| California’s template | <img src="1687/before/template-region-desktop-light.png" width="360"> | <img src="1687/after/template-region-desktop-light.png" width="360"> |
+| The same, in dark | <img src="1687/before/template-region-desktop-dark.png" width="360"> | <img src="1687/after/template-region-desktop-dark.png" width="360"> |
+| A Type’s settings, on a phone | <img src="1687/before/template-settings-phone-light.png" width="180"> | <img src="1687/after/template-settings-phone-light.png" width="180"> |
+| My Working pattern’s way back | <img src="1687/before/my-working-pattern-desktop-light.png" width="360"> | <img src="1687/after/my-working-pattern-desktop-light.png" width="360"> |
+
+With no “before”:
+
+| | In light | In dark |
+| --- | --- | --- |
+| Removing a Policy, which went at once | <img src="1687/after/policy-remove-desktop-light.png" width="360"> | <img src="1687/after/policy-remove-desktop-dark.png" width="360"> |
+| The same, on a phone | <img src="1687/after/policy-remove-phone-light.png" width="180"> | <img src="1687/after/policy-remove-phone-dark.png" width="180"> |
+| Archiving a Type, which went at once | <img src="1687/after/policy-archive-type-desktop-light.png" width="360"> | <img src="1687/after/policy-archive-type-desktop-dark.png" width="360"> |
+| The Templates’ filters | <img src="1687/after/templates-filters-desktop-light.png" width="360"> | <img src="1687/after/templates-filters-desktop-dark.png" width="360"> |
+
+These are 17 of the 128 pairs, and the new views. The rest: [before](1687/before) and [after](1687/after).
+
 ## #1692 and #1693: Account
 
 In their own pull request. Each “before” is `main`. Account moves onto the shared list, filter, dialogs and Notes, and its Closures and holidays onto a new shared editor.
