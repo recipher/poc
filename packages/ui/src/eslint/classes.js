@@ -71,6 +71,15 @@ export const noPalette = classRule(
 const typeSize =
   /^(?:.*:)?!?(?:text-\[(?:length:|percentage:|calc\(|clamp\(|min\(|max\(|[\d.])[^\]]*\]|text-\((?:length|percentage):[^)]*\)|text-[3-9]xl(?![\w-])|\[font-size:[^\]]*\])(?:\/\S+)?/;
 
+/** As wide as a list's column, whatever it's from: `md:w-list-column`. */
+const listColumn = /^(?:.*:)?!?w-list-column(?![\w-])/;
+
+export const noListColumn = classRule(
+  "The list-and-detail Pattern lays out a list beside its record.",
+  "`{{name}}` lays out a list's column by hand. Use `ListAndDetail` from `@poc/ui/patterns/list-and-detail`, or `ProfileSplit` from `@poc/ui/components/profile-split` for a record with no list.",
+  (word) => listColumn.exec(word)?.[0],
+);
+
 export const noTypeSize = classRule(
   "Text takes one of the named sizes.",
   "`{{name}}` isn't one of the named type sizes. Use `text-2xs` for labels inside calendars, charts and count bubbles, `text-xs` for badges and hints, `text-sm` for most text, `text-base`, `text-lg` or `text-xl` for titles, or `text-2xl` for a key figure.",

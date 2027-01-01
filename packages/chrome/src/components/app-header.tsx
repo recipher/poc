@@ -71,6 +71,7 @@ export function AppHeader({
       }
     >
       <div
+        // eslint-disable-next-line poc/no-list-column -- It lines up with the Pattern's column.
         className="flex min-w-0 flex-1 items-end justify-between gap-4 md:w-list-column md:flex-none md:border-r md:border-transparent md:pr-6"
         style={{
           paddingTop: statusHeadingPadding.top,
