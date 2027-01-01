@@ -548,9 +548,9 @@ describe("/schedules/generate", () => {
     await form();
     const listed = within(
       screen.getByRole("region", { name: "Schedules" }),
-    ).getByRole("listitem", { name: legalName });
+    ).getByRole("list", { name: legalName });
     expect(
-      within(listed).getByRole("link", { name: "Monthly" }),
+      within(listed).getByRole("link", { name: /Monthly/ }),
     ).not.toHaveAttribute("aria-current");
   });
 

@@ -160,16 +160,8 @@ export default defineConfig([
     rules: { "poc/no-raw-checkbox": "off" },
   },
   {
-    // The lists' own column.
-    files: ["app/components/list-section.tsx"],
-    rules: { "poc/no-list-column": "off" },
-  },
-  {
-    // The lists' own empty states, and the picker's.
-    files: [
-      "app/components/list-section.tsx",
-      "app/components/payroll-provider-picker.tsx",
-    ],
+    // The Payroll provider picker's own empty state.
+    files: ["app/components/payroll-provider-picker.tsx"],
     rules: { "poc/no-match-text": "off" },
   },
   {

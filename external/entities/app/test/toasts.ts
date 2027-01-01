@@ -1,16 +1,20 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { expect } from "vitest";
 
-/**
- * Waits long enough for a toast to have shown, then checks none has. The
- * Toaster draws a toast a tick after it's asked to. A drag-and-drop list's
- * live region, which dnd-kit draws as a status, isn't a toast.
- */
+const toasterName = /^Notifications/;
+const toaster = () => within(screen.getByRole("region", { name: toasterName }));
+
+export const findToast = (role: "status" | "alert") =>
+  toaster().findByRole(role);
+
+export function queryToast(role: "status" | "alert") {
+  const region = screen.queryByRole("region", { name: toasterName });
+  return region && within(region).queryByRole(role);
+}
+
+/** The Toaster draws a toast a tick after it's asked to, so wait before asserting none appeared. */
 export async function expectNoToast() {
   await new Promise((resolve) => setTimeout(resolve, 100));
-  const toasts = screen
-    .queryAllByRole("status")
-    .filter(({ id }) => !id.startsWith("DndLiveRegion"));
-  expect(toasts).toEqual([]);
-  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(queryToast("status")).not.toBeInTheDocument();
+  expect(queryToast("alert")).not.toBeInTheDocument();
 }

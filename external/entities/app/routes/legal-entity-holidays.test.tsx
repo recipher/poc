@@ -14,6 +14,7 @@ import { monthlyPayGroup } from "../test/pay-groups.ts";
 import { recipherPayroll } from "../test/payroll-providers.ts";
 import { location, renderAt } from "../test/render";
 import { networkFailure } from "../test/server-action";
+import { findToast } from "../test/toasts";
 
 const db = await testDb<DB>();
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
@@ -159,7 +160,7 @@ describe("/entities/:id/holidays, the Holidays tab", () => {
 
     await addClosure("2031-01-02", "Winter shutdown");
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast("status")).toHaveTextContent(
       "Added Closure on 2 Jan 2031",
     );
     await waitFor(async () =>
@@ -188,7 +189,7 @@ describe("Add a Closure", () => {
 
     await addClosure("2026-12-24", "Christmas Eve");
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast("status")).toHaveTextContent(
       "Added Closure on 24 Dec 2026",
     );
     await waitFor(async () =>
@@ -263,7 +264,7 @@ describe("Remove, on a Closure", () => {
       }),
     );
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast("status")).toHaveTextContent(
       "Removed Closure on 24 Dec 2026",
     );
     await waitFor(async () =>
@@ -289,7 +290,7 @@ describe("Remove, on a Holiday", () => {
       }),
     );
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast("status")).toHaveTextContent(
       "Removed Holiday on 25 Dec 2026",
     );
     await waitFor(async () =>
@@ -359,7 +360,7 @@ describe("Restore, on a Worked Holiday", () => {
       }),
     );
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast("status")).toHaveTextContent(
       "Restored Holiday on 25 Dec 2026",
     );
     await waitFor(async () =>

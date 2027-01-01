@@ -12,10 +12,7 @@ import {
   requireAdministratorToWrite,
 } from "../lib/fga.server";
 import { ArchiveOperationsTeam } from "../components/archive-operations-team";
-import {
-  BackToOperationsTeams,
-  OperationsTeamNotFound,
-} from "../components/operations-team-not-found";
+import { OperationsTeamNotFound } from "../components/not-found";
 import { RestoreForm } from "../components/restore-form";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import {
@@ -115,7 +112,6 @@ export default function OperationsTeam({ loaderData }: Route.ComponentProps) {
   return (
     <article className="flex flex-col gap-4">
       <RecordHeader
-        back={<BackToOperationsTeams />}
         title={operationsTeam.name}
         badges={operationsTeam.archived && <ArchivedBadge />}
         actions={

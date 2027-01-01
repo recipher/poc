@@ -13,7 +13,7 @@ import {
   holdCountryYears,
 } from "../test/schedules";
 import { networkFailure, serverError } from "../test/server-action";
-import { expectNoToast } from "../test/toasts";
+import { expectNoToast, findToast, queryToast } from "../test/toasts";
 import { regularCycleOf } from "../lib/schedules/schedule-keys";
 
 const db = await testDb<DB>();
@@ -125,7 +125,7 @@ describe("archiving a Legal Entity", () => {
 
     await archive();
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast("status")).toHaveTextContent(
       "Archived Recipher Ltd",
     );
     await waitFor(() =>
@@ -149,7 +149,7 @@ describe("archiving a Legal Entity", () => {
 
     await archive();
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast("status")).toHaveTextContent(
       "Archived Recipher Ltd",
     );
     expect(await within(header()).findByText("Archived")).toBeInTheDocument();
@@ -172,7 +172,7 @@ describe("archiving a Legal Entity", () => {
 
     await archive();
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast("status")).toHaveTextContent(
       "Archived Brightside Homes, Inc.",
     );
     expect(await data.findLegalEntity(brightsideInc)).toMatchObject({
@@ -279,7 +279,7 @@ describe("restoring a Legal Entity", () => {
 
     fireEvent.click(within(header()).getByRole("button", { name: "Restore" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast("status")).toHaveTextContent(
       "Restored Recipher Ltd",
     );
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -304,7 +304,7 @@ describe("restoring a Legal Entity", () => {
 
     fireEvent.click(within(header()).getByRole("button", { name: "Restore" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast("status")).toHaveTextContent(
       "Restored Brightside Homes, Inc.",
     );
   });
@@ -325,7 +325,7 @@ describe("an Archive or restore that fails unexpectedly", () => {
       expect(await screen.findByRole("alert")).toHaveTextContent(
         "Couldn’t archive Recipher Ltd: something went wrong. Try again.",
       );
-      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      expect(queryToast("status")).not.toBeInTheDocument();
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
       expect(within(header()).queryByText("Archived")).not.toBeInTheDocument();
       expect(
@@ -344,7 +344,7 @@ describe("an Archive or restore that fails unexpectedly", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Couldn’t restore Recipher Ltd: something went wrong. Try again.",
     );
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(queryToast("status")).not.toBeInTheDocument();
     expect(within(header()).getByText("Archived")).toBeInTheDocument();
   });
 });

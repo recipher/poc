@@ -2,7 +2,7 @@ import { newId, SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import type { LegalEntityEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
@@ -11,6 +11,14 @@ import {
   addMilestoneSet,
   removeAddedMilestoneSets,
 } from "../test/milestone-sets";
+import {
+  chips,
+  linksIn,
+  optionsOf,
+  pick,
+  titlesIn,
+  toggleArchived,
+} from "../test/list";
 import { location, renderAt, shownAt } from "../test/render";
 
 const db = await testDb<DB>();
@@ -101,27 +109,11 @@ const busy = {
   ],
 } as const;
 
-const list = () => screen.findByRole("region", { name: "Milestone Sets" });
+const list = () => screen.findByRole("region", { name: "Milestone sets" });
 
-async function rows() {
-  return within(
-    await within(await list()).findByRole("list", { name: "Milestone sets" }),
-  ).getAllByRole("link");
-}
+const rows = () => linksIn("Milestone sets");
 
-async function shownNames() {
-  return (await rows()).map(
-    (row) => row.querySelector("[data-name]")!.textContent,
-  );
-}
-
-async function pick(label: string, option: string) {
-  fireEvent.keyDown(
-    within(await list()).getByRole("combobox", { name: label }),
-    { key: "Enter" },
-  );
-  fireEvent.click(await screen.findByRole("option", { name: option }));
-}
+const shownNames = () => titlesIn("Milestone sets");
 
 function detailsOf(heading: HTMLElement) {
   const header = heading.closest("header")!;
@@ -165,14 +157,14 @@ describe("/milestones", () => {
       /^Alternative weeklyWeekly · Internal · Version 2$/,
     );
     expect(monthly).toHaveTextContent(
-      /^Monthly \(internal\)DefaultMonthly · Internal · Version 2$/,
+      /^Monthly \(internal\)Monthly · Internal · Version 2Default$/,
     );
     expect(monthly).toHaveAttribute(
       "href",
       `/milestones/${await idOf("Monthly (internal)")}?size=20`,
     );
     expect(offCycle).toHaveTextContent(
-      /^Off-cycle \(internal\)DefaultOff-cycle · Internal · Version 2$/,
+      /^Off-cycle \(internal\)Off-cycle · Internal · Version 2Default$/,
     );
   });
 
@@ -183,17 +175,17 @@ describe("/milestones", () => {
     await pick("Pay frequency", "Off-cycle");
 
     await waitFor(() =>
-      expect(location()).toBe("/milestones?frequency=off-cycle&kind=internal"),
+      expect(location()).toBe("/milestones?kind=internal&frequency=off-cycle"),
     );
     await waitFor(async () =>
       expect(await shownNames()).toEqual(["Bonus run", "Off-cycle (internal)"]),
     );
   });
 
-  it("asks to select a Milestone set beside the list", async () => {
+  it("asks to choose a Milestone set beside the list", async () => {
     renderAt("/milestones", data);
 
-    expect(await screen.findByText("Select a Milestone set")).toBeVisible();
+    expect(await screen.findByText("Choose a Milestone set")).toBeVisible();
   });
 
   it("searches names from the query, ignoring case", async () => {
@@ -216,7 +208,7 @@ describe("/milestones", () => {
     renderAt("/milestones?q=zzz", data);
 
     expect(
-      await within(await list()).findByText(/No Milestone sets match/),
+      await within(await list()).findByText("No Milestone sets match"),
     ).toBeVisible();
   });
 
@@ -227,7 +219,7 @@ describe("/milestones", () => {
 
     await waitFor(() =>
       expect(location()).toBe(
-        "/milestones?frequency=monthly&kind=internal&size=2",
+        "/milestones?kind=internal&size=2&frequency=monthly",
       ),
     );
     await waitFor(async () =>
@@ -243,14 +235,9 @@ describe("/milestones", () => {
   it("offers All frequencies, then each Pay frequency in order", async () => {
     renderAt("/milestones", data);
 
-    fireEvent.keyDown(
-      within(await list()).getByRole("combobox", { name: "Pay frequency" }),
-      { key: "Enter" },
-    );
+    await list();
     expect(
-      (await screen.findAllByRole("option")).map(
-        (option) => option.textContent,
-      ),
+      (await optionsOf("Pay frequency")).map((option) => option.textContent),
     ).toEqual([
       "All frequencies",
       "Weekly",
@@ -275,9 +262,7 @@ describe("/milestones", () => {
     await waitFor(async () =>
       expect(await shownNames()).toEqual(["Weekly (external)"]),
     );
-    expect(
-      within(await list()).getByRole("combobox", { name: "Kind" }),
-    ).toHaveTextContent("External");
+    expect(chips()).toContain("External");
 
     await pick("Kind", "All kinds");
     await waitFor(() =>
@@ -333,9 +318,7 @@ describe("/milestones", () => {
       "Weekly (external)",
       "Weekly (internal)",
     ]);
-    fireEvent.click(
-      within(await list()).getByRole("link", { name: "Show Archived" }),
-    );
+    await toggleArchived();
 
     await waitFor(() =>
       expect(location()).toBe("/milestones?frequency=weekly&archived"),
@@ -343,9 +326,11 @@ describe("/milestones", () => {
     await waitFor(async () =>
       expect(await shownNames()).toEqual(["Retired weekly"]),
     );
-    expect(
-      within(await list()).getByRole("link", { name: "Hide Archived" }),
-    ).toHaveAttribute("href", "/milestones?frequency=weekly");
+
+    await toggleArchived();
+    await waitFor(() =>
+      expect(location()).toBe("/milestones?frequency=weekly"),
+    );
   });
 
   it("shows the list alone below md, and beside the selection from md", async () => {
@@ -381,9 +366,9 @@ describe("/milestones/:id", () => {
     const highlighted = (await rows()).filter(
       (row) => row.getAttribute("aria-current") === "page",
     );
-    expect(
-      highlighted.map((row) => row.querySelector("[data-name]")!.textContent),
-    ).toEqual(["Monthly (internal)"]);
+    expect(highlighted.map((row) => row.textContent)).toEqual([
+      expect.stringMatching(/^Monthly \(internal\)/),
+    ]);
   });
 
   it("says an Off-cycle milestone set is for Off-cycles", async () => {
@@ -475,7 +460,7 @@ describe("/milestones/:id", () => {
         await screen.findByRole("heading", { name: "Milestone set not found" }),
       ).toBeVisible();
       expect(
-        screen.getByRole("link", { name: "All Milestone sets" }),
+        screen.getByRole("link", { name: "Back to Milestone sets" }),
       ).toHaveAttribute("href", "/milestones?q=x");
     },
   );
@@ -486,16 +471,22 @@ describe("/milestones/:id", () => {
       data,
     );
 
-    const page = await screen.findByRole("article");
-    const column = screen.getByRole("region", { name: "Milestone Sets" });
+    await screen.findByRole("article");
+    const column = screen.getByRole("region", { name: "Milestone sets" });
     const selected = screen.getByRole("region", {
       name: "Selected Milestone set",
     });
     expect(shownAt(column)).toEqual({ sm: false, md: true, lg: true });
     expect(shownAt(selected)).toEqual({ sm: true, md: true, lg: true });
-    const back = within(page).getByRole("link", { name: "All Milestone sets" });
+    const back = screen.getByRole("link", {
+      name: "Back to Milestone sets",
+    });
     expect(back).toHaveAttribute("href", "/milestones?kind=internal");
-    expect(shownAt(back)).toEqual({ sm: true, md: false, lg: false });
+    expect(shownAt(back.parentElement!)).toEqual({
+      sm: true,
+      md: false,
+      lg: false,
+    });
   });
 });
 

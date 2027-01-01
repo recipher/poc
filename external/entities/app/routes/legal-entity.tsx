@@ -26,10 +26,7 @@ import {
   OperationsTeam,
   PayrollProvider,
 } from "../components/legal-entity-details";
-import {
-  BackToLegalEntities,
-  LegalEntityNotFound,
-} from "../components/legal-entity-not-found";
+import { LegalEntityNotFound } from "../components/not-found";
 import { RestoreForm } from "../components/restore-form";
 import {
   entitiesDataContext,
@@ -274,7 +271,6 @@ export default function LegalEntity({ loaderData }: Route.ComponentProps) {
   return (
     <article className="flex flex-col gap-4">
       <RecordHeader
-        back={<BackToLegalEntities />}
         title={legalEntity.legalName}
         badges={legalEntity.archived && <ArchivedBadge />}
         actions={

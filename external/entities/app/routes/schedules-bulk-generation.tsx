@@ -7,13 +7,12 @@ import {
   useLocation,
 } from "react-router";
 
-import { NotFoundBesideList } from "../components/beside-list";
 import { BulkGenerationProgress } from "../components/bulk-generation-progress";
 import { BulkGenerationResults } from "../components/bulk-generation-results";
 import { BulkGenerationScope } from "../components/bulk-generation-scope";
 import { BulkGenerationStopped } from "../components/bulk-generation-stopped";
 import { BulkGenerationTotals } from "../components/bulk-generation-totals";
-import { BackToSchedules } from "../components/schedule-pay-group-not-found";
+import { BulkGenerationNotFound } from "../components/not-found";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { notPermitted } from "../lib/fga.server";
 import { requireManagedTeams } from "../lib/legal-entity-access.server";
@@ -106,7 +105,6 @@ export default function SchedulesBulkGeneration({
       className="flex max-w-xl flex-col gap-6"
     >
       <header className="flex items-start gap-1">
-        <BackToSchedules />
         <h2
           id="bulk-generation-heading"
           className="text-xl leading-9 font-semibold"
@@ -162,12 +160,5 @@ function useRefreshEvery(
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  return (
-    <NotFoundBesideList
-      error={error}
-      back={<BackToSchedules />}
-      heading="Bulk generation not found"
-      hint="Pick a Pay group from the list."
-    />
-  );
+  return <BulkGenerationNotFound error={error} />;
 }

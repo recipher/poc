@@ -1,7 +1,7 @@
 import { data } from "react-router";
 
 import { requireLegalEntityManager } from "../lib/legal-entity-access.server";
-import { LegalEntityNotFound } from "../components/legal-entity-not-found";
+import { LegalEntityNotFound } from "../components/not-found";
 import { PayGroupForm } from "../components/pay-group-form";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { milestoneSetKindOf } from "../lib/pay-group-milestone-sets";

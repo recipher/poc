@@ -13,10 +13,7 @@ import {
   requireAdministratorToWrite,
 } from "../lib/fga.server";
 import { ArchivePayrollProvider } from "../components/archive-payroll-provider";
-import {
-  BackToPayrollProviders,
-  PayrollProviderNotFound,
-} from "../components/payroll-provider-not-found";
+import { PayrollProviderNotFound } from "../components/not-found";
 import { RestoreForm } from "../components/restore-form";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import {
@@ -106,7 +103,6 @@ export default function PayrollProvider({ loaderData }: Route.ComponentProps) {
   return (
     <article className="flex flex-col gap-4">
       <RecordHeader
-        back={<BackToPayrollProviders />}
         title={payrollProvider.name}
         badges={
           <>

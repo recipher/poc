@@ -3,11 +3,19 @@ import { testDb } from "@poc/db/testing";
 import type { LegalEntityEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
 import type { Country } from "@poc/ui/lib/countries";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
+import {
+  chips,
+  linksIn,
+  optionsOf,
+  pick,
+  titlesIn,
+  toggleArchived,
+} from "../test/list";
 import { location, renderAt, shownAt } from "../test/render";
 
 const db = await testDb<DB>();
@@ -45,31 +53,11 @@ async function addArchived(name: string, country: Country = "GB") {
   return id;
 }
 
-const list = () => screen.findByRole("region", { name: "Payroll Providers" });
+const list = () => screen.findByRole("region", { name: "Payroll providers" });
 
-async function rows() {
-  return within(
-    await within(await list()).findByRole("list", {
-      name: "Payroll providers",
-    }),
-  ).getAllByRole("link");
-}
+const rows = () => linksIn("Payroll providers");
 
-async function shownNames() {
-  return (await rows()).map(
-    (row) => row.querySelector("[data-name]")!.textContent,
-  );
-}
-
-async function pick(label: string, option: string) {
-  fireEvent.keyDown(
-    within(await list()).getByRole("combobox", { name: label }),
-    {
-      key: "Enter",
-    },
-  );
-  fireEvent.click(await screen.findByRole("option", { name: option }));
-}
+const shownNames = () => titlesIn("Payroll providers");
 
 function detailsOf(heading: HTMLElement) {
   const header = heading.closest("header")!;
@@ -104,10 +92,10 @@ describe("/providers", () => {
     );
   });
 
-  it("asks to select a Payroll provider beside the list", async () => {
+  it("asks to choose a Payroll provider beside the list", async () => {
     renderAt("/providers", data);
 
-    expect(await screen.findByText("Select a Payroll provider")).toBeVisible();
+    expect(await screen.findByText("Choose a Payroll provider")).toBeVisible();
   });
 
   it("has Add Payroll provider in the App header, keeping the query", async () => {
@@ -137,18 +125,15 @@ describe("/providers", () => {
     renderAt("/providers?q=zzz", data);
 
     expect(
-      await within(await list()).findByText(/No Payroll providers match/),
+      await within(await list()).findByText("No Payroll providers match"),
     ).toBeVisible();
   });
 
   it("offers All Countries, then each Country with a Payroll provider by name", async () => {
     renderAt("/providers", data);
 
-    fireEvent.keyDown(
-      within(await list()).getByRole("combobox", { name: "Country" }),
-      { key: "Enter" },
-    );
-    const options = await screen.findAllByRole("option");
+    await list();
+    const options = await optionsOf("Country");
     expect(options.map((option) => option.textContent)).toEqual([
       "All Countries",
       "Germany",
@@ -164,7 +149,7 @@ describe("/providers", () => {
     await pick("Country", "United Kingdom");
 
     await waitFor(() =>
-      expect(location()).toBe("/providers?q=payroll&country=GB&size=2"),
+      expect(location()).toBe("/providers?q=payroll&size=2&country=GB"),
     );
     await waitFor(async () =>
       expect(await shownNames()).toEqual([
@@ -181,9 +166,7 @@ describe("/providers", () => {
       "Recipher Payroll",
       "Recipher Payroll NL",
     ]);
-    expect(
-      within(await list()).getByRole("combobox", { name: "Kind" }),
-    ).toHaveTextContent("Internal");
+    expect(chips()).toContain("Internal");
 
     await pick("Kind", "External");
     await waitFor(() => expect(location()).toBe("/providers?kind=external"));
@@ -241,9 +224,7 @@ describe("/providers", () => {
       "Northgate Payroll Services",
       "Recipher Payroll",
     ]);
-    fireEvent.click(
-      within(await list()).getByRole("link", { name: "Show Archived" }),
-    );
+    await toggleArchived();
 
     await waitFor(() =>
       expect(location()).toBe("/providers?country=GB&archived"),
@@ -251,9 +232,9 @@ describe("/providers", () => {
     await waitFor(async () =>
       expect(await shownNames()).toEqual(["Defunct Payroll"]),
     );
-    expect(
-      within(await list()).getByRole("link", { name: "Hide Archived" }),
-    ).toHaveAttribute("href", "/providers?country=GB");
+
+    await toggleArchived();
+    await waitFor(() => expect(location()).toBe("/providers?country=GB"));
   });
 
   it("shows the list alone below md, and beside the selection from md", async () => {
@@ -347,7 +328,7 @@ describe("/providers/:id", () => {
       }),
     ).toBeVisible();
     expect(
-      screen.getByRole("link", { name: "All Payroll providers" }),
+      screen.getByRole("link", { name: "Back to Payroll providers" }),
     ).toHaveAttribute("href", "/providers?q=x");
   });
 
@@ -375,7 +356,7 @@ describe("/providers/:id", () => {
     renderAt(`/providers/${lohnwerk}`, data);
 
     await screen.findByRole("article");
-    const column = screen.getByRole("region", { name: "Payroll Providers" });
+    const column = screen.getByRole("region", { name: "Payroll providers" });
     const selected = screen.getByRole("region", {
       name: "Selected Payroll provider",
     });

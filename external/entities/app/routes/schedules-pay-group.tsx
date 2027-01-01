@@ -5,10 +5,7 @@ import { RecordHeader } from "@poc/ui/patterns/record-header";
 import { TabBar } from "@poc/ui/components/tab-bar";
 import { data, Link, Outlet, useLocation } from "react-router";
 
-import {
-  BackToSchedules,
-  SchedulePayGroupNotFound,
-} from "../components/schedule-pay-group-not-found";
+import { PayGroupNotFound } from "../components/not-found";
 import {
   BelongsTo,
   OperationsTeam,
@@ -149,7 +146,6 @@ export default function SchedulesPayGroup({
   return (
     <article className="flex flex-col gap-4">
       <RecordHeader
-        back={<BackToSchedules />}
         title={titleOf(legalEntity.legalName, payGroup.name)}
         actions={
           tracked && (
@@ -264,5 +260,5 @@ export default function SchedulesPayGroup({
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  return <SchedulePayGroupNotFound error={error} />;
+  return <PayGroupNotFound error={error} />;
 }

@@ -1,19 +1,19 @@
-import { Flag } from "@poc/ui/components/flag";
-import { SearchInput } from "@poc/ui/components/search-input";
 import { formatDate } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
-import { NavLink, useLocation } from "react-router";
+import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
+import { NavLink } from "react-router";
 
-import { ListSection } from "../components/list-section";
+import { PayGroupIcon } from "../components/record-icons";
+import { RecordList } from "../components/record-list";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { managedTeamsIn } from "../data/legal-entity-access.server";
 import { listFilter, managesAny } from "../lib/legal-entity-access.server";
+import { payGroupNoun } from "../lib/nouns";
 import {
   bulkGenerationsPath,
   scheduleListSearchOf,
+  schedulesAddress,
   scheduleSearchFor,
-  schedulesPath,
-  useScheduleListNavigate,
   useOtherPayGroupSearch,
 } from "../lib/schedule-search";
 
@@ -34,115 +34,73 @@ export function meta() {
 }
 
 export default function Schedules({ loaderData }: Route.ComponentProps) {
-  const {
-    query,
-    archived,
-    size,
-    legalEntities,
-    page,
-    pages,
-    total,
-    generates,
-  } = loaderData;
-  const search = useOtherPayGroupSearch();
-  const location = useLocation();
-  const navigateList = useScheduleListNavigate();
-  // The options from the address: choosing one doesn't rerun the loader.
-  const listSearch = {
-    ...scheduleListSearchOf(location.search),
-    query,
-    archived,
-    page,
-    size,
-  };
+  const { legalEntities, pages, total, generates, ...list } = loaderData;
 
   return (
-    <ListSection
+    <RecordList
+      noun={payGroupNoun}
       label="Schedules"
-      selectedLabel="Selected Pay group"
-      things="Legal Entities"
-      path={schedulesPath}
-      list={listSearch}
+      icon={PayGroupIcon}
+      address={schedulesAddress}
+      placeholder="Legal name"
+      list={list}
       pages={pages}
       total={total}
-      searchFor={scheduleSearchFor}
-      empty={legalEntities.length === 0}
-      filters={
+      // Another Pay group's Cycles are its own, so none are hidden.
+      rowSearchFor={(asked) => scheduleSearchFor({ ...asked, hide: [] })}
+      notice={generates && <BulkGenerationsLink />}
+      line="Pay groups appear here once there’s a Legal Entity to pay from."
+      rows={legalEntities.flatMap(({ legalName, country, payGroups }) =>
+        payGroups.map((payGroup) => ({
+          id: payGroup.id,
+          group: legalName,
+          title: payGroup.name,
+          country,
+          details: [<Standing key="standing" {...payGroup} />],
+          badges: payGroup.archived && <ArchivedBadge />,
+        })),
+      )}
+    />
+  );
+}
+
+/** How far a Pay group's Live Schedules run, and what waits for approval. */
+function Standing({
+  liveTo,
+  drafts,
+  outOfDate,
+}: {
+  liveTo: string | null;
+  drafts: number;
+  outOfDate: number;
+}) {
+  return (
+    <>
+      {liveTo ? `Live to ${formatDate(liveTo)}` : "No Live Schedules"}
+      {drafts > 0 && ` · ${drafts} ${drafts === 1 ? "Draft" : "Drafts"}`}
+      {outOfDate > 0 && (
         <>
-          <SearchInput
-            label="Search Legal Entities"
-            placeholder="Legal name"
-            value={query}
-            onSearch={(changed) => navigateList({ query: changed })}
-          />
-          {generates && (
-            <NavLink
-              to={{ pathname: bulkGenerationsPath, search }}
-              className={({ isActive }) =>
-                cn(
-                  "rounded-md px-3 py-1.5 text-sm hover:bg-muted",
-                  isActive && "bg-muted",
-                )
-              }
-            >
-              Recent Bulk generations
-            </NavLink>
-          )}
+          {" · "}
+          <span className="text-critical-text">{outOfDate} Out of date</span>
         </>
+      )}
+    </>
+  );
+}
+
+function BulkGenerationsLink() {
+  const search = useOtherPayGroupSearch();
+  return (
+    <NavLink
+      to={{ pathname: bulkGenerationsPath, search }}
+      className={({ isActive }) =>
+        cn(
+          "border-b px-6 py-2.5 text-sm underline-offset-4 outline-none hover:underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+          isActive && "bg-muted font-medium",
+        )
       }
     >
-      <ul aria-label="Legal Entities" className="flex flex-col gap-3">
-        {legalEntities.map((legalEntity) => (
-          <li
-            key={legalEntity.id}
-            aria-label={legalEntity.legalName}
-            className="flex flex-col gap-1"
-          >
-            <span className="flex items-center gap-3 px-3 text-sm font-medium">
-              <Flag
-                country={legalEntity.country}
-                className="h-4 w-5 shrink-0"
-              />
-              <span className="truncate">{legalEntity.legalName}</span>
-            </span>
-            <ul className="flex flex-col">
-              {legalEntity.payGroups.map((payGroup) => (
-                <li key={payGroup.id}>
-                  {/* Indented past the flag, so it lines up with the legal name. */}
-                  <NavLink
-                    to={{ pathname: `${schedulesPath}/${payGroup.id}`, search }}
-                    className={({ isActive }) =>
-                      cn(
-                        "block truncate rounded-md py-1.5 pr-3 pl-11 text-sm hover:bg-muted",
-                        isActive && "bg-muted",
-                      )
-                    }
-                  >
-                    {payGroup.archived
-                      ? `${payGroup.name} (Archived)`
-                      : payGroup.name}
-                  </NavLink>
-                  <p className="truncate pr-3 pl-11 text-xs text-muted-foreground">
-                    {payGroup.liveTo
-                      ? `Live to ${formatDate(payGroup.liveTo)}`
-                      : "No Live Schedules"}
-                    {payGroup.drafts > 0 && (
-                      <span>
-                        {` · ${payGroup.drafts} ${payGroup.drafts === 1 ? "Draft" : "Drafts"}`}
-                      </span>
-                    )}
-                    {payGroup.outOfDate > 0 && (
-                      <span className="text-destructive">
-                        {` · ${payGroup.outOfDate} Out of date`}
-                      </span>
-                    )}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </li>
-        ))}
-      </ul>
-    </ListSection>
+      Recent Bulk generations
+    </NavLink>
   );
 }

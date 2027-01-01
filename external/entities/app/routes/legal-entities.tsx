@@ -1,31 +1,15 @@
-import { Flag } from "@poc/ui/components/flag";
-import { SearchInput } from "@poc/ui/components/search-input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectSeparator,
-  SelectTrigger,
-  SelectValue,
-} from "@poc/ui/components/select";
-import { cn } from "@poc/ui/lib/utils";
-import { NavLink, redirect } from "react-router";
+import { redirect } from "react-router";
 
-import { ListSection } from "../components/list-section";
+import { LegalEntityIcon } from "../components/record-icons";
+import { RecordList } from "../components/record-list";
 import { offersBelongsTo } from "../data/legal-entity-access.server";
 import { entitiesDataContext } from "../data/legal-entities.server";
+import { isAdministrator } from "../lib/fga.server";
 import { listFilter } from "../lib/legal-entity-access.server";
-import {
-  legalEntitiesPath,
-  listSearchOf,
-  searchFor,
-  useListNavigate,
-  useListSearch,
-} from "../lib/search";
+import { legalEntityNoun } from "../lib/nouns";
+import { legalEntitiesAddress, listSearchOf, searchFor } from "../lib/search";
 
 import type { Route } from "./+types/legal-entities";
-
-const all = "all";
 
 export async function loader({ url, context }: Route.LoaderArgs) {
   // `url`, not `request.url`, which ends `.data` on a client-side navigation.
@@ -37,13 +21,14 @@ export async function loader({ url, context }: Route.LoaderArgs) {
   if (belongsTo !== undefined && !offersBelongsTo(belongsTo, offered)) {
     throw redirect(url.pathname + searchFor({ ...list, belongsTo: undefined }));
   }
-  const found = await entities.searchLegalEntities(list.query, {
-    ...list,
-    ...filter,
-  });
+  const [found, administrator] = await Promise.all([
+    entities.searchLegalEntities(list.query, { ...list, ...filter }),
+    isAdministrator(context),
+  ]);
   return {
     ...list,
     ...offered,
+    administrator,
     page: found.page,
     pages: found.pages,
     total: found.total,
@@ -67,107 +52,55 @@ export function meta() {
 
 export default function LegalEntities({ loaderData }: Route.ComponentProps) {
   const {
-    query,
-    archived,
-    size,
-    belongsTo,
     internal,
     accounts,
+    administrator,
     legalEntities,
-    page,
     pages,
     total,
+    ...list
   } = loaderData;
-  const search = useListSearch();
-  const navigateList = useListNavigate();
-  const listSearch = { query, archived, page, size, belongsTo };
 
   return (
-    <ListSection
-      label="Legal Entities"
-      selectedLabel="Selected Legal Entity"
-      things="Legal Entities"
-      path={legalEntitiesPath}
-      list={listSearch}
+    <RecordList
+      noun={legalEntityNoun}
+      icon={LegalEntityIcon}
+      address={legalEntitiesAddress}
+      placeholder="Legal name or registration number"
+      selects={
+        // With no Account of theirs, there's nothing but Anyone to choose.
+        internal || accounts.length > 0
+          ? [
+              {
+                kind: "select",
+                name: "belongs-to",
+                label: "Belongs to",
+                all: "Anyone",
+                options: [
+                  ...(internal
+                    ? [{ value: "internal", label: "Internal" }]
+                    : []),
+                  ...accounts.map(({ id, name, archived }) => ({
+                    value: id,
+                    label: archived ? `${name} (Archived)` : name,
+                  })),
+                ],
+              },
+            ]
+          : []
+      }
+      list={list}
       pages={pages}
       total={total}
-      searchFor={searchFor}
-      empty={legalEntities.length === 0}
-      filters={
-        <>
-          <SearchInput
-            label="Search Legal Entities"
-            placeholder="Legal name or registration number"
-            value={query}
-            onSearch={(changed) => navigateList({ query: changed })}
-          />
-          {/* With no Account of theirs, there's nothing but All to pick. */}
-          {(internal || accounts.length > 0) && (
-            <Select
-              value={belongsTo ?? all}
-              onValueChange={(picked) =>
-                navigateList({ belongsTo: picked === all ? undefined : picked })
-              }
-            >
-              <SelectTrigger aria-label="Belongs to" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={all}>All</SelectItem>
-                {internal && <SelectItem value="internal">Internal</SelectItem>}
-                {accounts.length > 0 && <SelectSeparator />}
-                {accounts.map((account) => (
-                  <SelectItem key={account.id} value={account.id}>
-                    {account.archived
-                      ? `${account.name} (Archived)`
-                      : account.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
-        </>
-      }
-    >
-      <ul aria-label="Legal Entities" className="flex flex-col gap-1">
-        {legalEntities.map((legalEntity) => (
-          <li key={legalEntity.id}>
-            <NavLink
-              to={{
-                pathname: `${legalEntitiesPath}/${legalEntity.id}`,
-                search,
-              }}
-              className={({ isActive }) =>
-                cn(
-                  "flex items-center gap-3 rounded-md px-3 py-2 hover:bg-muted",
-                  isActive && "bg-muted",
-                )
-              }
-            >
-              <Flag
-                country={legalEntity.country}
-                className="h-4 w-auto shrink-0"
-              />
-              <span className="flex min-w-0 flex-col">
-                <span data-legal-name className="truncate font-medium">
-                  {legalEntity.legalName}
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  {legalEntity.belongsTo}
-                </span>
-                {legalEntity.operationsTeam && (
-                  <span
-                    data-operations-team
-                    className="truncate text-sm text-muted-foreground"
-                  >
-                    {legalEntity.operationsTeam}
-                  </span>
-                )}
-              </span>
-            </NavLink>
-          </li>
-        ))}
-      </ul>
-    </ListSection>
+      adds={administrator}
+      rows={legalEntities.map(
+        ({ id, legalName, country, belongsTo, operationsTeam }) => ({
+          id,
+          title: legalName,
+          country,
+          details: [belongsTo, ...(operationsTeam ? [operationsTeam] : [])],
+        }),
+      )}
+    />
   );
 }

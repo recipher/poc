@@ -5,7 +5,7 @@ import {
   requireAdministratorToWrite,
 } from "../lib/fga.server";
 import { PayrollProviderForm } from "../components/payroll-provider-form";
-import { PayrollProviderNotFound } from "../components/payroll-provider-not-found";
+import { PayrollProviderNotFound } from "../components/not-found";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { fieldErrors } from "../data/legal-entity-input.server";
 import { payrollProviderInput } from "../data/payroll-provider-input.server";

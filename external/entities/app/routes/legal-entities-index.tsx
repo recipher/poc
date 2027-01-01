@@ -1,5 +1,8 @@
+import { NothingChosen } from "@poc/ui/patterns/empty-state";
+
+import { LegalEntityIcon } from "../components/record-icons";
+import { legalEntityNoun } from "../lib/nouns";
+
 export default function LegalEntitiesIndex() {
-  return (
-    <div className="text-sm text-muted-foreground">Select a Legal Entity</div>
-  );
+  return <NothingChosen icon={LegalEntityIcon} noun={legalEntityNoun} />;
 }

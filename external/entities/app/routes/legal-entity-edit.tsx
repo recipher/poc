@@ -3,7 +3,7 @@ import { data, redirect } from "react-router";
 import { isAdministrator, notPermitted } from "../lib/fga.server";
 import { requireLegalEntityManager } from "../lib/legal-entity-access.server";
 import { LegalEntityForm } from "../components/legal-entity-form";
-import { LegalEntityNotFound } from "../components/legal-entity-not-found";
+import { LegalEntityNotFound } from "../components/not-found";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import {
   fieldErrors,
