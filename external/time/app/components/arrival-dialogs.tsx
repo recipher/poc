@@ -1,12 +1,6 @@
 import { Button } from "@poc/ui/components/button";
 import { DatePicker } from "@poc/ui/components/date-picker";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@poc/ui/components/dialog";
+import { FormField } from "@poc/ui/components/form-field";
 import { useId, useState } from "react";
 
 import {
@@ -21,9 +15,15 @@ import {
 import { isIsoDate } from "../lib/days";
 import type { HistoryLine } from "../lib/time-off-history";
 import { arrivalDraftOf, arrivalFactsOf } from "../lib/time-off-forms";
+import { toastFields } from "../lib/time-off-toasts";
 import { useSavingFetcher } from "../lib/use-saving-fetcher";
 import { NewArrivalFields } from "./arrival-fields";
-import { Field } from "./field";
+import {
+  Buttons,
+  FormDialog,
+  FormError,
+  HiddenFields,
+} from "./policy-dialogs/dialog-parts";
 import type { ArrivalEditing } from "../lib/arrival-opening";
 
 export function ArrivalEditNotes({
@@ -72,17 +72,23 @@ function EditArrivalForm({
   onDone: () => void;
 }) {
   const id = useId();
-  const { fetcher, errors } = useSavingFetcher(onDone);
+  const { fetcher, form, errors, saving } = useSavingFetcher(onDone);
   const [draft, setDraft] = useState(() => arrivalDraftOf(arrival));
   return (
     <fetcher.Form
+      ref={form}
       method="post"
       noValidate
       aria-label="Edit Arrival"
       className="flex flex-col gap-4"
     >
-      <input type="hidden" name="intent" value="edit-arrival" />
-      <input type="hidden" name="id" value={arrival.id} />
+      <HiddenFields
+        fields={{
+          intent: "edit-arrival",
+          id: arrival.id,
+          ...toastFields("save", "the Arrival"),
+        }}
+      />
       <NewArrivalFields
         id={id}
         value={draft}
@@ -95,16 +101,8 @@ function EditArrivalForm({
         next={arrivalFactsOf(draft)}
         editing={editing}
       />
-      {errors.form && (
-        <p role="alert" className="text-sm text-destructive">
-          {errors.form}
-        </p>
-      )}
-      <div className="flex justify-end">
-        <Button type="submit" disabled={fetcher.state !== "idle"}>
-          Save
-        </Button>
-      </div>
+      <FormError>{errors.form}</FormError>
+      <Buttons saving={saving} onCancel={onDone} />
     </fetcher.Form>
   );
 }
@@ -124,44 +122,38 @@ export function ArrivalDialog({
     arrival !== undefined &&
     mayEditArrival(arrival, editing.role, editing.archived);
   return (
-    <Dialog
+    <FormDialog
       open={arrival !== undefined}
       onOpenChange={(isOpen) => {
         if (!isOpen) onClose();
       }}
+      title={may ? "Edit Arrival" : "Arrival"}
+      description={arrival && arrivalText(arrival)}
     >
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{may ? "Edit Arrival" : "Arrival"}</DialogTitle>
-          <DialogDescription>
-            {arrival && arrivalText(arrival)}
-          </DialogDescription>
-        </DialogHeader>
-        {arrival && may && (
-          <EditArrivalForm
-            key={arrival.id}
-            arrival={arrival}
-            editing={editing}
-            onDone={onClose}
-          />
-        )}
-        {arrival && !may && (
-          <p className="text-sm text-muted-foreground">
-            {editing.archived
-              ? "They’re Archived, so nobody can change it."
-              : "Its date is in, so only an Approver can change it."}
-          </p>
-        )}
-        <section aria-label="History" className="flex flex-col gap-1 text-sm">
-          <h3 className="font-medium">History</h3>
-          <ul className="flex flex-col gap-1 text-muted-foreground">
-            {history.map((line) => (
-              <li key={line.id}>{line.words}</li>
-            ))}
-          </ul>
-        </section>
-      </DialogContent>
-    </Dialog>
+      {arrival && may && (
+        <EditArrivalForm
+          key={arrival.id}
+          arrival={arrival}
+          editing={editing}
+          onDone={onClose}
+        />
+      )}
+      {arrival && !may && (
+        <p className="text-sm text-muted-foreground">
+          {editing.archived
+            ? "They’re Archived, so nobody can change it."
+            : "Its date is in, so only an Approver can change it."}
+        </p>
+      )}
+      <section aria-label="History" className="flex flex-col gap-1 text-sm">
+        <h3 className="font-medium">History</h3>
+        <ul className="flex flex-col gap-1 text-muted-foreground">
+          {history.map((line) => (
+            <li key={line.id}>{line.words}</li>
+          ))}
+        </ul>
+      </section>
+    </FormDialog>
   );
 }
 
@@ -176,7 +168,7 @@ function ActualDateDialog({
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState("");
   const close = () => setOpen(false);
-  const { fetcher, errors } = useSavingFetcher(close);
+  const { fetcher, form, errors, saving } = useSavingFetcher(close);
   const title =
     arrival.kind === "birth" ? "Add date of birth" : "Add placement date";
   return (
@@ -184,66 +176,59 @@ function ActualDateDialog({
       <Button size="sm" onClick={() => setOpen(true)}>
         {title}
       </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{title}</DialogTitle>
-            <DialogDescription>{arrivalText(arrival)}</DialogDescription>
-          </DialogHeader>
-          {open && (
-            <fetcher.Form
-              method="post"
-              noValidate
-              aria-label={title}
-              className="flex flex-col gap-4"
+      <FormDialog
+        open={open}
+        onOpenChange={setOpen}
+        title={title}
+        description={arrivalText(arrival)}
+      >
+        {open && (
+          <fetcher.Form
+            ref={form}
+            method="post"
+            noValidate
+            aria-label={title}
+            className="flex flex-col gap-4"
+          >
+            <HiddenFields
+              fields={{
+                intent: "edit-arrival",
+                id: arrival.id,
+                kind: arrival.kind,
+                expectedDate: arrival.expectedDate,
+                children: String(arrival.children),
+                ...toastFields("save", "the Arrival"),
+              }}
+            />
+            <FormField
+              name="actualDate"
+              id={`${id}-actual`}
+              label={actualDateName(arrival.kind)}
+              {...(errors.actualDate && { error: errors.actualDate })}
             >
-              <input type="hidden" name="intent" value="edit-arrival" />
-              <input type="hidden" name="id" value={arrival.id} />
-              <input type="hidden" name="kind" value={arrival.kind} />
-              <input
-                type="hidden"
-                name="expectedDate"
-                value={arrival.expectedDate}
-              />
-              <input type="hidden" name="children" value={arrival.children} />
-              <Field
-                id={`${id}-actual`}
-                label={actualDateName(arrival.kind)}
-                error={errors.actualDate}
-              >
+              {(control) => (
                 <DatePicker
-                  id={`${id}-actual`}
+                  {...control}
                   name="actualDate"
                   value={date}
                   max={editing.today}
                   onValueChange={setDate}
                   required
                 />
-              </Field>
-              <ArrivalEditNotes
-                arrival={arrival}
-                next={
-                  isIsoDate(date) ? { ...arrival, actualDate: date } : undefined
-                }
-                editing={editing}
-              />
-              {errors.form && (
-                <p role="alert" className="text-sm text-destructive">
-                  {errors.form}
-                </p>
               )}
-              <div className="flex justify-end">
-                <Button
-                  type="submit"
-                  disabled={!isIsoDate(date) || fetcher.state !== "idle"}
-                >
-                  Save
-                </Button>
-              </div>
-            </fetcher.Form>
-          )}
-        </DialogContent>
-      </Dialog>
+            </FormField>
+            <ArrivalEditNotes
+              arrival={arrival}
+              next={
+                isIsoDate(date) ? { ...arrival, actualDate: date } : undefined
+              }
+              editing={editing}
+            />
+            <FormError>{errors.form}</FormError>
+            <Buttons saving={saving} onCancel={close} />
+          </fetcher.Form>
+        )}
+      </FormDialog>
     </>
   );
 }

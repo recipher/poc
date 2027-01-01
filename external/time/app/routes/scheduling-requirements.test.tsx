@@ -295,6 +295,7 @@ describe("booking against a Requirement", () => {
     const dialog = await opened();
     expect(dialog.getByText(unbooked)).toHaveClass("text-warning-text");
     fireEvent.click(dialog.getByRole("button", { name: "Cancel Time off" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Cancel it" }));
     expect(
       await screen.findByLabelText(
         "Monday 3 August 2026: Working day, 8 hours",

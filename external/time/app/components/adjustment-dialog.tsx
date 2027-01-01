@@ -44,9 +44,16 @@ import { countsEveryDay, heldInMinutes, partsOfOne } from "../lib/unit-facts";
 import { hoursAndMinutesOf } from "../lib/units";
 import { ExtensionForm } from "./extension-form";
 import { yearlyTotalOf } from "../lib/yearly-additions";
-import { HoursAndMinutes } from "./hours-and-minutes";
-import { tickClass, useDialogForm } from "../lib/dialog-form";
-import { Buttons, FormDialog, FormError } from "./policy-dialogs/dialog-parts";
+import { Choice } from "./field";
+import { HoursAndMinutes } from "./number-parts";
+import { useDialogForm } from "../lib/dialog-form";
+import { toastFields } from "../lib/time-off-toasts";
+import {
+  Buttons,
+  FormDialog,
+  FormError,
+  HiddenFields,
+} from "./policy-dialogs/dialog-parts";
 import { RecordBadge } from "./record-badge";
 import { YearlyAdditionForm, type YearlyGiving } from "./yearly-addition-form";
 
@@ -136,7 +143,12 @@ function Extension({ cell, close }: { cell: AdjustedCell; close: () => void }) {
   const carriedIn = cell.entitlement.current.carryOvers?.at(-1);
   if (!carriedIn || cell.entitlement.closed.current) return null;
   return (
-    <ExtensionForm worker={cell.worker} carryOver={carriedIn} close={close} />
+    <ExtensionForm
+      worker={cell.worker}
+      typeName={cell.entitlement.type.name}
+      carryOver={carriedIn}
+      close={close}
+    />
   );
 }
 
@@ -408,7 +420,7 @@ function AdjustmentForm({
   close: () => void;
 }) {
   const id = useId();
-  const { fetcher, saving, errors, values } = useDialogForm(close);
+  const { fetcher, form, saving, errors, values } = useDialogForm(close);
   const [days, setDays] = useState(
     values?.days ?? (cell.fix ? String(cell.fix.days) : ""),
   );
@@ -456,6 +468,7 @@ function AdjustmentForm({
 
   return (
     <fetcher.Form
+      ref={form}
       method="post"
       // The action is the authority, its errors shown by each field.
       noValidate
@@ -464,33 +477,35 @@ function AdjustmentForm({
     >
       <MadeUp cell={cell} today={today} />
       <input type="hidden" name="intent" value="add-adjustment" />
+      <HiddenFields
+        fields={toastFields(
+          "adjust",
+          `${worker.name}’s ${entitlement.type.name}`,
+        )}
+      />
       <input type="hidden" name="workerId" value={worker.id} />
       <input type="hidden" name="typeId" value={entitlement.type.id} />
       <input type="hidden" name="unit" value={unit} />
-      <fieldset className="flex flex-col gap-1.5">
-        <legend className="mb-1.5 text-sm font-medium">Leave year</legend>
-        {(["this", "next"] as const).map((option) => (
-          <label key={option} className="flex items-center gap-2 text-sm">
-            <input
-              type="radio"
-              name="leaveYear"
-              value={option}
-              className={tickClass}
-              checked={leaveYear === option}
-              onChange={() => setLeaveYear(option)}
-            />
-            {option === "this"
-              ? `This Leave year, ${leaveYearDatesText(cell.current)}`
-              : `Next Leave year, ${leaveYearDatesText(cell.next)}`}
-          </label>
-        ))}
-        {carriedIn && (
-          <span className="text-xs text-muted-foreground">
-            The Leave year to {shortDayText(carriedIn.yearLastDay)} has ended
-            and takes no Adjustments.
-          </span>
-        )}
-      </fieldset>
+      <Choice
+        name="leaveYear"
+        label="Leave year"
+        value={leaveYear}
+        onChange={setLeaveYear}
+        options={[
+          {
+            value: "this",
+            label: `This Leave year, ${leaveYearDatesText(cell.current)}`,
+          },
+          {
+            value: "next",
+            label: `Next Leave year, ${leaveYearDatesText(cell.next)}`,
+          },
+        ]}
+        hint={
+          carriedIn &&
+          `The Leave year to ${shortDayText(carriedIn.yearLastDay)} has ended and takes no Adjustments.`
+        }
+      />
       {closed ? (
         <>
           <p className="text-sm text-muted-foreground">

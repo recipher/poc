@@ -16,7 +16,7 @@ import { amountText, type LeaveYearUnit } from "../lib/policies";
 import { countsEveryDay, heldInMinutes, partsOfOne } from "../lib/unit-facts";
 import type { useYearlyFields } from "../lib/yearly-addition-form";
 import { noEnd } from "../lib/yearly-additions";
-import { HoursAndMinutes } from "./hours-and-minutes";
+import { HoursAndMinutes } from "./number-parts";
 
 function YearField({
   name,
@@ -48,12 +48,7 @@ function YearField({
         <>
           <input type="hidden" name={name} value={value} />
           <Select value={value} onValueChange={onChange}>
-            <SelectTrigger
-              id={control.id}
-              aria-describedby={control["aria-describedby"]}
-              aria-invalid={control["aria-invalid"]}
-              className="w-full"
-            >
+            <SelectTrigger {...control} className="w-full">
               <SelectValue placeholder={placeholder} />
             </SelectTrigger>
             <SelectContent>

@@ -1,80 +1,127 @@
+import { FormField } from "@poc/ui/components/form-field";
+import { RadioGroup, RadioGroupItem } from "@poc/ui/components/radio-group";
 import { Textarea } from "@poc/ui/components/textarea";
 import { cn } from "@poc/ui/lib/utils";
 import { type ReactNode, useId } from "react";
 
 import { mostReasonCharacters } from "../lib/time-off-forms";
 
-/** A labelled field with its error beneath. */
-export function Field({
-  id,
+/** A choice of one, as radio buttons under its label, `inRow` where they're short. */
+export function Choice<T extends string>({
+  name,
   label,
+  value,
+  onChange,
+  options,
+  inRow = false,
+  hint,
   error,
-  children,
 }: {
-  id: string;
+  name: string;
   label: string;
-  error?: string;
-  children: ReactNode;
+  value: T;
+  onChange: (value: T) => void;
+  options: readonly {
+    value: T;
+    label: ReactNode;
+    hint?: ReactNode;
+  }[];
+  inRow?: boolean;
+  hint?: string | undefined;
+  error?: string | undefined;
 }) {
+  const id = useId();
   return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium">
-        {label}
-      </label>
-      {children}
-      {error && (
-        <p className="text-sm text-destructive" role="alert">
-          {error}
-        </p>
+    <FormField
+      name={name}
+      id={id}
+      group
+      label={label}
+      {...(hint && { hint })}
+      {...(error && { error })}
+    >
+      {(control) => (
+        <RadioGroup
+          {...control}
+          name={name}
+          value={value}
+          onValueChange={(chosen) => onChange(chosen as T)}
+          className={cn(inRow && "flex-row flex-wrap")}
+        >
+          {options.map(({ value, label, hint }) => (
+            <RadioGroupItem key={value} value={value} hint={hint}>
+              {label}
+            </RadioGroupItem>
+          ))}
+        </RadioGroup>
       )}
+    </FormField>
+  );
+}
+
+/** Half days: one day's, where it's `oneDay`, or else where a range starts and ends. */
+export function HalfDays({
+  oneDay,
+  half: [half, setHalf],
+  from: [from, setFrom],
+  to: [to, setTo],
+}: {
+  oneDay: boolean;
+  half: [string, (half: string) => void];
+  from: [string, (from: string) => void];
+  to: [string, (to: string) => void];
+}) {
+  return oneDay ? (
+    <Choice
+      name="half"
+      label="Half days"
+      inRow
+      value={half}
+      onChange={setHalf}
+      options={[
+        { value: "all", label: "All day" },
+        { value: "morning", label: "Morning" },
+        { value: "afternoon", label: "Afternoon" },
+      ]}
+    />
+  ) : (
+    <div className="grid gap-x-3 sm:grid-cols-2">
+      <Starts value={from} onChange={setFrom} />
+      <Ends value={to} onChange={setTo} />
     </div>
   );
 }
 
-/** A choice of one, as radio buttons drawn as a segmented control. */
-export function Choice({
-  name,
-  legend,
-  value,
-  onChange,
-  options,
-}: {
-  name: string;
-  legend: string;
+interface EndProps {
   value: string;
   onChange: (value: string) => void;
-  options: [value: string, label: ReactNode][];
-}) {
-  return (
-    <fieldset className="flex flex-col gap-1.5">
-      <legend className="mb-1.5 text-sm font-medium">{legend}</legend>
-      <div className="inline-flex flex-wrap rounded-md border p-0.5">
-        {options.map(([option, label]) => (
-          <label
-            key={option}
-            className={cn(
-              // Centred both ways, so a one-line label sits level with
-              // one that wraps.
-              "flex flex-1 cursor-pointer items-center justify-center rounded px-2 py-1 text-center text-xs has-focus-visible:ring-2 has-focus-visible:ring-ring",
-              value === option && "bg-primary text-primary-foreground",
-            )}
-          >
-            <input
-              type="radio"
-              name={name}
-              value={option}
-              checked={value === option}
-              onChange={() => onChange(option)}
-              className="sr-only"
-            />
-            {/* One flex item, so a label in parts still flows as text. */}
-            <span>{label}</span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
 }
+
+/** Where a range's first day starts. */
+export const Starts = (props: EndProps) => (
+  <Choice
+    {...props}
+    name="from"
+    label="Starts"
+    options={[
+      { value: "morning", label: "From the morning" },
+      { value: "afternoon", label: "From the afternoon" },
+    ]}
+  />
+);
+
+/** Where a range's last day ends. */
+export const Ends = (props: EndProps) => (
+  <Choice
+    {...props}
+    name="to"
+    label="Ends"
+    options={[
+      { value: "end", label: "To the end of the day" },
+      { value: "midday", label: "To midday" },
+    ]}
+  />
+);
 
 /** A reason to type for a decision on Time off, sent as `reason`. */
 export function ReasonField({
@@ -91,19 +138,22 @@ export function ReasonField({
 }) {
   const id = useId();
   return (
-    <Field id={id} label={label} error={error}>
-      <p id={`${id}-hint`} className="text-xs text-muted-foreground">
-        {hint}
-      </p>
-      <Textarea
-        id={id}
-        name="reason"
-        rows={2}
-        maxLength={mostReasonCharacters}
-        aria-describedby={`${id}-hint`}
-        aria-invalid={error ? true : undefined}
-        {...box}
-      />
-    </Field>
+    <FormField
+      name="reason"
+      id={id}
+      label={label}
+      hint={hint}
+      {...(error && { error })}
+    >
+      {(control) => (
+        <Textarea
+          {...control}
+          name="reason"
+          rows={2}
+          maxLength={mostReasonCharacters}
+          {...box}
+        />
+      )}
+    </FormField>
   );
 }
