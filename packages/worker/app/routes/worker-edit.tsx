@@ -22,6 +22,7 @@ import { data, useLocation } from "react-router";
 
 import { WorkerForm } from "../components/worker-form";
 import { workerIdentity } from "../components/worker-identity";
+import { WorkerNotFound } from "../components/worker-not-found";
 import { workerDataContext } from "../data/workers.server";
 import { workerPath } from "../lib/worker-path";
 import { workerToasts } from "../lib/worker-toasts";
@@ -224,4 +225,8 @@ export default function WorkerEdit({
   ) : (
     form
   );
+}
+
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  return <WorkerNotFound error={error} />;
 }

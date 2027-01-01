@@ -179,13 +179,12 @@ describe("a Worker's Notes tab", () => {
     expect(note.querySelector("b")).toBeNull();
   });
 
-  it('says "No Notes yet." when the Worker has none', async () => {
+  it('says "No Notes yet" when the Worker has none', async () => {
     const id = await addWorker("Mia Novak");
     renderAt(`/workers/${id}`);
 
     await screen.findByRole("heading", { name: "Mia Novak" });
-    const empty = await pane().findByRole("note");
-    expect(empty).toHaveTextContent("No Notes yet.");
+    const empty = await pane().findByText("No Notes yet");
     expect(empty.closest("section")).toHaveAttribute("id", "notes");
     // An empty tab is nothing to interrupt a screen reader for.
     expect(pane().queryByRole("alert")).toBeNull();
@@ -282,7 +281,7 @@ describe("adding a Note", () => {
       await waitFor(() => expect(noteBox()).toHaveAccessibleDescription(error));
       expect(noteBox()).toHaveAttribute("aria-invalid", "true");
       expect(noteBox()).toHaveValue(text);
-      expect(pane().getByRole("note")).toHaveTextContent("No Notes yet.");
+      expect(pane().getByText("No Notes yet")).toBeInTheDocument();
       await expectNoToast();
     },
   );
@@ -448,7 +447,7 @@ describe("a Note, once added", () => {
     const id = await addWorker("Mei Chen");
     renderAt(`/workers/${id}`);
     await screen.findByRole("heading", { name: "Mei Chen" });
-    expect(pane().getByRole("note")).toHaveTextContent("No Notes yet.");
+    expect(pane().getByText("No Notes yet")).toBeInTheDocument();
     await addNote(asBob, id, "Added in another tab.");
 
     fireEvent.click(screen.getByRole("button", { name: "Nudge" }));
@@ -491,7 +490,7 @@ describe("an Archived Worker's Notes", () => {
       ).not.toBeInTheDocument(),
     );
     expect(pane().getByText("Archived")).toBeInTheDocument();
-    expect(pane().getByRole("note")).toHaveTextContent("No Notes yet.");
+    expect(pane().getByText("No Notes yet")).toBeInTheDocument();
     expect((await asAlice.listNotes(id)).notes).toEqual([]);
     dismissToasts();
   });

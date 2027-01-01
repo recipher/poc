@@ -749,7 +749,7 @@ describe("TimePicker with its trigger", () => {
   it("shows the default placeholder", () => {
     const { trigger } = renderTrigger();
 
-    expect(trigger).toHaveTextContent("Select time");
+    expect(trigger).toHaveTextContent("Choose a time");
   });
 
   it.each([

@@ -1,5 +1,4 @@
 import { ArrowUturnLeftIcon, PencilIcon } from "@heroicons/react/16/solid";
-import { ArrowLeftIcon } from "@heroicons/react/20/solid";
 import { Button } from "@poc/ui/components/button";
 import { ProfileSplit } from "@poc/ui/components/profile-split";
 import { RecordHeader } from "@poc/ui/patterns/record-header";
@@ -11,7 +10,9 @@ import { toastSubmission, useOneRecord } from "@poc/ui/react-router";
 import { data, Form, Link, Outlet, useLocation } from "react-router";
 
 import { ArchiveWorker } from "../components/archive-worker";
+import { BackToWorkers } from "../components/back-to-workers";
 import { workerIdentity } from "../components/worker-identity";
+import { WorkerNotFound } from "../components/worker-not-found";
 import { workerDataContext } from "../data/workers.server";
 import { useListSearch } from "../lib/search";
 import {
@@ -160,18 +161,7 @@ export default function Worker({ loaderData }: Route.ComponentProps) {
           legalEntityId={worker.payGroup?.legalEntityId}
         />
       )}
-      <RecordHeader
-        {...identity}
-        back={
-          <Link
-            to={{ pathname: "/", search }}
-            aria-label="All Workers"
-            className="-ml-2 inline-flex size-9 shrink-0 items-center justify-center rounded-md hover:bg-muted md:hidden"
-          >
-            <ArrowLeftIcon aria-hidden className="size-5" />
-          </Link>
-        }
-      />
+      <RecordHeader {...identity} back={<BackToWorkers />} />
       {tabBar}
       <Outlet />
     </article>
@@ -202,4 +192,8 @@ function HearsPayGroup({
 function HearsLegalEntity({ id }: { id: string }) {
   useNudges({ kinds: ["legal-entity"], id });
   return null;
+}
+
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  return <WorkerNotFound error={error} />;
 }

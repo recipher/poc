@@ -183,7 +183,7 @@ describe("adding a Worker", () => {
       expect(field(label)).toHaveValue("");
       expect(field(label)).toBeRequired();
     }
-    expect(field("Start date")).toHaveTextContent("Pick a date");
+    expect(field("Start date")).toHaveTextContent("Choose a date");
     for (const label of ["Status", "Country"]) {
       expect(
         within(pane()).getByRole("combobox", { name: label }),
@@ -413,7 +413,7 @@ describe("a Worker's Leaving date on the form", () => {
     renderAt("/workers/new");
     await screen.findByRole("heading", { name: "New Worker" });
 
-    expect(field("Leaving date")).toHaveTextContent("Pick a date");
+    expect(field("Leaving date")).toHaveTextContent("Choose a date");
     expect(field("Start date")).toHaveAccessibleDescription(
       expect.stringContaining("Their first working day"),
     );
@@ -478,7 +478,7 @@ describe("a Worker's Service date on the form", () => {
     renderAt("/workers/new");
     await screen.findByRole("heading", { name: "New Worker" });
 
-    expect(field("Service date")).toHaveTextContent("Pick a date");
+    expect(field("Service date")).toHaveTextContent("Choose a date");
     expect(field("Service date")).toHaveAccessibleDescription(
       expect.stringContaining(
         "Optional: the day their service counts from, if it’s before their Start date. Some Countries’ laws count earlier employers or education too. For credited years, count back from the Start date: 1 Mar 2026 with 5 years credited is 1 Mar 2021. Work it out again if the Start date is corrected.",

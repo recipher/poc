@@ -6,30 +6,35 @@ import { Button } from "@poc/ui/components/button";
 import { AppHeader } from "@poc/chrome/components/app-header";
 import { NotPermitted } from "@poc/chrome/components/not-permitted";
 import { oneRecordOutlet } from "@poc/ui/react-router";
-import { EmptyState } from "@poc/ui/patterns/empty-state";
+import { CouldntLoad, NoMatch, NothingYet } from "@poc/ui/patterns/empty-state";
 import { cn } from "@poc/ui/lib/utils";
 import { Flag } from "@poc/ui/components/flag";
 import { Pager } from "@poc/ui/components/pager";
 import { SearchInput } from "@poc/ui/components/search-input";
 import { WorkerStatusBadge } from "@poc/ui/patterns/worker-status-badge";
 import { useNudges } from "@poc/nudge/react-router";
-import type { ReactNode } from "react";
+import { type ComponentProps, type ReactNode, useRef } from "react";
 import {
   Link,
   NavLink,
   Outlet,
   redirect,
   useLocation,
+  useNavigate,
   useRevalidator,
 } from "react-router";
 
 import { workerDataContext } from "../data/workers.server";
+import { besideList } from "../lib/beside-list";
 import { unknownCopy } from "../lib/copies";
 import { notPermittedReason } from "../lib/not-permitted";
+import { workerNoun } from "../lib/noun";
 import { isHrTeamMember } from "../lib/worker-actions.server";
 import {
+  clearedSearch,
   type ListSearch,
   listSearchOfRequest,
+  narrowed,
   searchFor,
   useSearch,
 } from "../lib/search";
@@ -102,44 +107,21 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   };
 }
 
-function emptyMessage({ query, archived, misassigned, eor }: ListSearch) {
-  const workers = [
-    archived && "Archived",
-    misassigned && "Misassigned",
-    eor ? "EOR workers" : "Workers",
-  ]
-    .filter(Boolean)
-    .join(" ");
-  return query.trim() ? (
-    <>
-      No {workers} match{" "}
-      <strong className="font-semibold text-foreground">{query}</strong>.
-    </>
-  ) : (
-    `No ${workers}.`
-  );
-}
-
 export function meta() {
   return [{ title: "Workers" }];
 }
 
-function Unavailable() {
+function Unavailable({ onRetry }: { onRetry: () => void }) {
   const revalidator = useRevalidator();
   return (
-    <div role="alert" className="flex items-center gap-4">
-      <p className="text-sm text-muted-foreground">
-        Worker couldn’t check which Workers you can see. Try again in a moment.
-      </p>
-      <Button
-        size="sm"
-        variant="outline"
-        disabled={revalidator.state === "loading"}
-        onClick={() => void revalidator.revalidate()}
-      >
-        Try again
-      </Button>
-    </div>
+    <CouldntLoad
+      noun={workerNoun}
+      retrying={revalidator.state === "loading"}
+      onRetry={() => {
+        onRetry();
+        void revalidator.revalidate();
+      }}
+    />
   );
 }
 
@@ -169,6 +151,11 @@ export default function Workers({ loaderData }: Route.ComponentProps) {
   return <WorkersList {...loaderData} />;
 }
 
+function AddWorkerLink(props: Omit<ComponentProps<typeof Link>, "to">) {
+  const { search } = useLocation();
+  return <Link {...props} to={{ pathname: "/workers/new", search }} />;
+}
+
 function WorkerPage({
   canCreate = false,
   children,
@@ -176,7 +163,6 @@ function WorkerPage({
   canCreate?: boolean;
   children: ReactNode;
 }) {
-  const { search } = useLocation();
   return (
     <div className="flex min-h-svh flex-col">
       <AppHeader
@@ -184,10 +170,10 @@ function WorkerPage({
         action={
           canCreate && (
             <Button size="sm" asChild>
-              <Link to={{ pathname: "/workers/new", search }}>
+              <AddWorkerLink>
                 <PlusIcon aria-hidden className="size-4" />
                 Add Worker
-              </Link>
+              </AddWorkerLink>
             </Button>
           )
         }
@@ -217,11 +203,13 @@ function NoWorkers({
     <WorkerPage canCreate={canCreate}>
       <main className="flex flex-1 flex-col p-6">
         {pathname === "/" ? (
-          <EmptyState icon={UsersIcon}>
-            {canCreate
-              ? "No Workers on your Accounts yet. Add one to see them here."
-              : "Your HR teams cover no Workers yet."}
-          </EmptyState>
+          <NothingYet
+            icon={UsersIcon}
+            noun={workerNoun}
+            {...(canCreate
+              ? { renderAdd: (props) => <AddWorkerLink {...props} /> }
+              : { line: "Workers appear here once your HR teams cover them." })}
+          />
         ) : (
           <Outlet />
         )}
@@ -257,7 +245,16 @@ function WorkersList({
   const { pathname, search } = useLocation();
   const selected = pathname !== "/";
   const onSearch = useSearch();
+  const navigate = useNavigate();
+  const region = useRef<HTMLElement>(null);
+  // The button pressed goes with its message, so focus moves to what stays.
+  const focusList = () => region.current?.focus();
   const list: ListSearch = { query, archived, misassigned, eor, page, size };
+  const filtersInUse = (["misassigned", "eor"] as const).filter(
+    (filter) => list[filter],
+  );
+  // Nothing to choose while there are none, or the list couldn't load.
+  const choosable = !unavailable && (workers.length > 0 || narrowed(list));
   const toggled = (filter: "archived" | keyof typeof filterNames) => ({
     pathname: "/",
     search: searchFor({ ...list, [filter]: !list[filter], page: 1 }),
@@ -267,9 +264,11 @@ function WorkersList({
     <WorkerPage canCreate={canCreate}>
       <main className="flex flex-1 flex-col gap-6 px-6 md:flex-row">
         <section
+          ref={region}
+          tabIndex={-1}
           aria-label="Workers"
           className={cn(
-            "flex flex-col gap-4 py-6 md:flex md:w-list-column md:shrink-0 md:border-r md:pr-6",
+            "flex flex-col gap-4 py-6 outline-none md:flex md:w-list-column md:shrink-0 md:border-r md:pr-6",
             selected && "hidden",
           )}
         >
@@ -280,7 +279,7 @@ function WorkersList({
             onSearch={onSearch}
           />
           {unavailable ? (
-            <Unavailable />
+            <Unavailable onRetry={focusList} />
           ) : workers.length > 0 ? (
             <ul className="flex flex-col gap-1">
               {workers.map((worker) => (
@@ -317,10 +316,28 @@ function WorkersList({
                 </li>
               ))}
             </ul>
+          ) : narrowed(list) ? (
+            <NoMatch
+              noun={workerNoun}
+              query={query}
+              filters={filtersInUse.map((filter) => filterNames[filter])}
+              archived={archived}
+              onClear={() => {
+                focusList();
+                void navigate(
+                  { pathname, search: clearedSearch(list) },
+                  { replace: true, preventScrollReset: true },
+                );
+              }}
+            />
           ) : (
-            <p className="text-sm text-muted-foreground">
-              {emptyMessage(list)}
-            </p>
+            <NothingYet
+              icon={UsersIcon}
+              noun={workerNoun}
+              renderAdd={
+                canCreate ? (props) => <AddWorkerLink {...props} /> : undefined
+              }
+            />
           )}
           <Pager
             page={page}
@@ -348,7 +365,7 @@ function WorkersList({
           aria-label="Selected Worker"
           className={cn("min-w-0 flex-1 py-6 md:block", !selected && "hidden")}
         >
-          <Outlet />
+          {(selected || choosable) && <Outlet context={besideList} />}
         </section>
       </main>
     </WorkerPage>

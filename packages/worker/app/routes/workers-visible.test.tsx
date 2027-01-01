@@ -111,7 +111,7 @@ describe("the Workers list, for an Administrator", () => {
   it("lists every Worker", async () => {
     renderAt("/?size=100", fakeAsker(administratorGrants()));
 
-    expect(await screen.findByText("Select a Worker")).toBeInTheDocument();
+    expect(await screen.findByText("Choose a Worker")).toBeInTheDocument();
     expect(await names()).toHaveLength(workers.length);
   });
 });
@@ -138,7 +138,7 @@ describe("the Workers list, for an Account Owner", () => {
     fireEvent.submit(list().getByRole("search"));
 
     expect(
-      await (await shown()).findByText("sanne", { selector: "strong" }),
+      await (await shown()).findByText("You searched for “sanne”."),
     ).toBeInTheDocument();
   });
 
@@ -398,13 +398,11 @@ describe("the Workers list, when FGA doesn’t answer", () => {
     renderAt("/", asker);
 
     expect(
-      await (
-        await shown()
-      ).findByText(
-        "Worker couldn’t check which Workers you can see. Try again in a moment.",
-      ),
+      await (await shown()).findByText("Couldn’t load Workers"),
     ).toBeInTheDocument();
     expect(list().queryByRole("list")).not.toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/FGA/);
+    expect(screen.queryByText("Choose a Worker")).not.toBeInTheDocument();
 
     asker.unavailable = false;
     fireEvent.click(list().getByRole("button", { name: "Try again" }));
@@ -412,5 +410,7 @@ describe("the Workers list, when FGA doesn’t answer", () => {
     await waitFor(async () =>
       expect(await names()).toEqual(workersOf(brightside.id)),
     );
+    // The button went with its message.
+    expect(screen.getByRole("region", { name: "Workers" })).toHaveFocus();
   });
 });

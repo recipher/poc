@@ -71,6 +71,7 @@ const designSystemOff = {
     ...emails,
   ],
   "name-icon-button": ["packages/ui/**"],
+  "no-match-text": ["packages/{access,account,gallery,service,ui}/**"],
 };
 
 export default defineConfig([

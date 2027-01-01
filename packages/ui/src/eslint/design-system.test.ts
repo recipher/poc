@@ -340,3 +340,37 @@ new RuleTester({ languageOptions, plugins: { poc } }).run(
     ],
   },
 );
+
+const noMatchText =
+  "The empty state Pattern holds this wording. Use `NoMatch` from `@poc/ui/patterns/empty-state`, which names the search and filters and offers to clear them.";
+
+tester.run("no-match-text", poc.rules["no-match-text"], {
+  valid: [
+    'const a = <NoMatch noun={worker} query="smith" onClear={clear} />;',
+    "const a = <p>No Workers yet</p>;",
+    "const a = <p>Now the days match the Schedule.</p>;",
+    "const a = <p>No Notes. Add a match.</p>;",
+    {
+      name: "two elements",
+      code: "const a = <ul><li>No</li><li>match</li></ul>;",
+    },
+    { name: "a class", code: 'const a = <p className="no-match">{a}</p>;' },
+    { name: "a log", code: 'console.warn("No routes match");' },
+    "// Nothing matches.",
+  ],
+  invalid: [
+    "<p>No Pay runs match.</p>",
+    '<p>\n  No {workers} match{" "}\n  <strong>{query}</strong>.\n</p>',
+    "<>No <b>Workers</b> match</>",
+    "<p>{query ? `No ${things} match` : null}</p>",
+    '<p>{found || "No templates match."}</p>',
+    "<p>Nothing matches.</p>",
+    "<p>Nothing here matches “{query}”</p>",
+    '<List empty="No Workers match" />',
+    "<List empty={query ? <>No requests match {query}</> : undefined} />",
+    "<p>No Worker matches</p>",
+  ].map((code) => ({
+    code: `const a = ${code};`,
+    errors: [{ message: noMatchText }],
+  })),
+});

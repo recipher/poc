@@ -104,7 +104,7 @@ export type TimePickerI18nOverrides = {
 
 export const DEFAULT_TIME_PICKER_I18N: TimePickerI18nConfig = {
   labels: {
-    placeholder: "Select time",
+    placeholder: "Choose a time",
     hour: "Hour",
     minute: "Minute",
     second: "Second",

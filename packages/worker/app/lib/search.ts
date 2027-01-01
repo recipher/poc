@@ -51,6 +51,23 @@ export function keepListSearch(search: string) {
   return searchFor(listSearchOf(search));
 }
 
+/** Whether a search or filter narrows the list. */
+export function narrowed({ query, archived, misassigned, eor }: ListSearch) {
+  return Boolean(query.trim()) || archived || misassigned || eor;
+}
+
+/** The same list's address with no search or filter. */
+export function clearedSearch({ size }: ListSearch) {
+  return searchFor({
+    query: "",
+    archived: false,
+    misassigned: false,
+    eor: false,
+    page: 1,
+    size,
+  });
+}
+
 export function useListSearch() {
   return keepListSearch(useLocation().search);
 }
