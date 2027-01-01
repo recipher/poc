@@ -37,9 +37,11 @@ export function FilterHead({
             size="sm"
             variant="ghost"
             className="-ml-2.5 max-md:hidden"
-            aria-label={`Filter by ${inWords}${on ? `, ${chosen} chosen` : ""}`}
           >
-            {label}
+            <span aria-hidden>{label}</span>
+            <span className="sr-only">
+              {`Filter by ${inWords}${on ? `, ${chosen} chosen` : ""}`}
+            </span>
             <FunnelIcon
               aria-hidden
               className={cn("size-4", !on && "text-muted-foreground")}

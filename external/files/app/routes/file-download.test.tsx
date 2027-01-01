@@ -243,7 +243,7 @@ describe("a Transfer's page", () => {
     cleanup();
     renderAt(`/transfers/${sent.id}`, { db, storage });
 
-    expect(await row()).toHaveTextContent("Collected 27 Dec 2026, 10:05");
+    expect(await row()).toHaveTextContent("Collected 27 Dec 2026, 10:05 UK time");
     expect(screen.getByText("Collected")).toBeVisible();
   });
 });

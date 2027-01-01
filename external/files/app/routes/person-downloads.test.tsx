@@ -137,7 +137,13 @@ describe("looking someone up", () => {
     expect(others).toEqual([]);
     expect(row).toHaveTextContent("payslip.pdf");
     expect(row).toHaveTextContent("Operations team");
-    expect(row).toHaveTextContent("1 Dec 2026, 09:00");
+    // Its heading says so once, and not each row.
+    expect(
+      screen.getByRole("columnheader", { name: "Downloaded (UK time)" }),
+    ).toBeVisible();
+    expect(
+      within(row!).getByRole("cell", { name: "1 Dec 2026, 09:00" }),
+    ).toBeVisible();
     expect(row).toHaveTextContent("203.0.113.7");
     expect(row).toHaveTextContent("Firefox/150");
     expect(
