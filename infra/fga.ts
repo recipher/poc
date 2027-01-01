@@ -18,6 +18,7 @@ import path from "node:path";
 import { platformFgaParameters, type PlatformFga } from "@poc/auth/infra";
 import type { FgaLink } from "@poc/fga";
 import { type FgaDeployLink, fgaLinkNames, setUpFga } from "@poc/fga/deploy";
+import { fgaLinkName as gatewayFgaLinkName } from "@poc/gateway/contract";
 
 import { gatewayUrl, shellUrl } from "./domain";
 import { localFga } from "./local-fga";
@@ -71,7 +72,6 @@ function modelId(deploy: $util.Output<FgaDeployLink>) {
 }
 
 const inboxLinkName = "InboxFga";
-const gatewayLinkName = "GatewayFga";
 
 function declare() {
   if ($dev) {
@@ -82,7 +82,7 @@ function declare() {
       reader: new sst.Linkable(fgaLinkNames.reader, { properties }),
       writer: new sst.Linkable(fgaLinkNames.writer, { properties }),
       inbox: new sst.Linkable(inboxLinkName, { properties }),
-      gateway: new sst.Linkable(gatewayLinkName, { properties }),
+      gateway: new sst.Linkable(gatewayFgaLinkName, { properties }),
       published: undefined,
     };
   }
@@ -122,7 +122,7 @@ function declare() {
     // The gateway's own likewise, as callers outside the product reach it
     // directly. Only where there is one, so no other stage needs its secrets.
     gateway: gatewayUrl()
-      ? new sst.Linkable(gatewayLinkName, {
+      ? new sst.Linkable(gatewayFgaLinkName, {
           properties: link(credentials("Gateway")),
         })
       : undefined,

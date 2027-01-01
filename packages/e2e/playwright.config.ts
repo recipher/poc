@@ -46,6 +46,7 @@ import {
 import { devPayrollUrl } from "../../infra/unmigrated.ts";
 import { localAssistantEnvironment } from "../../infra/local-assistant.ts";
 import { DYNAMODB_ENDPOINT } from "@poc/db/local/constants";
+import { fgaLinkName as gatewayFgaLinkName } from "@poc/gateway/contract";
 import type { GatewayEnvironment } from "@poc/gateway/stage";
 import {
   credentialLink,
@@ -302,7 +303,7 @@ const gatewayEnv = {
   NODE_EXTRA_CA_CERTS: certificateFile,
   SST_RESOURCE_Auth0: link(auth0),
   ...gatewayCredentialSignerLinks(),
-  ...fgaLink("GatewayFga"),
+  ...fgaLink(gatewayFgaLinkName),
 } satisfies GatewayEnvironment & Record<string, string>;
 
 /**

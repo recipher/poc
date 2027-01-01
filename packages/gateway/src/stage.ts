@@ -9,6 +9,7 @@ import {
   dynamoClient,
   localCallCounter,
 } from "./call-counter.ts";
+import { fgaLinkName } from "./contract.ts";
 import { createGateway } from "./gateway.ts";
 import { timelyMaintenance } from "./maintenance.ts";
 
@@ -45,7 +46,7 @@ export function stageGateway() {
     );
   }
   const appUrls = JSON.parse(urls) as Record<string, string | undefined>;
-  const link = fgaReaderLink(Resource, "GatewayFga");
+  const link = fgaReaderLink(Resource, fgaLinkName);
   const fga = link && fgaReader(link);
 
   return {
