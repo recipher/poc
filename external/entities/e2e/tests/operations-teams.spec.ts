@@ -23,7 +23,7 @@ test("an Administrator adds an Operations team, gives it a Legal Entity and a Mi
 
   // 1. A team in Ireland, which keeps Saint Patrick's Day, as GB doesn't.
   await open(page, `${entitiesUrl}/teams`);
-  await page.getByRole("link", { name: "Add Operations team" }).click();
+  await page.getByRole("link", { name: "Add team" }).click();
   const team = page.getByRole("form", { name: "Add an Operations team" });
   await team.getByLabel("Name").fill("Dublin Journey Payroll Team");
   await team.getByRole("combobox", { name: "Team kind" }).click();

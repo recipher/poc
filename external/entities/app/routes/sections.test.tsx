@@ -153,7 +153,7 @@ describe("the App header", () => {
     ["/entities?q=acme", "Add Legal Entity", "/entities/new?q=acme"],
     ["/providers?q=acme", "Add Payroll provider", "/providers/new?q=acme"],
     ["/milestones?q=acme", "Add Milestone set", "/milestones/new?q=acme"],
-    ["/teams?q=acme", "Add Operations team", "/teams/new?q=acme"],
+    ["/teams?q=acme", "Add team", "/teams/new?q=acme"],
   ])(
     "offers an Administrator on %s its Section's action, %s, keeping the search",
     async (path, label, href) => {

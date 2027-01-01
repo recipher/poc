@@ -129,7 +129,7 @@ describe("a User who isn't an Administrator", () => {
     ["the Operations teams", "/teams"],
     ["an Operations team's old address", "/settings/operations-teams/new"],
     ["Settings' old address", "/settings"],
-    ["Add Operations team", "/teams/new"],
+    ["Add team", "/teams/new"],
     ["an Operations team", `/teams/${ukPayrollTeam}`],
     ["an Operations team's Members", `/teams/${ukPayrollTeam}/members`],
     ["Edit Operations team", `/teams/${ukPayrollTeam}/edit`],
