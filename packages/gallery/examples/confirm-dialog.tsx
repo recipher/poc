@@ -202,6 +202,23 @@ export function IrreversibleWithAReason() {
   );
 }
 
+export function CancellingSomething() {
+  const { confirming } = useAction("works");
+  return (
+    <Opened>
+      <ConfirmDialog
+        trigger={<Button variant="outline">Cancel request</Button>}
+        verb="Cancel"
+        record="this File request"
+        text="They can’t answer it after this. You can’t undo it."
+        irreversible
+        dismiss="Keep it open"
+        {...confirming}
+      />
+    </Opened>
+  );
+}
+
 export function Reversible() {
   const { confirming } = useAction("works");
   return (

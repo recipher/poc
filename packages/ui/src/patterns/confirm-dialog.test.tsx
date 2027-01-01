@@ -263,3 +263,25 @@ it("takes another first sentence and more effects, opened from elsewhere", async
     expect(screen.getByRole("button", { name: "Actions" })).toHaveFocus(),
   );
 });
+
+it("says what not doing it leaves, where Cancel is the action", () => {
+  render(
+    <ConfirmDialog
+      trigger={<Button>Cancel request</Button>}
+      verb="Cancel"
+      record="this File request"
+      text="You can’t undo this."
+      dismiss="Keep it open"
+      running={false}
+      renderForm={(props) => <form {...props} />}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Cancel request" }));
+  expect(
+    screen.getByRole("dialog", { name: "Cancel this File request?" }),
+  ).toBeVisible();
+  expect(screen.getAllByRole("button", { name: "Cancel" })).toHaveLength(1);
+
+  fireEvent.click(screen.getByRole("button", { name: "Keep it open" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
