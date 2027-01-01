@@ -45,3 +45,8 @@ export async function open(trigger: Locator, surface: Locator) {
     await expect(surface).toBeVisible({ timeout: 1000 });
   }).toPass();
 }
+
+/** The toast an App shows in its own frame, apart from its pages' live regions. */
+export function toast(app: FrameLocator) {
+  return app.getByRole("region", { name: /Notifications/ }).getByRole("status");
+}

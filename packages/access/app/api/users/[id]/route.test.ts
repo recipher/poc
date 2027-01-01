@@ -172,9 +172,11 @@ describe("blocking a User", () => {
   it("ends none when the block itself fails", async () => {
     const auth0 = tenant([grant("1")]);
     auth0.refuseNext(503, "PATCH");
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
 
     expect((await setBlocked(true)).status).toBe(502);
 
+    expect(error).toHaveBeenCalledWith("Auth0 refused", expect.any(Error));
     expect(ids(auth0.grants)).toEqual(["1"]);
   });
 

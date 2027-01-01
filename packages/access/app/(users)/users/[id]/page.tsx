@@ -1,9 +1,13 @@
 "use client";
 
 import { accountPage, workerPage } from "@poc/chrome/record-pages";
+import { CouldntLoad } from "@poc/ui/patterns/empty-state";
+import { WhileLoading } from "@poc/ui/patterns/while-loading";
 import { useQuery } from "@tanstack/react-query";
 
 import { AdministratorSwitch } from "../../../components/administrator-switch";
+import { FocusKept } from "../../../components/focus-kept";
+import { GreyLines } from "../../../components/grey-lines";
 import { OperationsTeams } from "../../../components/operations-teams";
 import { RecordLinks } from "../../../components/record-links";
 import { permissionsQuery, useLoadedUser } from "../../../lib/queries";
@@ -14,28 +18,37 @@ import type { Permissions } from "../../../lib/users";
 export default function PermissionsPage() {
   const id = useUserId();
   const { data: user } = useLoadedUser(id);
-  const { data: permissions, error } = useQuery(permissionsQuery(id));
+  const permissions = useQuery(permissionsQuery(id));
 
-  if (error) {
+  // Before what it last had: who may do what must never be out of date.
+  if (permissions.isError) {
     return (
-      <p role="alert" className="text-destructive">
-        Couldn’t load permissions: {error.message}
-      </p>
+      <FocusKept>
+        <CouldntLoad
+          noun={{ many: "their Permissions" }}
+          part
+          retrying={permissions.isFetching}
+          onRetry={() => void permissions.refetch()}
+        />
+      </FocusKept>
     );
   }
-  if (!permissions || !user) {
-    return (
-      <p role="status" className="text-sm text-muted-foreground">
-        Loading permissions…
-      </p>
-    );
-  }
+  const loading = !permissions.data || !user;
   return (
-    <div className="flex max-w-xl flex-col gap-6">
-      <AdministratorSwitch user={user} permissions={permissions} />
-      <Owns permissions={permissions} />
-      <OperationsTeams ids={permissions.operationsTeams} />
-    </div>
+    <WhileLoading
+      loading={loading}
+      label="Permissions"
+      placeholder={loading && <GreyLines />}
+      className="flex max-w-xl flex-col gap-6"
+    >
+      {!loading && (
+        <>
+          <AdministratorSwitch user={user} permissions={permissions.data} />
+          <Owns permissions={permissions.data} />
+          <OperationsTeams ids={permissions.data.operationsTeams} />
+        </>
+      )}
+    </WhileLoading>
   );
 }
 

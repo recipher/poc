@@ -2,7 +2,7 @@ import type { Browser, FrameLocator } from "@playwright/test";
 
 import { urls } from "../playwright.config";
 import { canView, grantAdministrator, revokeAdministrator } from "./fga.ts";
-import { appIn, bridged } from "./frames";
+import { appIn, bridged, toast } from "./frames";
 import { expect, signInAtStub, test, user } from "./test";
 
 // An Administrator makes another User an Administrator on their Permissions
@@ -55,12 +55,10 @@ test.describe("making an Administrator", () => {
     const making = app.getByRole("dialog", {
       name: `Make ${hana.name} an Administrator?`,
     });
-    await making.getByRole("button", { name: "Make Administrator" }).click();
+    await making.getByRole("button", { name: "Make" }).click();
 
     await expect(making).toBeHidden();
-    await expect(app.getByRole("status")).toHaveText(
-      `Made ${hana.name} an Administrator`,
-    );
+    await expect(toast(app)).toHaveText(`Made ${hana.name} an Administrator`);
     await expect(administratorSwitch(app)).toBeChecked();
     await expect(administratorBadge(app)).toBeVisible();
     expect(await canView(hana.email, "access")).toBe(true);
@@ -180,7 +178,7 @@ test.describe("the Administrators filter", () => {
     await removing.getByRole("button", { name: "Remove" }).click();
 
     await expect(removing).toBeHidden();
-    await expect(app.getByRole("status")).toHaveText(
+    await expect(toast(app)).toHaveText(
       `${userless} is no longer an Administrator`,
     );
     await expect(rows(app)).toHaveCount(0);

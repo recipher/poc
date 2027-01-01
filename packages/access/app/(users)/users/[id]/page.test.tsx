@@ -88,7 +88,7 @@ describe("a User's Permissions tab", () => {
     ).toBeVisible();
     expect(dialog.getByText(/see and do everything/)).toBeVisible();
     expect(dialog.getByText(/make and remove Administrators/)).toBeVisible();
-    fireEvent.click(dialog.getByRole("button", { name: "Make Administrator" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Make" }));
 
     expect(
       await screen.findByText("Made Bob Okafor an Administrator"),
@@ -147,9 +147,7 @@ describe("a User's Permissions tab", () => {
     renderAt("/users/auth0%7Cbob", { signedInId: "auth0|bob" });
 
     expect(await administratorSwitch()).toBeDisabled();
-    expect(
-      screen.getByText(selfAdministratorRefusal.replace("'", "’")),
-    ).toBeVisible();
+    expect(screen.getByText(selfAdministratorRefusal)).toBeVisible();
   });
 
   it("can't be turned without can_manage_administrators", async () => {
@@ -168,7 +166,7 @@ describe("a User's Permissions tab", () => {
     ).toBeVisible();
   });
 
-  it("says why it couldn't make them one, leaving the switch off", async () => {
+  it("says in the dialog that it couldn't make them one, leaving the switch off", async () => {
     const api = fakeApi([bob]);
     renderAt("/users/auth0%7Cbob");
     const toggle = await administratorSwitch();
@@ -181,12 +179,14 @@ describe("a User's Permissions tab", () => {
     fireEvent.click(toggle);
     fireEvent.click(
       within(screen.getByRole("dialog")).getByRole("button", {
-        name: "Make Administrator",
+        name: "Make",
       }),
     );
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn't make Bob Okafor an Administrator: FGA is unavailable: try again in a moment",
+    expect(
+      await within(screen.getByRole("dialog")).findByRole("alert"),
+    ).toHaveTextContent(
+      "Couldn’t make Bob Okafor an Administrator: something went wrong. Try again.",
     );
     expect(toggle).not.toBeChecked();
   });
@@ -201,7 +201,7 @@ describe("a User's Permissions tab", () => {
     renderAt("/users/auth0%7Cbob");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn’t load permissions: FGA is unavailable: try again in a moment",
+      "Couldn’t load their Permissions.",
     );
     expect(screen.queryByRole("switch")).toBeNull();
   });

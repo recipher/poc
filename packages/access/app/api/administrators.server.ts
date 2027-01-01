@@ -75,6 +75,8 @@ export function forAdministrators<Params = Record<string, never>>(
       const status = [400, 404, 409].includes(error.status)
         ? error.status
         : 502;
+      // The page says only that something went wrong.
+      if (status === 502) console.error("Auth0 refused", error);
       return refuse(status, error.message);
     }
   };

@@ -1,5 +1,11 @@
 import { searchOf } from "@poc/ui/lib/search-string";
-import { useParams, useSearchParams } from "next/navigation";
+import {
+  useParams,
+  usePathname,
+  useRouter,
+  useSearchParams,
+} from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 
 import {
   administratorsOf,
@@ -19,6 +25,43 @@ export function useListSearch(): Required<ListSearch> & { search: string } {
     size: sizeOf(params.get("size")),
   };
   return { ...list, search: searchFor(list) };
+}
+
+/**
+ * The list's search, kept in the address. `asked` has a change at once, while the
+ * address still follows. A `change` starts again at the first page, keeps the User
+ * open, and replaces the history entry, so that no keystroke is a step back.
+ */
+export function useAskedList() {
+  const { search: current, ...list } = useListSearch();
+  const pathname = usePathname();
+  const router = useRouter();
+  const [change, setChange] = useState<ListSearch>();
+  const [from, setFrom] = useState(current);
+  if (from !== current) {
+    setFrom(current);
+    setChange(undefined);
+  }
+  const asked = { ...list, ...change };
+  const search = searchFor(asked);
+
+  // Read as each change is made: a search comes a moment after it's typed, and
+  // must keep a change made in between.
+  const latest = useRef(asked);
+  useEffect(() => {
+    latest.current = asked;
+  });
+
+  return {
+    asked,
+    search,
+    change: (changed: Partial<ListSearch>) => {
+      const next = { ...latest.current, ...changed, page: 1 };
+      latest.current = next;
+      setChange(next);
+      router.replace(pathname + searchFor(next), { scroll: false });
+    },
+  };
 }
 
 /**

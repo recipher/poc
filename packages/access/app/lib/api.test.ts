@@ -47,7 +47,7 @@ describe("api", () => {
   });
 
   it("throws a refusal's status and message", async () => {
-    answer(409, { error: "You can't block yourself." });
+    answer(409, { error: "You can’t block yourself." });
 
     const refused = api("/api/users/alice", {
       method: "PATCH",
@@ -55,7 +55,7 @@ describe("api", () => {
     });
 
     await expect(refused).rejects.toEqual(
-      new ApiError(409, "You can't block yourself."),
+      new ApiError(409, "You can’t block yourself."),
     );
     await expect(refused).rejects.toMatchObject({ status: 409 });
   });

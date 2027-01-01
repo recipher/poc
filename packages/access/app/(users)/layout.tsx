@@ -1,26 +1,27 @@
 "use client";
 
 import { PlusIcon } from "@heroicons/react/16/solid";
+import { UsersIcon } from "@heroicons/react/20/solid";
 import { AppHeader } from "@poc/chrome/components/app-header";
 import { Button } from "@poc/ui/components/button";
-import { Pager } from "@poc/ui/components/pager";
-import { SearchInput } from "@poc/ui/components/search-input";
 import { ViewSwitch } from "@poc/ui/components/view-switch";
-import { cn } from "@poc/ui/lib/utils";
-import { useQuery } from "@tanstack/react-query";
+import { CouldntLoad, NoMatch, NothingYet } from "@poc/ui/patterns/empty-state";
+import { ListAndDetail, type ListRow } from "@poc/ui/patterns/list-and-detail";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 
 import { AdministratorBadge } from "../components/administrator-badge";
 import { BlockedBadge } from "../components/blocked-badge";
 import { RemoveAdministratorEmail } from "../components/remove-administrator-email";
-import { usersQuery } from "../lib/queries";
-import { useListSearch, useSelectedId } from "../lib/search";
+import { administratorNoun, userNoun } from "../lib/noun";
+import { useUsers } from "../lib/queries";
+import { useAskedList, useSelectedId } from "../lib/search";
 import {
   displayName,
-  type ListedUser,
+  listHref,
   searchFor,
   userHref,
+  type UserPage,
 } from "../lib/users";
 
 export default function UsersLayout({
@@ -28,17 +29,19 @@ export default function UsersLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const { search, ...listSearch } = useListSearch();
-  const { administrators, q } = listSearch;
+  const { asked, search, change } = useAskedList();
   const selected = useSelectedId();
   const pathname = usePathname();
-  const router = useRouter();
-  const { data, error } = useQuery(usersQuery(listSearch));
-  const paneOpen = pathname !== "/";
+  const users = useUsers(asked);
+  const { data } = users;
+  const loading = users.isPlaceholderData;
+  // What the rows are, which while they load isn't what was asked for.
+  const shown = data?.answers ?? asked;
+  const noun = shown.administrators ? administratorNoun : userNoun;
   // Each view starts at its first page, keeping the search, size and the User
   // selected open.
   const viewHref = (administrators: boolean) =>
-    pathname + searchFor({ ...listSearch, administrators, page: 1 });
+    pathname + searchFor({ ...asked, administrators, page: 1 });
 
   return (
     <div className="flex min-h-svh flex-col">
@@ -53,33 +56,21 @@ export default function UsersLayout({
           </Button>
         }
       />
-      {/* The column starts at the line, its divider running from it down. */}
-      <main className="flex flex-1 flex-col gap-6 px-6 md:flex-row">
-        <section
-          aria-label="Users"
-          className={cn(
-            "flex flex-col gap-4 py-6 md:flex md:w-list-column md:shrink-0 md:border-r md:pr-6",
-            paneOpen && "hidden",
-          )}
-        >
-          <SearchInput
-            label="Search Users"
-            placeholder="Name or email"
-            value={q}
-            // Each search starts at its first page, keeps the size and the
-            // User selected open, and replaces the history entry, so each
-            // keystroke isn't a step back.
-            onSearch={(query) =>
-              router.replace(
-                pathname +
-                  searchFor({ ...listSearch, q: query.trim(), page: 1 }),
-                { scroll: false },
-              )
-            }
-          />
+      <ListAndDetail
+        noun={userNoun}
+        shows={
+          pathname === "/"
+            ? "list"
+            : pathname === "/users/new"
+              ? "form"
+              : "record"
+        }
+        selected={selected}
+        backHref={listHref(search)}
+        views={
           <ViewSwitch
             label="Show"
-            current={administrators ? "administrators" : "all"}
+            current={asked.administrators ? "administrators" : "all"}
             views={[
               { value: "all", label: "All", href: viewHref(false) },
               {
@@ -91,111 +82,87 @@ export default function UsersLayout({
             renderLink={(props) => <Link scroll={false} {...props} />}
             fill
           />
-          {error ? (
-            <p role="alert" className="text-destructive">
-              Couldn’t load Users: {error.message}
-            </p>
-          ) : !data ? (
-            <p role="status" className="text-sm text-muted-foreground">
-              Loading Users…
-            </p>
-          ) : data.users.length === 0 && data.emails.length === 0 ? (
-            administrators && !q ? (
-              <p className="text-sm text-muted-foreground">
-                No Administrators.
-              </p>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                No {administrators ? "Administrators" : "Users"} match{" "}
-                <strong className="font-semibold text-foreground">{q}</strong>.
-              </p>
-            )
+        }
+        search={{
+          query: asked.q,
+          onSearch: (typed) => change({ q: typed.trim() }),
+          placeholder: "Name or email",
+        }}
+        rows={
+          data
+            ? rowsOf(data, search)
+            : users.isError
+              ? []
+              : { count: asked.size, details: 1 }
+        }
+        loading={loading}
+        empty={
+          !data ? (
+            <CouldntLoad
+              noun={userNoun}
+              retrying={users.isFetching}
+              onRetry={() => void users.refetch()}
+            />
+          ) : shown.q ? (
+            <NoMatch
+              noun={noun}
+              query={shown.q}
+              onClear={() => change({ q: "" })}
+            />
           ) : (
-            <>
-              <ul className="flex flex-col gap-1">
-                {data.users.map((user) => (
-                  <li key={user.id}>
-                    <UserLink
-                      user={user}
-                      search={search}
-                      active={user.id === selected}
-                    />
-                  </li>
-                ))}
-                {/* FGA holds these, Auth0 doesn't: no User's page to link to. */}
-                {data.emails.map((email) => (
-                  <li
-                    key={email}
-                    className="flex items-center justify-between gap-3 px-3 py-2"
-                  >
-                    <span className="flex min-w-0 flex-col">
-                      <span className="truncate font-medium">{email}</span>
-                      <span className="text-sm text-muted-foreground">
-                        No User yet
-                      </span>
-                    </span>
-                    <RemoveAdministratorEmail
-                      email={email}
-                      canManage={data.canManageAdministrators ?? false}
-                    />
-                  </li>
-                ))}
-              </ul>
-              {/* Previous and Next are steps in the history that keep the
-                path, so the User selected stays open, and don't scroll. */}
-              <Pager
-                page={data.page}
-                pages={data.pages}
-                size={listSearch.size}
-                total={data.total}
-                href={(to) => pathname + searchFor({ ...listSearch, page: to })}
-                renderLink={(props) => <Link scroll={false} {...props} />}
-              />
-            </>
-          )}
-        </section>
-        <section
-          aria-label="Selected User"
-          className={cn("min-w-0 flex-1 py-6 md:block", !paneOpen && "hidden")}
-        >
-          {children}
-        </section>
-      </main>
+            <NothingYet icon={UsersIcon} noun={noun} />
+          )
+        }
+        paging={
+          data && {
+            page: data.page,
+            // Only while it loads: an address past the last page shows the last.
+            asked: loading ? asked.page : data.page,
+            pages: data.pages,
+            size: shown.size,
+            total: data.total,
+            href: (to) => pathname + searchFor({ ...asked, page: to }),
+          }
+        }
+        renderLink={(props, { keepScroll }) => (
+          <Link scroll={!keepScroll} {...props} />
+        )}
+      >
+        {children}
+      </ListAndDetail>
     </div>
   );
 }
 
-function UserLink({
-  user,
-  search,
-  active,
-}: {
-  user: ListedUser;
-  search: string;
-  active: boolean;
-}) {
-  return (
-    <Link
-      href={userHref(user.id, search)}
-      aria-current={active ? "page" : undefined}
-      className={cn(
-        "flex items-center justify-between gap-3 rounded-md px-3 py-2 hover:bg-muted",
-        active && "bg-muted",
-      )}
-    >
-      <span className="flex min-w-0 flex-col">
-        <span className="truncate font-medium">{displayName(user)}</span>
-        {/* Shown once: without a name, it's what the User is called. */}
-        {user.name && (
-          <span className="truncate text-sm text-muted-foreground">
-            {user.email}
-          </span>
-        )}
-      </span>
-      <span className="flex shrink-0 gap-1">
-        {user.administrator && <AdministratorBadge />}
-        {user.blocked && <BlockedBadge />}
-      </span>
-    </Link>
-  );
+function rowsOf(
+  { users, emails, canManageAdministrators = false }: UserPage,
+  search: string,
+): ListRow[] {
+  return [
+    ...users.map((user) => ({
+      id: user.id,
+      href: userHref(user.id, search),
+      title: displayName(user),
+      // Shown once: without a name, it's what the User is called.
+      details: user.name ? [user.email] : [],
+      badges: (user.administrator || user.blocked) && (
+        <>
+          {user.administrator && <AdministratorBadge />}
+          {user.blocked && <BlockedBadge />}
+        </>
+      ),
+    })),
+    // FGA holds these, Auth0 doesn't: no User's page to link to.
+    ...emails.map((email) => ({
+      id: email,
+      title: email,
+      details: ["No User yet"],
+      badges: (
+        <RemoveAdministratorEmail
+          email={email}
+          canManage={canManageAdministrators}
+        />
+      ),
+    })),
+  ];
 }

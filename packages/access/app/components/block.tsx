@@ -1,92 +1,66 @@
 "use client";
 
 import { LockOpenIcon, NoSymbolIcon } from "@heroicons/react/16/solid";
+import { Alert, AlertDescription, AlertTitle } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@poc/ui/components/dialog";
-import { cn } from "@poc/ui/lib/utils";
-import { useState } from "react";
+import { ConfirmDialog } from "@poc/ui/patterns/confirm-dialog";
+import { useId } from "react";
 
+import { useConfirmed } from "../lib/confirmed";
 import {
   useBlockedUsersConnections,
   useEndConnections,
   useSetBlocked,
 } from "../lib/queries";
 import { displayName, selfBlockRefusal, type UserDetails } from "../lib/users";
+import { FocusKept } from "./focus-kept";
 import { StillInOperationsTeams } from "./operations-teams";
 import { useSignedInId } from "./signed-in";
 
 export function Block({ user }: { user: UserDetails }) {
-  const [open, setOpen] = useState(false);
   const yourself = useSignedInId() === user.id;
   const blocking = useSetBlocked(user);
+  const confirmed = useConfirmed(`block ${displayName(user)}`, () =>
+    blocking.mutateAsync({ blocked: true }),
+  );
+  const reason = useId();
+  const button = (
+    <Button
+      variant="outline"
+      size="sm"
+      disabled={yourself}
+      aria-describedby={yourself ? reason : undefined}
+    >
+      <NoSymbolIcon aria-hidden className="size-4" />
+      Block
+    </Button>
+  );
 
-  function onOpenChange(next: boolean) {
-    if (!next && blocking.isPending) return;
-    if (next) blocking.reset();
-    setOpen(next);
+  if (yourself) {
+    return (
+      <div className="flex flex-col items-end gap-1">
+        {button}
+        <p id={reason} className="text-xs text-muted-foreground">
+          {selfBlockRefusal}
+        </p>
+      </div>
+    );
   }
-
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogTrigger asChild>
-        <Button variant="outline" size="sm">
-          <NoSymbolIcon aria-hidden className="size-4" />
-          Block
-        </Button>
-      </DialogTrigger>
-      <DialogContent showCloseButton={false}>
-        {yourself ? (
-          <DialogHeader>
-            <DialogTitle>Can’t block {displayName(user)}</DialogTitle>
-            <DialogDescription>{selfBlockRefusal}</DialogDescription>
-          </DialogHeader>
-        ) : (
-          <DialogHeader>
-            <DialogTitle>Block {displayName(user)}?</DialogTitle>
-            <DialogDescription>
-              A block takes effect at their next sign-in, within an hour. Their
-              current Session continues until then.
-            </DialogDescription>
-          </DialogHeader>
-        )}
-        {!yourself && <StillInOperationsTeams id={user.id} />}
-        <DialogFooter>
-          <DialogClose asChild>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={blocking.isPending}
-            >
-              {yourself ? "Close" : "Cancel"}
-            </Button>
-          </DialogClose>
-          {!yourself && (
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={blocking.isPending}
-              onClick={() =>
-                blocking.mutate(
-                  { blocked: true },
-                  { onSuccess: () => setOpen(false) },
-                )
-              }
-            >
-              {blocking.isPending ? "Blocking…" : "Block"}
-            </Button>
-          )}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <ConfirmDialog
+      trigger={button}
+      verb="Block"
+      record={displayName(user)}
+      text={
+        <p>
+          A block takes effect at their next sign-in, within an hour. Their
+          current Session continues until then. You can unblock them again.
+        </p>
+      }
+      {...confirmed}
+    >
+      <StillInOperationsTeams id={user.id} />
+    </ConfirmDialog>
   );
 }
 
@@ -94,15 +68,17 @@ export function Block({ user }: { user: UserDetails }) {
 export function Unblock({ user }: { user: UserDetails }) {
   const unblocking = useSetBlocked(user);
   return (
-    <Button
-      variant="outline"
-      size="sm"
-      disabled={unblocking.isPending}
-      onClick={() => unblocking.mutate({ blocked: false })}
-    >
-      <LockOpenIcon aria-hidden className="size-4" />
-      Unblock
-    </Button>
+    <FocusKept>
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={unblocking.isPending}
+        onClick={() => unblocking.mutate({ blocked: false })}
+      >
+        <LockOpenIcon aria-hidden className="size-4" />
+        Unblock
+      </Button>
+    </FocusKept>
   );
 }
 
@@ -114,7 +90,7 @@ export function ConnectionsLeft({ user }: { user: UserDetails }) {
   if (connections.data?.remaining) {
     return (
       <ConnectionsNotice
-        destructive
+        tone="critical"
         heading="Their Connections haven’t been ended"
         body="If you unblock them before ending their Connections, External agents they connected may be able to read as them again."
         action="End Connections"
@@ -129,6 +105,7 @@ export function ConnectionsLeft({ user }: { user: UserDetails }) {
   ) {
     return (
       <ConnectionsNotice
+        tone="warning"
         heading="Couldn’t check their Connections"
         body="If you unblock them, External agents they connected may still be able to read as them."
         action="Try again"
@@ -141,14 +118,14 @@ export function ConnectionsLeft({ user }: { user: UserDetails }) {
 }
 
 function ConnectionsNotice({
-  destructive = false,
+  tone,
   heading,
   body,
   action,
   disabled,
   onAction,
 }: {
-  destructive?: boolean;
+  tone: "critical" | "warning";
   heading: string;
   body: string;
   action: string;
@@ -156,25 +133,20 @@ function ConnectionsNotice({
   onAction: () => void;
 }) {
   return (
-    <div
-      role="note"
-      className={cn(
-        "flex max-w-xl items-start justify-between gap-6 rounded-md border p-4 text-sm",
-        destructive && "border-destructive",
-      )}
-    >
-      <div className="flex flex-col gap-1">
-        <p className="font-medium">{heading}</p>
-        <p className="text-muted-foreground">{body}</p>
-      </div>
-      <Button
-        variant="outline"
-        size="sm"
-        disabled={disabled}
-        onClick={onAction}
-      >
-        {action}
-      </Button>
-    </div>
+    <FocusKept className="max-w-xl">
+      <Alert role="note" tone={tone}>
+        <AlertTitle>{heading}</AlertTitle>
+        <AlertDescription>{body}</AlertDescription>
+        <Button
+          variant="outline"
+          size="sm"
+          className="col-start-2 mt-2 justify-self-start"
+          disabled={disabled}
+          onClick={onAction}
+        >
+          {action}
+        </Button>
+      </Alert>
+    </FocusKept>
   );
 }

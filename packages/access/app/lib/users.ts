@@ -34,6 +34,8 @@ export interface UserPage {
   pages: number;
   /** How many match, on every page together. */
   total: number;
+  /** The list it answers, where that isn't the one now asked for. */
+  answers?: Required<ListSearch>;
 }
 
 export interface InviteRequest {
@@ -59,7 +61,7 @@ export interface ConnectionsAnswer {
   remaining: boolean;
 }
 
-export const selfBlockRefusal = "You can't block yourself.";
+export const selfBlockRefusal = "You can’t block yourself.";
 
 /** Records are ids, unnamed: Access has no Copies of them (ADR 0017). */
 export interface Permissions {
@@ -75,7 +77,7 @@ export interface AdministratorRequest {
 }
 
 export const selfAdministratorRefusal =
-  "You can't remove yourself as an Administrator. Ask another Administrator to.";
+  "You can’t remove yourself as an Administrator. Ask another Administrator to.";
 
 export interface ApiErrorBody {
   error: string;

@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 
 import { aUser, fakeApi } from "../../testing/api";
 import { navigateTo, router } from "../../testing/next";
-import { renderPage } from "../../testing/render";
+import { renderPage, toast } from "../../testing/render";
 import UsersLayout from "./layout";
-import NoUserSelected from "./page";
+import NoUserChosen from "./page";
 
 vi.mock("next/navigation", () => import("../../testing/next"));
 vi.mock("next/link", () => import("../../testing/next"));
@@ -27,7 +27,7 @@ function renderAt(url: string) {
   navigateTo(url);
   renderPage(
     <UsersLayout>
-      <NoUserSelected />
+      <NoUserChosen />
     </UsersLayout>,
   );
 }
@@ -37,18 +37,17 @@ function list() {
 }
 
 describe("the list of Users", () => {
-  it("lists every User beside the prompt to pick one", async () => {
+  it("lists every User beside the prompt to choose one", async () => {
     fakeApi([alice, bob, nameless]);
     renderAt("/");
 
-    expect(screen.getByRole("status")).toHaveTextContent("Loading Users…");
     const links = within(await list().findByRole("list")).getAllByRole("link");
     expect(links.map((link) => link.getAttribute("href"))).toEqual([
       "/users/auth0%7Calice",
       "/users/auth0%7Cbob",
       "/users/auth0%7Ccarol",
     ]);
-    expect(screen.getByText("Select a User")).toBeInTheDocument();
+    expect(screen.getByText("Choose a User")).toBeInTheDocument();
   });
 
   it("shows a name and email, or the email alone, and who's blocked", async () => {
@@ -121,17 +120,47 @@ describe("the list of Users", () => {
     fakeApi([alice]);
     renderAt("/?q=zed");
 
-    expect(
-      (await screen.findByText("zed", { selector: "strong" })).closest("p"),
-    ).toHaveTextContent(/^No Users match zed\.$/);
+    expect(await screen.findByText("No Users match")).toBeVisible();
+    expect(screen.getByText("You searched for “zed”.")).toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(router.replace).toHaveBeenCalledWith("/", { scroll: false });
   });
 
-  it("says why it couldn't load the Users", async () => {
+  it("says it couldn't load the Users, not why, and tries again", async () => {
     fakeApi([alice]).refuse(502, "Auth0 is down");
     renderAt("/");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn’t load Users: Auth0 is down",
+      "Couldn’t load Users",
+    );
+    expect(screen.queryByText(/Auth0 is down/)).toBeNull();
+
+    fakeApi([alice]);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await list().findByRole("link", { name: /Alice/ })).toBeVisible();
+  });
+
+  it("shows a search at once, keeping the old rows until its own come", async () => {
+    const api = fakeApi([alice, bob]);
+    renderAt("/");
+    await list().findByRole("link", { name: /Alice/ });
+    const release = api.hold();
+
+    fireEvent.change(screen.getByRole("searchbox"), {
+      target: { value: "bob" },
+    });
+
+    await vi.waitFor(() =>
+      expect(list().getByRole("link", { name: /Bob/ })).toHaveAttribute(
+        "href",
+        "/users/auth0%7Cbob?q=bob",
+      ),
+    );
+    expect(list().getByRole("link", { name: /Alice/ })).toBeVisible();
+    release();
+    await vi.waitFor(() =>
+      expect(list().queryByRole("link", { name: /Alice/ })).toBeNull(),
     );
   });
 });
@@ -194,28 +223,22 @@ describe("the list's pages", () => {
   });
 });
 
-/** The All / Administrators filter's links. */
-function filter() {
+/** The All / Administrators switch's links. */
+function view() {
   return within(screen.getByRole("group", { name: "Show" }));
 }
 
-/** The toast showing, with `role`, in the Toaster's corner. */
-async function toast(role: "status" | "alert") {
-  const toaster = await screen.findByRole("region", { name: /Notifications/ });
-  return within(toaster).findByRole(role);
-}
-
-describe("the Administrators filter", () => {
+describe("the Administrators view", () => {
   it("shows All, linking to Administrators from the first page, keeping the search, size and User selected", async () => {
     fakeApi([alice, bob]);
     renderAt("/users/auth0%7Cbob?q=example&page=2&size=5");
 
-    expect(filter().getByRole("link", { name: "All" })).toHaveAttribute(
+    expect(view().getByRole("link", { name: "All" })).toHaveAttribute(
       "aria-current",
       "page",
     );
     expect(
-      filter().getByRole("link", { name: "Administrators" }),
+      view().getByRole("link", { name: "Administrators" }),
     ).toHaveAttribute(
       "href",
       "/users/auth0%7Cbob?administrators=1&q=example&size=5",
@@ -241,9 +264,9 @@ describe("the Administrators filter", () => {
     renderAt("/?administrators=1");
 
     expect(
-      filter().getByRole("link", { name: "Administrators" }),
+      view().getByRole("link", { name: "Administrators" }),
     ).toHaveAttribute("aria-current", "page");
-    expect(filter().getByRole("link", { name: "All" })).toHaveAttribute(
+    expect(view().getByRole("link", { name: "All" })).toHaveAttribute(
       "href",
       "/",
     );
@@ -282,13 +305,19 @@ describe("the Administrators filter", () => {
     );
   });
 
-  it("says when there are no Administrators to show", async () => {
+  it("names a search that finds no Administrators", async () => {
     fakeApi([alice]);
     renderAt("/?administrators=1&q=zed");
 
-    expect(
-      (await screen.findByText("zed", { selector: "strong" })).closest("p"),
-    ).toHaveTextContent(/^No Administrators match zed\.$/);
+    expect(await screen.findByText("No Administrators match")).toBeVisible();
+    expect(screen.getByText("You searched for “zed”.")).toBeVisible();
+  });
+
+  it("says when there are no Administrators at all", async () => {
+    fakeApi([alice]);
+    renderAt("/?administrators=1");
+
+    expect(await screen.findByText("No Administrators yet")).toBeVisible();
   });
 
   it("removes an email with no User yet, once confirmed, with a toast", async () => {
@@ -317,7 +346,7 @@ describe("the Administrators filter", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("keeps the email, and says why, when Access can't remove it", async () => {
+  it("keeps the email, and says so in the dialog, when Access can't remove it", async () => {
     const api = fakeApi([alice], { administrators: ["ops@example.com"] });
     renderAt("/?administrators=1");
 
@@ -332,10 +361,9 @@ describe("the Administrators filter", () => {
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
 
-    expect(await toast("alert")).toHaveTextContent(
-      "Couldn't remove ops@example.com as an Administrator: FGA is unavailable",
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "Couldn’t remove ops@example.com as an Administrator: something went wrong. Try again.",
     );
-    // Open still, to try again.
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(list().getByText("ops@example.com")).toBeVisible();
@@ -395,14 +423,14 @@ describe("Access's App header", () => {
     expect(list().queryByRole("heading")).not.toBeInTheDocument();
   });
 
-  it("starts the list column with its search box, the All or Administrators switch below it", () => {
+  it("starts the list column with the All or Administrators switch, the search below it", () => {
     fakeApi([alice]);
     renderAt("/");
 
     const search = list().getByRole("searchbox", { name: "Search Users" });
     const show = list().getByRole("group", { name: "Show" });
     expect(
-      search.compareDocumentPosition(show) & Node.DOCUMENT_POSITION_FOLLOWING,
+      show.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
 });
@@ -436,4 +464,17 @@ describe("on a narrow screen", () => {
       ).not.toHaveClass("hidden");
     },
   );
+
+  it("leads back to the list, keeping its search, and on to the next User", async () => {
+    fakeApi([alice, bob]);
+    renderAt("/users/auth0%7Calice?q=example");
+
+    expect(
+      await screen.findByRole("link", { name: "Next User" }),
+    ).toHaveAttribute("href", "/users/auth0%7Cbob?q=example");
+    expect(screen.getByRole("link", { name: "Back to Users" })).toHaveAttribute(
+      "href",
+      "/?q=example",
+    );
+  });
 });

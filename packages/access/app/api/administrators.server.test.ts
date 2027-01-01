@@ -135,11 +135,14 @@ describe("forAdministrators", () => {
   );
 
   it.each([401, 403, 429, 500, 503])(
-    "answers the Management API's %i as a 502",
+    "answers the Management API's %i as a 502, and logs why",
     async (status) => {
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
       const response = await call(refusedWith(status));
 
       expect(response.status).toBe(502);
+      expect(error).toHaveBeenCalledWith("Auth0 refused", expect.any(Error));
     },
   );
 

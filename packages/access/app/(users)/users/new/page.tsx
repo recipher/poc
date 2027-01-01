@@ -12,6 +12,7 @@ import { useRouter } from "next/navigation";
 import { useId, useMemo, useState } from "react";
 
 import { api, ApiError } from "../../../lib/api";
+import { couldnt } from "../../../lib/couldnt";
 import { checkInvite, inviteFields } from "../../../lib/invite-checks";
 import { usersKey, usersPath } from "../../../lib/queries";
 import { useListSearch } from "../../../lib/search";
@@ -22,7 +23,6 @@ import {
   listHref,
   userHref,
 } from "../../../lib/users";
-import { AllUsersLink } from "../../../components/all-users-link";
 
 export default function InviteUser() {
   const { search } = useListSearch();
@@ -39,7 +39,7 @@ export default function InviteUser() {
     // An email a User has already stays on the form, to correct it.
     onError: (error, { name }) => {
       if (!emailTaken(error)) {
-        toastError(`Couldn't invite ${name.trim()}: ${error.message}`);
+        toastError(couldnt(`invite ${name.trim()}`));
       }
     },
   });
@@ -56,7 +56,6 @@ export default function InviteUser() {
   return (
     <article className="flex max-w-md flex-col gap-4">
       <title>Invite a User</title>
-      <AllUsersLink search={search} />
       <div className="flex flex-col gap-1">
         <h2 className="text-xl font-semibold">Invite a User</h2>
         <p className="text-sm text-muted-foreground">
@@ -126,7 +125,7 @@ function InviteForm({
       <FormField
         {...checks.field("email")}
         label="Email"
-        hint="They'll sign in with this email"
+        hint="They’ll sign in with this email"
       >
         {(control) => (
           <Input
@@ -150,11 +149,7 @@ function InviteForm({
       </FormField>
       <div className="flex gap-2">
         <Button type="submit" disabled={pending}>
-          {pending
-            ? "Inviting…"
-            : checks.toFix
-              ? `Invite (${checks.toFix} to fix)`
-              : "Invite"}
+          {checks.toFix ? `Invite (${checks.toFix} to fix)` : "Invite"}
         </Button>
         <Button variant="outline" asChild>
           <Link href={cancelHref}>Cancel</Link>
