@@ -11,7 +11,7 @@ Run from `external/holidays/` before calling work done: `npm run typecheck`, `np
 
 ## Conventions
 
-- Shared UI, the navigation and header, and every other `@poc/*` piece come from `vendor/`. To change one, change it in the platform's `packages/`, commit there, then run `npm run vendor` here. `vendor/` changes only through `npm run vendor`.
+- Shared UI, the navigation and header, and every other `@poc/*` piece come from `vendor/`. To change one, change it in the platform's `packages/`, commit there, then run `npm run vendor` here. `vendor/` changes only through `npm run vendor`. When to, and which checks it needs: `../../docs/external-apps.md`, Re-vendoring.
 
 ## Gotchas
 
