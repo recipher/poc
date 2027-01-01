@@ -122,9 +122,7 @@ export function PayGroupActions({
         switchOnPage
         effects={
           drafts > 0 &&
-          (cycles > 1
-            ? `It discards ${drafts} Draft Schedules across ${cycles} Cycles, which restoring won’t bring back.`
-            : draftsDiscarded(drafts))
+          draftsDiscarded(drafts, cycles > 1 ? `${cycles} Cycles` : undefined)
         }
         open={archiving}
         onOpenChange={setArchiving}

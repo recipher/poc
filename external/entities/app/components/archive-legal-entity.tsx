@@ -1,4 +1,5 @@
 import { legalEntityNoun } from "../lib/nouns";
+import { draftsDiscarded } from "../lib/schedules/generations";
 import { ArchiveRecord } from "./archive-record";
 
 export function ArchiveLegalEntity({
@@ -15,7 +16,10 @@ export function ArchiveLegalEntity({
       name={legalName}
       effects={
         drafts.count > 0 &&
-        `It discards ${drafts.count} Draft ${drafts.count === 1 ? "Schedule" : "Schedules"} across ${drafts.cycles > drafts.payGroups ? `${drafts.cycles} Cycles in ` : ""}${drafts.payGroups} Pay ${drafts.payGroups === 1 ? "group" : "groups"}, which restoring won’t bring back.`
+        draftsDiscarded(
+          drafts.count,
+          `${drafts.cycles > drafts.payGroups ? `${drafts.cycles} Cycles in ` : ""}${drafts.payGroups} Pay ${drafts.payGroups === 1 ? "group" : "groups"}`,
+        )
       }
     />
   );

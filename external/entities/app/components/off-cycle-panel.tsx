@@ -21,6 +21,7 @@ import { useFetcher } from "react-router";
 import { offCycleNoun } from "../lib/nouns";
 import { payDatePastRefusal } from "../lib/off-cycles";
 import { schedulesPath, useScheduleSearch } from "../lib/schedule-search";
+import { discards } from "../lib/schedules/generations";
 import { OffCycleDialog, type EditedOffCycle } from "./add-off-cycle";
 
 const dayInWords = (day: string) => formatDate(day, { weekday: true });
@@ -156,7 +157,7 @@ export function OffCyclePanel({
           noun={offCycleNoun}
           name={offCycle.name}
           leaves="It calls the Off-cycle off."
-          effects={`A Live Schedule stays Live, read-only.${offCycle.drafted ? " It discards its Draft Schedule, which restoring won’t bring back." : ""}`}
+          effects={`A Live Schedule stays Live, read-only.${offCycle.drafted ? ` ${discards("its Draft Schedule")}` : ""}`}
           switchOnPage
           open={archiving}
           onOpenChange={setArchiving}
