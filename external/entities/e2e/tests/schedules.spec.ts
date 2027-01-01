@@ -132,7 +132,9 @@ test("an Administrator generates a year, sees the Generation's result, and appro
   const dialog = page.getByRole("dialog", {
     name: "Approve 3 Schedules?",
   });
-  await expect(dialog).toContainText("Each becomes Live, version 1.");
+  await expect(dialog).toContainText(
+    "3 are new, and become Live as version 1.",
+  );
   await dialog.getByRole("button", { name: "Approve" }).click();
   await expect(
     page.getByText("Approved 3 Schedules for Monthly"),

@@ -1,3 +1,5 @@
+import type { Tone } from "@poc/ui/lib/tone";
+
 import type { NamedScope } from "../../data/bulk-generations.server";
 import type { BulkGenerationState } from "./bulk-generations";
 import { monthEnd } from "./days";
@@ -8,6 +10,12 @@ export const bulkGenerationStateWords: Record<BulkGenerationState, string> = {
   finished: "Finished",
   stopped: "Stopped",
 };
+
+export const bulkGenerationStateTones = {
+  running: "progress",
+  finished: "success",
+  stopped: "critical",
+} satisfies Record<BulkGenerationState, Tone>;
 
 /** What a Bulk generation covers: `Every Pay group of Acme Ltd`. */
 export function scopeWords(scope: NamedScope) {

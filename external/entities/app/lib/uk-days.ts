@@ -1,3 +1,4 @@
+// eslint-disable-next-line poc/no-date-format -- works out the day memberships are counted by, and shows nothing
 const ukDay = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Europe/London",
   year: "numeric",

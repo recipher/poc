@@ -1,3 +1,4 @@
+import { Alert, AlertDescription, AlertTitle } from "@poc/ui/components/alert";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
@@ -16,14 +17,13 @@ export function BulkGenerationRunning({
 }) {
   const search = useScheduleSearch();
   return (
-    <p role="alert" className="text-sm font-medium text-destructive">
-      {children}{" "}
-      <Link
-        to={bulkGenerationPageAt(bulkGenerationId, search)}
-        className="underline"
-      >
-        See how it’s doing
-      </Link>
-    </p>
+    <Alert tone="critical">
+      <AlertTitle>{children}</AlertTitle>
+      <AlertDescription>
+        <Link to={bulkGenerationPageAt(bulkGenerationId, search)}>
+          See how it’s doing
+        </Link>
+      </AlertDescription>
+    </Alert>
   );
 }

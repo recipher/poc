@@ -1,5 +1,3 @@
-import { formatDate } from "@poc/ui/lib/date";
-
 import type {
   TimelineCell,
   TimelineEntry,
@@ -119,7 +117,8 @@ export function rowOf(
       payRun:
         version.state === "live" && !toPayrollProvider ? version.id : undefined,
       state: version.state === "live" ? "Live" : "Superseded",
-      approved: `Approved ${toPayrollProvider ? "" : `by ${version.approvedBy.name}, `}${formatDate(version.approvedAt.toISOString().slice(0, 10))}`,
+      approvedBy: toPayrollProvider ? undefined : version.approvedBy.name,
+      approvedAt: version.approvedAt,
       cells: cellsOf(version.dates, moves.get(version.id)),
     })),
   };

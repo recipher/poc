@@ -1,4 +1,5 @@
-import { Label } from "@poc/ui/components/label";
+import { Alert, AlertTitle } from "@poc/ui/components/alert";
+import { FormField } from "@poc/ui/components/form-field";
 import {
   Select,
   SelectContent,
@@ -63,27 +64,33 @@ export function BulkGenerationFields({
             ["to", "To month", to],
           ] as const
         ).map(([field, label, value]) => (
-          <div key={field} className="flex flex-col gap-2">
-            <Label htmlFor={`generate-${field}`}>{label}</Label>
-            <Select
-              name={field}
-              value={value}
-              onValueChange={(next) =>
-                chooseMonths({ from, to, [field]: next })
-              }
-            >
-              <SelectTrigger id={`generate-${field}`} className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {months.map(({ first, label }) => (
-                  <SelectItem key={first} value={first}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <FormField
+            key={field}
+            name={field}
+            id={`generate-${field}`}
+            label={label}
+          >
+            {(control) => (
+              <Select
+                name={field}
+                value={value}
+                onValueChange={(next) =>
+                  chooseMonths({ from, to, [field]: next })
+                }
+              >
+                <SelectTrigger {...control} className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {months.map(({ first, label }) => (
+                    <SelectItem key={first} value={first}>
+                      {label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </FormField>
         ))}
       </div>
       <p aria-live="polite" className="text-sm text-muted-foreground">
@@ -92,9 +99,9 @@ export function BulkGenerationFields({
           : "Counting Cycles…"}
       </p>
       {refusal && (
-        <p role="alert" className="text-sm font-medium text-destructive">
-          {refusal}
-        </p>
+        <Alert tone="critical">
+          <AlertTitle>{refusal}</AlertTitle>
+        </Alert>
       )}
       {runningId && (
         <BulkGenerationRunning bulkGenerationId={runningId}>

@@ -1,7 +1,10 @@
+import { NothingYet } from "@poc/ui/patterns/empty-state";
+import { Moment } from "@poc/ui/components/moment";
 import { Button } from "@poc/ui/components/button";
 import { cn } from "@poc/ui/lib/utils";
 import { data, Link } from "react-router";
 
+import { GenerationIcon } from "../components/record-icons";
 import { ApproveSchedules } from "../components/approve-schedules";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { requirePayGroupManager } from "../lib/legal-entity-access.server";
@@ -12,6 +15,7 @@ import type {
   GenerationPeriod,
   OffCycleGenerationListing,
 } from "../data/schedule-generations.server";
+import { generationNoun } from "../lib/nouns";
 import { schedulesPath, useScheduleSearch } from "../lib/schedule-search";
 import {
   draftedSummary,
@@ -23,7 +27,6 @@ import {
 } from "../lib/schedules/pay-periods";
 import { draftReviewOf } from "../lib/schedules/replacement";
 import { cycleKeyFrom, offCycleKeyOf } from "../lib/schedules/schedule-keys";
-import { whenFormat } from "../lib/when-format";
 
 import type { Route } from "./+types/schedules-pay-group-generations";
 
@@ -201,7 +204,8 @@ function generationShown(
     cycle,
     range,
     summary,
-    ran: `${generation.madeBy.name}, ${whenFormat.format(generation.madeAt)}`,
+    madeBy: generation.madeBy.name,
+    madeAt: generation.madeAt,
     counts: `${count("drafted")} drafted, ${count("unchanged", "kept")} unchanged, ${count("skipped")} skipped`,
     drafted: periods.flatMap((period) =>
       period.kind === "drafted"
@@ -239,7 +243,13 @@ export default function SchedulesPayGroupGenerations({
   const search = useScheduleSearch();
   const base = `${schedulesPath}/${payGroupId}`;
   if (generations.length === 0) {
-    return <p className="text-sm text-muted-foreground">No Generations yet.</p>;
+    return (
+      <NothingYet
+        icon={GenerationIcon}
+        noun={generationNoun}
+        line="They appear here once its Schedules are generated."
+      />
+    );
   }
   return (
     <ul aria-label="Generations" className="flex flex-col divide-y text-sm">
@@ -269,7 +279,8 @@ export default function SchedulesPayGroupGenerations({
               <span className="font-medium">{generation.range}</span>
               <span>{generation.summary}</span>
               <span className="text-muted-foreground">
-                {generation.ran} · {generation.counts}
+                {generation.madeBy}, <Moment at={generation.madeAt} /> ·{" "}
+                {generation.counts}
               </span>
             </Link>
             {opened && (

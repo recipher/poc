@@ -41,7 +41,8 @@ const replacing: TimelineEntry = {
     {
       number: 1,
       state: "Live",
-      approved: "Approved by Alice, 1 Dec 2026",
+      approvedBy: "Alice",
+      approvedAt: new Date("2026-12-01T23:30:00Z"),
       cells: {
         Cutoff: { date: "Fri 25 Dec", on: "2026-12-25" },
         Funding: { date: "Tue 29 Dec", on: "2026-12-29" },
@@ -103,6 +104,26 @@ describe("TimelineRow", () => {
       "progress",
     );
     expect(row!.querySelector("[data-swatch]")).toHaveClass("bg-category-1");
+  });
+
+  it("says who approved a version, and on which day in the reader's zone", () => {
+    vi.stubEnv("TZ", "Pacific/Auckland");
+    const [, version] = renderRow(replacing, { opened: true });
+    vi.unstubAllEnvs();
+
+    expect(version).toHaveTextContent("Approved by Alice, 2 Dec 2026");
+  });
+
+  it("names no approver to a Payroll provider's members", () => {
+    const [, version] = renderRow(
+      {
+        ...replacing,
+        versions: [{ ...replacing.versions[0]!, approvedBy: undefined }],
+      },
+      { opened: true },
+    );
+
+    expect(version).toHaveTextContent(/Approved \d/);
   });
 
   it("bolds the Pay date's chip, and a changed date within its chip, a moved one marked with the only arrow", () => {

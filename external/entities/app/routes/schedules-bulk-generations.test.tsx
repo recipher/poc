@@ -2,7 +2,7 @@ import { newId } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { runBulkGeneration } from "../data/bulk-generation-run.server";
@@ -39,13 +39,16 @@ const listed = async () =>
   ).findAllByRole("listitem");
 
 describe("/schedules/bulk-generations", () => {
+  afterEach(() => void vi.unstubAllEnvs());
+
   it("says there are none yet", async () => {
     renderAt("/schedules/bulk-generations", as("Alice"));
 
-    expect(await screen.findByText("No Bulk generations yet.")).toBeVisible();
+    expect(await screen.findByText("No Bulk generations yet")).toBeVisible();
   });
 
-  it("lists everyone's, latest first, with what each covers, who started it, when, and how it stands", async () => {
+  it("lists everyone's, latest first, with what each covers, who started it, when in the reader's zone, and how it stands", async () => {
+    vi.stubEnv("TZ", "America/New_York");
     const alice = as("Alice");
     const added = await addSchedulablePayGroup(owner, alice, "EE");
     const finished = await start(alice, added.payGroupId);
@@ -74,13 +77,13 @@ describe("/schedules/bulk-generations", () => {
     const items = await listed();
     expect(items.map(({ textContent }) => textContent)).toEqual([
       expect.stringMatching(
-        /^Every Cycle of Monthly · Payroll \w+ Ltd.*Running.*Alice, 11 Dec 2026, 12:00$/,
+        /^Every Cycle of Monthly · Payroll \w+ Ltd.*Running.*Alice, 11 Dec 2026, 07:00$/,
       ),
       expect.stringMatching(
-        /^Every Pay group of Payroll \w+ Ltd.*Stopped.*Bob, 10 Dec 2026, 09:30$/,
+        /^Every Pay group of Payroll \w+ Ltd.*Stopped.*Bob, 10 Dec 2026, 04:30$/,
       ),
       expect.stringMatching(
-        /^Every Legal Entity.*Finished.*Alice, 9 Dec 2026, 08:00$/,
+        /^Every Legal Entity.*Finished.*Alice, 9 Dec 2026, 03:00$/,
       ),
     ]);
 

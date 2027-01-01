@@ -214,9 +214,9 @@ describe("a Payroll provider's member, on a Legal Entity", () => {
         (name) => name.textContent,
       ),
     ).toEqual(["Monthly"]);
+    expect(rows).toHaveTextContent("1 Supplementary cycle");
     fireEvent.click(page.getByRole("switch", { name: "Show Archived" }));
     expect(rows).toHaveTextContent("Old monthly");
-    expect(rows).toHaveTextContent("1 Supplementary cycle");
     expect(rows).not.toHaveTextContent(/Rival|Milestone set|Provider:/);
     expect(page.queryByRole("link", { name: /Edit|Add/ })).toBeNull();
     expect(page.queryByRole("button")).toBeNull();

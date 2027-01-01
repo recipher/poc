@@ -24,6 +24,20 @@ describe("recordToasts", () => {
       "Reverted Busy to version 2",
     ],
     [{ intent: "remove", email: "pam@ours.test" }, "Removed pam@ours.test"],
+    [{ intent: "add", payGroupName: "Weekly" }, "Added Weekly"],
+    [{ intent: "archive", cycleName: "Bonus" }, "Archived Bonus"],
+    [
+      { intent: "approve", payGroupName: "Weekly", draft: "1" },
+      "Approved 1 Schedule for Weekly",
+    ],
+    [
+      { intent: "generate", name: "Leavers" },
+      "Generated Schedules for Leavers",
+    ],
+    [
+      { intent: "generate-all", generatingFor: "all Legal Entities" },
+      "Started generating Schedules for all Legal Entities",
+    ],
   ])("says what %j did, by the record it names", (fields, saved) => {
     expect(toastsOf(fields).saved).toBe(saved);
   });

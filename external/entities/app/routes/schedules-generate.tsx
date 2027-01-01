@@ -1,6 +1,7 @@
 import { Button } from "@poc/ui/components/button";
 import { Combobox } from "@poc/ui/components/combobox";
-import { Label } from "@poc/ui/components/label";
+import { Alert, AlertDescription, AlertTitle } from "@poc/ui/components/alert";
+import { FormField } from "@poc/ui/components/form-field";
 import {
   Select,
   SelectContent,
@@ -9,8 +10,7 @@ import {
   SelectValue,
 } from "@poc/ui/components/select";
 import { useState } from "react";
-import { useLeaveUnsaved } from "@poc/ui/react-router";
-import { useSubmission } from "@poc/ui/react-router";
+import { useLeaveUnsaved, useSubmission } from "@poc/ui/react-router";
 import {
   createPath,
   data,
@@ -64,8 +64,10 @@ import {
   type PayPeriod,
 } from "../lib/schedules/pay-periods";
 import { cycleKeyFrom } from "../lib/schedules/schedule-keys";
-import type { ArchivedMeanwhile } from "../lib/record-toasts";
-import { toastSaveUnlessArchived } from "../lib/submission-toast";
+import {
+  toastSaveUnlessArchived,
+  type ArchivedMeanwhile,
+} from "../lib/record-toasts";
 
 import type { UnmadeReason } from "../lib/schedules/schedule";
 
@@ -258,7 +260,7 @@ export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  return toastSaveUnlessArchived(serverAction, request, "generatingFor");
+  return toastSaveUnlessArchived(serverAction, request);
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -357,52 +359,56 @@ function GenerateForm({ loaderData, actionData }: Route.ComponentProps) {
       state={{ form: generateFormOf(location) } satisfies GenerateFormState}
       className="flex max-w-xl flex-col gap-6"
     >
-      <header className="flex items-start gap-1">
-        <h2 className="text-xl leading-9 font-semibold">Generate Schedules</h2>
-      </header>
+      <h2 className="text-xl font-semibold">Generate Schedules</h2>
       <div className="grid grid-cols-2 gap-4">
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="generate-legal-entity">Legal Entity</Label>
-          <Combobox
-            // Remade on each choice, so it shows the one made here.
-            key={legalEntityId}
-            id="generate-legal-entity"
-            // Not posted: a Pay group names its Legal Entity, and a wide
-            // choice posts its own.
-            placeholder="Choose a Legal Entity"
-            searchPlaceholder="Search Legal Entities"
-            options={[
-              { value: all, label: "All Legal Entities" },
-              ...legalEntities.map(({ id, legalName }) => ({
-                value: id,
-                label: legalName,
-              })),
-            ]}
-            defaultValue={legalEntityId}
-            onValueChange={chooseLegalEntity}
-            className="w-full"
-          />
-        </div>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="generate-pay-group">Pay group</Label>
-          <Select
-            value={bulkHere?.payGroupId ?? chosenHere?.payGroup.id ?? ""}
-            onValueChange={choosePayGroup}
-            disabled={payGroups.length === 0}
-          >
-            <SelectTrigger id="generate-pay-group" className="w-full">
-              <SelectValue placeholder="Choose a Pay group" />
-            </SelectTrigger>
-            <SelectContent>
-              {payGroups.map(({ id, name }) => (
-                <SelectItem key={id} value={id}>
-                  {name}
-                </SelectItem>
-              ))}
-              <SelectItem value={all}>All Pay groups</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
+        <FormField
+          name="legalEntity"
+          id="generate-legal-entity"
+          label="Legal Entity"
+        >
+          {(control) => (
+            <Combobox
+              {...control}
+              // Remade on each choice, so it shows the one made here.
+              key={legalEntityId}
+              // Not posted: a Pay group names its Legal Entity, and a wide
+              // choice posts its own.
+              placeholder="Choose a Legal Entity"
+              searchPlaceholder="Search Legal Entities"
+              options={[
+                { value: all, label: "All Legal Entities" },
+                ...legalEntities.map(({ id, legalName }) => ({
+                  value: id,
+                  label: legalName,
+                })),
+              ]}
+              defaultValue={legalEntityId}
+              onValueChange={chooseLegalEntity}
+              className="w-full"
+            />
+          )}
+        </FormField>
+        <FormField name="payGroup" id="generate-pay-group" label="Pay group">
+          {(control) => (
+            <Select
+              value={bulkHere?.payGroupId ?? chosenHere?.payGroup.id ?? ""}
+              onValueChange={choosePayGroup}
+              disabled={payGroups.length === 0}
+            >
+              <SelectTrigger {...control} className="w-full">
+                <SelectValue placeholder="Choose a Pay group" />
+              </SelectTrigger>
+              <SelectContent>
+                {payGroups.map(({ id, name }) => (
+                  <SelectItem key={id} value={id}>
+                    {name}
+                  </SelectItem>
+                ))}
+                <SelectItem value={all}>All Pay groups</SelectItem>
+              </SelectContent>
+            </Select>
+          )}
+        </FormField>
       </div>
       {chosenHere && (
         <>
@@ -437,33 +443,34 @@ function CycleSelect({ chosen: { cycles, cycle } }: { chosen: Chosen }) {
   const location = useLocation();
   const navigateForm = useGenerateFormNavigate();
   return (
-    <div className="flex flex-col gap-2">
-      <Label htmlFor="generate-cycle">Cycle</Label>
-      <Select
-        name="cycle"
-        value={cycle ?? regular}
-        onValueChange={(next) => {
-          const params = new URLSearchParams(location.search);
-          params.delete("from");
-          params.delete("to");
-          if (next === regular) params.delete("cycle");
-          else params.set("cycle", next);
-          navigateForm(params);
-        }}
-      >
-        <SelectTrigger id="generate-cycle" className="w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {cycles.map(({ id, name }) => (
-            <SelectItem key={id ?? regular} value={id ?? regular}>
-              {name}
-            </SelectItem>
-          ))}
-          <SelectItem value={all}>All Cycles</SelectItem>
-        </SelectContent>
-      </Select>
-    </div>
+    <FormField name="cycle" id="generate-cycle" label="Cycle">
+      {(control) => (
+        <Select
+          name="cycle"
+          value={cycle ?? regular}
+          onValueChange={(next) => {
+            const params = new URLSearchParams(location.search);
+            params.delete("from");
+            params.delete("to");
+            if (next === regular) params.delete("cycle");
+            else params.set("cycle", next);
+            navigateForm(params);
+          }}
+        >
+          <SelectTrigger {...control} className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {cycles.map(({ id, name }) => (
+              <SelectItem key={id ?? regular} value={id ?? regular}>
+                {name}
+              </SelectItem>
+            ))}
+            <SelectItem value={all}>All Cycles</SelectItem>
+          </SelectContent>
+        </Select>
+      )}
+    </FormField>
   );
 }
 
@@ -527,21 +534,27 @@ function GenerateFields({
             ["to", "To", to, setTo],
           ] as const
         ).map(([name, label, value, set]) => (
-          <div key={name} className="flex flex-col gap-2">
-            <Label htmlFor={`generate-${name}`}>{label}</Label>
-            <Select name={name} value={value} onValueChange={set}>
-              <SelectTrigger id={`generate-${name}`} className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {periods.map((period) => (
-                  <SelectItem key={period.first} value={period.first}>
-                    {period.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <FormField
+            key={name}
+            name={name}
+            id={`generate-${name}`}
+            label={label}
+          >
+            {(control) => (
+              <Select name={name} value={value} onValueChange={set}>
+                <SelectTrigger {...control} className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {periods.map((period) => (
+                    <SelectItem key={period.first} value={period.first}>
+                      {period.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </FormField>
         ))}
       </div>
       <p className="text-sm text-muted-foreground">
@@ -552,9 +565,9 @@ function GenerateFields({
       </p>
       {skipped.length > 0 && <Skipped skipped={skipped} />}
       {refusal && (
-        <p role="alert" className="text-sm font-medium text-destructive">
-          {refusal}
-        </p>
+        <Alert tone="critical">
+          <AlertTitle>{refusal}</AlertTitle>
+        </Alert>
       )}
       <GenerateActions disabled={generating || count === 0} cancel={cancel} />
     </>
@@ -567,16 +580,14 @@ function Skipped({
   skipped: readonly { reasons: readonly UnmadeReason[] }[];
 }) {
   return (
-    <div
-      role="note"
-      aria-label="Before generating"
-      className="flex flex-col gap-1 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-800 dark:bg-amber-950"
-    >
-      <p className="font-medium">
+    <Alert role="note" tone="warning" aria-label="Before generating">
+      <AlertTitle>
         {skipped.length} of these Pay periods will be skipped:
-      </p>
-      <UnmadeReasons reasons={skipped.flatMap(({ reasons }) => reasons)} />
-    </div>
+      </AlertTitle>
+      <AlertDescription>
+        <UnmadeReasons reasons={skipped.flatMap(({ reasons }) => reasons)} />
+      </AlertDescription>
+    </Alert>
   );
 }
 

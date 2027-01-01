@@ -268,7 +268,7 @@ describe("/schedules/:payGroupId", () => {
     renderAt(`/schedules/${acmeMonthly}/generations`, data);
 
     expect(
-      await within(await pane()).findByText("No Generations yet."),
+      await within(await pane()).findByText("No Generations yet"),
     ).toBeVisible();
     expect(
       within(await pane()).getByRole("link", { name: "Generations" }),

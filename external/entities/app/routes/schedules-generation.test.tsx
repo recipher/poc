@@ -330,7 +330,7 @@ describe("/schedules/:payGroupId/generations", () => {
     renderAt(`/schedules/${payGroupId}/generations`, data);
 
     expect(
-      await within(await pane()).findByText("No Generations yet."),
+      await within(await pane()).findByText("No Generations yet"),
     ).toBeVisible();
   });
 });

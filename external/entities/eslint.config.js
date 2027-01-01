@@ -88,8 +88,7 @@ export default defineConfig([
     rules: { "poc/typographic-quotes": "error" },
   },
   {
-    // The design system's. The blocks below turn one off in each file that still
-    // breaks it, until that file moves onto the design system.
+    // The design system's.
     files: ["**/*.{ts,tsx}"],
     ignores: ["**/*.test.{ts,tsx}", "**/*.spec.ts"],
     plugins: { poc },
@@ -106,20 +105,6 @@ export default defineConfig([
       "poc/no-list-column": "error",
       "poc/no-match-text": "error",
     },
-  },
-  {
-    // The Off-cycle form and generation.
-    files: [
-      "app/components/add-off-cycle.tsx",
-      "app/components/bulk-generation-progress.tsx",
-      "app/routes/schedules-generate.tsx",
-    ],
-    rules: { "poc/no-palette": "off" },
-  },
-  {
-    // Dates and moments of the App's own.
-    files: ["app/lib/uk-days.ts", "app/lib/when-format.ts"],
-    rules: { "poc/no-date-format": "off" },
   },
   {
     // SST loads its global types through this reference.
