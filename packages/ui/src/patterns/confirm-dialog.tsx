@@ -66,8 +66,9 @@ type ConfirmDialogProps = Opening &
  * `renderForm` draws the App's own form, passing on every prop it's given, with any
  * hidden fields beside its `children`. The dialog stays open, its buttons disabled,
  * while `running`, then closes, or shows `error`. In a React Router App that's a
- * `<Form method="post">`, `useSubmission` has `running` and `error`, and the route's
- * `SubmissionMessages` say `failedIn: "dialog"`. The App says it worked in a toast.
+ * `<Form method="post">`, `useSubmission` has `running` and `error` (for a fetcher's
+ * form, `submissionOf`), and the route's `SubmissionMessages` say `failedIn:
+ * "dialog"`. The App says it worked in a toast.
  *
  * A `trigger` opens it, or a menu's item through `open`, drawn outside the menu. As
  * it closes, focus goes back to what opened it. Where the action took that away, it

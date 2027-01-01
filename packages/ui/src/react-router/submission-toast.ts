@@ -21,7 +21,7 @@ export interface SubmissionMessages {
   refused?: string;
   /**
    * `dialog` leaves `failed` to the open dialog that asked, which would hide a
-   * toast: `useSubmission` gives it as `error`.
+   * toast: `useSubmission`, or `submissionOf` a fetcher, gives it as `error`.
    */
   failedIn?: "toast" | "dialog";
 }
@@ -71,26 +71,35 @@ function isRedirect(value: unknown): value is Response {
  * Runs a route's server action for its `clientAction`, and says how the
  * submission went, in the App's `messages` for the form submitted.
  *
- * - **Saved**: every save redirects, so a redirect, returned or thrown (as
- *   React Router throws a server action's), shows `saved` and goes on. It's
- *   said here, where the outcome is known, rather than by the page watching
- *   itself load, which a fast load or a slow device can skip.
- * - **Failed unexpectedly**: as `toastUnexpectedFailure`, with `failed`.
+ * - **Saved**: a redirect, returned or thrown (as React Router throws a server
+ *   action's), shows `saved` and goes on. So does an answer that `isSaved` says is
+ *   one, which a save sent by a fetcher needs: it answers with data, as its redirect
+ *   would take the whole page elsewhere. It's said here, where the outcome is known,
+ *   rather than by the page watching itself load, which a fast load or a slow device
+ *   can skip.
+ * - **Failed unexpectedly**: as `toastUnexpectedFailure`, with `failed`. A
+ *   fetcher's page reads it with `submissionOf`.
  * - **Anything else** goes on as it would, saying nothing: a refusal the
  *   page shows inline, or an error response, such as a 404, for its error
  *   boundary.
+ *
+ * For a submission that saves nothing, such as a preview, `messages` gives
+ * `undefined`, and the server action runs as if this weren't here.
  */
 export async function toastSubmission<T>(
   serverAction: () => Promise<T>,
   request: Request,
-  messages: (submitted: FormData) => SubmissionMessages,
+  messages: (submitted: FormData) => SubmissionMessages | undefined,
+  isSaved: (answer: T) => boolean = () => false,
 ) {
   // A clone, as the server action still has to read the body.
-  const { saved, ...unsaved } = messages(await request.clone().formData());
+  const said = messages(await request.clone().formData());
+  if (!said) return serverAction();
+  const { saved, ...unsaved } = said;
   return toastUnexpectedFailure(async () => {
     try {
       const result = await serverAction();
-      if (isRedirect(result)) toastSuccess(saved);
+      if (isRedirect(result) || isSaved(result)) toastSuccess(saved);
       return result;
     } catch (error) {
       if (isRedirect(error)) toastSuccess(saved);
