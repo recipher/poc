@@ -321,10 +321,10 @@ test("an Administrator adds an HR team, whose member gets the Worker App and Tim
   await page.getByRole("combobox", { name: "Team kind" }).click();
   await page.getByRole("option", { name: "HR", exact: true }).click();
   await expect(page).toHaveURL(/kind=hr/);
-  await expect(rowsIn(page, "Operations teams")).toHaveText([
-    /HR Journey/,
-    /UK HR/,
-  ]);
+  // Not by name, as another test Archives the seeded UK HR Team meanwhile.
+  const teams = rowsIn(page, "Operations teams");
+  await expect(teams.filter({ hasNotText: /HR$/ })).toHaveCount(0);
+  await expect(teams.filter({ hasText: "HR Journey" })).toBeVisible();
 });
 
 test("the seeded HR and Account teams cover GB and give their members their Apps, until an Administrator Archives one", async ({

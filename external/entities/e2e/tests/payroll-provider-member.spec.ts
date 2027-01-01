@@ -17,6 +17,8 @@ test("a Payroll provider's member sees only what it runs, from being added until
   page,
   browser,
 }) => {
+  // It waits for the local OpenFGA's 10 s check cache.
+  test.setTimeout(90_000);
   await open(page, `${entitiesUrl}/providers/${northgate}/members`);
   const domain = page.getByRole("form", { name: "Add an email domain" });
   await domain.getByLabel("Add an email domain").fill("northgate.test");
