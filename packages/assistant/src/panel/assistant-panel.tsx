@@ -34,6 +34,8 @@ export function AssistantPanel({
   conversation,
   replying,
   list,
+  retryingList,
+  onRetryList,
   refusal,
   hidden = false,
   draft,
@@ -52,6 +54,8 @@ export function AssistantPanel({
   conversation: PanelConversation;
   replying: boolean;
   list: List | "failed" | undefined;
+  retryingList: boolean;
+  onRetryList: () => void;
   refusal?: RefusalError;
   hidden?: boolean;
   draft: string;
@@ -91,7 +95,7 @@ export function AssistantPanel({
             variant="ghost"
             size="icon-sm"
             className="cursor-pointer"
-            aria-label="Back"
+            aria-label="Back to the Conversation"
             onClick={() => setView("conversation")}
           >
             <ChevronLeftIcon className="size-4" />
@@ -152,6 +156,8 @@ export function AssistantPanel({
       {listing && (
         <ConversationList
           list={list}
+          retrying={retryingList}
+          onRetry={onRetryList}
           currentId={conversation.id}
           replyingId={replying ? conversation.id : undefined}
           onDelete={({ id }) => onDelete(id)}

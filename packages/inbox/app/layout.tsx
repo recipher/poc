@@ -13,6 +13,7 @@ import "@poc/ui/globals.css";
 import { InboxSetup } from "./components/inbox-setup";
 import { Providers } from "./components/providers";
 import { ShellContract } from "./components/shell-contract";
+import { Toasts } from "./components/toasts";
 import { slug } from "./app";
 import { frame } from "./frame";
 import { auth } from "./lib/auth.server";
@@ -87,6 +88,7 @@ export default async function RootLayout({
             </InboxSetup>
           )}
         </ChromeInIsolation>
+        <Toasts />
       </body>
     </html>
   );

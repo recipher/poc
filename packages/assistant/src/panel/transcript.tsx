@@ -1,8 +1,6 @@
-import {
-  ArrowPathIcon,
-  ExclamationTriangleIcon,
-} from "@heroicons/react/16/solid";
+import { ArrowPathIcon } from "@heroicons/react/16/solid";
 import { ChatBubbleOvalLeftIcon } from "@heroicons/react/20/solid";
+import { Alert, AlertDescription } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
 import { useEffect, useLayoutEffect, useRef } from "react";
 
@@ -196,31 +194,32 @@ function Reply({
       )}
       {card}
       {(failed || unansweredShown) && (
-        <div
-          role="alert"
-          className="flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/5 px-2 py-1.5 text-xs text-destructive"
+        <Alert
+          tone="critical"
+          className="items-center px-3 py-2 [&>svg]:translate-y-0"
         >
-          <ExclamationTriangleIcon aria-hidden className="size-4 shrink-0" />
-          <span className="flex-1">
-            {unansweredShown
-              ? didntAnswer(unansweredShown)
-              : text
-                ? "The reply stopped part-way."
-                : "The Assistant couldn’t reply."}
-          </span>
-          {onTryAgain &&
-            (!unansweredShown || worthTryingAgain(unansweredShown)) &&
-            !(proposal && holdsItsReply(proposal.state)) && (
-              <Button
-                size="xs"
-                variant="outline"
-                className="cursor-pointer"
-                onClick={onTryAgain}
-              >
-                <ArrowPathIcon className="size-4" /> Try again
-              </Button>
-            )}
-        </div>
+          <div className="flex items-center gap-2">
+            <AlertDescription className="flex-1 text-xs">
+              {unansweredShown
+                ? didntAnswer(unansweredShown)
+                : text
+                  ? "The reply stopped part-way."
+                  : "The Assistant couldn’t reply."}
+            </AlertDescription>
+            {onTryAgain &&
+              (!unansweredShown || worthTryingAgain(unansweredShown)) &&
+              !(proposal && holdsItsReply(proposal.state)) && (
+                <Button
+                  size="xs"
+                  variant="outline"
+                  className="cursor-pointer"
+                  onClick={onTryAgain}
+                >
+                  <ArrowPathIcon className="size-4" /> Try again
+                </Button>
+              )}
+          </div>
+        </Alert>
       )}
     </>
   );

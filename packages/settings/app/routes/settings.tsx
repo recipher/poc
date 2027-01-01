@@ -1,5 +1,7 @@
-import { AppHeader, sectionsAt } from "@poc/chrome/components/app-header";
-import { Link, Outlet, useLocation } from "react-router";
+import { AppHeader } from "@poc/chrome/components/app-header";
+import { useSections } from "@poc/chrome/use-sections";
+import { WhileLoading } from "@poc/ui/patterns/while-loading";
+import { Link, Outlet } from "react-router";
 
 const sections = [
   { label: "My Information", path: "/info" },
@@ -13,8 +15,9 @@ export function meta() {
 }
 
 export default function Settings() {
-  const pathname = useLocation().pathname.replace(/(.)\/+$/, "$1");
-  const { sections: shown } = sectionsAt(sections, { pathname, search: "" });
+  const { sections: shown, loading } = useSections(sections, ({ pathname }) =>
+    pathname.replace(/(.)\/+$/, "$1"),
+  );
 
   return (
     <div className="flex min-h-svh flex-col">
@@ -23,8 +26,10 @@ export default function Settings() {
         sections={shown}
         renderLink={({ href, ...props }) => <Link to={href} {...props} />}
       />
-      <main className="flex flex-1 flex-col gap-6 p-6">
-        <Outlet />
+      <main className="flex flex-1 flex-col p-6">
+        <WhileLoading loading={loading !== undefined} label={loading}>
+          <Outlet />
+        </WhileLoading>
       </main>
     </div>
   );

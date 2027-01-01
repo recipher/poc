@@ -224,7 +224,8 @@ describe("usePreferences", () => {
     expect(result.current.error).toBeUndefined();
   });
 
-  it("gives the error when they fail to load, and no preferences", async () => {
+  it("gives the error when they fail to load, and no preferences until a retry works", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     const fake = fakeNotifications();
     const failure = new Error("Novu is down");
     fake.failures.preferences = failure;
@@ -232,6 +233,15 @@ describe("usePreferences", () => {
 
     await waitFor(() => expect(result.current.error).toBe(failure));
     expect(result.current.preferences).toBeUndefined();
+    expect(result.current.retrying).toBe(false);
+    expect(logged).toHaveBeenCalledWith(expect.any(String), failure);
+
+    fake.failures = {};
+    act(() => result.current.retry());
+    expect(result.current.retrying).toBe(true);
+    await waitFor(() => expect(result.current.preferences).toBeDefined());
+    expect(result.current.error).toBeUndefined();
+    expect(result.current.retrying).toBe(false);
   });
 
   it("gives nothing without a client, and refuses to change one", async () => {

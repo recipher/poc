@@ -101,7 +101,7 @@ const components: Components = {
     </ReplyLink>
   ),
   code: ({ children }) => (
-    <code className="rounded bg-muted px-1 py-0.5 font-mono text-[0.85em]">
+    <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">
       {children}
     </code>
   ),
@@ -139,7 +139,7 @@ function CodeBlock({ code }: { code: Element | undefined }) {
 
   return (
     <div className="overflow-hidden rounded-md border bg-muted">
-      <div className="flex h-7 items-center justify-between border-b pr-1 pl-2 text-[11px] text-muted-foreground">
+      <div className="flex h-7 items-center justify-between border-b pr-1 pl-2 text-xs text-muted-foreground">
         <span>{language}</span>
         <Button
           variant="ghost"
