@@ -1,0 +1,185 @@
+# Before and after: the design system (#1661)
+
+The best pairs of each ticket in [#1705](https://github.com/recipher/poc/pull/1705), with the rest in the folders. Each “before” is the branch just before that ticket, not `main`. All the data is made up. This branch is never merged.
+
+## #1663: the gallery
+
+No App looks different. This ticket’s 28 pictures show the look from before the design system, and are where the gallery starts.
+
+| | In light | In dark |
+| --- | --- | --- |
+| Buttons, as they are now | <img src="https://github.com/recipher/poc/blob/4b01bc802/packages/gallery/pictures/button/Variants-light.png?raw=true" width="360"> | <img src="https://github.com/recipher/poc/blob/4b01bc802/packages/gallery/pictures/button/Variants-dark.png?raw=true" width="360"> |
+
+[Every gallery picture](https://github.com/recipher/poc/tree/4b01bc802/packages/gallery/pictures).
+
+## #1664: Tones, calendar days and type sizes
+
+Colours say what a state means, and unread things are blue.
+
+| | Before | After |
+| --- | --- | --- |
+| A Worker’s status | <img src="1664/before/worker-status-badge/Statuses-light.png" width="360"> | <img src="1664/after/worker-status-badge/Statuses-light.png" width="360"> |
+| The bell’s count | <img src="1664/before/chrome/notification-bell/Counts-light.png" width="360"> | <img src="1664/after/chrome/notification-bell/Counts-light.png" width="360"> |
+| Today in the calendar | <img src="1664/before/calendar/OneDay-light.png" width="360"> | <img src="1664/after/calendar/OneDay-light.png" width="360"> |
+| The Planned Maintenance banner, with #1667’s dates | <img src="1664/before/chrome/planned-maintenance-banner/Soon-light.png" width="360"> | <img src="1664/after/chrome/planned-maintenance-banner/Soon-light.png" width="360"> |
+| Toasts | <img src="1664/before/sonner/Several-light.png" width="360"> | <img src="1664/after/sonner/Several-light.png" width="360"> |
+| An error in a form | <img src="1664/before/form-field/States-light.png" width="360"> | <img src="1664/after/form-field/States-light.png" width="360"> |
+
+These are 6 of the 27 pairs. The rest: [before](1664/before) and [after](1664/after).
+
+## #1665: every shared part in the gallery
+
+244 new pictures and no changed ones, so nothing to compare. [Every gallery picture](https://github.com/recipher/poc/tree/4b01bc802/packages/gallery/pictures).
+
+## #1666: contrast and the focus mark
+
+The focus mark is much stronger, and the red of Delete and Archive is easier to read.
+
+| | Before | After |
+| --- | --- | --- |
+| A focused button | <img src="1666/before/button_Focused-light.png" width="360"> | <img src="1666/after/button_Focused-light.png" width="360"> |
+| A focused input | <img src="1666/before/input_Focused-light.png" width="360"> | <img src="1666/after/input_Focused-light.png" width="360"> |
+| A focused input, in dark | <img src="1666/before/input_Focused-dark.png" width="360"> | <img src="1666/after/input_Focused-dark.png" width="360"> |
+| Delete | <img src="1666/before/button_Variants-light.png" width="360"> | <img src="1666/after/button_Variants-light.png" width="360"> |
+| Archive in a menu | <img src="1666/before/dropdown-menu_Open-light.png" width="360"> | <img src="1666/after/dropdown-menu_Open-light.png" width="360"> |
+| A ticked option, highlighted | <img src="1666/before/multi-combobox_Open-light.png" width="360"> | <img src="1666/after/multi-combobox_Open-light.png" width="360"> |
+
+These are 6 of the 80 pairs. The rest: [before](1666/before) and [after](1666/after).
+
+## #1667: dates and moments
+
+New pictures. The banner, which also changed, is under #1664.
+
+| | In light | In dark |
+| --- | --- | --- |
+| Moments | <img src="https://github.com/recipher/poc/blob/4b01bc802/packages/gallery/pictures/moment/Shows-light.png?raw=true" width="360"> | <img src="https://github.com/recipher/poc/blob/4b01bc802/packages/gallery/pictures/moment/Shows-dark.png?raw=true" width="360"> |
+
+## #1669: the radio group
+
+All new.
+
+| | In light | In dark |
+| --- | --- | --- |
+| With hints | <img src="https://github.com/recipher/poc/blob/4b01bc802/packages/gallery/pictures/radio-group/Hints-light.png?raw=true" width="360"> | <img src="https://github.com/recipher/poc/blob/4b01bc802/packages/gallery/pictures/radio-group/Hints-dark.png?raw=true" width="360"> |
+| In a field | <img src="https://github.com/recipher/poc/blob/4b01bc802/packages/gallery/pictures/radio-group/InAField-light.png?raw=true" width="360"> | <img src="https://github.com/recipher/poc/blob/4b01bc802/packages/gallery/pictures/radio-group/InAField-dark.png?raw=true" width="360"> |
+
+[All 18](https://github.com/recipher/poc/tree/4b01bc802/packages/gallery/pictures/radio-group).
+
+## #1673: Pay run status and time off badges
+
+All new.
+
+| | In light | In dark |
+| --- | --- | --- |
+| Pay run statuses | <img src="https://github.com/recipher/poc/blob/4b01bc802/packages/gallery/pictures/pay-run-status-badge/Statuses-light.png?raw=true" width="360"> | <img src="https://github.com/recipher/poc/blob/4b01bc802/packages/gallery/pictures/pay-run-status-badge/Statuses-dark.png?raw=true" width="360"> |
+| Time off states | <img src="https://github.com/recipher/poc/blob/4b01bc802/packages/gallery/pictures/time-off-state-badge/States-light.png?raw=true" width="360"> | <img src="https://github.com/recipher/poc/blob/4b01bc802/packages/gallery/pictures/time-off-state-badge/States-dark.png?raw=true" width="360"> |
+
+## #1674: empty states, in Worker
+
+An empty list or a missing Worker says what happened and what to do next.
+
+| | Before | After |
+| --- | --- | --- |
+| A search with no match | <img src="1674/before/no-match-search-desktop-light.png" width="360"> | <img src="1674/after/no-match-search-desktop-light.png" width="360"> |
+| No Workers yet, for a User who can add one | <img src="1674/before/nothing-yet-can-add-desktop-light.png" width="360"> | <img src="1674/after/nothing-yet-can-add-desktop-light.png" width="360"> |
+| The list couldn’t load | <img src="1674/before/could-not-load-desktop-light.png" width="360"> | <img src="1674/after/could-not-load-desktop-light.png" width="360"> |
+| A Worker who doesn’t exist | <img src="1674/before/not-found-desktop-light.png" width="360"> | <img src="1674/after/not-found-desktop-light.png" width="360"> |
+| No match, in dark | <img src="1674/before/no-match-both-desktop-dark.png" width="360"> | <img src="1674/after/no-match-both-desktop-dark.png" width="360"> |
+| Not found, on a phone | <img src="1674/before/not-found-phone-light.png" width="180"> | <img src="1674/after/not-found-phone-light.png" width="180"> |
+
+These are 6 of the 96 pairs. The rest: [before](1674/before) and [after](1674/after).
+
+## #1675: the list and its record, in Worker
+
+Lined rows, a mark on the open one, paging stuck to the bottom, and a bar on a phone. The filter links move again in #1676.
+
+| | Before | After |
+| --- | --- | --- |
+| The list | <img src="1675/before/list-desktop-light.png" width="360"> | <img src="1675/after/list-desktop-light.png" width="360"> |
+| What fits one window, with the paging stuck to its end | <img src="1675/before/list-first-screen-desktop-light.png" width="360"> | <img src="1675/after/list-first-screen-desktop-light.png" width="360"> |
+| A Worker open from the list | <img src="1675/before/record-from-list-desktop-light.png" width="360"> | <img src="1675/after/record-from-list-desktop-light.png" width="360"> |
+| A search and filters with no match | <img src="1675/before/no-match-both-desktop-light.png" width="360"> | <img src="1675/after/no-match-both-desktop-light.png" width="360"> |
+| A Worker open, in dark | <img src="1675/before/record-from-list-desktop-dark.png" width="360"> | <img src="1675/after/record-from-list-desktop-dark.png" width="360"> |
+| The list, on a phone | <img src="1675/before/list-phone-light.png" width="180"> | <img src="1675/after/list-phone-light.png" width="180"> |
+| A Worker, on a phone | <img src="1675/before/record-from-list-phone-light.png" width="180"> | <img src="1675/after/record-from-list-phone-light.png" width="180"> |
+| The last Worker on the page, on a phone | <img src="1675/before/record-last-on-page-phone-light.png" width="180"> | <img src="1675/after/record-last-on-page-phone-light.png" width="180"> |
+| The form, on a phone | <img src="1675/before/edit-phone-light.png" width="180"> | <img src="1675/after/edit-phone-light.png" width="180"> |
+
+These are 9 of the 108 pairs. The rest: [before](1675/before) and [after](1675/after).
+
+## #1676: the filters, in Worker
+
+One Filter button, with a chip for each filter in use.
+
+| | Before | After |
+| --- | --- | --- |
+| The list | <img src="1676/before/list-desktop-light.png" width="360"> | <img src="1676/after/list-desktop-light.png" width="360"> |
+| The panel open | <img src="1676/before/filters-open-desktop-light.png" width="360"> | <img src="1676/after/filters-open-desktop-light.png" width="360"> |
+| Filters with no match, in dark | <img src="1676/before/no-match-filters-desktop-dark.png" width="360"> | <img src="1676/after/no-match-filters-desktop-dark.png" width="360"> |
+| An Archived Worker open | <img src="1676/before/record-archived-desktop-light.png" width="360"> | <img src="1676/after/record-archived-desktop-light.png" width="360"> |
+| The panel open, on a phone | <img src="1676/before/filters-open-phone-light.png" width="180"> | <img src="1676/after/filters-open-phone-light.png" width="180"> |
+| A search and filters with no match, on a phone | <img src="1676/before/no-match-both-phone-light.png" width="180"> | <img src="1676/after/no-match-both-phone-light.png" width="180"> |
+
+These are 6 of the 124 pairs. The rest: [before](1676/before) and [after](1676/after).
+
+## #1677: a list while it loads, in Worker
+
+The old rows dim, and stay usable.
+
+| | Before | After |
+| --- | --- | --- |
+| The next page loading | <img src="1677/before/list-loading-desktop-light.png" width="360"> | <img src="1677/after/list-loading-desktop-light.png" width="360"> |
+| The same, in dark | <img src="1677/before/list-loading-desktop-dark.png" width="360"> | <img src="1677/after/list-loading-desktop-dark.png" width="360"> |
+| Still loading after 5 seconds | <img src="1677/before/list-loading-slowly-desktop-light.png" width="360"> | <img src="1677/after/list-loading-slowly-desktop-light.png" width="360"> |
+| The next page loading, on a phone | <img src="1677/before/list-loading-phone-light.png" width="180"> | <img src="1677/after/list-loading-phone-light.png" width="180"> |
+| Still loading after 5 seconds, on a phone | <img src="1677/before/list-loading-slowly-phone-light.png" width="180"> | <img src="1677/after/list-loading-slowly-phone-light.png" width="180"> |
+| The same, in dark | <img src="1677/before/list-loading-slowly-phone-dark.png" width="180"> | <img src="1677/after/list-loading-slowly-phone-dark.png" width="180"> |
+
+These are 6 of the 132 pairs. The rest: [before](1677/before) and [after](1677/after).
+
+## #1678: Notes, in Worker
+
+A toast after a Note is added, and focus back in the box.
+
+| | Before | After |
+| --- | --- | --- |
+| A Note just added | <img src="1678/before/record-note-added-desktop-light.png" width="360"> | <img src="1678/after/record-note-added-desktop-light.png" width="360"> |
+| The same, in dark | <img src="1678/before/record-note-added-desktop-dark.png" width="360"> | <img src="1678/after/record-note-added-desktop-dark.png" width="360"> |
+| On a phone | <img src="1678/before/record-note-added-phone-light.png" width="180"> | <img src="1678/after/record-note-added-phone-light.png" width="180"> |
+| On a phone, in dark | <img src="1678/before/record-note-added-phone-dark.png" width="180"> | <img src="1678/after/record-note-added-phone-dark.png" width="180"> |
+
+These are all 4 pairs: [before](1678/before) and [after](1678/after).
+
+## #1679: Archive and Restore, in Worker
+
+The dialog stays open until the action finishes, and shows a failure itself.
+
+| | Before | After |
+| --- | --- | --- |
+| Archive asks | <img src="1679/before/record-archive-asks-desktop-light.png" width="360"> | <img src="1679/after/record-archive-asks-desktop-light.png" width="360"> |
+| Archive, waiting for an answer | <img src="1679/before/record-archive-waiting-desktop-light.png" width="360"> | <img src="1679/after/record-archive-waiting-desktop-light.png" width="360"> |
+| Archive failed | <img src="1679/before/record-archive-failed-desktop-light.png" width="360"> | <img src="1679/after/record-archive-failed-desktop-light.png" width="360"> |
+| Archive failed, on a phone in dark | <img src="1679/before/record-archive-failed-phone-dark.png" width="180"> | <img src="1679/after/record-archive-failed-phone-dark.png" width="180"> |
+| Restore, waiting for an answer | <img src="1679/before/record-restore-waiting-desktop-light.png" width="360"> | <img src="1679/after/record-restore-waiting-desktop-light.png" width="360"> |
+| The same, in dark | <img src="1679/before/record-restore-waiting-desktop-dark.png" width="360"> | <img src="1679/after/record-restore-waiting-desktop-dark.png" width="360"> |
+
+These are 6 of the 20 pairs. The rest: [before](1679/before) and [after](1679/after).
+
+## #1680: finishing Worker
+
+Details stack on a phone, EOR and Misassigned change colour, and a page with no list beside it has a way back.
+
+| | Before | After |
+| --- | --- | --- |
+| A Worker’s details, on a phone | <img src="1680/before/record-notes-phone-light.png" width="180"> | <img src="1680/after/record-notes-phone-light.png" width="180"> |
+| The EOR badge | <img src="1680/before/record-eor-desktop-light.png" width="360"> | <img src="1680/after/record-eor-desktop-light.png" width="360"> |
+| Misassigned, in dark | <img src="1680/before/record-misassigned-desktop-dark.png" width="360"> | <img src="1680/after/record-misassigned-desktop-dark.png" width="360"> |
+| New Worker, for a User who sees one | <img src="1680/before/only-one-new-desktop-light.png" width="360"> | <img src="1680/after/only-one-new-desktop-light.png" width="360"> |
+| New Worker, for a User who sees none yet, in dark | <img src="1680/before/none-yet-new-desktop-dark.png" width="360"> | <img src="1680/after/none-yet-new-desktop-dark.png" width="360"> |
+| Edit, for a User who sees one, on a phone | <img src="1680/before/only-one-edit-phone-light.png" width="180"> | <img src="1680/after/only-one-edit-phone-light.png" width="180"> |
+
+These are 6 of the 86 pairs. The rest: [before](1680/before) and [after](1680/after).
+
+## No pictures
+
+#1662, #1668, #1670, #1671 and #1672 change nothing that shows.
