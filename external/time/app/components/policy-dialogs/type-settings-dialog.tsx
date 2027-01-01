@@ -13,6 +13,7 @@ import { FormDialog } from "./dialog-parts";
 import {
   type Listing,
   settingsDescription,
+  standingOf,
   titleName,
   type NamedPolicy,
 } from "./dialog-values";
@@ -88,6 +89,7 @@ export function TypeSettingsDialog({
             blank={listing.blank}
             shown={lists}
             typedBefore={listing.typed}
+            standing={standingOf(entry, above)}
             above={above}
             close={close}
             check={check}

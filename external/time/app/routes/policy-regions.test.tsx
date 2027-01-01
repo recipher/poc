@@ -8,7 +8,7 @@ import {
 import { describe, expect, it } from "vitest";
 
 import { seededAccount } from "../../db/seeded-accounts.ts";
-import { dialog, grid, perYear, policyPages } from "../test/policy-page";
+import { asked, dialog, grid, perYear, policyPages } from "../test/policy-page";
 import { choose, review, setupPage, type } from "../test/policy-setup";
 import { policyRow, policyRows } from "../test/list";
 import { press } from "../test/press";
@@ -111,6 +111,7 @@ describe("a Region Policy", () => {
     await press(form, "Save");
     fireEvent.click(await cell(/^Region edited leave: 30 days/));
     await press(await dialog(), "Withdraw in São Paulo");
+    await press(await asked(), "Withdraw");
     fireEvent.click(await cell(/^Region edited leave: Withdrawn/i));
     await press(await dialog(), "Use Default");
     await cell(/^Region edited leave: 25 days/);

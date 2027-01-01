@@ -1,7 +1,9 @@
 import { PlusIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
+import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
 import { cn } from "@poc/ui/lib/utils";
-import { useId, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import type { DayCount } from "../../lib/day-counts";
 import { caseDifferences, givesLess } from "../../lib/case-differences";
@@ -14,7 +16,11 @@ import {
   casesValues,
   type OccasionCase,
 } from "../../lib/cases";
-import { type FormCheck, useDialogForm } from "../../lib/dialog-form";
+import {
+  type FormCheck,
+  refusedAs,
+  useDialogForm,
+} from "../../lib/dialog-form";
 import type { Resolved } from "../../lib/effective-policy";
 import {
   mostCases,
@@ -24,7 +30,12 @@ import {
   type TypeSettings,
   unitNames,
 } from "../../lib/policies";
-import { partFields } from "../../lib/type-settings/parts";
+import { checkPart } from "../../lib/policy-checks";
+import {
+  isPart,
+  partFields,
+  type Standing,
+} from "../../lib/type-settings/parts";
 import { AboveGives, AddedTag } from "../case-marks";
 import { CaseLine } from "./case-line";
 import {
@@ -35,8 +46,14 @@ import {
   newCase,
   typedCaseOf,
 } from "./case-values";
-import { Buttons, FormDialog, FormError, LessThanNote } from "./dialog-parts";
-import type { NamedPolicy } from "./dialog-values";
+import {
+  Buttons,
+  FormDialog,
+  FormError,
+  HiddenFields,
+  LessThanNote,
+} from "./dialog-parts";
+import { type NamedPolicy, standingOf } from "./dialog-values";
 import { useDialogScroll, useInPage, usePageForm } from "./page-form";
 import { inText, possessive } from "../../lib/place-names";
 
@@ -74,6 +91,7 @@ export function CasesDialog({
           dayCount={counting.dayCount}
           sends={partFields("cases", { unit: counting.unit })}
           cases={cases}
+          standing={standingOf(entry, above)}
           above={above}
           note={
             copied
@@ -87,17 +105,49 @@ export function CasesDialog({
   );
 }
 
+/** What a Case's line has that can be wrong, in order. */
+const caseFields = [
+  "name",
+  "occasionAllowance",
+  "deadlineBy",
+  "deadlineCount",
+  "deadlineUnit",
+  "mostBlocks",
+];
+
+const lineOf = (key: number, field: string) => `case-${key}-${field}`;
+
+/** `errors` of Cases in the order of their `keys`, each by its line, wherever that has moved to. */
+const byLine = (
+  errors: Partial<Record<string, string>>,
+  keys: readonly number[],
+) =>
+  Object.fromEntries(
+    Object.entries(errors).map(([field, message]) => {
+      const at = keys.findIndex((_, index) =>
+        field.startsWith(caseField(index, "")),
+      );
+      return [
+        at < 0
+          ? field
+          : lineOf(keys[at]!, field.slice(caseField(at, "").length)),
+        message,
+      ];
+    }),
+  ) as Record<string, string>;
+
 export function CasesForm({
   type,
   unit,
   dayCount,
   sends,
+  standing,
   cases,
   blank = false,
   above,
   note,
   close,
-  check,
+  check: setup,
   onBack,
   shown,
   typedBefore,
@@ -106,6 +156,7 @@ export function CasesForm({
   unit: OccasionUnit;
   dayCount: DayCount | undefined;
   sends: Record<string, string>;
+  standing: Standing;
   cases: readonly OccasionCase[];
   blank?: boolean;
   above: Resolved<NamedPolicy> | undefined;
@@ -119,7 +170,7 @@ export function CasesForm({
   /** Whether anything in the Type's own has changed. */
   typedBefore?: boolean;
 }) {
-  const { fetcher, saving, invalid, errors } = useDialogForm(close, check);
+  const { fetcher, saving, invalid, errors } = useDialogForm(close, setup);
   const next = useRef(Math.max(cases.length, 1));
   const [edited, setEdited] = useState(() =>
     cases.length === 0
@@ -128,9 +179,38 @@ export function CasesForm({
   );
   const typed = casesValues(edited.map(caseValuesOf));
   const inPage = useInPage();
+  // The keys in the order last sent, which the server's errors are in.
+  const [sent, setSent] = useState<readonly number[]>([]);
+  const server = useMemo(
+    () =>
+      invalid &&
+      refusedAs({ ...invalid, errors: byLine(invalid.errors, sent) }),
+    [invalid, sent],
+  );
+  const keys = edited.map(({ key }) => key);
+  const fieldsIn = (key: number) =>
+    caseFields.map((field) => lineOf(key, field));
+  const part = isPart(sends.part) ? sends.part : "cases";
+  const check = ({ cases = "" }: Record<string, string>) =>
+    byLine(
+      checkPart(
+        type.id,
+        part,
+        { ...sends, occasionGives: "cases", cases },
+        standing,
+      ),
+      keys,
+    );
+  const checks = useInlineChecks<string>({
+    fields: keys.flatMap(fieldsIn),
+    idPrefix: "cases",
+    check,
+    server,
+  });
   const { form } = usePageForm({
     saving,
     invalid,
+    toFix: checks.toFix,
     hasSteps: false,
     sends: typed,
     onBack,
@@ -141,15 +221,18 @@ export function CasesForm({
   const [open, setOpen] = useState<number | undefined>(
     cases.length === 0 ? 0 : undefined,
   );
-  // The keys in the order last sent, which the errors' places are in.
-  const [sent, setSent] = useState<readonly number[]>([]);
-  const errorsOf = (key: number) => {
-    const prefix = caseField(sent.indexOf(key), "");
-    return Object.fromEntries(
-      Object.entries(errors).flatMap(([field, message]) =>
-        field.startsWith(prefix) ? [[field.slice(prefix.length), message]] : [],
-      ),
-    );
+  const isWrong = (key: number) =>
+    fieldsIn(key).some((field) => checks.field(field).error !== undefined);
+  /** Opens the first Case that's wrong and goes to what is, as one that's closed has no fields to go to. */
+  const goToWrong = () => {
+    const found = check(typed);
+    for (const key of keys) {
+      const wrong = fieldsIn(key).find((field) => found[field]);
+      if (!wrong) continue;
+      flushSync(() => setOpen(key));
+      document.getElementById(checks.field(wrong).id)?.focus();
+      return;
+    }
   };
   const elsewhere = Object.entries(errors).flatMap(([field, message]) =>
     message === undefined || field.startsWith("cases.") ? [] : [message],
@@ -200,21 +283,23 @@ export function CasesForm({
   return (
     <form
       ref={form}
-      // The action is the authority, its errors shown by each Case.
-      noValidate
+      {...checks.form}
       aria-label={`${type.name}’s Cases`}
       className="flex flex-col gap-3"
       onSubmit={(event) => {
+        checks.form.onSubmit(event);
+        if (event.defaultPrevented) return goToWrong();
         event.preventDefault();
-        setSent(edited.map(({ key }) => key));
+        setSent(keys);
         void fetcher.submit(
           {
             ...sends,
             ...typed,
-            intent: check ? "check-type" : "set-type",
+            intent: setup ? "check-type" : "set-type",
             typeId: type.id,
+            name: type.name,
           },
-          { method: "post", ...(check && { action: check.action }) },
+          { method: "post", ...(setup && { action: setup.action }) },
         );
       }}
     >
@@ -225,6 +310,7 @@ export function CasesForm({
           afresh.
         </p>
       )}
+      <HiddenFields fields={{ cases: typed.cases }} />
       <ol
         aria-label="Cases"
         className={cn("-mx-1 flex flex-col gap-2 px-1", scroll)}
@@ -246,7 +332,8 @@ export function CasesForm({
                 />
               )
             }
-            errors={errorsOf(one.key)}
+            field={(field) => checks.field(lineOf(one.key, field))}
+            wrong={isWrong(one.key)}
             onToggle={() => setOpen(open === one.key ? undefined : one.key)}
             onChange={(to) =>
               setEdited((all) =>
@@ -291,7 +378,7 @@ export function CasesForm({
       {[...new Set(elsewhere)].map((message) => (
         <FormError key={message}>{message}</FormError>
       ))}
-      <Buttons saving={saving} label={check ? "Done" : "Save"} onCancel={close}>
+      <Buttons saving={saving} label={setup ? "Done" : "Save"} onCancel={close}>
         {onBack && !inPage && (
           <Button
             type="button"

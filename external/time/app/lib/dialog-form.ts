@@ -1,8 +1,10 @@
-import { useEffect, useRef } from "react";
+import { submissionOf } from "@poc/ui/react-router";
+import { useEffect, useMemo, useRef } from "react";
 import { useFetcher } from "react-router";
 
 import type { PolicyFormResult } from "./policy-forms";
 
+/** For a raw radio or checkbox, until the last has moved onto the shared ones. */
 export const tickClass = "shrink-0 size-4 accent-primary";
 
 /** How long a form's fields stay as they are before what they'd do is asked, in ms. */
@@ -33,12 +35,36 @@ export function useDialogForm<T = never>(
     if (saved) close();
   }, [saved, close]);
   const invalid = result && "errors" in result ? result : undefined;
+  const { error: failed } = submissionOf(fetcher);
+  const errors: Partial<Record<string, string>> = {
+    ...invalid?.errors,
+    ...(result && failed !== undefined && { form: failed }),
+  };
+  const server = useMemo(() => invalid && refusedAs(invalid), [invalid]);
   return {
     fetcher,
     saving: fetcher.state !== "idle",
     /** The action's answer, if it refused it. */
     invalid,
-    errors: invalid?.errors ?? {},
+    /** The same, for `useInlineChecks`. */
+    server,
+    errors,
     values: invalid?.values,
   };
 }
+
+/**
+ * What the action refused, for `useInlineChecks`, which shows an error until its
+ * field's value changes. One of a field sent as part of another, such as a Step's,
+ * has no value of its own, so it goes as soon as anything changes.
+ */
+export const refusedAs = ({
+  errors,
+  values,
+}: Extract<PolicyFormResult, { errors: unknown }>) => ({
+  errors: errors as Record<string, string>,
+  values: {
+    ...Object.fromEntries(Object.keys(errors).map((field) => [field, "sent"])),
+    ...values,
+  },
+});

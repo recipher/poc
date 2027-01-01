@@ -1,5 +1,6 @@
 import { PlusIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
+import { FormField } from "@poc/ui/components/form-field";
 import { Input } from "@poc/ui/components/input";
 import {
   Select,
@@ -8,6 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@poc/ui/components/select";
+import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
 import { type ReactNode, useId, useRef, useState } from "react";
 
 import {
@@ -51,9 +53,18 @@ import {
   type Season,
   seasonExampleText,
 } from "../../lib/seasons";
-import { tickClass, useDialogForm } from "../../lib/dialog-form";
-import { FieldError, Buttons, FormDialog, FormError } from "./dialog-parts";
-import { titleName, type NamedPolicy } from "./dialog-values";
+import { useDialogForm } from "../../lib/dialog-form";
+import { checkPart } from "../../lib/policy-checks";
+import { partFields, type Standing } from "../../lib/type-settings/parts";
+import {
+  Buttons,
+  type FieldOf,
+  FormDialog,
+  FormError,
+  HiddenFields,
+} from "./dialog-parts";
+import { type NamedPolicy, standingOf, titleName } from "./dialog-values";
+import { Tick } from "./tick";
 import { inText, possessive } from "../../lib/place-names";
 
 /**
@@ -138,6 +149,8 @@ const isRequirementKind = (
 
 const anyTimeOff = "any";
 
+const lineOf = (key: number) => `rule-${key}`;
+
 export function SchedulingRulesDialog({
   type,
   policy,
@@ -198,6 +211,7 @@ export function SchedulingRulesDialog({
             fullTimeWeek,
           }}
           example={(season) => seasonExampleText(season, leaveYear, today)}
+          standing={standingOf(entry, above)}
           note={note}
           close={close}
         />
@@ -211,6 +225,7 @@ function SchedulingRulesForm({
   rules,
   given,
   example,
+  standing,
   note,
   close,
 }: {
@@ -218,11 +233,12 @@ function SchedulingRulesForm({
   example: (season: Season) => string;
   rules: readonly SchedulingRule[];
   given: GivenAllowance;
+  standing: Standing;
   note: string | undefined;
   close: () => void;
 }) {
   const id = useId();
-  const { fetcher, saving, errors } = useDialogForm(close);
+  const { fetcher, saving, server, errors } = useDialogForm(close);
   const next = useRef(rules.length);
   const [editing, setEditing] = useState<Editing[]>(() =>
     rules.map((rule, key) => ({
@@ -294,6 +310,37 @@ function SchedulingRulesForm({
       ? ruleText(edited, sent, inCalendarDays)
       : undefined;
   };
+  const sends = {
+    ...partFields("schedulingRules"),
+    intent: "set-type",
+    typeId: type.id,
+    name: type.name,
+    schedulingRules: JSON.stringify(sent),
+  };
+  const checks = useInlineChecks<string>({
+    fields: [
+      ...[...requirements, ...limits].map(({ key }) => lineOf(key)),
+      "schedulingRules",
+    ],
+    idPrefix: "scheduling",
+    // Said of each rule without a length, or of them all where it's between them.
+    check: ({ schedulingRules = "" }) => {
+      const wrong = checkPart(
+        type.id,
+        "schedulingRules",
+        { ...partFields("schedulingRules"), schedulingRules },
+        standing,
+      );
+      const unmeasured = editing.filter((rule) => !hasRuleLength(ruleOf(rule)));
+      return wrong.schedulingRules && unmeasured.length > 0
+        ? Object.fromEntries(
+            unmeasured.map(({ key }) => [lineOf(key), wrong.schedulingRules]),
+          )
+        : wrong;
+    },
+    server,
+  });
+  const ofAll = checks.field("schedulingRules");
   const measured = sent.filter(hasRuleLength);
   const notes = [
     ...contradictionsOf(measured, dayCount),
@@ -302,19 +349,11 @@ function SchedulingRulesForm({
   return (
     <fetcher.Form
       method="post"
-      // The action is the authority, its errors shown under the rules.
-      noValidate
+      {...checks.form}
       aria-label={`${type.name}’s Scheduling rules`}
       className="flex flex-col gap-3"
     >
-      <input type="hidden" name="intent" value="set-type" />
-      <input type="hidden" name="typeId" value={type.id} />
-      <input type="hidden" name="part" value="schedulingRules" />
-      <input
-        type="hidden"
-        name="schedulingRules"
-        value={JSON.stringify(sent)}
-      />
+      <HiddenFields fields={sends} />
       {dayCount && (
         <p className="text-xs text-muted-foreground">
           {type.name} is in calendar days, counting {dayCountText(dayCount)}: a
@@ -361,6 +400,7 @@ function SchedulingRulesForm({
               <RuleRow
                 key={rule.key}
                 rule={rule}
+                field={checks.field(lineOf(rule.key))}
                 rules={sent}
                 inCalendarDays={inCalendarDays}
                 onChange={(to) => change(rule.key, to)}
@@ -415,6 +455,7 @@ function SchedulingRulesForm({
               <RuleRow
                 key={rule.key}
                 rule={rule}
+                field={checks.field(lineOf(rule.key))}
                 rules={sent}
                 inCalendarDays={inCalendarDays}
                 onChange={(to) => change(rule.key, to)}
@@ -442,9 +483,7 @@ function SchedulingRulesForm({
           {line}
         </p>
       ))}
-      {errors.schedulingRules && (
-        <FieldError>{errors.schedulingRules}</FieldError>
-      )}
+      <FormError id={ofAll.id}>{ofAll.error}</FormError>
       {note && <p className="text-xs font-medium text-warning-text">{note}</p>}
       <FormError>{errors.form}</FormError>
       <Buttons saving={saving} onCancel={close} />
@@ -480,17 +519,13 @@ function SeasonFields({
   return (
     <div className="flex flex-col gap-1">
       <div className={`flex flex-wrap items-center gap-3 ${pastButtonColumn}`}>
-        <label className="mr-auto flex w-36 items-center gap-2">
-          <input
-            type="checkbox"
-            className={tickClass}
-            checked={season !== undefined}
-            onChange={(event) =>
-              onChange(event.target.checked ? freshSeason : undefined)
-            }
-          />
+        <Tick
+          className="mr-auto w-36"
+          checked={season !== undefined}
+          onTick={(between) => onChange(between ? freshSeason : undefined)}
+        >
           Between
-        </label>
+        </Tick>
         {season && (
           <DayMonthPicker
             label="From"
@@ -604,6 +639,7 @@ function NoticeFor({
 
 function RuleRow({
   rule,
+  field,
   rules,
   inCalendarDays,
   onChange,
@@ -611,6 +647,7 @@ function RuleRow({
   children,
 }: {
   rule: Editing;
+  field: ReturnType<FieldOf>;
   rules: readonly SchedulingRule[];
   inCalendarDays: boolean;
   onChange: (to: Partial<Editing>) => void;
@@ -623,48 +660,57 @@ function RuleRow({
   const halves = rule.kind !== "notice" && !inCalendarDays;
   return (
     <li className="flex flex-col gap-1 text-sm">
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="mr-auto w-36 font-medium">{name}</span>
-        <span className="flex items-center gap-1.5">
-          <Input
-            type="number"
-            inputMode="decimal"
-            min={halves ? 0.5 : 1}
-            step={halves && rule.unit !== "weeks" ? 0.5 : 1}
-            aria-label={`${name} length`}
-            className="w-20"
-            value={rule.amount}
-            onChange={(event) => onChange({ amount: event.target.value })}
-          />
-          <Select
-            value={rule.unit}
-            onValueChange={(value) =>
-              onChange({ unit: value as SchedulingRuleUnit })
-            }
+      <FormField {...field} group label={name} hiddenLabel>
+        {({ "aria-labelledby": label, ...control }) => (
+          <div
+            role="group"
+            aria-labelledby={label}
+            className="flex flex-wrap items-center gap-3"
           >
-            <SelectTrigger aria-label={`${name} in`} className="w-28">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {unitsOf(rule.kind).map(([unit, label]) => (
-                <SelectItem key={unit} value={unit}>
-                  {label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </span>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className={buttonColumn}
-          aria-label={`Remove ${name}`}
-          onClick={onRemove}
-        >
-          Remove
-        </Button>
-      </div>
+            <span className="mr-auto w-36 font-medium">{name}</span>
+            <span className="flex items-center gap-1.5">
+              <Input
+                {...control}
+                type="number"
+                inputMode="decimal"
+                min={halves ? 0.5 : 1}
+                step={halves && rule.unit !== "weeks" ? 0.5 : 1}
+                aria-label={`${name} length`}
+                className="w-20"
+                value={rule.amount}
+                onChange={(event) => onChange({ amount: event.target.value })}
+              />
+              <Select
+                value={rule.unit}
+                onValueChange={(value) =>
+                  onChange({ unit: value as SchedulingRuleUnit })
+                }
+              >
+                <SelectTrigger aria-label={`${name} in`} className="w-28">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {unitsOf(rule.kind).map(([unit, label]) => (
+                    <SelectItem key={unit} value={unit}>
+                      {label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className={buttonColumn}
+              aria-label={`Remove ${name}`}
+              onClick={onRemove}
+            >
+              Remove
+            </Button>
+          </div>
+        )}
+      </FormField>
       {children}
       {hasRuleLength(edited) && (
         <p className="text-xs text-muted-foreground">

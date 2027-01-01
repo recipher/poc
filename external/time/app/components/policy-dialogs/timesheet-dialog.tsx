@@ -1,20 +1,20 @@
 import { Button } from "@poc/ui/components/button";
+import { DatePicker } from "@poc/ui/components/date-picker";
 import { FormField } from "@poc/ui/components/form-field";
-import { Input } from "@poc/ui/components/input";
-import { useId, useState } from "react";
+import { RadioGroup, RadioGroupItem } from "@poc/ui/components/radio-group";
+import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
+import { useState } from "react";
 
 import type { ResolvedTimesheet } from "../../lib/effective-policy";
 import {
+  timesheetFields,
   timesheetText,
   type Timesheet,
   type TimesheetState,
 } from "../../lib/policies";
-import {
-  tickClass,
-  useDialogForm,
-  type FormCheck,
-} from "../../lib/dialog-form";
-import { FieldError, Buttons, FormDialog, FormError } from "./dialog-parts";
+import { useDialogForm, type FormCheck } from "../../lib/dialog-form";
+import { checkTimesheet } from "../../lib/policy-checks";
+import { Buttons, FormDialog, FormError } from "./dialog-parts";
 import { titleName, type NamedPolicy } from "./dialog-values";
 import { usePageForm } from "./page-form";
 import { atStart, inText } from "../../lib/place-names";
@@ -90,12 +90,17 @@ function TimesheetForm({
   close: () => void;
   check?: FormCheck<Timesheet>;
 }) {
-  const id = useId();
-  const { fetcher, saving, invalid, errors, values } = useDialogForm(
+  const { fetcher, saving, invalid, server, errors, values } = useDialogForm(
     close,
     check,
   );
-  const { form } = usePageForm({ saving, invalid });
+  const checks = useInlineChecks({
+    fields: timesheetFields,
+    idPrefix: "timesheet",
+    check: checkTimesheet,
+    server,
+  });
+  const { form } = usePageForm({ saving, invalid, toFix: checks.toFix });
   const [state, setState] = useState<TimesheetState>(
     (values?.timesheet as TimesheetState | undefined) ?? initialState,
   );
@@ -113,8 +118,7 @@ function TimesheetForm({
     <fetcher.Form
       ref={form}
       method="post"
-      // The action is the authority, its errors shown by each field.
-      noValidate
+      {...checks.form}
       action={check?.action}
       aria-label="Timesheet"
       className="flex flex-col gap-4"
@@ -124,40 +128,37 @@ function TimesheetForm({
         name="intent"
         value={check ? "check-timesheet" : "set-timesheet"}
       />
-      <fieldset className="flex flex-col gap-1.5">
-        <legend className="mb-1.5 text-sm font-medium">Timesheet is</legend>
-        {options.map((option) => (
-          <label key={option.value} className="flex items-center gap-2">
-            <input
-              type="radio"
-              name="timesheet"
-              value={option.value}
-              className={tickClass}
-              checked={state === option.value}
-              onChange={() => setState(option.value)}
-            />
-            {option.label}
-            <span className="text-xs text-muted-foreground">{option.hint}</span>
-          </label>
-        ))}
-        {errors.timesheet && <FieldError>{errors.timesheet}</FieldError>}
-      </fieldset>
+      <FormField {...checks.field("timesheet")} group label="Timesheet is">
+        {(control) => (
+          <RadioGroup
+            {...control}
+            name="timesheet"
+            required
+            value={state}
+            onValueChange={(next) => setState(next as TimesheetState)}
+          >
+            {options.map(({ value, label, hint }) => (
+              <RadioGroupItem key={value} value={value} hint={hint}>
+                {label}
+              </RadioGroupItem>
+            ))}
+          </RadioGroup>
+        )}
+      </FormField>
       {state === "required" && (
         <FormField
-          name="timesheetFrom"
-          id={`${id}-from`}
+          {...checks.field("timesheetFrom")}
           label="Applies from"
           hint="Days before it are never Missing. It may be in the future."
-          error={errors.timesheetFrom}
         >
           {(control) => (
-            <Input
+            <DatePicker
               {...control}
-              type="date"
               name="timesheetFrom"
+              required
               className="w-44"
               value={from}
-              onChange={(event) => setFrom(event.target.value)}
+              onValueChange={setFrom}
             />
           )}
         </FormField>

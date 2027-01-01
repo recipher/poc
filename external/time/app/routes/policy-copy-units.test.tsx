@@ -400,7 +400,7 @@ describe("a Type changed as a Policy is set up once the Policy above counts it i
       setUpDay,
     );
     const form = await chooseSteps(page, leave.name);
-    type(form, addAStep(form), "26");
+    type(form, addAStep(form), "180");
     await press(page, "Next");
     expect(await form.findByText(changedAbove)).toBeVisible();
   });

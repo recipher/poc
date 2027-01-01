@@ -209,7 +209,7 @@ describe("a Type counted per Rolling period", () => {
     await save(form);
 
     expect(
-      await form.findByText("Give a whole number of months from 1 to 12"),
+      await form.findByText(/Give a whole number of months from 1 to 12$/),
     ).toBeVisible();
     expect(form.getByText(/^Give an Allowance in whole/)).toBeVisible();
     expect(form.getByRole("spinbutton", { name: lengthLabel })).toHaveValue(13);

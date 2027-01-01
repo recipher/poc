@@ -60,6 +60,7 @@ const refusals = "[aria-invalid=true], [data-refusal]";
 export function usePageForm({
   saving,
   invalid,
+  toFix = 0,
   listsNext = false,
   hasSteps,
   shown = true,
@@ -70,6 +71,8 @@ export function usePageForm({
   saving: boolean;
   /** What the action answered, if it refused it. */
   invalid: object | undefined;
+  /** How many fields its own checks refuse, once it has been sent. */
+  toFix?: number;
   listsNext?: boolean;
   hasSteps?: boolean;
   /** Whether it's the one showing: a Type's is kept, hidden, while its Cases are listed. */
@@ -97,12 +100,18 @@ export function usePageForm({
     [],
   );
   const isTyped = useCallback(
-    () => latest.current.typedBefore || now() !== opened.current,
+    () =>
+      latest.current.typedBefore ||
+      (opened.current !== undefined && now() !== opened.current),
     [now],
   );
+  // A shared checkbox or radio has its hidden input only from its second
+  // render, so what the form opened with is what it sends after that.
+  const [drawn, setDrawn] = useState(false);
+  useEffect(() => setDrawn(true), []);
   useEffect(() => {
-    opened.current ??= now();
-  }, [now]);
+    if (drawn) opened.current ??= now();
+  }, [drawn, now]);
 
   const [typed, setTyped] = useState(false);
   const watched = show !== undefined && shown;
@@ -116,7 +125,9 @@ export function usePageForm({
     if (watched) setTyped(isTyped());
   });
 
-  const refused = invalid !== undefined;
+  // How many times the page has sent it.
+  const [times, setTimes] = useState(0);
+  const refused = invalid !== undefined || toFix > 0;
   const goesBack = onBack !== undefined;
   useEffect(() => {
     if (!show || !shown) return;
@@ -127,7 +138,10 @@ export function usePageForm({
       refused,
       isTyped,
       typed,
-      send: () => form.current?.requestSubmit(),
+      send: () => {
+        form.current?.requestSubmit();
+        setTimes((times) => times + 1);
+      },
       back: goesBack ? () => latest.current.onBack?.(isTyped()) : undefined,
     });
     return () => show(undefined);
@@ -145,11 +159,11 @@ export function usePageForm({
 
   // What's wrong may be off the screen, in a form taller than it.
   useEffect(() => {
-    if (show && invalid) {
+    if (show && (invalid || times > 0)) {
       form.current?.querySelector(refusals)?.scrollIntoView({
         block: "center",
       });
     }
-  }, [show, invalid]);
+  }, [show, invalid, times]);
   return { form, isTyped };
 }

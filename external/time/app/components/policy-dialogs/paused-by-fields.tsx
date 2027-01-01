@@ -1,7 +1,7 @@
 import { useId } from "react";
 
-import { tickClass } from "../../lib/dialog-form";
 import { pauserField, pauserValues, type Type } from "../../lib/policies";
+import { Tick } from "./tick";
 
 export function PausedByFields({
   type,
@@ -41,25 +41,21 @@ export function PausedByFields({
       {/* Read down each column, as they’re in order of name. */}
       <div className="-mb-1.5 gap-4 sm:columns-2">
         {pausing.map((other) => (
-          <label
-            key={other.id}
-            className="flex break-inside-avoid items-center gap-2 pb-1.5"
-          >
-            <input
-              type="checkbox"
+          <div key={other.id} className="break-inside-avoid pb-1.5">
+            <Tick
               name={pauserField(other.id)}
-              className={tickClass}
               checked={pausers.includes(other.id)}
-              onChange={(event) =>
+              onTick={(ticked) =>
                 onPausers(
-                  event.target.checked
+                  ticked
                     ? [...pausers, other.id]
                     : pausers.filter((id) => id !== other.id),
                 )
               }
-            />
-            {other.name}
-          </label>
+            >
+              {other.name}
+            </Tick>
+          </div>
         ))}
       </div>
     </fieldset>

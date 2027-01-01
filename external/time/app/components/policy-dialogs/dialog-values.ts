@@ -10,7 +10,9 @@ import {
   protectorField,
   type Type,
   type TypeSettings,
+  workingUnitOf,
 } from "../../lib/policies";
+import type { Standing } from "../../lib/type-settings/parts";
 import type { GridLayer } from "../policy-grid";
 import { atStart, inText } from "../../lib/place-names";
 import { heldInMinutes, type Unit } from "../../lib/unit-facts";
@@ -26,6 +28,16 @@ export const sentProtectors = (values: Record<string, string>) =>
       field.startsWith(protectorField("")),
     ),
   );
+
+/** What stands of a Type's settings where its dialog opens, over the layers `above`. */
+export const standingOf = (
+  entry: PolicyEntry | undefined,
+  above: Resolved<NamedPolicy> | undefined,
+): Standing => ({
+  settings: entry && entry !== "withdrawn" ? entry : above?.settings,
+  above: above?.settings,
+  inherited: above ? workingUnitOf(above.settings) : "days",
+});
 
 export interface Typed {
   value: string;

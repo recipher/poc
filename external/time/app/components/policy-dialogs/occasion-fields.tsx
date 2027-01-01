@@ -1,11 +1,10 @@
 import { FormField } from "@poc/ui/components/form-field";
-import { cn } from "@poc/ui/lib/utils";
-import { useId, useState } from "react";
+import { RadioGroup, RadioGroupItem } from "@poc/ui/components/radio-group";
+import { useState } from "react";
 
 import type { DayCount } from "../../lib/day-counts";
 import { givesLess } from "../../lib/case-differences";
 import { caseCountText, type OccasionCase, oneAmountOf } from "../../lib/cases";
-import { tickClass } from "../../lib/dialog-form";
 import { occasionProRateExample } from "../../lib/occasions";
 import { proRatingLessThan } from "../../lib/pro-rating";
 import type {
@@ -17,12 +16,13 @@ import { countsEveryDay } from "../../lib/unit-facts";
 import { DeadlineFields } from "./deadline-fields";
 import { deadlineTyped, typedDeadlineOf } from "./deadline-values";
 import {
-  FieldError,
   AmountInput,
+  type FieldOf,
   LessThanNote,
   Suggestion,
 } from "./dialog-parts";
 import { givenOf, typedOf, type Typed } from "./dialog-values";
+import { Tick } from "./tick";
 
 const noAmount = { allowance: null, deadline: null, mostBlocks: null };
 
@@ -35,7 +35,7 @@ export function OccasionFields({
   initial,
   blank = false,
   values,
-  errors,
+  field,
   above,
   suggestion,
   fullTimeWeek,
@@ -50,14 +50,13 @@ export function OccasionFields({
   initial: OccasionSetting;
   blank?: boolean;
   values: Record<string, string> | undefined;
-  errors: Partial<Record<string, string>>;
+  field: FieldOf;
   above: { name: string; setting: OccasionSetting } | undefined;
   suggestion?: { amount: number; note: string };
   fullTimeWeek: FullTimeWeek | null;
   standardDay: number;
   yearsScaleUp: boolean;
 }) {
-  const id = useId();
   const one = oneAmountOf(initial)?.gives;
   const starts = one ?? noAmount;
   const isBlank = blank || !one;
@@ -104,51 +103,40 @@ export function OccasionFields({
 
   return (
     <>
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1.5 text-sm font-medium">Allowance</legend>
-        {(
-          [
-            ["one", "One amount", "The same whatever the Occasion"],
-            [
-              "cases",
-              "A list of Cases",
-              "Set in the Cases row, each with its own amount",
-            ],
-          ] as const
-        ).map(([value, label, hint]) => (
-          <label key={value} className="flex items-start gap-2 text-sm">
-            <input
-              type="radio"
-              name="occasionGives"
-              value={value}
-              className={cn(tickClass, "mt-0.5")}
-              checked={byCase === (value === "cases")}
-              aria-describedby={`${id}-${value}`}
-              onChange={() => onByCase(value === "cases")}
-            />
-            <span>
-              {label}
-              <span
-                id={`${id}-${value}`}
-                className="block text-xs text-muted-foreground"
-              >
-                {hint}
-              </span>
-            </span>
-          </label>
-        ))}
-        {byCase && listed && (
-          <p className="text-xs text-muted-foreground">
-            Keeps its {caseCountText(listed.length)}.
-          </p>
+      <FormField
+        {...field("cases")}
+        group
+        label="Given as"
+        hint={
+          byCase && listed
+            ? `Keeps its ${caseCountText(listed.length)}.`
+            : undefined
+        }
+      >
+        {(control) => (
+          <RadioGroup
+            {...control}
+            name="occasionGives"
+            required
+            value={byCase ? "cases" : "one"}
+            onValueChange={(gives) => onByCase(gives === "cases")}
+          >
+            <RadioGroupItem value="one" hint="The same whatever the Occasion">
+              One amount
+            </RadioGroupItem>
+            <RadioGroupItem
+              value="cases"
+              hint="Set in the Cases row, each with its own amount"
+            >
+              A list of Cases
+            </RadioGroupItem>
+          </RadioGroup>
         )}
-        {byCase && errors.cases && <FieldError>{errors.cases}</FieldError>}
-      </fieldset>
+      </FormField>
       {!byCase && !noFixedAmount && (
         <div className="flex flex-col gap-1">
           <FormField
-            name="occasionAllowance"
-            id={`${id}-allowance`}
+            {...field("occasionAllowance")}
             label="Allowance"
             hint={
               {
@@ -158,7 +146,6 @@ export function OccasionFields({
                 calendarDays: "Whole calendar days an Occasion; 0 for none",
               }[unit]
             }
-            error={errors.occasionAllowance}
           >
             {(control) => (
               <AmountInput
@@ -181,23 +168,17 @@ export function OccasionFields({
         </div>
       )}
       {!byCase && (
-        <label className="-mt-2 flex h-7 items-center gap-2">
-          <input
-            type="checkbox"
-            name="noFixedAmount"
-            className={tickClass}
-            checked={noFixedAmount}
-            onChange={(event) => setNoFixedAmount(event.target.checked)}
-          />
+        <Tick
+          name="noFixedAmount"
+          className="-mt-2"
+          checked={noFixedAmount}
+          onTick={setNoFixedAmount}
+        >
           No fixed amount
-        </label>
+        </Tick>
       )}
       {!byCase && (
-        <DeadlineFields
-          typed={deadline}
-          onChange={setDeadline}
-          errors={errors}
-        />
+        <DeadlineFields typed={deadline} onChange={setDeadline} field={field} />
       )}
       {countsEveryDay(unit) ? (
         <p className="text-xs text-muted-foreground">
@@ -206,28 +187,21 @@ export function OccasionFields({
             : "Given whole, whatever a Worker’s Working pattern."}
         </p>
       ) : (
-        <div className="flex flex-col gap-1">
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              name="proRate"
-              className={tickClass}
-              checked={proRate}
-              onChange={(event) => setProRate(event.target.checked)}
-            />
-            Pro-rate by Working pattern, up as well as down
-          </label>
-          <p className="pl-6 text-xs text-muted-foreground">
-            {occasionProRateExample({
-              proRate,
-              allowance: byCase || noFixedAmount ? undefined : given,
-              unit,
-              fullTimeWeek,
-              standardDay,
-              yearsScaleUp,
-            })}
-          </p>
-        </div>
+        <Tick
+          name="proRate"
+          checked={proRate}
+          onTick={setProRate}
+          hint={occasionProRateExample({
+            proRate,
+            allowance: byCase || noFixedAmount ? undefined : given,
+            unit,
+            fullTimeWeek,
+            standardDay,
+            yearsScaleUp,
+          })}
+        >
+          Pro-rate by Working pattern, up as well as down
+        </Tick>
       )}
       {above && <LessThanNote name={above.name} less={less} />}
     </>

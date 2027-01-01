@@ -1,9 +1,14 @@
-import { Input } from "@poc/ui/components/input";
-import { useId } from "react";
+import { FormField } from "@poc/ui/components/form-field";
+import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
 
-import { fullTimeWeekText, type FullTimeWeek } from "../../lib/policies";
+import {
+  type FullTimeWeek,
+  fullTimeWeekFields,
+  fullTimeWeekText,
+} from "../../lib/policies";
 import { useDialogForm } from "../../lib/dialog-form";
-import { FieldError, Buttons, FormDialog, FormError } from "./dialog-parts";
+import { checkFullTimeWeek } from "../../lib/policy-checks";
+import { Buttons, FormDialog, FormError, NumberInputs } from "./dialog-parts";
 import { titleName, type NamedPolicy } from "./dialog-values";
 import { atStart, inText } from "../../lib/place-names";
 
@@ -58,70 +63,56 @@ function FullTimeWeekForm({
   fullTimeWeek: FullTimeWeek | null;
   close: () => void;
 }) {
-  const id = useId();
-  const { fetcher, saving, errors, values } = useDialogForm(close);
-  const field = (
-    name: "days" | "hours" | "minutes",
-    label: string,
-    max: number,
-    value: string,
-  ) => (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={`${id}-${name}`} className="text-sm font-medium">
-        {label}
-      </label>
-      <Input
-        id={`${id}-${name}`}
-        name={name}
-        type="number"
-        min={0}
-        max={max}
-        className="w-20"
-        aria-invalid={errors.fullTimeWeek ? true : undefined}
-        aria-describedby={`${id}-hint`}
-        defaultValue={values?.[name] ?? value}
-      />
-    </div>
-  );
+  const { fetcher, saving, server, errors, values } = useDialogForm(close);
+  const checks = useInlineChecks({
+    fields: fullTimeWeekFields,
+    idPrefix: "full-time-week",
+    check: checkFullTimeWeek,
+    server,
+  });
   const given = (of: (week: FullTimeWeek) => number) =>
-    fullTimeWeek ? String(of(fullTimeWeek)) : "";
+    fullTimeWeek ? of(fullTimeWeek) : "";
   return (
     <fetcher.Form
       method="post"
-      // The action is the authority, its errors shown by the fields.
-      noValidate
+      {...checks.form}
       aria-label="Full-time week"
       className="flex flex-col gap-4"
     >
       <input type="hidden" name="intent" value="set-full-time-week" />
-      <fieldset className="flex flex-col gap-1.5">
-        <legend className="mb-1.5 text-sm font-medium">Full-time week</legend>
-        <div className="flex items-start gap-3">
-          {field(
-            "days",
-            "Days a week",
-            7,
-            given(({ days }) => days),
-          )}
-          {field(
-            "hours",
-            "Hours",
-            168,
-            given(({ minutes }) => Math.floor(minutes / 60)),
-          )}
-          {field(
-            "minutes",
-            "Minutes",
-            59,
-            given(({ minutes }) => minutes % 60),
-          )}
-        </div>
-        <p id={`${id}-hint`} className="text-xs text-muted-foreground">
-          1 to 7 days, and the hours a week they come to. Leave all blank to
-          take the layer above’s.
-        </p>
-        {errors.fullTimeWeek && <FieldError>{errors.fullTimeWeek}</FieldError>}
-      </fieldset>
+      <FormField
+        {...checks.field("fullTimeWeek")}
+        group
+        label="Full-time week"
+        hint="1 to 7 days, and the hours a week they come to. Leave all blank to take the layer above’s."
+      >
+        {(control) => (
+          <NumberInputs
+            control={control}
+            inputs={[
+              {
+                name: "days",
+                label: "Days a week",
+                max: 7,
+                value: given(({ days }) => days),
+              },
+              {
+                name: "hours",
+                label: "Hours",
+                max: 168,
+                value: given(({ minutes }) => Math.floor(minutes / 60)),
+              },
+              {
+                name: "minutes",
+                label: "Minutes",
+                max: 59,
+                value: given(({ minutes }) => minutes % 60),
+              },
+            ]}
+            values={values}
+          />
+        )}
+      </FormField>
       <p className="text-xs text-muted-foreground">
         Allowances pro-rated by Working pattern move at once; nothing already
         counted changes.

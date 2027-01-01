@@ -1,3 +1,4 @@
+import { FormField } from "@poc/ui/components/form-field";
 import { Input } from "@poc/ui/components/input";
 import {
   Select,
@@ -6,10 +7,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@poc/ui/components/select";
-import { useId, useState } from "react";
+import { useState } from "react";
 
 import type { DayCount } from "../../lib/day-counts";
-import { tickClass } from "../../lib/dialog-form";
 import type { FullTimeWeek, LeaveYearUnit } from "../../lib/policies";
 import {
   mostRollingLength,
@@ -26,8 +26,14 @@ import {
   rollingProRateExample,
 } from "../../lib/rolling-periods";
 import { countsEveryDay } from "../../lib/unit-facts";
-import { AmountInput, LessThanNote, Suggestion } from "./dialog-parts";
+import {
+  AmountInput,
+  type FieldOf,
+  LessThanNote,
+  Suggestion,
+} from "./dialog-parts";
 import { givenOf, typedOf, type Typed } from "./dialog-values";
+import { Tick } from "./tick";
 
 export function RollingFields({
   unit,
@@ -37,7 +43,7 @@ export function RollingFields({
   runs,
   onRuns,
   values,
-  errors,
+  field,
   above,
   suggestion,
   fullTimeWeek,
@@ -52,14 +58,13 @@ export function RollingFields({
   runs: RollingRuns;
   onRuns: (runs: RollingRuns) => void;
   values: Record<string, string> | undefined;
-  errors: Partial<Record<string, string>>;
+  field: FieldOf;
   above: { name: string; setting: RollingSetting } | undefined;
   suggestion?: { amount: number; note: string };
   fullTimeWeek: FullTimeWeek | null;
   standardDay: number;
   yearsScaleUp: boolean;
 }) {
-  const id = useId();
   const [allowance, setAllowance] = useState<Typed>(
     values
       ? {
@@ -92,133 +97,130 @@ export function RollingFields({
           above.setting,
         )
       : [];
+  const amount = field("rollingAllowance");
+  const period = field("rollingLength");
+  // One sentence, so one line beneath it says what's wrong with any of it.
   const wrong = [
-    errors.rollingAllowance,
-    errors.rollingLength,
-    errors.rollingLengthUnit,
-    errors.rollingRuns,
+    amount.error,
+    period.error,
+    field("rollingLengthUnit").error,
+    field("rollingRuns").error,
   ].filter((message) => message !== undefined);
 
   return (
     <>
-      <fieldset
-        aria-labelledby={`${id}-period`}
-        aria-describedby={wrong.length > 0 ? `${id}-wrong` : undefined}
-        className="flex flex-col gap-1.5"
+      <FormField
+        {...amount}
+        group
+        label="Allowance"
+        hint={`${length ? `${rollingExampleText({ length, runs })} ` : ""}Days beyond the Allowance are shown, never refused.`}
+        {...(wrong.length > 0 && { error: wrong.join(". ") })}
       >
-        <legend id={`${id}-period`} className="mb-1.5 text-sm font-medium">
-          Allowance
-        </legend>
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <AmountInput
-            control={
-              errors.rollingAllowance ? { "aria-invalid": true } : undefined
-            }
-            name="rollingAllowance"
-            label="Allowance"
-            unit={unit}
-            typed={allowance}
-            onChange={setAllowance}
-          />
-          <span>
-            {{ days: "days ", hours: "", calendarDays: "calendar days " }[unit]}
-            {runs === "forward" ? "in" : "in any"}
-          </span>
-          <Input
-            name="rollingLength"
-            type="number"
-            aria-label="Rolling period’s length"
-            aria-invalid={errors.rollingLength ? true : undefined}
-            min={1}
-            max={mostRollingLength[lengthUnit]}
-            className="w-18"
-            value={count}
-            onChange={(event) => setCount(event.target.value)}
-          />
-          <input type="hidden" name="rollingLengthUnit" value={lengthUnit} />
-          <Select
-            value={lengthUnit}
-            onValueChange={(next) => setLengthUnit(next as RollingLengthUnit)}
-          >
-            <SelectTrigger aria-label="Rolling period in" className="w-26">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {rollingLengthUnits.map((value) => (
-                <SelectItem key={value} value={value}>
-                  {value}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <input type="hidden" name="rollingRuns" value={runs} />
-          <Select
-            value={runs}
-            onValueChange={(next) => onRuns(next as RollingRuns)}
-          >
-            <SelectTrigger aria-label="Rolling period runs" className="w-56">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {rollingRuns.map((value) => (
-                <SelectItem key={value} value={value}>
-                  {rollingRunsTexts[value]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        {wrong.length > 0 && (
+        {({ "aria-labelledby": label, ...control }) => (
           <div
-            id={`${id}-wrong`}
-            data-refusal
-            className="text-xs font-medium text-destructive"
+            role="group"
+            aria-labelledby={label}
+            className="flex flex-wrap items-center gap-2 text-sm"
           >
-            {wrong.map((message) => (
-              <p key={message}>{message}</p>
-            ))}
+            <AmountInput
+              inGroup
+              control={{
+                id: control.id,
+                "aria-describedby": control["aria-describedby"],
+                ...(amount.error && { "aria-invalid": true }),
+              }}
+              name="rollingAllowance"
+              label="Allowance"
+              unit={unit}
+              typed={allowance}
+              onChange={setAllowance}
+            />
+            <span>
+              {
+                { days: "days ", hours: "", calendarDays: "calendar days " }[
+                  unit
+                ]
+              }
+              {runs === "forward" ? "in" : "in any"}
+            </span>
+            <span data-field={period.name}>
+              <Input
+                id={period.id}
+                name="rollingLength"
+                type="number"
+                aria-label="Rolling period’s length"
+                aria-describedby={control["aria-describedby"]}
+                {...(period.error && { "aria-invalid": true })}
+                min={1}
+                max={mostRollingLength[lengthUnit]}
+                className="w-18"
+                value={count}
+                onChange={(event) => setCount(event.target.value)}
+              />
+            </span>
+            <input type="hidden" name="rollingLengthUnit" value={lengthUnit} />
+            <Select
+              value={lengthUnit}
+              onValueChange={(next) => setLengthUnit(next as RollingLengthUnit)}
+            >
+              <SelectTrigger aria-label="Rolling period in" className="w-26">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {rollingLengthUnits.map((value) => (
+                  <SelectItem key={value} value={value}>
+                    {value}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <input type="hidden" name="rollingRuns" value={runs} />
+            <Select
+              value={runs}
+              onValueChange={(next) => onRuns(next as RollingRuns)}
+            >
+              <SelectTrigger aria-label="Rolling period runs" className="w-56">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {rollingRuns.map((value) => (
+                  <SelectItem key={value} value={value}>
+                    {rollingRunsTexts[value]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         )}
-        {suggestion && (
-          <Suggestion
-            unit={unit}
-            suggestion={suggestion}
-            onUse={(amount) => setAllowance(typedOf(amount, unit))}
-          />
-        )}
-        <p className="text-xs text-muted-foreground">
-          {length && `${rollingExampleText({ length, runs })} `}
-          Days beyond the Allowance are shown, never refused.
-        </p>
-      </fieldset>
+      </FormField>
+      {suggestion && (
+        <Suggestion
+          unit={unit}
+          suggestion={suggestion}
+          onUse={(amount) => setAllowance(typedOf(amount, unit))}
+        />
+      )}
       {countsEveryDay(unit) ? (
         <p className="text-xs text-muted-foreground">
           Given whole, whatever a Worker’s Working pattern.
         </p>
       ) : (
-        <div className="flex flex-col gap-1">
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              name="proRate"
-              className={tickClass}
-              checked={proRate}
-              onChange={(event) => setProRate(event.target.checked)}
-            />
-            Pro-rate by Working pattern, up as well as down
-          </label>
-          <p className="pl-6 text-xs text-muted-foreground">
-            {rollingProRateExample({
-              runs,
-              proRate,
-              allowance: given,
-              unit,
-              fullTimeWeek,
-              standardDay,
-              yearsScaleUp,
-            })}
-          </p>
-        </div>
+        <Tick
+          name="proRate"
+          checked={proRate}
+          onTick={setProRate}
+          hint={rollingProRateExample({
+            runs,
+            proRate,
+            allowance: given,
+            unit,
+            fullTimeWeek,
+            standardDay,
+            yearsScaleUp,
+          })}
+        >
+          Pro-rate by Working pattern, up as well as down
+        </Tick>
       )}
       {above && <LessThanNote name={above.name} less={less} />}
     </>

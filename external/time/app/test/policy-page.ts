@@ -33,6 +33,10 @@ export const grid = async (name: string) =>
 /** The open dialog. */
 export const dialog = async () => within(await screen.findByRole("dialog"));
 
+/** What asks before a dialog does something, over it. */
+export const asked = async () =>
+  within(await screen.findByRole("dialog", { name: /\?$/ }));
+
 /**
  * A Policy's page for a test file, over a database of its own. A Type offered
  * stays in the Default, so in every grid drawn after it: a file whose tests

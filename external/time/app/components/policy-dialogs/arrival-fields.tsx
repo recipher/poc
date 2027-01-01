@@ -7,27 +7,27 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@poc/ui/components/select";
-import { useId, useState } from "react";
+import { useState } from "react";
 
 import type { DayCount } from "../../lib/day-counts";
 import { arrivalLessThan, windowExampleText } from "../../lib/arrivals";
 import {
   type ArrivalUnit,
-  mostBlocksLimit,
   mostWindowOpensWeeks,
   windowCloseUnits,
   type ArrivalSetting,
   type WindowCloseUnit,
   type WindowSetting,
 } from "../../lib/policies";
-import { tickClass } from "../../lib/dialog-form";
+import { MostBlocksField } from "./deadline-fields";
 import {
-  FieldError,
   AmountInput,
+  type FieldOf,
   LessThanNote,
   Suggestion,
 } from "./dialog-parts";
 import { amountOf, typedOf, type Typed } from "./dialog-values";
+import { Tick } from "./tick";
 
 const windowCloseUnitNames = {
   weeks: "weeks",
@@ -43,7 +43,7 @@ export function ArrivalFields({
   dayCount,
   initial,
   values,
-  errors,
+  field,
   above,
   suggestion,
   blank = false,
@@ -53,11 +53,10 @@ export function ArrivalFields({
   blank?: boolean;
   initial: ArrivalSetting;
   values: Record<string, string> | undefined;
-  errors: Partial<Record<string, string>>;
+  field: FieldOf;
   above: { name: string; setting: ArrivalSetting } | undefined;
   suggestion?: { amount: number; note: string };
 }) {
-  const id = useId();
   const typedValues = (field: string): Typed | undefined =>
     values && {
       value: values[field] ?? "",
@@ -130,33 +129,13 @@ export function ArrivalFields({
           above.setting,
         )
       : [];
-  const tick = (
-    name: string,
-    label: string,
-    checked: boolean,
-    onChange: (checked: boolean) => void,
-    height = "h-9",
-  ) => (
-    <label className={`flex ${height} items-center gap-2`}>
-      <input
-        type="checkbox"
-        name={name}
-        className={tickClass}
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-      />
-      {label}
-    </label>
-  );
-
   return (
     <>
       <div className="flex flex-wrap items-start gap-3">
         {!noLimit && (
           <div className="flex flex-col gap-1">
             <FormField
-              name="arrivalAllowance"
-              id={`${id}-allowance`}
+              {...field("arrivalAllowance")}
               label="Allowance"
               hint={
                 {
@@ -166,7 +145,6 @@ export function ArrivalFields({
                   calendarDays: "Whole calendar days; 0 for none",
                 }[unit]
               }
-              error={errors.arrivalAllowance}
             >
               {(control) => (
                 <AmountInput
@@ -189,45 +167,40 @@ export function ArrivalFields({
           </div>
         )}
       </div>
-      <div className="-mt-2 flex flex-col">
-        {tick("noLimit", "No limit but the Window", noLimit, setNoLimit, "h-7")}
+      <div className="-mt-2 flex flex-col gap-3">
+        <Tick name="noLimit" checked={noLimit} onTick={setNoLimit}>
+          No limit but the Window
+        </Tick>
         {!noLimit && (
-          <div className="flex flex-wrap items-start gap-3">
-            {tick(
-              "several",
-              "A different Allowance for two or more children",
-              several,
-              setSeveral,
-            )}
-            {several && (
-              <div className="flex flex-col gap-1">
+          <Tick name="several" checked={several} onTick={setSeveral}>
+            A different Allowance for two or more children
+          </Tick>
+        )}
+        {!noLimit && several && (
+          <div className="pl-6">
+            <FormField
+              {...field("arrivalAllowanceForSeveral")}
+              label="Allowance for two or more children"
+            >
+              {(control) => (
                 <AmountInput
-                  control={
-                    errors.arrivalAllowanceForSeveral
-                      ? { "aria-invalid": true }
-                      : undefined
-                  }
+                  control={control}
                   name="arrivalAllowanceForSeveral"
                   label="Allowance for two or more children"
                   unit={unit}
                   typed={forSeveral}
                   onChange={setForSeveral}
                 />
-                {errors.arrivalAllowanceForSeveral && (
-                  <FieldError>{errors.arrivalAllowanceForSeveral}</FieldError>
-                )}
-              </div>
-            )}
+              )}
+            </FormField>
           </div>
         )}
       </div>
       <div className="grid grid-cols-2 items-start gap-4">
         <FormField
-          name="windowOpensWeeks"
-          id={`${id}-opens`}
+          {...field("windowOpensWeeks")}
           label="Window opens"
           hint="Weeks before the date; 0 for the day"
-          error={errors.windowOpensWeeks}
         >
           {(control) => (
             <Input
@@ -243,11 +216,10 @@ export function ArrivalFields({
           )}
         </FormField>
         <FormField
-          name="windowCloses"
-          id={`${id}-closes`}
+          {...field("windowCloses")}
           label="Window closes"
           hint="After the date, at most 18 years"
-          error={errors.windowCloses}
+          error={field("windowCloses").error ?? field("windowClosesUnit").error}
         >
           {(control) => (
             <div className="flex items-center gap-2">
@@ -286,30 +258,13 @@ export function ArrivalFields({
           {windowExampleText(windowSet)} Days outside it are refused.
         </p>
       )}
-      <div className="flex flex-wrap items-start gap-3">
-        {tick(
-          "blocksLimited",
-          "Warn past a number of Blocks",
-          blocksLimited,
-          setBlocksLimited,
-        )}
-        {blocksLimited && (
-          <div className="flex flex-col gap-1">
-            <Input
-              name="mostBlocks"
-              type="number"
-              aria-label="Most Blocks"
-              aria-invalid={errors.mostBlocks ? true : undefined}
-              min={1}
-              max={mostBlocksLimit}
-              className="w-24"
-              value={blocks}
-              onChange={(event) => setBlocks(event.target.value)}
-            />
-            {errors.mostBlocks && <FieldError>{errors.mostBlocks}</FieldError>}
-          </div>
-        )}
-      </div>
+      <MostBlocksField
+        limited={blocksLimited}
+        onLimited={setBlocksLimited}
+        blocks={blocks}
+        onBlocks={setBlocks}
+        field={field}
+      />
       {above && <LessThanNote name={above.name} less={less} />}
     </>
   );

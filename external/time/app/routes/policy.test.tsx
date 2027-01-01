@@ -15,6 +15,7 @@ import { noCarryOver } from "../lib/policies";
 import { location, renderAt } from "../test/render";
 import {
   annual,
+  asked,
   dialog,
   grid,
   perYear,
@@ -300,6 +301,19 @@ describe("a Policy's grid", () => {
     );
     fireEvent.click(
       (await dialog()).getByRole("button", { name: "Withdraw in Croatia" }),
+    );
+    // Asked first: nothing is withdrawn by then.
+    const asking = await asked();
+    expect(
+      asking.getByText(/^Workers here can’t have it any more/),
+    ).toBeVisible();
+    await press(asking, "Cancel");
+    fireEvent.click(
+      (await dialog()).getByRole("button", { name: "Withdraw in Croatia" }),
+    );
+    await press(await asked(), "Withdraw");
+    expect(await findToast("status")).toHaveTextContent(
+      "Withdrew Dropped leave",
     );
 
     const withdrawn = await (

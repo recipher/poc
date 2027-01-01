@@ -483,7 +483,9 @@ describe("a Type's unit", () => {
 
     fireEvent.click(await typeButton("Greenland", "Unit choice leave"));
     const form = await dialog();
-    const counted = within(form.getByRole("group", { name: "Counted in" }));
+    const counted = within(
+      form.getByRole("radiogroup", { name: "Counted in" }),
+    );
     expect(
       counted.getByRole("radio", { name: /^As the layers above: Days/ }),
     ).toBeChecked();

@@ -1,6 +1,7 @@
 import { Button } from "@poc/ui/components/button";
 import { FormField } from "@poc/ui/components/form-field";
 import { Input } from "@poc/ui/components/input";
+import { RadioGroup, RadioGroupItem } from "@poc/ui/components/radio-group";
 import {
   Select,
   SelectContent,
@@ -8,13 +9,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@poc/ui/components/select";
-import { useId, useState } from "react";
+import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
+import { useState } from "react";
 
-import {
-  tickClass,
-  useDialogForm,
-  type FormCheck,
-} from "../../lib/dialog-form";
+import { useDialogForm, type FormCheck } from "../../lib/dialog-form";
 import type { PreviewedType } from "../../lib/leave-year-preview";
 import {
   type LeaveYear,
@@ -27,6 +25,8 @@ import {
   type TypedLeaveYear,
   typedLeaveYearOf,
 } from "../../lib/leave-year-setting";
+import { leaveYearFields } from "../../lib/policies";
+import { checkLeaveYear } from "../../lib/policy-checks";
 import { waitingPeriodNotesOf } from "../../lib/waiting-period-note";
 import { Buttons, FormDialog, FormError } from "./dialog-parts";
 import { titleName, type NamedPolicy } from "./dialog-values";
@@ -105,8 +105,16 @@ function LeaveYearForm({
   close: () => void;
   check?: FormCheck<LeaveYear>;
 }) {
-  const id = useId();
-  const { fetcher, saving, invalid, errors } = useDialogForm(close, check);
+  const { fetcher, saving, invalid, server, errors } = useDialogForm(
+    close,
+    check,
+  );
+  const checks = useInlineChecks({
+    fields: leaveYearFields,
+    idPrefix: "leave-year",
+    check: checkLeaveYear,
+    server,
+  });
   const [typed, setTyped] = useState(() => typedLeaveYearOf(leaveYear));
   // Changing any field sets the Policy's own again.
   const [handingBack, setHandingBack] = useState(false);
@@ -116,26 +124,12 @@ function LeaveYearForm({
   };
   const chosen = leaveYearTyped(typed);
   const moving = useLeaveYearsMoving({ now, typed, action: check?.action });
-  const { form } = usePageForm({ saving, invalid });
-  const kind = (from: TypedLeaveYear["from"], label: string) => (
-    <label className="flex items-center gap-2 text-sm font-medium">
-      <input
-        type="radio"
-        name="from"
-        value={from}
-        className={tickClass}
-        checked={typed.from === from}
-        onChange={() => change({ from })}
-      />
-      {label}
-    </label>
-  );
+  const { form } = usePageForm({ saving, invalid, toFix: checks.toFix });
   return (
     <fetcher.Form
       ref={form}
       method="post"
-      // The action is the authority, its errors shown by each field.
-      noValidate
+      {...checks.form}
       action={check?.action}
       aria-label="Leave year"
       className="@container flex flex-col gap-4"
@@ -153,95 +147,100 @@ function LeaveYearForm({
       />
       <div className="grid gap-4 @2xl:grid-cols-2 @2xl:gap-6">
         <div className="flex min-w-0 flex-col gap-3">
-          <fieldset className="flex flex-col gap-3">
-            <legend className="sr-only">Leave year starts</legend>
-            {kind("date", "On the same day for everyone")}
-            {typed.from === "date" && (
-              <div className="flex flex-wrap items-start gap-3 pl-6">
-                <FormField
-                  name="day"
-                  id={`${id}-day`}
-                  label="Day"
-                  hint={`1 to ${mostLeaveYearDay}`}
-                  error={errors.day}
-                >
-                  {(control) => (
-                    <Input
-                      {...control}
-                      name="day"
-                      type="number"
-                      min={1}
-                      max={mostLeaveYearDay}
-                      className="w-20"
-                      value={typed.day}
-                      onChange={(event) => change({ day: event.target.value })}
-                    />
-                  )}
-                </FormField>
-                <FormField
-                  name="month"
-                  id={`${id}-month`}
-                  label="Month"
-                  error={errors.month}
-                >
-                  {(control) => (
-                    <>
-                      <input type="hidden" name="month" value={typed.month} />
-                      <Select
-                        value={typed.month}
-                        onValueChange={(month) => change({ month })}
-                      >
-                        <SelectTrigger {...control} className="w-40">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {monthNames.map((name, index) => (
-                            <SelectItem key={name} value={String(index + 1)}>
-                              {name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </>
-                  )}
-                </FormField>
-              </div>
+          <FormField {...checks.field("from")} group label="Leave year starts">
+            {(control) => (
+              <RadioGroup
+                {...control}
+                name="from"
+                required
+                value={typed.from}
+                onValueChange={(from) =>
+                  change({ from: from as TypedLeaveYear["from"] })
+                }
+              >
+                <RadioGroupItem value="date">
+                  On the same day for everyone
+                </RadioGroupItem>
+                <RadioGroupItem value="startDate">
+                  By each Worker’s Start date
+                </RadioGroupItem>
+              </RadioGroup>
             )}
-            {kind("startDate", "By each Worker’s Start date")}
-            {typed.from === "startDate" && (
-              <div className="pl-6">
-                <FormField
-                  name="months"
-                  id={`${id}-months`}
-                  label="Starts"
-                  hint="Each Worker has a Leave year of their own"
-                  error={errors.months}
-                >
-                  {(control) => (
-                    <>
-                      <input type="hidden" name="months" value={typed.months} />
-                      <Select
-                        value={typed.months}
-                        onValueChange={(months) => change({ months })}
-                      >
-                        <SelectTrigger {...control} className="w-48">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {offeredMonthsAfterStart.map((months) => (
-                            <SelectItem key={months} value={String(months)}>
-                              {monthsAfterStartText(months)}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </>
-                  )}
-                </FormField>
-              </div>
-            )}
-          </fieldset>
-          <FormError>{errors.from}</FormError>
+          </FormField>
+          {typed.from === "date" && (
+            <div className="flex flex-wrap items-start gap-3">
+              <FormField
+                {...checks.field("day")}
+                label="Day"
+                hint={`1 to ${mostLeaveYearDay}`}
+              >
+                {(control) => (
+                  <Input
+                    {...control}
+                    name="day"
+                    type="number"
+                    min={1}
+                    max={mostLeaveYearDay}
+                    className="w-20"
+                    value={typed.day}
+                    onChange={(event) => change({ day: event.target.value })}
+                  />
+                )}
+              </FormField>
+              <FormField {...checks.field("month")} label="Month">
+                {(control) => (
+                  <>
+                    <input type="hidden" name="month" value={typed.month} />
+                    <Select
+                      value={typed.month}
+                      onValueChange={(month) => change({ month })}
+                    >
+                      <SelectTrigger {...control} className="w-40">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {monthNames.map((name, index) => (
+                          <SelectItem key={name} value={String(index + 1)}>
+                            {name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </>
+                )}
+              </FormField>
+            </div>
+          )}
+          {typed.from === "startDate" && (
+            <div>
+              <FormField
+                {...checks.field("months")}
+                label="Starts"
+                hint="Each Worker has a Leave year of their own"
+              >
+                {(control) => (
+                  <>
+                    <input type="hidden" name="months" value={typed.months} />
+                    <Select
+                      value={typed.months}
+                      onValueChange={(months) => change({ months })}
+                    >
+                      <SelectTrigger {...control} className="w-48">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {offeredMonthsAfterStart.map((months) => (
+                          <SelectItem key={months} value={String(months)}>
+                            {monthsAfterStartText(months)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </>
+                )}
+              </FormField>
+            </div>
+          )}
           {handBack && handingBack && (
             <p className="text-xs text-muted-foreground">
               Saving leaves it to {inText(handBack.from.name)}.
