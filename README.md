@@ -272,6 +272,33 @@ The shared status badge, in its colours, and the shared Notes, now paged. Every 
 
 These are 14 of the 88 pictures after, 68 of them with one before. The rest: [before](1683/before) and [after](1683/after). Of the lists’ open filters, only the badges behind them changed.
 
+## #1684: Time’s badges and alerts
+
+Time takes the new snapshot, which changes the pager. Time off’s state is the shared badge, every hand-made amber or red box is a shared alert, and kinds such as Adjustment lose their colours. Missing days go from red to amber, and so does a Balance below nothing. What “Approve all” couldn’t decide goes from amber to red.
+
+| | Before | After |
+| --- | --- | --- |
+| Team’s counts | <img src="1684/before/team-desktop-light.png" width="360"> | <img src="1684/after/team-desktop-light.png" width="360"> |
+| A Time off opened, Requested | <img src="1684/before/time-off-requested-desktop-light.png" width="360"> | <img src="1684/after/time-off-requested-desktop-light.png" width="360"> |
+| Declined, in dark | <img src="1684/before/time-off-declined-desktop-dark.png" width="360"> | <img src="1684/after/time-off-declined-desktop-dark.png" width="360"> |
+| What couldn’t be decided | <img src="1684/before/team-requests-undecided-desktop-light.png" width="360"> | <img src="1684/after/team-requests-undecided-desktop-light.png" width="360"> |
+| The same on a Worker’s page, in dark | <img src="1684/before/worker-undecided-desktop-dark.png" width="360"> | <img src="1684/after/worker-undecided-desktop-dark.png" width="360"> |
+| A broken Limit, and a Balance below nothing | <img src="1684/before/worker-broken-limits-desktop-light.png" width="360"> | <img src="1684/after/worker-broken-limits-desktop-light.png" width="360"> |
+| Time off after someone leaves | <img src="1684/before/worker-outside-desktop-light.png" width="360"> | <img src="1684/after/worker-outside-desktop-light.png" width="360"> |
+| Missing days, and a changed day | <img src="1684/before/worker-timesheet-changed-desktop-light.png" width="360"> | <img src="1684/after/worker-timesheet-changed-desktop-light.png" width="360"> |
+| Missing days, in dark | <img src="1684/before/worker-timesheet-changed-desktop-dark.png" width="360"> | <img src="1684/after/worker-timesheet-changed-desktop-dark.png" width="360"> |
+| A newer template | <img src="1684/before/policy-newer-template-desktop-light.png" width="360"> | <img src="1684/after/policy-newer-template-desktop-light.png" width="360"> |
+| An “added” mark | <img src="1684/before/policy-marks-desktop-light.png" width="360"> | <img src="1684/after/policy-marks-desktop-light.png" width="360"> |
+| An Account it won’t reach, in dark | <img src="1684/before/policy-region-desktop-dark.png" width="360"> | <img src="1684/after/policy-region-desktop-dark.png" width="360"> |
+| Setting an amount again | <img src="1684/before/policy-restating-desktop-light.png" width="360"> | <img src="1684/after/policy-restating-desktop-light.png" width="360"> |
+| How an Entitlement is made up | <img src="1684/before/adjustment-dialog-desktop-light.png" width="360"> | <img src="1684/after/adjustment-dialog-desktop-light.png" width="360"> |
+| An Account with too few people, in dark | <img src="1684/before/approvals-own-steps-desktop-dark.png" width="360"> | <img src="1684/after/approvals-own-steps-desktop-dark.png" width="360"> |
+| Templates’ grades | <img src="1684/before/templates-desktop-light.png" width="360"> | <img src="1684/after/templates-desktop-light.png" width="360"> |
+| What couldn’t be decided, on a phone | <img src="1684/before/team-requests-undecided-phone-light.png" width="180"> | <img src="1684/after/team-requests-undecided-phone-light.png" width="180"> |
+| A Timesheet, on a phone in dark | <img src="1684/before/worker-timesheet-phone-dark.png" width="180"> | <img src="1684/after/worker-timesheet-phone-dark.png" width="180"> |
+
+These are 18 of the 204 pictures after, each with one before. The rest: [before](1684/before) and [after](1684/after). The calendars and the Types’ colours are for #1685.
+
 ## No pictures
 
 #1662, #1668, #1670, #1671 and #1672 change nothing that shows.
