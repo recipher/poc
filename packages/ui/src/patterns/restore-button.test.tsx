@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { ProfileSplit } from "../components/profile-split";
 import { RestoreButton } from "./restore-button";
 
 beforeEach(() => {
@@ -76,4 +77,19 @@ it("takes focus back if it fails, unless the User has moved it", () => {
   other.focus();
   fireEvent.click(other);
   expect(other).toHaveFocus();
+});
+
+it("leaves focus on the profile of a record with a page to itself", () => {
+  const page = (saving: boolean) => (
+    <ProfileSplit
+      label="Worker"
+      profile={<RestoreButton saving={saving} />}
+      children={null}
+    />
+  );
+  const { rerender } = render(page(false));
+  button()!.focus();
+  rerender(page(true));
+
+  expect(screen.getByRole("complementary", { name: "Worker" })).toHaveFocus();
 });
