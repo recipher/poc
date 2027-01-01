@@ -8,7 +8,7 @@ const types = (count: number) =>
 
 /** What a Policy of `country`, or the Default with `null`, offers. */
 const offered = (country: string | null, ...typeIds: string[]): Offered[] =>
-  typeIds.map((typeId) => ({ country, typeId }));
+  typeIds.map((typeId) => ({ country, typeId, hasCard: false }));
 
 describe("the Types' Category colours", () => {
   it("differ for the first six Types, and go round again past them", () => {
@@ -37,6 +37,16 @@ describe("the Types' Category colours", () => {
       ...offered("GB", "type-4", "type-5", "type-6"),
     ]);
     expect([colours["type-4"], colours["type-5"]]).toContain(colours["type-6"]);
+  });
+
+  it("differ between the Default’s Types and a newer one with a card, however many others come first", () => {
+    const colours = typeColours(types(9), [
+      ...offered(null, "type-0", "type-1", "type-2", "type-3"),
+      ...offered("GB", "type-4", "type-5", "type-6", "type-7"),
+      { country: "GB", typeId: "type-8", hasCard: true },
+    ]);
+    const shown = ["type-0", "type-1", "type-2", "type-3", "type-8"];
+    expect(new Set(shown.map((id) => colours[id])).size).toBe(5);
   });
 
   it("stay as they are when a Type is added and offered, in whatever order the Types are read", () => {

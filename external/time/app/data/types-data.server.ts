@@ -221,7 +221,17 @@ export function createTypesData(
         db
           .selectFrom("policyTypes")
           .innerJoin("policies", "policies.id", "policyTypes.policyId")
-          .select(["policies.country", "policyTypes.typeId"])
+          .select((eb) => [
+            "policies.country",
+            "policyTypes.typeId",
+            eb
+              .or([
+                eb("policyTypes.counts", "=", true),
+                eb("policyTypes.rollingRuns", "is not", null),
+              ])
+              .$castTo<boolean>()
+              .as("hasCard"),
+          ])
           .distinct()
           .where("policies.removed", "=", false)
           .where("policyTypes.withdrawn", "=", false)

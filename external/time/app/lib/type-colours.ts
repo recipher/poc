@@ -29,24 +29,29 @@ export const categoryColour = (index: number): CategoryColour =>
 export interface Offered {
   country: string | null;
   typeId: string;
+  /** Whether it always shows there as a card, with a Balance of its own. */
+  hasCard: boolean;
 }
 
 /**
  * Each Type's Category colour, by its id, as `categoryColour` takes it. It's
  * the same for every Worker, and kept apart from the colours of the Types
- * it's offered with: each, oldest first (ULIDs sort so), takes the colour
- * that clashes least with the older ones'. Two Types clash once for each
- * Country whose Workers may have both, and twice as much when one is the
- * Default's, which nearly every Worker sees. So a Type added moves no other,
- * though offering an older one in another Country may.
+ * it's offered with. Those often on show, the Default's and any with a card,
+ * choose first, then the rest, each oldest first (ULIDs sort so), taking the
+ * colour that clashes least with those already chosen. Two Types clash once
+ * for each Country whose Workers may have both, doubled for each of them
+ * that's often on show. So a Type added without a card moves no other, though
+ * one with a card, or offering an older one in another Country, may.
  */
 export function typeColours(
   typeIds: readonly string[],
   offered: readonly Offered[],
 ): Record<string, number> {
   const ofDefault = new Set<string>();
+  const oftenShown = new Set<string>();
   const byCountry = new Map<string, Set<string>>();
-  for (const { country, typeId } of offered) {
+  for (const { country, typeId, hasCard } of offered) {
+    if (country === null || hasCard) oftenShown.add(typeId);
     if (country === null) ofDefault.add(typeId);
     else {
       const types = byCountry.get(country) ?? new Set();
@@ -62,10 +67,15 @@ export function typeColours(
   ];
   const clash = (a: string, b: string) =>
     together.filter((types) => types.has(a) && types.has(b)).length *
-    (ofDefault.has(a) || ofDefault.has(b) ? 2 : 1);
+    (oftenShown.has(a) ? 2 : 1) *
+    (oftenShown.has(b) ? 2 : 1);
 
   const colours = new Map<string, number>();
-  for (const typeId of [...typeIds].sort()) {
+  const inOrder = [...typeIds].sort();
+  for (const typeId of [
+    ...inOrder.filter((id) => oftenShown.has(id)),
+    ...inOrder.filter((id) => !oftenShown.has(id)),
+  ]) {
     const uses = categoryColours.map((_, colour) => {
       const sharing = [...colours].filter(([, used]) => used === colour);
       return {
