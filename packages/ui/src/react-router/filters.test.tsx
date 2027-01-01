@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import { createMemoryRouter, RouterProvider, useSubmit } from "react-router";
 import { describe, expect, it } from "vitest";
 
 import { useAddressFilters } from ".";
@@ -10,6 +10,7 @@ function open(...addresses: string[]) {
   let slow = false;
   function Page() {
     const { search, change } = useAddressFilters();
+    const submit = useSubmit();
     return (
       <>
         <p>Shows {search || "everything"}</p>
@@ -17,6 +18,13 @@ function open(...addresses: string[]) {
         <button onClick={() => change({ account: "a&b" })}>Account</button>
         <button onClick={() => change({ account: undefined, q: "" })}>
           Clear
+        </button>
+        <button
+          onClick={() =>
+            void submit(null, { method: "post", action: "/workers/ben?index" })
+          }
+        >
+          Add Note
         </button>
       </>
     );
@@ -27,6 +35,7 @@ function open(...addresses: string[]) {
         path: "/workers/:id",
         Component: Page,
         HydrateFallback: () => null,
+        action: () => null,
         loader: () =>
           slow
             ? new Promise<null>((done) => waiting.push(() => done(null)))
@@ -40,6 +49,12 @@ function open(...addresses: string[]) {
     address: () =>
       router.state.location.pathname + router.state.location.search,
     back: () => act(() => router.navigate(-1)),
+    /** Starts to open another page, without waiting for it. */
+    open: (to: string) =>
+      act(async () => {
+        void router.navigate(to);
+        await Promise.resolve();
+      }),
     slowly: () => {
       slow = true;
     },
@@ -96,5 +111,30 @@ describe("useAddressFilters", () => {
     await page.load();
 
     expect(page.address()).toBe("/workers/ana?archived&account=a%26b");
+  });
+
+  it("keeps what was asked for while a record opens with it", async () => {
+    const page = open("/workers/ana?size=5");
+    await screen.findByText("Shows ?size=5");
+    page.slowly();
+    await press("Archived");
+
+    await page.open("/workers/ben?archived&size=5");
+    expect(screen.getByText("Shows ?archived&size=5")).toBeInTheDocument();
+    await page.load();
+    expect(page.address()).toBe("/workers/ben?archived&size=5");
+  });
+
+  it("takes nothing from another page that opens, or a form being saved", async () => {
+    const page = open("/workers/ana?archived");
+    await screen.findByText("Shows ?archived");
+    page.slowly();
+
+    await page.open("/workers/ben?q=smith");
+    expect(screen.getByText("Shows ?archived")).toBeInTheDocument();
+    await page.load();
+
+    await press("Add Note");
+    expect(screen.getByText("Shows ?q=smith")).toBeInTheDocument();
   });
 });

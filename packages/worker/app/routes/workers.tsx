@@ -246,7 +246,7 @@ function WorkersList({
   total,
 }: Extract<Route.ComponentProps["loaderData"], { view: "list" }>) {
   const { pathname } = useLocation();
-  const search = useListSearch();
+  const current = useListSearch();
   const { id } = useParams();
   const shows =
     pathname === "/"
@@ -257,6 +257,8 @@ function WorkersList({
   const address = useAddressFilters();
   // Ahead of the rows while they load, which `list` says.
   const asked = listSearchOf(address.search);
+  const search = searchFor(asked);
+  const loading = search !== current;
   const list: ListSearch = { query, archived, misassigned, eor, page, size };
   const offered = [
     ...(administrator ? [misassignedFilter] : []),
@@ -298,6 +300,7 @@ function WorkersList({
           ],
           badges: <WorkerStatusBadge status={worker.status} />,
         }))}
+        loading={loading}
         empty={
           unavailable ? (
             <Unavailable />
@@ -320,10 +323,13 @@ function WorkersList({
         }
         paging={{
           page,
+          // Only while it loads: an address past the last page shows the last.
+          asked: loading ? asked.page : page,
           pages,
           size,
           total,
-          href: (to) => pathname + searchFor({ ...list, page: to }),
+          href: (to) =>
+            pathname + searchFor({ ...(loading ? asked : list), page: to }),
         }}
         renderLink={({ href, ...props }, { keepScroll }) => (
           <Link to={href} preventScrollReset={keepScroll} {...props} />

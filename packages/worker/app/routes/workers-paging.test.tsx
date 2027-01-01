@@ -3,6 +3,7 @@ import { withFga } from "@poc/fga/react-router.testing";
 import { fakeWriter } from "@poc/fga/testing";
 import { testDb } from "@poc/db/testing";
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -11,12 +12,13 @@ import {
 } from "@testing-library/react";
 import { toggleFilter } from "@poc/ui/testing";
 import { createRoutesStub, RouterContextProvider } from "react-router";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { workers } from "../../db/seed.ts";
 import type { DB } from "../../db/types.ts";
 import type { WorkerInput } from "../data/worker-input.server";
 import { createWorkerData, workerDataContext } from "../data/workers.server";
+import { TestRoot } from "../test/test-root";
 import Worker, {
   action as workerAction,
   loader as workerLoader,
@@ -52,35 +54,58 @@ function requestContext() {
   return withFga(context);
 }
 
+/** Set to hold the list back until it's called. */
+let letThrough: (() => void) | undefined;
+let held: Promise<void> | undefined;
+function holdList() {
+  held = new Promise((done) => {
+    letThrough = done;
+  });
+}
+function releaseList() {
+  letThrough?.();
+  held = undefined;
+}
+
+afterEach(releaseList);
+
 function renderAt(url: string) {
   const Stub = createRoutesStub(
     [
       {
-        HydrateFallback: () => null,
-        Component: Workers,
-        loader: workersLoader,
+        Component: TestRoot,
         children: [
-          { index: true, Component: WorkersIndex },
           {
-            path: "/workers/new",
-            Component: WorkerNew,
-            loader: newLoader,
-            action: newAction,
-          },
-          {
-            path: "/workers/:id",
-            Component: Worker,
-            loader: workerLoader,
-            action: workerAction,
+            HydrateFallback: () => null,
+            Component: Workers,
+            loader: async (args: Parameters<typeof workersLoader>[0]) => {
+              await held;
+              return workersLoader(args);
+            },
             children: [
-              { index: true, Component: WorkerNotes, loader: notesLoader },
+              { index: true, Component: WorkersIndex },
+              {
+                path: "/workers/new",
+                Component: WorkerNew,
+                loader: newLoader,
+                action: newAction,
+              },
+              {
+                path: "/workers/:id",
+                Component: Worker,
+                loader: workerLoader,
+                action: workerAction,
+                children: [
+                  { index: true, Component: WorkerNotes, loader: notesLoader },
+                ],
+              },
+              {
+                path: "/workers/:id/edit",
+                Component: WorkerEdit,
+                loader: editLoader,
+                action: editAction,
+              },
             ],
-          },
-          {
-            path: "/workers/:id/edit",
-            Component: WorkerEdit,
-            loader: editLoader,
-            action: editAction,
           },
         ],
       },
@@ -95,6 +120,10 @@ const pager = () => within(list().getByRole("navigation", { name: "Pages" }));
 /** The rows' links. */
 const rows = () =>
   within(list().getAllByRole("list").at(-1)!).getAllByRole("link");
+/** Whether the rows are. Nothing shows for the first 0.2 seconds of a wait. */
+const dimmed = () => rows()[0]!.closest("[data-dimmed]") !== null;
+const wait = (ms: number) =>
+  act(() => new Promise<void>((done) => setTimeout(done, ms)));
 const names = () =>
   rows().map((row) => row.querySelector(".font-medium")!.textContent);
 
@@ -203,7 +232,7 @@ describe("the Workers list's page size", () => {
         "/?q=a&page=2&size=5",
       ),
     );
-    expect(pager().getByText(/^1 to /)).toBeInTheDocument();
+    expect(await pager().findByText(/^1 to /)).toBeInTheDocument();
     expect(rows()).toHaveLength(5);
   });
 });
@@ -250,6 +279,60 @@ describe("the Workers list's pages", () => {
       expect(pager().getByText("11 to 20 of 72")).toBeInTheDocument(),
     );
     expect(names()).toEqual(second);
+  });
+
+  it("dims the old page while the next loads, its buttons already on from there", async () => {
+    renderAt("/");
+    await screen.findByText("1 to 10 of 72");
+    holdList();
+
+    fireEvent.click(pager().getByRole("link", { name: "Next page" }));
+    await waitFor(() => expect(dimmed()).toBe(true));
+    expect(pager().getByText("1 to 10 of 72")).toBeInTheDocument();
+    expect(pager().getByRole("link", { name: "Next page" })).toHaveAttribute(
+      "href",
+      "/?page=3",
+    );
+
+    releaseList();
+    await screen.findByText("11 to 20 of 72");
+    expect(dimmed()).toBe(false);
+  });
+
+  it("opens an old row while a filter loads, and keeps the filter", async () => {
+    renderAt("/");
+    await screen.findByText("1 to 10 of 72");
+    holdList();
+
+    await toggleFilter("Show Archived");
+    await waitFor(() => expect(dimmed()).toBe(true));
+    const [old] = rows();
+    expect(old!.getAttribute("href")).toMatch(/\?archived$/);
+    fireEvent.click(old!);
+    await wait(300);
+    expect(dimmed()).toBe(true);
+    releaseList();
+
+    expect(
+      await screen.findByRole("heading", { name: "Aigerim Seitkali" }),
+    ).toBeInTheDocument();
+    expect(
+      list().getByRole("button", { name: "Remove filter: Archived" }),
+    ).toBeInTheDocument();
+  });
+
+  it("doesn't dim for a record that opens, or a refresh", async () => {
+    renderAt("/?page=2");
+    await screen.findByText("11 to 20 of 72");
+    holdList();
+
+    fireEvent.click(screen.getByRole("button", { name: "Nudge" }));
+    await wait(300);
+    expect(dimmed()).toBe(false);
+    fireEvent.click(rows()[0]!);
+    await wait(300);
+    expect(dimmed()).toBe(false);
+    releaseList();
   });
 
   it.each([
