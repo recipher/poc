@@ -50,10 +50,7 @@ test("a Page view in one Session shows on its Trail to an Administrator", async 
   ).toBeVisible();
   await expect(header.getByText(sid)).toBeVisible();
   await expect(header).toContainText("Live");
-  await expect(trail.getByRole("columnheader")).toHaveText([
-    "Time (UTC)",
-    "Tab 1",
-  ]);
+  await expect(trail.getByRole("columnheader")).toHaveText(["Time", "Tab 1"]);
   // Closed only now: closing at once could cancel the beacon in flight.
   await bobs.close();
 });
@@ -165,13 +162,13 @@ test("an Administrator finds a signed-out Session by searching for its User, and
   const listed = service.locator(`a[href*="${sid}"]`);
   await expect(async () => {
     await page.goto(`${urls.shell}/service/trails`);
-    const search = service.getByRole("searchbox", { name: "Search Users" });
+    const search = service.getByRole("searchbox", { name: "Search Trails" });
     await search.fill("Okafor");
     await search.press("Enter");
     await expect(listed).toContainText("Signed out", { timeout: 1_000 });
   }).toPass(delivery);
   await expect(
-    service.getByRole("region", { name: users.bob.name }).locator(listed),
+    service.getByRole("list", { name: users.bob.name }).locator(listed),
   ).toContainText("1 Page view");
 
   await listed.click();
