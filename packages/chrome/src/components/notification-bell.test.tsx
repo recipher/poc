@@ -139,6 +139,10 @@ describe("the sheet", () => {
     expect(
       within(sheet).getByRole("link", { name: /Acme Ltd/ }),
     ).toHaveTextContent("Account · 10 minutes ago");
+    expect(within(sheet).getByText("10 minutes ago")).toHaveAttribute(
+      "title",
+      expect.stringMatching(/^7 Dec 2026, \d\d:\d\d$/),
+    );
   });
 
   it("says you're all caught up with nothing unread, and can't mark all read", async () => {

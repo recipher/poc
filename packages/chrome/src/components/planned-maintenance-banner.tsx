@@ -1,6 +1,7 @@
 "use client";
 
 import { WrenchScrewdriverIcon } from "@heroicons/react/16/solid";
+import { Moment } from "@poc/ui/components/moment";
 import { useEffect, useState } from "react";
 
 import { findApp } from "../apps";
@@ -29,8 +30,8 @@ export function PlannedMaintenanceBanners({
 
 /**
  * Planned Maintenance banner (ADR 0054), non-dismissible and never hidden on a
- * timer. Renders in UTC as of `now` on the server and first client pass so
- * hydration matches, then switches to the browser's locale and time zone.
+ * timer. Counts down from `now` on the server and first client pass, so
+ * hydration matches, then from the browser's clock.
  */
 export function PlannedMaintenanceBanner({
   slug,
@@ -43,19 +44,16 @@ export function PlannedMaintenanceBanner({
   /** Server render time, in ms since the epoch. */
   now: number;
 }) {
-  const [clock, setClock] = useState({ now, local: false });
+  const [clock, setClock] = useState(now);
   useEffect(() => {
-    const tick = () => setClock({ now: Date.now(), local: true });
+    const tick = () => setClock(Date.now());
     tick();
     const minutely = setInterval(tick, 60_000);
     return () => clearInterval(minutely);
   }, []);
 
   const name = (slug !== undefined && findApp(slug)?.label) || "Pock";
-  const start = new Date(at);
-  const end = until === undefined ? undefined : new Date(until);
-  const left = start.getTime() - clock.now;
-  const zone = clock.local ? undefined : "UTC";
+  const left = Date.parse(at) - clock;
 
   return (
     <p className="flex items-start gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100">
@@ -68,16 +66,12 @@ export function PlannedMaintenanceBanner({
           `${name}’s Maintenance is due to start now.`
         ) : (
           <>
-            {name} will be under Maintenance from{" "}
-            <time dateTime={start.toISOString()}>{format(start, zone)}</time> (
+            {name} will be under Maintenance from <Moment at={at} /> (
             {inTime(left)})
-            {end && (
+            {until !== undefined && (
               <>
                 {" "}
-                until{" "}
-                <time dateTime={end.toISOString()}>
-                  {format(end, zone, start)}
-                </time>
+                until <Moment at={until} />
               </>
             )}
             .
@@ -87,29 +81,6 @@ export function PlannedMaintenanceBanner({
       </span>
     </p>
   );
-}
-
-const day: Intl.DateTimeFormatOptions = {
-  weekday: "short",
-  day: "numeric",
-  month: "short",
-};
-const clockTime: Intl.DateTimeFormatOptions = {
-  hour: "2-digit",
-  minute: "2-digit",
-};
-
-function format(date: Date, zone: "UTC" | undefined, after?: Date) {
-  const locale = zone ? "en-GB" : undefined;
-  const sameDay =
-    after !== undefined &&
-    date.toLocaleDateString(locale, { timeZone: zone }) ===
-      after.toLocaleDateString(locale, { timeZone: zone });
-  const text = date.toLocaleString(locale, {
-    ...(sameDay ? clockTime : { ...day, ...clockTime }),
-    timeZone: zone,
-  });
-  return zone ? `${text} ${zone}` : text;
 }
 
 function inTime(ms: number) {
