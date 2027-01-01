@@ -2,6 +2,7 @@ import { CheckIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
 import { ConfirmDialog } from "@poc/ui/patterns/confirm-dialog";
 import { useSubmission } from "@poc/ui/react-router";
+import type { ReactNode } from "react";
 import { Form } from "react-router";
 
 export interface DraftToApprove {
@@ -53,10 +54,13 @@ function outcome(added: number, replacing: number) {
 export function ApproveSchedules({
   chosen,
   payGroupName,
+  refusal,
   from,
 }: {
   chosen: readonly DraftToApprove[];
   payGroupName: string;
+  /** Why the last were refused, to show in the dialog. */
+  refusal?: ReactNode;
   /**
    * On another tab than Schedules: the Schedules tab's action, which the page goes
    * to even if it fails, so a toast says so, and what the button says.
@@ -83,7 +87,8 @@ export function ApproveSchedules({
           later, generate it again and approve what replaces it.
         </p>
       }
-      {...approving}
+      running={approving.running}
+      error={approving.error ?? refusal}
       renderForm={({ children, ...props }) => (
         <Form method="post" action={from?.action} {...props}>
           <ChosenDrafts

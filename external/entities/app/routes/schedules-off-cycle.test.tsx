@@ -532,7 +532,9 @@ describe("an Off-cycle's panel", () => {
         }),
       ).getByRole("button", { name: "Approve" }),
     );
-    const refusal = await within(await pane()).findByRole("alert");
+    const refusal = await within(screen.getByRole("dialog")).findByRole(
+      "alert",
+    );
     expect(refusal).toHaveTextContent(
       "Off-cycle Retention payment is Out of date: generate it again to approve it.",
     );

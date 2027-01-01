@@ -3,7 +3,7 @@ import { ViewSwitch } from "@poc/ui/components/view-switch";
 import { cn } from "@poc/ui/lib/utils";
 import { useState } from "react";
 import { toastSubmission } from "@poc/ui/react-router";
-import { data, redirect } from "react-router";
+import { data, redirect, useFetcher } from "react-router";
 
 import { seenAs } from "../data/legal-entity-access.server";
 import {
@@ -18,7 +18,7 @@ import {
   type ShownCycle,
 } from "../components/schedules-cycles-strip";
 import { SchedulesMonth } from "../components/schedules-month";
-import { Refusal } from "../components/schedules-refusal";
+import { Refusal, RefusalInDialog } from "../components/schedules-refusal";
 import {
   SchedulesTimeline,
   type TimelineCycle,
@@ -352,8 +352,13 @@ export async function action({
       : await entities.approveSchedules(params.payGroupId, chosen);
   if (done.ok) return redirect(schedulePayGroupPageOf(url, params.payGroupId));
   if (done.failure === "notFound") throw data(null, { status: 404 });
+  // Approved from another tab, whose dialog has gone: the page says why.
+  const onPage = form.has("leaves");
   if (done.failure !== "outOfDate") {
-    return data({ refusal: refusalWords[done.failure] }, { status: 400 });
+    return data(
+      { refusal: refusalWords[done.failure], onPage },
+      { status: 400 },
+    );
   }
   const found = await entities.findSchedulePayGroup(params.payGroupId);
   if (!found) throw data(null, { status: 404 });
@@ -362,11 +367,14 @@ export async function action({
     entities.listPayGroupOffCycles(params.payGroupId),
   ]);
   return data(
-    outOfDateRefusalOf(done.outOfDate, {
-      regularFrequency: found.payGroup.frequency,
-      supplementary,
-      offCycles,
-    }),
+    {
+      ...outOfDateRefusalOf(done.outOfDate, {
+        regularFrequency: found.payGroup.frequency,
+        supplementary,
+        offCycles,
+      }),
+      onPage,
+    },
     { status: 400 },
   );
 }
@@ -454,7 +462,7 @@ function SchedulesTab({
 }: Route.ComponentProps["loaderData"] & {
   addsOffCycles: boolean;
   drafts: Drafted[];
-  refusal: Refused | undefined;
+  refusal: (Refused & { onPage: boolean }) | undefined;
   options: ScheduleOptions;
   onOptions: (changes: Partial<ScheduleOptions>) => void;
   /** Every Cycle's, the Archived ones left out of `cycles` too. */
@@ -480,6 +488,8 @@ function SchedulesTab({
       ? options.year
       : todaysYear;
   const [focus, setFocus] = useState<string>();
+  const generating = useFetcher();
+  const refusing = refusal && { payGroupId, refused: refusal, generating };
   const shown = entries.filter(({ cycle }) => !hidden.has(cycle.id));
   const choosable = new Set(drafts.map(({ draft }) => draft.id));
   const clashes = clashesOf(
@@ -529,6 +539,7 @@ function SchedulesTab({
           <SchedulesApprovalBar
             chosen={drafts.filter(({ draft }) => chosen.has(draft.id))}
             payGroupName={payGroupName}
+            refusal={refusing && <RefusalInDialog {...refusing} />}
           />
         )}
         {addsOffCycles && (
@@ -555,7 +566,7 @@ function SchedulesTab({
           />
         </div>
       </div>
-      {refusal && <Refusal payGroupId={payGroupId} {...refusal} />}
+      {refusal?.onPage && refusing && <Refusal {...refusing} />}
       {clashes.length > 0 && <Clashes clashes={clashes} />}
       {view === "list" ? (
         <SchedulesTimeline

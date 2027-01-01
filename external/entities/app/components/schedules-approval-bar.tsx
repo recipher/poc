@@ -2,6 +2,7 @@ import { TrashIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
 import { ConfirmDialog } from "@poc/ui/patterns/confirm-dialog";
 import { useSubmission } from "@poc/ui/react-router";
+import type { ReactNode } from "react";
 import { Form } from "react-router";
 
 import {
@@ -13,15 +14,22 @@ import {
 export function SchedulesApprovalBar({
   chosen,
   payGroupName,
+  refusal,
 }: {
   chosen: readonly DraftToApprove[];
   payGroupName: string;
+  /** Why the last approved or discarded were refused, for the dialog that asked. */
+  refusal: ReactNode;
 }) {
   const discarding = useSubmission({ intent: "discard" });
   const count = chosen.length;
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <ApproveSchedules chosen={chosen} payGroupName={payGroupName} />
+      <ApproveSchedules
+        chosen={chosen}
+        payGroupName={payGroupName}
+        refusal={refusal}
+      />
       <ConfirmDialog
         trigger={
           <Button size="sm" variant="outline" disabled={count === 0}>
@@ -38,7 +46,8 @@ export function SchedulesApprovalBar({
           </p>
         }
         irreversible
-        {...discarding}
+        running={discarding.running}
+        error={discarding.error ?? refusal}
         renderForm={({ children, ...props }) => (
           <Form method="post" {...props}>
             <ChosenDrafts
