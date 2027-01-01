@@ -195,6 +195,20 @@ describe("/providers/new", () => {
     expect(errorFor("Country")).toBe("Choose a Country");
   });
 
+  it("goes to Kind when it's the first left out, and reads its error there", async () => {
+    await openAdd();
+    type("Name", "Kindless Payroll");
+
+    save();
+
+    const first = within(field("Kind")).getAllByRole("radio")[0]!;
+    expect(first).toHaveFocus();
+    fireEvent.click(first);
+    await waitFor(() =>
+      expect(field("Kind")).not.toHaveAttribute("aria-invalid"),
+    );
+  });
+
   it("shows the server's errors when the browser doesn't check", async () => {
     await openAdd();
 
