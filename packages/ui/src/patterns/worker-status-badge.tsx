@@ -1,12 +1,14 @@
-import * as React from "react";
+import {
+  StateBadge,
+  type StateBadgeProps,
+  type States,
+} from "../lib/state-badge";
 
-import { Badge } from "../components/badge";
-import type { Tone } from "../lib/tone";
-
-const tones: Partial<Record<string, Tone>> = {
-  Active: "neutral",
-  "On leave": "progress",
-  Inactive: "neutral",
+/** Each status the badge knows, which Worker tests against its own list. */
+const workerStatusStates: States = {
+  Active: { label: "Active", tone: "neutral" },
+  "On leave": { label: "On leave", tone: "progress" },
+  Inactive: { label: "Inactive", tone: "neutral" },
 };
 
 /**
@@ -17,14 +19,8 @@ const tones: Partial<Record<string, Tone>> = {
 function WorkerStatusBadge({
   status,
   ...props
-}: Omit<React.ComponentProps<typeof Badge>, "variant" | "tone" | "children"> & {
-  status: string;
-}) {
-  return (
-    <Badge tone={tones[status] ?? "neutral"} {...props}>
-      {status}
-    </Badge>
-  );
+}: StateBadgeProps & { status: string }) {
+  return <StateBadge states={workerStatusStates} state={status} {...props} />;
 }
 
-export { WorkerStatusBadge };
+export { WorkerStatusBadge, workerStatusStates };
