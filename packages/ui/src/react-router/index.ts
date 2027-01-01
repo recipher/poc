@@ -1,4 +1,4 @@
-export { useAddingNote } from "./adding-note";
+export { useAdding, useAddingNote, useEditingDays } from "./adding";
 export { useAddressSearch, useOwnFormAction } from "./address";
 export { useAddressFilters } from "./filters";
 export { oneRecordOutlet, useOneRecord } from "./one-record";

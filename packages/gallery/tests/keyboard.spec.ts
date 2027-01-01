@@ -513,3 +513,44 @@ test("restoring leaves focus on the record", async ({ mount, page }) => {
   await expect(page.getByText("Restored")).toBeVisible();
   await expect(record).toBeFocused();
 });
+
+test("Tab reaches each of a Closure’s fields, then the year, then each day’s button, which show without a pointer", async ({
+  mount,
+  page,
+}) => {
+  await mount("closures-and-holidays/CanEdit");
+  const button = (name: string | RegExp) => page.getByRole("button", { name });
+  await button(/^Date/).focus();
+  for (const next of [
+    page.getByRole("textbox", { name: "Name (optional)" }),
+    button("Add Closure"),
+    page.getByRole("combobox", { name: "Year" }),
+    button("Remove New Year’s Day"),
+    button("Restore Holiday on 3 Mar 2027"),
+    button("Restore Good Friday"),
+    button("Remove Closure on 16 Aug 2027"),
+  ]) {
+    await page.keyboard.press("Tab");
+    await expect(next).toBeFocused();
+  }
+  // `toBeVisible` passes for one that's transparent.
+  await expect(button("Remove Christmas Day")).toHaveCSS("opacity", "1");
+  await expect(button("Remove Christmas Day").locator("xpath=..")).toHaveCSS(
+    "opacity",
+    "1",
+  );
+});
+
+test("Add Closure with no date goes to the date, and says so", async ({
+  mount,
+  page,
+}) => {
+  await mount("closures-and-holidays/CanEdit");
+  await page.getByRole("textbox", { name: "Name (optional)" }).focus();
+  await page.keyboard.press("Enter");
+  const date = page.getByRole("button", { name: /^Date/ });
+  await expect(date).toBeFocused();
+  await expect(date).toHaveAttribute("aria-invalid", "true");
+  // Said twice: once as its value, once as what's wrong.
+  await expect(date).toHaveAccessibleDescription("Choose a date Choose a date");
+});
