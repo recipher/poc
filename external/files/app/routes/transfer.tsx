@@ -1,13 +1,7 @@
-import {
-  ArrowUturnLeftIcon,
-  CheckCircleIcon,
-  ClockIcon,
-  DocumentIcon,
-  ExclamationTriangleIcon,
-  TrashIcon,
-} from "@heroicons/react/16/solid";
+import { DocumentIcon } from "@heroicons/react/16/solid";
 import { useNudges } from "@poc/nudge/react-router";
 import { Alert, AlertDescription, AlertTitle } from "@poc/ui/components/alert";
+import { Moment } from "@poc/ui/components/moment";
 import { formatDate } from "@poc/ui/lib/date";
 import { data } from "react-router";
 
@@ -45,7 +39,6 @@ import {
   type TransferStatus,
   transferStatuses,
 } from "../lib/transfers";
-import { ukTimeText } from "../lib/uk-time";
 
 import type { Route } from "./+types/transfer";
 
@@ -155,7 +148,7 @@ export default function Transfer({ loaderData }: Route.ComponentProps) {
             </span>
           </Fact>
           <Fact label="Sent">
-            {ukTimeText(transfer.sentAt)} by {transfer.sentBy.name}
+            <Moment at={transfer.sentAt} uk /> by {transfer.sentBy.name}
           </Fact>
           {transfer.fileRequest && (
             <Fact label="Answers">
@@ -194,7 +187,6 @@ function Notice({ transfer }: { transfer: TransferRecord }) {
     case "checking":
       return (
         <Alert>
-          <ClockIcon aria-hidden className="size-4" />
           <AlertTitle>We’re checking these files</AlertTitle>
           <AlertDescription>
             This takes a few minutes, and you can leave this page.
@@ -205,8 +197,7 @@ function Notice({ transfer }: { transfer: TransferRecord }) {
     case "available":
       return (
         transfer.needsOverseasBasis && (
-          <Alert>
-            <ExclamationTriangleIcon aria-hidden className="size-4" />
+          <Alert tone="warning">
             <AlertTitle>
               {counterparty.name} can’t download these files for now
             </AlertTitle>
@@ -244,8 +235,7 @@ function Reported({
   if (reported) {
     const { answerable } = transfer;
     return (
-      <Alert variant={answerable ? "destructive" : "default"}>
-        <ExclamationTriangleIcon aria-hidden className="size-4" />
+      <Alert tone={answerable ? "critical" : "warning"}>
         <AlertTitle>
           {direction === "out"
             ? `${report.by.name} says this isn’t for them`
@@ -254,9 +244,11 @@ function Reported({
         <AlertDescription>
           <Written note={report.note} />
           <p>
+            {direction === "out" ? "Reported" : `${report.by.name} reported it`}{" "}
+            <Moment at={report.at} uk />.{" "}
             {direction === "out"
-              ? `Reported ${ukTimeText(report.at)}. ${counterparty.name} can’t download it until it’s answered. A mistake may have to be reported within 72 hours.`
-              : `${report.by.name} reported it ${ukTimeText(report.at)}. Our side can’t download it until ${counterparty.name} answers.`}
+              ? `${counterparty.name} can’t download it until it’s answered. A mistake may have to be reported within 72 hours.`
+              : `Our side can’t download it until ${counterparty.name} answers.`}
           </p>
           {answerable && (
             <div className="mt-2 text-foreground">
@@ -275,12 +267,11 @@ function Reported({
   if (report.answer?.said !== "right") return null;
   return (
     <Alert>
-      <CheckCircleIcon aria-hidden className="size-4" />
       <AlertTitle>{report.answer.by.name} says this is right</AlertTitle>
       <AlertDescription>
         <Written note={report.answer.note} />
         <p>
-          {report.by.name} had reported it {ukTimeText(report.at)}.
+          {report.by.name} had reported it <Moment at={report.at} uk />.
         </p>
         <Written note={report.note} />
       </AlertDescription>
@@ -297,7 +288,6 @@ function Marked({
   if (title === null && status === "expired") {
     return (
       <Alert>
-        <ArrowUturnLeftIcon aria-hidden className="size-4" />
         <AlertTitle>{counterparty.name} has taken this back</AlertTitle>
         <AlertDescription>
           Its title and file names are hidden.
@@ -308,8 +298,7 @@ function Marked({
   // One recalled as no longer needed may be marked since.
   if (!misdelivery || recall?.reason === misdelivery.reason) return null;
   return (
-    <Alert>
-      <ExclamationTriangleIcon aria-hidden className="size-4" />
+    <Alert tone="warning">
       <AlertTitle>
         {direction === "out"
           ? "This was a mistake"
@@ -319,7 +308,7 @@ function Marked({
         <p>{recallReasons[misdelivery.reason]}</p>
         <Written note={misdelivery.note} />
         <p>
-          Marked {ukTimeText(misdelivery.at)} by {misdelivery.by.name}.
+          Marked <Moment at={misdelivery.at} uk /> by {misdelivery.by.name}.
         </p>
       </AlertDescription>
     </Alert>
@@ -360,7 +349,6 @@ function Recalled({
   );
   return (
     <Alert>
-      <ArrowUturnLeftIcon aria-hidden className="size-4" />
       <AlertTitle>
         {direction === "out"
           ? "This Transfer was Recalled"
@@ -397,7 +385,6 @@ function Erased({
 }) {
   return (
     <Alert>
-      <TrashIcon aria-hidden className="size-4" />
       <AlertTitle>This Transfer was Erased</AlertTitle>
       <AlertDescription>
         <p className="break-words whitespace-pre-wrap">{eraseReason}</p>
@@ -419,8 +406,7 @@ function Refused({
   transfer: TransferRecord;
 }) {
   return (
-    <Alert variant="destructive">
-      <ExclamationTriangleIcon aria-hidden className="size-4" />
+    <Alert tone="critical">
       <AlertTitle>These files weren’t accepted</AlertTitle>
       <AlertDescription>
         <ul className="flex flex-col gap-1">
@@ -501,7 +487,14 @@ function collectedText(
   { status }: TransferRecord,
   { collectedAt }: TransferRecord["files"][number],
 ) {
-  if (collectedAt) return ` · Collected ${ukTimeText(collectedAt)}`;
+  if (collectedAt) {
+    return (
+      <>
+        {" "}
+        · Collected <Moment at={collectedAt} uk />
+      </>
+    );
+  }
   return status === "available" || status === "expired"
     ? " · Not Collected"
     : "";
@@ -526,7 +519,7 @@ function Downloads({ transfer }: { transfer: TransferRecord }) {
                 <span className="min-w-0 break-words">
                   {by.name} downloaded {names.get(fileId) ?? "a file"}
                 </span>
-                <span className="text-muted-foreground">{ukTimeText(at)}</span>
+                <Moment at={at} uk className="text-muted-foreground" />
               </span>
               <span className="block text-muted-foreground">
                 {by.email} ·{" "}
@@ -557,9 +550,7 @@ function WhatHappened({ transfer }: { transfer: TransferRecord }) {
       <ol className="flex flex-col gap-2 border-l pl-4 text-sm">
         {[...transfer.changes].reverse().map((change) => (
           <li key={change.id} className="flex flex-wrap gap-x-3">
-            <span className="w-40 text-muted-foreground">
-              {ukTimeText(change.at)}
-            </span>
+            <Moment at={change.at} uk className="w-52 text-muted-foreground" />
             {whatChanged(change)}
           </li>
         ))}

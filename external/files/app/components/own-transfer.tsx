@@ -1,5 +1,6 @@
 import { DocumentIcon } from "@heroicons/react/16/solid";
 import { Alert, AlertDescription, AlertTitle } from "@poc/ui/components/alert";
+import { Moment } from "@poc/ui/components/moment";
 import { formatDate } from "@poc/ui/lib/date";
 import { useId } from "react";
 
@@ -7,7 +8,6 @@ import type { OwnTransfer as OwnTransferRecord } from "../data/files.server";
 import { fileKindLabel, kindsText } from "../lib/file-kinds";
 import { recallReasons } from "../lib/recalling";
 import { fileRefusals, sizeText, transferStatuses } from "../lib/transfers";
-import { ukTimeText } from "../lib/uk-time";
 import { ourName } from "../lib/your-files";
 import { FileDownload } from "./file-download";
 import { AnswerReport, MarkMisdelivery, ReportTransfer } from "./mistakes";
@@ -38,7 +38,7 @@ export function OwnTransfer({
           </h3>
           <p className="text-sm text-muted-foreground">
             {sentBy === null ? `From ${us}` : `To ${us}, sent by ${sentBy}`} ·{" "}
-            {ukTimeText(transfer.sentAt)}
+            <Moment at={transfer.sentAt} uk />
           </p>
           {(named || transfer.legalEntity) && (
             <p className="text-sm text-muted-foreground">
@@ -67,7 +67,7 @@ export function OwnTransfer({
         </Alert>
       )}
       {status === "refused" && (
-        <Alert variant="destructive">
+        <Alert tone="critical">
           <AlertTitle>These files weren’t accepted</AlertTitle>
           <AlertDescription>
             <ul>
@@ -144,14 +144,15 @@ export function OwnTransfer({
                     : "File name hidden")}
               </span>
               <span className="text-muted-foreground">
-                {[
-                  fileKindLabel(kind),
-                  size !== null && sizeText(size),
-                  collectedAt &&
-                    `${sentBy === null ? "First downloaded" : "Collected"} ${ukTimeText(collectedAt)}`,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
+                {fileKindLabel(kind)}
+                {size !== null && ` · ${sizeText(size)}`}
+                {collectedAt && (
+                  <>
+                    {" · "}
+                    {sentBy === null ? "First downloaded" : "Collected"}{" "}
+                    <Moment at={collectedAt} uk />
+                  </>
+                )}
               </span>
             </span>
             <FileDownload
@@ -165,12 +166,13 @@ export function OwnTransfer({
       <div className="text-sm text-muted-foreground">
         {downloads.map(({ id, fileId, at, by }) => (
           <p key={id} className="break-words">
-            {by} downloaded {names.get(fileId) ?? "a file"} · {ukTimeText(at)}
+            {by} downloaded {names.get(fileId) ?? "a file"} ·{" "}
+            <Moment at={at} uk />
           </p>
         ))}
         {moves.map(({ status, at }) => (
           <p key={status}>
-            {transferStatuses[status]} · {ukTimeText(at)}
+            {transferStatuses[status]} · <Moment at={at} uk />
           </p>
         ))}
         {status === "available" && (
@@ -223,7 +225,7 @@ function Mistake({
   return (
     <>
       {reported && report && (
-        <Alert variant={answerable ? "destructive" : "default"}>
+        <Alert tone={answerable ? "critical" : "warning"}>
           <AlertTitle>
             {answerable
               ? `Someone at ${us} says this isn’t for them`
@@ -232,9 +234,11 @@ function Mistake({
           <AlertDescription>
             {note(report.note)}
             <p>
+              {answerable ? "Reported" : `${report.by} reported it`}{" "}
+              <Moment at={report.at} uk />.{" "}
               {answerable
-                ? `Reported ${ukTimeText(report.at)}. They can’t download it until you answer.`
-                : `${report.by} reported it ${ukTimeText(report.at)}. Nobody on your side can download it until ${us} answers.`}
+                ? "They can’t download it until you answer."
+                : `Nobody on your side can download it until ${us} answers.`}
             </p>
             {answerable && (
               <div className="mt-2 text-foreground">
@@ -258,7 +262,9 @@ function Mistake({
           </AlertTitle>
           <AlertDescription>
             {note(report.right.note)}
-            <p>Answered {ukTimeText(report.right.at)}.</p>
+            <p>
+              Answered <Moment at={report.right.at} uk />.
+            </p>
           </AlertDescription>
         </Alert>
       )}

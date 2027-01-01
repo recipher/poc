@@ -59,6 +59,7 @@ export interface MisdeliveryPage {
   misdeliveries: MisdeliveryRow[];
   page: number;
   pages: number;
+  total: number;
   /** How many Transfers are Reported, and may become one. */
   reported: number;
 }
@@ -156,6 +157,7 @@ export async function listMisdeliveries(
               .execute(),
       page: shown,
       pages,
+      total: Number(misdeliveries),
       reported: Number(waiting),
     };
   });

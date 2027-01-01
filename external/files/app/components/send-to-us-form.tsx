@@ -157,7 +157,7 @@ export function SendToUsForm({
         </>
       )}
       {problem && (
-        <Alert variant="destructive">
+        <Alert tone="critical">
           <AlertTitle>Not sent</AlertTitle>
           <AlertDescription>{problem}</AlertDescription>
         </Alert>

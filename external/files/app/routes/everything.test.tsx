@@ -1,6 +1,12 @@
 import { testDb } from "@poc/db/testing";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import {
@@ -40,10 +46,20 @@ const toAcme = {
 const found = (name: string) => screen.findByRole("link", { name });
 const gone = (name: string) =>
   waitFor(() => expect(screen.queryByRole("link", { name })).toBeNull());
+const chips = () => {
+  const list = screen.queryByRole("list", { name: "Filters in use" });
+  return list
+    ? within(list)
+        .getAllByRole("listitem")
+        .map(({ textContent }) => textContent)
+    : [];
+};
 const search = (words: string) =>
   fireEvent.change(screen.getByRole("searchbox", { name: "Search" }), {
     target: { value: words },
   });
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe("everything", () => {
   it("is titled by nothing in it", () => {
@@ -54,7 +70,7 @@ describe("everything", () => {
     renderAt("/everything", staff);
 
     expect(
-      await screen.findByText("Nothing sent or asked for yet."),
+      await screen.findByText("No Transfers or File requests yet"),
     ).toBeVisible();
   });
 
@@ -92,6 +108,10 @@ describe("everything", () => {
     )}`;
     expect(decodeURIComponent(location())).toBe(decodeURIComponent(filtered));
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(
+      screen.getByRole("button", { name: "Filter by who, 1 chosen" }),
+    ).toBeVisible();
+    expect(chips()).toEqual(["Who: Oliver Bennett"]);
 
     fireEvent.click(await found("Payslip"));
     await screen.findByRole("heading", { name: "Payslip" });
@@ -105,6 +125,56 @@ describe("everything", () => {
     fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     await found("Report");
     expect(location()).toBe("/everything");
+    expect(chips()).toEqual([]);
+  });
+
+  it("takes one column's filters off by its chip", async () => {
+    await sent(files, { title: "Payslip" });
+    await sent(files, { title: "Report", recipient: toAcme });
+    const acme = `account:${toAcme.counterparty.id}`;
+    renderAt(`/everything?type=sent,asked&who=${acme}`, staff);
+    await found("Report");
+    expect(chips()).toEqual(["Type: Sent, Asked", "Who: Acme Construction"]);
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Remove filter: Who: Acme Construction",
+      }),
+    );
+    await found("Payslip");
+    expect(chips()).toEqual(["Type: Sent, Asked"]);
+    expect(decodeURIComponent(location()!)).toBe("/everything?type=sent,asked");
+  });
+
+  it("has the same filters in one panel on a phone", async () => {
+    vi.stubGlobal("innerWidth", 390);
+    await sent(files, { title: "Payslip" });
+    await sent(files, { title: "Report", recipient: toAcme });
+    renderAt("/everything", staff);
+    await found("Report");
+
+    // It learns that it's on a phone in an effect.
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
+    const panel = within(
+      await screen.findByRole("dialog", { name: "Filter everything" }),
+    );
+    expect(
+      panel
+        .getAllByRole("group")
+        .map(
+          (each) =>
+            document.getElementById(each.getAttribute("aria-labelledby")!)!
+              .textContent,
+        ),
+    ).toEqual(["Type", "Who", "Legal Entity", "Status"]);
+    fireEvent.click(
+      within(panel.getByRole("group", { name: "Who" })).getByRole("checkbox", {
+        name: /^Oliver Bennett/,
+      }),
+    );
+
+    await waitFor(() => expect(location()).toContain("who="));
   });
 
   it("keeps every box ticked in quick succession", async () => {
@@ -142,8 +212,13 @@ describe("everything", () => {
     expect(location()).toBe("/everything");
 
     search("nobody");
-    expect(await screen.findByText("Nothing matches.")).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(
+      await screen.findByText("No Transfers or File requests match"),
+    ).toBeVisible();
+    expect(screen.getByText("You searched for “nobody”.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Filter by who" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(screen.getByRole("region", { name: "Everything" })).toHaveFocus();
     await found("Report");
     expect(screen.getByRole("searchbox")).toHaveValue("");
   });

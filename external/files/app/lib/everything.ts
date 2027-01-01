@@ -105,6 +105,21 @@ const isWho = (value: string) => {
   return Object.hasOwn(counterpartyTypes, type) && isId(id) && !rest.length;
 };
 
+/** What in the address chooses which entries the table shows. */
+export const everythingParams = [...Object.values(params), "page"];
+
+/** What a column's filter says in one line: "Who: Oliver Bennett and 2 more". */
+export function filterText(
+  column: FilteredColumn,
+  chosen: readonly string[],
+): string | undefined {
+  const [first, ...rest] = chosen;
+  if (first === undefined) return undefined;
+  const said =
+    rest.length > 1 ? `${first} and ${rest.length} more` : chosen.join(", ");
+  return `${columnNames[column]}: ${said}`;
+}
+
 export function filtersOf(search: URLSearchParams): Filters {
   const chosen = (column: FilteredColumn) => [
     ...new Set(search.get(params[column])?.split(",") ?? []),

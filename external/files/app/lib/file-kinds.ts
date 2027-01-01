@@ -30,6 +30,7 @@ export function kindsText(kindsHeld: readonly FileKind[]): string {
     .join(", ");
 }
 
+// eslint-disable-next-line poc/no-date-format -- works out a day, and shows nothing
 const ukDay = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Europe/London",
   year: "numeric",
