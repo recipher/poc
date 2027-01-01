@@ -71,13 +71,13 @@ These are 13 of the 112 pairs. The rest: [before](1695/before) and [after](1695/
 
 ## #1696: Entities’ Schedules calendars
 
-A Schedule’s chip is tinted by its status, with its Cycle as a bar on its left edge. Parties are rings, an arrow marks a date moved off a non-working day, and a Closure is hatched. Two looks weren’t in the prototype, and wait for Johnny’s approval.
+A Schedule’s chip is tinted by its status, with its Cycle as a bar on its left edge. Parties are rings, an arrow marks a date moved off a non-working day, and a Closure is hatched. Two looks weren’t in the prototype: Johnny asked for “Starts” to come first on the flag, and for the List view to keep its status stripe. Both are shown here.
 
 | | Before | After |
 | --- | --- | --- |
-| **To approve: the “period starts” flag**, now the Cycle’s bar, then a status dot (on 1, 4, 18 and 28 January) | <img src="1696/before/close-month-wide-light.png" width="700"> | <img src="1696/after/close-month-wide-light.png" width="700"> |
+| **The “period starts” flag**, now the Cycle’s bar, a status dot, then “Starts” (on 1, 4, 18 and 28 January) | <img src="1696/before/close-month-wide-light.png" width="700"> | <img src="1696/after/close-month-wide-light.png" width="700"> |
 | The same, in dark | <img src="1696/before/close-month-wide-dark.png" width="700"> | <img src="1696/after/close-month-wide-dark.png" width="700"> |
-| **To approve: the List view**: no status stripe, a status badge, and arrows only for moved dates | <img src="1696/before/close-list-wide-light.png" width="700"> | <img src="1696/after/close-list-wide-light.png" width="700"> |
+| **The List view**: a status stripe and badge, and arrows only for moved dates | <img src="1696/before/close-list-wide-light.png" width="700"> | <img src="1696/after/close-list-wide-light.png" width="700"> |
 | The same, in dark | <img src="1696/before/close-list-wide-dark.png" width="700"> | <img src="1696/after/close-list-wide-dark.png" width="700"> |
 | The Year view, tinted by status, with its Cycles along the bottom | <img src="1696/before/close-year-wide-light.png" width="500"> | <img src="1696/after/close-year-wide-light.png" width="500"> |
 | The same, in dark | <img src="1696/before/close-year-wide-dark.png" width="500"> | <img src="1696/after/close-year-wide-dark.png" width="500"> |
