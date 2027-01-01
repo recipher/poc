@@ -80,7 +80,7 @@ A **date** is a calendar day, such as a Pay date: it has no zone, and reads the 
 
 ## Accessibility
 
-Everything in `@poc/ui` and `@poc/chrome` is to meet WCAG 2.2 AA, in light and dark, with **one accepted gap: pale input borders**, whose contrast is about 1.3 in light and 1.5 in dark where 3 is needed. Until they change, never claim full AA.
+Everything in `@poc/ui` and `@poc/chrome` meets WCAG 2.2 AA, in light and dark, with **one accepted gap: pale input borders**, whose contrast is about 1.3 in light and 1.5 in dark where 3 is needed. Until they change, never claim full AA.
 
 An App’s own page is outside that promise, and has these to get right itself:
 

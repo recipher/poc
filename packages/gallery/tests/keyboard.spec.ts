@@ -1,0 +1,222 @@
+/** Where focus goes, and what the keys do, in each part that handles them. */
+import { expect, test } from "@playwright/test";
+
+test.beforeEach(async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.setFixedTime("2027-03-15T10:00:00Z");
+});
+
+test("a time picker’s arrow keys choose and change column, and Enter closes it", async ({
+  mount,
+  page,
+}) => {
+  await mount("time-picker/Closed");
+  const trigger = page.getByRole("button", { name: /^A time/ });
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  const hour = page.getByRole("listbox", { name: "Hour" });
+  const minute = page.getByRole("listbox", { name: "Minute" });
+  await expect(hour).toBeFocused();
+
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowRight");
+  await expect(minute).toBeFocused();
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Enter");
+  await expect(hour).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toHaveText("10:00");
+});
+
+test("Tab stays in a time picker, and Escape leaves it", async ({
+  mount,
+  page,
+}) => {
+  await mount("time-picker/Closed");
+  const trigger = page.getByRole("button", { name: /^A time/ });
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  const hour = page.getByRole("listbox", { name: "Hour" });
+  await expect(hour).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(hour).not.toBeFocused();
+  await expect(page.getByRole("dialog").locator(":focus")).toHaveCount(1);
+  await page.keyboard.press("Tab");
+  await expect(hour).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+});
+
+test("arrow keys step a typed time, and Alt+ArrowDown opens its columns", async ({
+  mount,
+  page,
+}) => {
+  await mount("time-picker/Typed");
+  const field = page.getByRole("textbox", { name: "A time" });
+  await field.focus();
+  await page.keyboard.press("ArrowUp");
+  await expect(field).toHaveValue("09:31");
+  await page.keyboard.press("Alt+ArrowDown");
+  await expect(page.getByRole("listbox", { name: "Hour" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("listbox", { name: "Hour" })).toBeHidden();
+});
+
+test("a date picker’s arrow keys move by a day and a week, then on a month", async ({
+  mount,
+  page,
+}) => {
+  await mount("date-picker/Closed");
+  const trigger = page.getByRole("button", { name: /^A date/ });
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("grid")).toBeVisible();
+
+  const day = (name: string) => page.getByRole("button", { name });
+  // The lists of months and years, and the two arrows, come before the days.
+  for (let stops = 0; stops < 6; stops++) {
+    if (await day("Thursday 18 March 2027").evaluate(isFocused)) break;
+    await page.keyboard.press("Tab");
+  }
+  await expect(day("Thursday 18 March 2027")).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(day("Friday 19 March 2027")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(day("Friday 26 March 2027")).toBeFocused();
+  await page.keyboard.press("PageDown");
+  await expect(day("Monday 26 April 2027")).toBeFocused();
+  await page.keyboard.press("Enter");
+
+  await expect(page.getByRole("grid")).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toHaveText("26 Apr 2027");
+});
+
+const isFocused = (element: Element) => element === document.activeElement;
+
+test("a combobox is searched, chosen from and left by keyboard", async ({
+  mount,
+  page,
+}) => {
+  await mount("combobox/Closed");
+  const trigger = page.getByRole("combobox", { name: "Nothing chosen" });
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  const search = page.getByPlaceholder("Search by name");
+  await expect(search).toBeFocused();
+  await page.keyboard.type("har");
+  await page.keyboard.press("Enter");
+  await expect(search).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toHaveText("Harbour Foods");
+
+  await page.keyboard.press("Enter");
+  await expect(search).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(search).toBeHidden();
+  await expect(trigger).toBeFocused();
+});
+
+test("a multi-combobox stays open as options are chosen", async ({
+  mount,
+  page,
+}) => {
+  await mount("multi-combobox/Open");
+  const search = page.getByRole("dialog").getByRole("combobox");
+  await expect(search).toBeFocused();
+  const active = page.getByRole("option", { selected: true });
+  const before = await active.getAttribute("aria-checked");
+  await page.keyboard.press("Enter");
+  await expect(active).toHaveAttribute(
+    "aria-checked",
+    before === "true" ? "false" : "true",
+  );
+  const first = await active.textContent();
+  await page.keyboard.press("ArrowDown");
+  await expect(active).not.toHaveText(first!);
+  await expect(search).toBeFocused();
+});
+
+test("arrow keys move through a menu, where Tab doesn’t leave it", async ({
+  mount,
+  page,
+}) => {
+  await mount("dropdown-menu/Open");
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  const edit = page.getByRole("menuitem", { name: "Edit" });
+  await expect(edit).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(edit).toBeFocused();
+  // Past the disabled item.
+  await page.keyboard.press("End");
+  await expect(page.getByRole("menuitem", { name: "Archive" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(page.getByRole("button", { name: "Actions" })).toBeFocused();
+});
+
+test("arrow keys move through a select, where Tab doesn’t leave it", async ({
+  mount,
+  page,
+}) => {
+  await mount("select/OpenBelow");
+  const option = (name: string) => page.getByRole("option", { name });
+  await expect(option("Monthly")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(option("Monthly")).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(option("Fortnightly")).toBeFocused();
+  await page.keyboard.press("Enter");
+  const trigger = page.getByRole("combobox", { name: "Pay frequency" });
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toHaveText("Fortnightly");
+});
+
+for (const part of ["dialog", "sheet"]) {
+  test(`a ${part} keeps focus, and gives it back when it closes`, async ({
+    mount,
+    page,
+  }) => {
+    await mount(`${part}/Closed`);
+    const trigger = page.getByRole("button");
+    await trigger.focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog");
+    const inside = dialog.locator(":focus");
+    await expect(inside).toHaveCount(1);
+    for (let stops = 0; stops < 6; stops++) {
+      await page.keyboard.press("Tab");
+      await expect(inside).toHaveCount(1);
+    }
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
+  });
+}
+
+test("a popover takes focus, and gives it back when it closes", async ({
+  mount,
+  page,
+}) => {
+  await mount("popover/Closed");
+  const trigger = page.getByRole("button", { name: "About Pay dates" });
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("button", { name: "Choose dates" }),
+  ).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+});
+
+test("Ctrl+B closes and opens the sidebar", async ({ mount, page }) => {
+  await mount("sidebar/Open");
+  const sidebar = page.locator("[data-slot=sidebar]");
+  await expect(sidebar).toHaveAttribute("data-state", "expanded");
+  await page.keyboard.press("Control+b");
+  await expect(sidebar).toHaveAttribute("data-state", "collapsed");
+  await page.keyboard.press("Control+b");
+  await expect(sidebar).toHaveAttribute("data-state", "expanded");
+});

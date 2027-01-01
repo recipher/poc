@@ -884,17 +884,20 @@ export function TimePickerTrigger({
 }: TimePickerTriggerProps) {
   const context = useTimePickerContext("TimePickerTrigger");
   const labelledBy = props["aria-labelledby"] ?? context.labelledBy;
+  const label = props["aria-label"] ?? context.label;
   const buttonProps = {
     variant,
     disabled: context.disabled,
-    "aria-label": context.label,
     "aria-describedby": context.describedBy,
     ...(context.invalid && { "aria-invalid": true, "data-invalid": "" }),
     ...props,
+    "aria-label": label,
     /* The value stays in the name: a label alone replaces a button's text. */
     "aria-labelledby": labelledBy
       ? `${labelledBy} ${context.id}-value`
-      : undefined,
+      : label
+        ? `${context.id} ${context.id}-value`
+        : undefined,
     id: context.id,
     ref: (node: HTMLButtonElement | null) => {
       context.registerFocusTarget(node);

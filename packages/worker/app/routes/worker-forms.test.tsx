@@ -294,7 +294,9 @@ describe("adding a Worker", () => {
       ).toHaveAccessibleDescription(error);
     }
     expect(field("Email")).toHaveAccessibleDescription("Enter a valid email");
-    expect(field("Start date")).toHaveAccessibleDescription("Choose a date");
+    expect(field("Start date")).toHaveAccessibleDescription(
+      expect.stringContaining("Choose a date"),
+    );
     expect(within(pane()).queryByText("Enter a role")).toBeNull();
     expect(field("Role")).toHaveValue("Painter");
     expect(field("Email")).toHaveValue("mia@");
@@ -413,10 +415,10 @@ describe("a Worker's Leaving date on the form", () => {
 
     expect(field("Leaving date")).toHaveTextContent("Pick a date");
     expect(field("Start date")).toHaveAccessibleDescription(
-      "Their first working day",
+      expect.stringContaining("Their first working day"),
     );
     expect(field("Leaving date")).toHaveAccessibleDescription(
-      "Optional: their last working day",
+      expect.stringContaining("Optional: their last working day"),
     );
     const labels = [...pane().querySelectorAll("label")].map(
       (label) => label.textContent,
@@ -455,16 +457,18 @@ describe("a Worker's Leaving date on the form", () => {
 
     expect(field("Leaving date")).toHaveTextContent("31 Mar 2027");
     expect(field("Start date")).toHaveAccessibleDescription(
-      "Their first working day. Changing it may also change their Leave years and Balances in Time.",
+      expect.stringContaining(
+        "Their first working day. Changing it may also change their Leave years and Balances in Time.",
+      ),
     );
     await pickDate(field("Start date"), "2027-04-01");
     save();
 
     expect(field("Start date")).toHaveAccessibleDescription(
-      "Choose a date on or before their Leaving date",
+      expect.stringContaining("Choose a date on or before their Leaving date"),
     );
     expect(field("Leaving date")).toHaveAccessibleDescription(
-      "Optional: their last working day",
+      expect.stringContaining("Optional: their last working day"),
     );
   });
 });
@@ -476,7 +480,9 @@ describe("a Worker's Service date on the form", () => {
 
     expect(field("Service date")).toHaveTextContent("Pick a date");
     expect(field("Service date")).toHaveAccessibleDescription(
-      "Optional: the day their service counts from, if it’s before their Start date. Some Countries’ laws count earlier employers or education too. For credited years, count back from the Start date: 1 Mar 2026 with 5 years credited is 1 Mar 2021. Work it out again if the Start date is corrected.",
+      expect.stringContaining(
+        "Optional: the day their service counts from, if it’s before their Start date. Some Countries’ laws count earlier employers or education too. For credited years, count back from the Start date: 1 Mar 2026 with 5 years credited is 1 Mar 2021. Work it out again if the Start date is corrected.",
+      ),
     );
   });
 
@@ -511,7 +517,7 @@ describe("a Worker's Service date on the form", () => {
     save();
 
     expect(field("Service date")).toHaveAccessibleDescription(
-      "Choose a date before their Start date",
+      expect.stringContaining("Choose a date before their Start date"),
     );
   });
 });

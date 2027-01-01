@@ -1,11 +1,11 @@
 # @poc/gallery
 
-Examples of the shared parts in `@poc/ui`, and of `@poc/chrome`’s header and navigation, each drawn in its states with made-up data. They feed a local page, for people, and picture checks, for CI. The package is never vendored into an External App or deployed, so its examples add nothing to any App’s CSS.
+Examples of the shared parts in `@poc/ui`, and of `@poc/chrome`’s header and navigation, each drawn in its states with made-up data. They feed a local page, for people, and the checks of pictures, accessibility and keys, for CI. The package is never vendored into an External App or deployed, so its examples add nothing to any App’s CSS.
 
 | From the root              | What it does                                                     |
 | -------------------------- | ---------------------------------------------------------------- |
 | `npm run gallery`          | Opens the page: every example, with a light and dark switch      |
-| `npm run gallery:check`    | Compares every example with its picture, as CI does (Docker)     |
+| `npm run gallery:check`    | Runs every check in `tests/`, as CI does (Docker)                |
 | `npm run gallery:pictures` | Makes the pictures that are missing or have changed (Docker too) |
 
 ## Writing an example
@@ -27,6 +27,17 @@ The check fails, and the report shows the old picture, the new one and the diffe
 
 - **Not meant**: fix the code.
 - **Meant**: run `npm run gallery:pictures`, commit the new pictures in the same pull request, and say there which changed and why. They’re approved by looking, before the merge.
+
+## When axe finds a problem
+
+Axe checks every example, in light and dark, against WCAG 2.2 AA, and any problem fails. Fix the part, or the example if the fault is there. Where axe is wrong, excuse that one rule on that one example in `tests/axe-exceptions.ts`, with the reason: an exception that’s no longer needed fails too.
+
+Axe sees less than it seems to, so two kinds of check sit beside it:
+
+- **Contrast of what isn’t text**, such as the focus mark: `packages/ui/src/styles/contrast.test.ts` works it out from the theme’s values. It covers a date on a Closure’s stripes too, as axe can’t read text over a pattern.
+- **Keys and where focus goes**: `tests/keyboard.spec.ts`. A part that handles keys itself has a test there.
+
+Text in a disabled control has no least contrast in WCAG, and axe passes over it.
 
 ## Things the code won’t tell you
 
