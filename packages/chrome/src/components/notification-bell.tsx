@@ -100,7 +100,7 @@ export function NotificationBell({ bell }: { bell?: LiveBell }) {
           )}
         </Button>
       </SheetTrigger>
-      <SheetContent side="right" className="flex w-96 flex-col max-sm:w-full">
+      <SheetContent side="right" className="max-sm:data-[side=right]:w-full">
         <BellSheet bell={bell} close={() => openSheet(false)} />
       </SheetContent>
     </Sheet>

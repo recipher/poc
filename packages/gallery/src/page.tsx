@@ -5,6 +5,7 @@ import { Label } from "@poc/ui/components/label";
 import { Switch } from "@poc/ui/components/switch";
 import { applyTheme, listExamples, preferredTheme } from "./examples.ts";
 import type { Theme } from "./examples.ts";
+import { isOnAPhone, phoneWidth } from "./on-a-phone.ts";
 import "./gallery.css";
 
 interface View {
@@ -72,7 +73,8 @@ function Gallery({ examples, initial }: { examples: string[]; initial: View }) {
         key={stage}
         src={stage}
         title={view.example}
-        className={view.example.endsWith("OnAPhone") ? "w-97.5" : "flex-1"}
+        className={isOnAPhone(view.example) ? undefined : "flex-1"}
+        style={isOnAPhone(view.example) ? { width: phoneWidth } : undefined}
       />
     </div>
   );

@@ -13,14 +13,9 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "../components/dialog";
-import { aroundControl, focusNearest } from "../lib/focus";
+import { aroundControl, focusIsNowhere, focusNearest } from "../lib/focus";
+import type { AppFormProps } from "../lib/app-form";
 import type { Noun } from "../lib/noun";
-
-/** What the App's own form element must take, its `children` included. */
-export type ConfirmFormProps = Omit<
-  React.ComponentProps<"form">,
-  "action" | "method" | "encType" | "ref"
->;
 
 type Opening =
   | {
@@ -46,7 +41,7 @@ interface Confirming {
   running: boolean;
   /** Why it failed, as a sentence: the dialog stays open for another try. */
   error?: React.ReactNode;
-  renderForm: (props: ConfirmFormProps) => React.ReactElement;
+  renderForm: (props: AppFormProps) => React.ReactElement;
 }
 
 type ConfirmDialogProps = Opening &
@@ -121,7 +116,7 @@ function ConfirmDialog({
     if (!open) return;
     if (running) {
       // Its button is disabled now, which in a browser would leave focus nowhere.
-      holdFocus(content.current);
+      if (focusIsNowhere()) content.current?.focus();
     } else if (error) {
       if (document.activeElement === content.current) action.current?.focus();
     } else {
@@ -183,14 +178,6 @@ function ConfirmDialog({
       </DialogContent>
     </Dialog>
   );
-}
-
-/** Keeps focus that a disabled control had, or that's nowhere, in the dialog. */
-function holdFocus(content: HTMLElement | null) {
-  const active = document.activeElement;
-  const lost =
-    !active || active === document.body || active.matches(":disabled");
-  if (lost && document.hasFocus()) content?.focus();
 }
 
 type ArchiveDialogProps = Confirming &

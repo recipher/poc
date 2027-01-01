@@ -6,10 +6,10 @@ import {
   isOneOf,
   labelled,
   rawValue,
+  regionValue,
   yesNo,
   type ChangeField,
 } from "@poc/ui/patterns/changes-tab";
-import { regionValue } from "@poc/ui/components/country-and-region";
 import { WorkerStatusBadge } from "@poc/ui/patterns/worker-status-badge";
 import { viewableRecord } from "@poc/fga/react-router.server";
 import { Link, useLocation } from "react-router";
@@ -41,11 +41,11 @@ function fieldsOf(
     accountId: {
       label: workerFields.accountId,
       format: (value) =>
-        value === null || typeof value === "string" ? (
+        typeof value === "string" ? (
           <WorkerAccount
             accountId={value}
-            account={(value && accounts[value]) || null}
-            linked={value !== null && viewable.includes(value)}
+            account={accounts[value] ?? null}
+            linked={viewable.includes(value)}
           />
         ) : (
           rawValue(value)
@@ -54,11 +54,10 @@ function fieldsOf(
     payGroupId: {
       label: workerFields.payGroupId,
       format: (value) => {
-        if (value !== null && typeof value !== "string") return rawValue(value);
-        const payGroup = (value && payGroups[value]) || null;
+        if (typeof value !== "string") return rawValue(value);
+        const payGroup = payGroups[value] ?? null;
         return (
           <WorkerPayGroup
-            payGroupId={value}
             payGroup={payGroup}
             linked={payGroup !== null && openable.includes(payGroup.accountId)}
           />

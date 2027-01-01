@@ -61,9 +61,14 @@ describe("how long ago a moment was", () => {
     ["2026-09-05T11:59:00Z", "1 minute ago"],
     ["2026-09-05T09:00:00Z", "3 hours ago"],
     ["2026-09-05T08:01:00Z", "3 hours ago"],
-    ["2026-09-04T12:00:00Z", "yesterday"],
+    ["2026-09-04T12:00:00Z", "1 day ago"],
+    // Two days by the calendar, so never "yesterday".
+    ["2026-09-03T12:01:00Z", "1 day ago"],
     ["2026-09-02T12:00:00Z", "3 days ago"],
+    ["2026-08-23T13:00:00Z", "1 week ago"],
     ["2026-08-22T12:00:00Z", "2 weeks ago"],
+    ["2026-07-10T12:00:00Z", "1 month ago"],
+    ["2024-09-10T12:00:00Z", "1 year ago"],
     ["2026-09-05T15:00:00Z", "in 3 hours"],
   ])("says of %s: %s", (at, text) => {
     expect(relativeTime(new Date(at), now)).toBe(text);

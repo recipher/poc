@@ -21,6 +21,7 @@ import { TestRoot } from "../test/test-root";
 import { expectNoToast, findToast, queryToast } from "../test/toasts";
 import {
   networkFailure,
+  notPermitted,
   overTheNetwork,
   serverError,
   withServer,
@@ -185,6 +186,18 @@ describe("an Archive or restore that fails unexpectedly", () => {
       ).toBeInTheDocument();
     },
   );
+
+  it("says in the dialog when the User may no longer archive", async () => {
+    renderAt(`/workers/${seeded("Sanne Visser").id}`, notPermitted);
+    await screen.findByRole("heading", { name: "Sanne Visser" });
+    fireEvent.click(within(pane()).getByRole("button", { name: "Archive" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Archive" }));
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "You no longer have permission to archive Sanne Visser.",
+    );
+  });
 
   it("keeps a restore's page as it was when the server errs, with an error toast", async () => {
     const sefo = seeded("Sefo Tuilagi");

@@ -36,7 +36,7 @@ export function workerIdentity(
             />
           </span>
         ) : (
-          // Only here: elsewhere, such as the Changes tab, it's "None".
+          // With no label beside it, "None yet" wouldn't say of what.
           <span>Not allocated</span>
         )}
       </>
@@ -71,7 +71,6 @@ export function workerIdentity(
         ) : (
           <div className="flex flex-col gap-1">
             <WorkerPayGroup
-              payGroupId={worker.payGroupId}
               payGroup={payGroupNamed(worker.payGroup)}
               linked={payGroupViewable}
               eor={worker.employerOfRecord !== null}

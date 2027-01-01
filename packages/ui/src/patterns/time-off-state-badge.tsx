@@ -1,9 +1,10 @@
-import * as React from "react";
+import {
+  StateBadge,
+  type StateBadgeProps,
+  type States,
+} from "../lib/state-badge";
 
-import { Badge } from "../components/badge";
-import type { Tone } from "../lib/tone";
-
-const states: Partial<Record<string, { label: string; tone: Tone }>> = {
+const states: States = {
   requested: { label: "Requested", tone: "progress" },
   approved: { label: "Approved", tone: "success" },
   // Nobody decides it, so it's a standing fact, not a good result.
@@ -20,15 +21,8 @@ const states: Partial<Record<string, { label: string; tone: Tone }>> = {
 function TimeOffStateBadge({
   state,
   ...props
-}: Omit<React.ComponentProps<typeof Badge>, "variant" | "tone" | "children"> & {
-  state: string;
-}) {
-  const { label, tone } = states[state] ?? { label: state, tone: "neutral" };
-  return (
-    <Badge tone={tone} {...props}>
-      {label}
-    </Badge>
-  );
+}: StateBadgeProps & { state: string }) {
+  return <StateBadge states={states} state={state} {...props} />;
 }
 
 export { TimeOffStateBadge };

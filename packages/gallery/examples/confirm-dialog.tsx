@@ -1,3 +1,4 @@
+import type { AppFormProps } from "@poc/ui/lib/app-form";
 import { Button } from "@poc/ui/components/button";
 import {
   DropdownMenu,
@@ -7,11 +8,7 @@ import {
 } from "@poc/ui/components/dropdown-menu";
 import { FormField } from "@poc/ui/components/form-field";
 import { Textarea } from "@poc/ui/components/textarea";
-import {
-  ArchiveDialog,
-  type ConfirmFormProps,
-  ConfirmDialog,
-} from "@poc/ui/patterns/confirm-dialog";
+import { ArchiveDialog, ConfirmDialog } from "@poc/ui/patterns/confirm-dialog";
 import { useRef, useState } from "react";
 
 import { Opened } from "../src/opened";
@@ -36,7 +33,7 @@ function useAction(outcome: Outcome) {
     confirming: {
       running,
       error,
-      renderForm: (props: ConfirmFormProps) => (
+      renderForm: (props: AppFormProps) => (
         <form
           {...props}
           onSubmit={(event) => {

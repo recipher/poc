@@ -342,7 +342,7 @@ new RuleTester({ languageOptions, plugins: { poc } }).run(
 );
 
 const listColumn = (name: string) =>
-  `\`${name}\` lays out a list's column by hand. Use \`ListAndDetail\` from \`@poc/ui/patterns/list-and-detail\`, or \`ProfileSplit\` from \`@poc/ui/components/profile-split\` for a record with no list.`;
+  `\`${name}\` lays out a list's column by hand. Use \`ListAndDetail\` from \`@poc/ui/patterns/list-and-detail\`, or \`ProfileSplit\` from \`@poc/ui/patterns/profile-split\` for a record with no list.`;
 
 tester.run("no-list-column", poc.rules["no-list-column"], {
   valid: [

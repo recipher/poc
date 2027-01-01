@@ -5,7 +5,7 @@ import {
   toOwnerChange,
 } from "@poc/ui/patterns/owner-change-dialog";
 import { BackLink } from "@poc/ui/patterns/back-link";
-import { ProfileSplit } from "@poc/ui/components/profile-split";
+import { ProfileSplit } from "@poc/ui/patterns/profile-split";
 import { RecordProfile } from "@poc/ui/patterns/record-profile";
 import {
   askFga,
@@ -16,10 +16,11 @@ import {
   invalidIn,
   leaveUnsaved,
   toastSubmission,
+  useAddressSearch,
   useLeaveUnsaved,
   useOneRecord,
 } from "@poc/ui/react-router";
-import { data, Link, useLocation } from "react-router";
+import { data, Link } from "react-router";
 
 import { WorkerForm } from "../components/worker-form";
 import { workerIdentity } from "../components/worker-identity";
@@ -189,7 +190,7 @@ export default function WorkerEdit({
     accountRequired,
     payGroups,
   } = loaderData;
-  const { search } = useLocation();
+  const search = useAddressSearch();
   const oneWorker = useOneRecord();
   useLeaveUnsaved();
 

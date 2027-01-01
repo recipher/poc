@@ -41,9 +41,11 @@ const units: [Intl.RelativeTimeFormatUnit, number][] = [
   ["minute", 60],
 ];
 
-const relative = new Intl.RelativeTimeFormat("en-GB", { numeric: "auto" });
+// Always a number: "yesterday" and "last week" are wrong for much of the time
+// that one whole day or week covers.
+const relative = new Intl.RelativeTimeFormat("en-GB", { numeric: "always" });
 
-/** `3 hours ago`, for where freshness matters. */
+/** `3 hours ago`, in whole units gone by, for where freshness matters. */
 export function relativeTime(at: Date, now: Date = new Date()): string {
   const seconds = Math.round((at.getTime() - now.getTime()) / 1000);
   for (const [unit, size] of units) {

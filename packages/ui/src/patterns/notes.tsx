@@ -7,6 +7,8 @@ import { Moment } from "../components/moment";
 import { Pager, type PagerLinkProps } from "../components/pager";
 import { Textarea } from "../components/textarea";
 import { type FieldErrors, useInlineChecks } from "../hooks/use-inline-checks";
+import type { AppFormProps } from "../lib/app-form";
+import { focusIsNowhere } from "../lib/focus";
 import {
   checkNote,
   mostNoteCharacters,
@@ -24,12 +26,6 @@ export interface Note {
   text: string;
 }
 
-/** What the App's own form element must take, its `children` included. */
-export type NoteFormProps = Omit<
-  React.ComponentProps<"form">,
-  "action" | "method" | "encType" | "ref"
->;
-
 export interface NoteFormState {
   /** From when one is sent until the page shows it, or why not. */
   adding: boolean;
@@ -37,7 +33,7 @@ export interface NoteFormState {
   added: number;
   /** What the server refused. */
   invalid?: { errors: FieldErrors<NoteField>; values: Record<string, string> };
-  renderForm: (props: NoteFormProps) => React.ReactElement;
+  renderForm: (props: AppFormProps) => React.ReactElement;
 }
 
 interface NotesProps {
@@ -121,11 +117,7 @@ function NoteForm({ adding, added, invalid, renderForm }: NoteFormState) {
     wasAdding.current = adding;
     // The button is disabled as a Note is sent, and the box is a new one once
     // it's added: either would leave focus nowhere.
-    const active = document.activeElement;
-    const lost =
-      !active || active === document.body || active.matches(":disabled");
-    // Focus that's in the Shell, around the App, stays there.
-    if (lost && document.hasFocus()) box.current?.focus();
+    if (focusIsNowhere()) box.current?.focus();
   }, [adding]);
 
   return (

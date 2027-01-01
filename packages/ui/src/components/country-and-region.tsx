@@ -1,6 +1,5 @@
 import { countryName, type Country } from "../lib/countries";
 import { isRegionOf, regionName } from "../lib/regions";
-import { rawValue } from "../patterns/changes-tab";
 import { Flag } from "./flag";
 
 /**
@@ -23,11 +22,4 @@ export function CountryAndRegion({
         : name}
     </span>
   );
-}
-
-/**
- * A Region in a `ChangesTab` field: its name, or the raw value if it isn't one.
- */
-export function regionValue(value: unknown): string {
-  return typeof value === "string" ? regionName(value) : rawValue(value);
 }

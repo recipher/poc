@@ -153,7 +153,7 @@ test("arrow keys move through a menu, where Tab doesn’t leave it", async ({
   await expect(edit).toBeFocused();
   // Past the disabled item.
   await page.keyboard.press("End");
-  await expect(page.getByRole("menuitem", { name: "Archive" })).toBeFocused();
+  await expect(page.getByRole("menuitem", { name: "Delete" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
   await expect(page.getByRole("button", { name: "Actions" })).toBeFocused();
@@ -364,6 +364,10 @@ test("removing a filter’s chip moves focus to the next, then to the Filter but
   page,
 }) => {
   await mount("filters/InUse");
+  // As the browser works it out, which jsdom's tests can't see.
+  await expect(page.locator("[data-filter-button]")).toHaveAccessibleName(
+    "Filter, 3 in use",
+  );
   const chip = (name: string) =>
     page.getByRole("button", { name: `Remove filter: ${name}` });
   await chip("Overdue").focus();

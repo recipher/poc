@@ -5,6 +5,7 @@ import {
   invalidIn,
   toastSubmission,
   useAddingNote,
+  useOwnFormAction,
 } from "@poc/ui/react-router";
 import { data, Form, Link, redirect, useLocation } from "react-router";
 
@@ -75,6 +76,7 @@ export default function WorkerNotes({
 }: Route.ComponentProps) {
   const { notes, page, pages, name, mayAdd } = loaderData;
   const addingNote = useAddingNote();
+  const action = useOwnFormAction();
   const { pathname, search } = useLocation();
 
   return (
@@ -97,7 +99,7 @@ export default function WorkerNotes({
                 ...addingNote,
                 invalid: invalidIn(actionData),
                 renderForm: ({ children, ...props }) => (
-                  <Form method="post" {...props}>
+                  <Form method="post" action={action} {...props}>
                     <input type="hidden" name="name" value={name} />
                     {children}
                   </Form>

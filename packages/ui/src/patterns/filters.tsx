@@ -20,6 +20,7 @@ import {
 } from "../components/sheet";
 import { Switch } from "../components/switch";
 import { useIsMobile } from "../hooks/use-mobile";
+import { focusIsNowhere } from "../lib/focus";
 import type { Noun } from "../lib/noun";
 
 /** By each filter's name: a select's choice, or `true` for a switch that's on. */
@@ -121,7 +122,7 @@ const cleared = (offered: readonly Filter[]): FilterValues =>
  *
  * A change applies at once, as there's nothing to submit. Keep the values in the
  * address, with `useAddressFilters` from `@poc/ui/react-router` or the App's own
- * router, and start again at the first page. Where archived records can be listed
+ * router, and start again at the first page. Where Archived records can be listed
  * give `showArchived`, even with no other filter.
  *
  * A view, such as Active or Historical, isn't a filter: use a `ViewSwitch`.
@@ -206,10 +207,9 @@ function Panel({
   const button = (
     <Button variant="outline" data-filter-button>
       <FunnelIcon aria-hidden className="size-4" />
-      <span>
-        Filter
-        {inUse > 0 && <span className="sr-only">, {inUse} in use</span>}
-      </span>
+      <span aria-hidden={inUse > 0}>Filter</span>
+      {/* The whole name, as a browser puts a space before hidden text. */}
+      {inUse > 0 && <span className="sr-only">Filter, {inUse} in use</span>}
       {inUse > 0 && (
         <span
           aria-hidden
@@ -321,10 +321,7 @@ function useChipFocus() {
     if (!last.current || last.current.button.isConnected) return;
     const { at } = last.current;
     last.current = undefined;
-    const active = document.activeElement;
-    const nowhere = !active || active === document.body;
-    // Focus that's in the Shell, around the App, stays there.
-    if (!nowhere || !document.hasFocus()) return;
+    if (!focusIsNowhere()) return;
     const chips = box.current!.querySelectorAll<HTMLElement>("[data-chip]");
     const next =
       chips[Math.min(at, chips.length - 1)] ??

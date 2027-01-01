@@ -22,6 +22,7 @@ Import each from `@poc/ui/patterns/<name>`.
 - **`notes`**: a record’s Notes, paged, under the form that adds one
 - **`owner-change-dialog`**: asks whether a new Owner email is a New Owner or the Same person
 - **`pay-run-status-badge`**: a Pay run’s status
+- **`profile-split`**: a record’s full page in two columns, with its profile on the left
 - **`record-header`**: a record’s name, badges, actions and details, across the top
 - **`record-profile`**: the same, in a narrow column beside the record’s tabs or form
 - **`restore-button`**: restores an Archived record, without asking
@@ -61,7 +62,7 @@ Ask “are you sure?” when an action can’t easily be undone, or when it affe
 - **Glossary terms keep their capitals**: “Pay run”, in an App’s `Noun` too.
 - **“Choose”**, never “Select” or “Pick”, placeholders included.
 - **Empty states** have their wording in [the `empty-state` Pattern](#patterns). An App writes only its noun, and for a list the User can’t add to, a line that says what makes its records appear, if it can: “Pay runs appear here once a Schedule is Live.”
-- **One empty value or cell** says “None yet”.
+- **One empty value or cell** says “None yet”. With no label beside it, say what’s missing: “Not allocated”. In a History it’s a dash, as it may be one taken out.
 - **A raw error** goes to the logs, never the page.
 - **A record the User may not see** is answered exactly as one that doesn’t exist, so that it isn’t revealed.
 - **A full page has a link back**, above its heading: [the `back-link` Pattern](#patterns). [The `list-and-detail` Pattern](#patterns) has its own, on a phone, and needs none beside the list.

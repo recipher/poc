@@ -1,8 +1,8 @@
 import { mayCreate } from "@poc/fga/react-router.server";
-import { invalidIn, toastSubmission, useOneRecord } from "@poc/ui/react-router";
+import { invalidIn, toastSubmission } from "@poc/ui/react-router";
 import { data } from "react-router";
 
-import { BackToWorkers } from "../components/back-to-workers";
+import { PaneOrPage } from "../components/pane-or-page";
 import { WorkerForm } from "../components/worker-form";
 import { workerDataContext } from "../data/workers.server";
 import { isAdministrator } from "../lib/worker-actions.server";
@@ -70,26 +70,18 @@ export default function WorkerNew({
   actionData,
 }: Route.ComponentProps) {
   const search = useListSearch();
-  const oneWorker = useOneRecord();
 
-  const form = (
-    <WorkerForm
-      title="New Worker"
-      accounts={loaderData.accounts}
-      accountRequired={loaderData.accountRequired}
-      accountId={loaderData.accountId}
-      payGroups={loaderData.payGroups}
-      invalid={invalidIn(actionData)}
-      cancelTo={{ pathname: "/", search }}
-    />
-  );
-  // The page of a User who sees one Worker draws its own `<main>`.
-  return oneWorker ? (
-    <main className="flex flex-col gap-4 p-6">
-      <BackToWorkers />
-      {form}
-    </main>
-  ) : (
-    form
+  return (
+    <PaneOrPage>
+      <WorkerForm
+        title="New Worker"
+        accounts={loaderData.accounts}
+        accountRequired={loaderData.accountRequired}
+        accountId={loaderData.accountId}
+        payGroups={loaderData.payGroups}
+        invalid={invalidIn(actionData)}
+        cancelTo={{ pathname: "/", search }}
+      />
+    </PaneOrPage>
   );
 }

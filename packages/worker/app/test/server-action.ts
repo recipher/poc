@@ -1,4 +1,4 @@
-import { UNSAFE_ErrorResponseImpl } from "react-router";
+import { data, UNSAFE_ErrorResponseImpl } from "react-router";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- stub routes take any args */
 
@@ -57,4 +57,8 @@ export function networkFailure(): never {
 
 export function serverError(): never {
   throw new Error("Unexpected Server Error");
+}
+
+export function notPermitted(): never {
+  throw data(null, { status: 403 });
 }

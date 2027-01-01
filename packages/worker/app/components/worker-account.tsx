@@ -11,8 +11,11 @@ export function WorkerAccount({
   accountId,
   account,
   linked,
-}: Pick<WorkerWithAccount, "accountId" | "account"> & { linked: boolean }) {
-  if (!accountId) return <>None</>;
+}: {
+  accountId: string;
+  account: WorkerWithAccount["account"];
+  linked: boolean;
+}) {
   const name = account?.name ?? unknownCopy.account;
 
   return (

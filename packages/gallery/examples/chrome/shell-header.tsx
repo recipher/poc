@@ -1,22 +1,10 @@
 import { ShellHeader } from "@poc/chrome/components/shell-header";
 import { SidebarProvider } from "@poc/ui/components/sidebar";
 import type { ComponentProps } from "react";
+import { liveBell } from "../../src/bell.ts";
 import { Opened } from "../../src/opened.tsx";
 
 function nothing() {}
-
-const bell = {
-  unread: 3,
-  connected: true,
-  notifications: [],
-  loadedAt: Date.parse("2027-03-15T10:00:00Z"),
-  inbox: { href: "#inbox" },
-  onOpen: nothing,
-  onClose: nothing,
-  onMarkAllRead: nothing,
-  onChoose: nothing,
-  onViewAll: nothing,
-};
 
 const aisha = { id: "aisha", name: "Aisha Khan", email: "aisha@example.com" };
 
@@ -30,7 +18,7 @@ function Header(props: Partial<ComponentProps<typeof ShellHeader>>) {
             name: "Kenji Tanaka",
             email: "kenji@example.com",
           }}
-          bell={bell}
+          bell={liveBell({ unread: 3 })}
           assistant={{ open: false, onToggle: nothing }}
           settings={{ href: "#settings" }}
           {...props}

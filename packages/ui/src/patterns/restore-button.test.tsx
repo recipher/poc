@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
-import { ProfileSplit } from "../components/profile-split";
+import { ProfileSplit } from "./profile-split";
 import { RestoreButton } from "./restore-button";
 
 beforeEach(() => {
