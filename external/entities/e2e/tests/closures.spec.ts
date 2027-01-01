@@ -29,10 +29,12 @@ test("an Administrator adds a Closure once, works a Holiday and restores it", as
   await expect(form.locator("p").getByText("Choose a date")).toBeVisible();
 
   await pickChristmasEve();
-  await form.getByRole("textbox", { name: "Name (optional)" }).fill("Early");
+  await form
+    .getByRole("textbox", { name: "Name (optional)" })
+    .fill("Office shut");
   await add.click();
   await expect(page.getByText("Added Closure on 24 Dec 2027")).toBeVisible();
-  await expect(days.getByText("Early")).toBeVisible();
+  await expect(days.getByText("Office shut")).toBeVisible();
 
   // A second on the same date is refused beside it.
   await pickChristmasEve();

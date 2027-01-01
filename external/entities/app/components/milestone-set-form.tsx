@@ -577,8 +577,10 @@ function MilestoneRowFields({
                   className="relative flex items-center gap-2 text-sm"
                 >
                   <Checkbox
-                    // Save goes to the first, which carries the error.
+                    // Save goes to the first, which reads the error, but it's
+                    // about them all.
                     {...(index === 0 && firstControl)}
+                    aria-invalid={firstControl["aria-invalid"]}
                     name={milestoneField(row.key, party)}
                     checked={row[party]}
                     onCheckedChange={(checked) =>
