@@ -19,6 +19,7 @@ A form’s fields show what’s wrong with them inline, in the line of help unde
 
 - **The server stays the authority.** `check` is the browser’s copy of the App’s zod schema, which the browser doesn’t load. The App shares the messages between them and tests that the two agree (Worker’s `app/lib/worker-checks.ts`).
 - **A field submitted more than once** (a `MultiCombobox`‘s) reaches `check`, and is compared with the server’s values, as its values joined with commas.
+- **A `RadioGroup` needs `group` on its `FormField`**, as a `<label>` can’t name a group: the types refuse it without.
 - **Keep `required` on the controls**, for assistive tech: `useInlineChecks` sets `noValidate`, so the browser’s own bubbles never show.
 - **Ids and `autoComplete`.** These forms hold someone else’s details, so the User’s own are never right. Chrome and Edge ignore `autoComplete="off"` on a field they guess is personal info, partly from its id, so give each control an id that doesn’t look like one (`idPrefix`: `worker-name`, not `name`), and a text input an `autoComplete` token browsers don’t know (`off-worker-name`).
 
