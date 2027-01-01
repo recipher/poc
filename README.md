@@ -23,3 +23,26 @@ Entities takes the new snapshot, and its five lists are the shared one: filters 
 | A Legal Entity, on a phone | <img src="1694/before/entity-phone-light.png" width="180"> | <img src="1694/after/entity-phone-light.png" width="180"> |
 
 These are 13 of the 164 pairs. The rest: [before](1694/before) and [after](1694/after).
+
+## #1700: Files’ lists and tables
+
+Files takes the new snapshot. Everything’s filters stay in its column heads, with the shared chips under the search, and one Filter button on a phone. Every time says it’s UK time, statuses have their Tones, and empty lists use the shared messages.
+
+| | Before | After |
+| --- | --- | --- |
+| Everything, filtered in its column heads | <img src="1700/before/everything-filtered-desktop-light.png" width="360"> | <img src="1700/after/everything-filtered-desktop-light.png" width="360"> |
+| The same, in dark | <img src="1700/before/everything-filtered-desktop-dark.png" width="360"> | <img src="1700/after/everything-filtered-desktop-dark.png" width="360"> |
+| A column’s filter, open | <img src="1700/before/everything-filter-open-desktop-light.png" width="360"> | <img src="1700/after/everything-filter-open-desktop-light.png" width="360"> |
+| The filters, on a phone | <img src="1700/before/everything-filter-open-phone-light.png" width="180"> | <img src="1700/after/everything-filter-open-phone-light.png" width="180"> |
+| Filtered, on a phone in dark | <img src="1700/before/everything-filtered-phone-dark.png" width="180"> | <img src="1700/after/everything-filtered-phone-dark.png" width="180"> |
+| Nothing matches | <img src="1700/before/everything-no-match-desktop-light.png" width="360"> | <img src="1700/after/everything-no-match-desktop-light.png" width="360"> |
+| A search, in dark | <img src="1700/before/everything-search-desktop-dark.png" width="360"> | <img src="1700/after/everything-search-desktop-dark.png" width="360"> |
+| Someone’s Downloads, between two dates | <img src="1700/before/downloads-dates-desktop-light.png" width="360"> | <img src="1700/after/downloads-dates-desktop-light.png" width="360"> |
+| None between them, on a phone | <img src="1700/before/downloads-none-in-dates-phone-light.png" width="180"> | <img src="1700/after/downloads-none-in-dates-phone-light.png" width="180"> |
+| A Misdelivery, open | <img src="1700/before/misdelivery-open-desktop-light.png" width="360"> | <img src="1700/after/misdelivery-open-desktop-light.png" width="360"> |
+| To do | <img src="1700/before/to-do-desktop-light.png" width="360"> | <img src="1700/after/to-do-desktop-light.png" width="360"> |
+| A Counterparty | <img src="1700/before/counterparty-desktop-light.png" width="360"> | <img src="1700/after/counterparty-desktop-light.png" width="360"> |
+| A Reported Transfer, in dark | <img src="1700/before/transfer-reported-desktop-dark.png" width="360"> | <img src="1700/after/transfer-reported-desktop-dark.png" width="360"> |
+| Your files, on a phone | <img src="1700/before/your-files-phone-light.png" width="180"> | <img src="1700/after/your-files-phone-light.png" width="180"> |
+
+These are 14 of the 100 pairs. The rest: [before](1700/before) and [after](1700/after).
