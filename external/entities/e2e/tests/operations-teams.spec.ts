@@ -1,6 +1,6 @@
 import { entitiesUrl, stubUrl, users } from "../config.ts";
 import { may } from "../fga-check.ts";
-import { expect, open, test } from "../test.ts";
+import { expect, open, openFilters, rowsIn, test } from "../test.ts";
 
 /** Next year, whose Country-years the seeded Copy holds for GB and IE. */
 const nextYear = new Date().getUTCFullYear() + 1;
@@ -95,7 +95,9 @@ test("an Administrator adds an Operations team, gives it a Legal Entity and a Mi
 
   // 4. Next year's Schedules, generated.
   await open(page, `${entitiesUrl}/schedules?q=Operations%20Journey%20Ltd`);
-  await page.getByRole("link", { name: "Monthly", exact: true }).click();
+  await rowsIn(page, "Schedules")
+    .filter({ hasText: /^Monthly/ })
+    .click();
   // The App header's Generate Schedules carries the Pay group once its
   // page shows.
   await expect(
@@ -315,11 +317,14 @@ test("an Administrator adds an HR team, whose member gets the Worker App and Tim
   }
 
   await open(page, `${entitiesUrl}/teams`);
+  await openFilters(page);
   await page.getByRole("combobox", { name: "Team kind" }).click();
   await page.getByRole("option", { name: "HR", exact: true }).click();
   await expect(page).toHaveURL(/kind=hr/);
-  const teams = page.getByRole("list", { name: "Operations teams" });
-  await expect(teams.getByRole("link")).toHaveText([/HR Journey/, /UK HR/]);
+  await expect(rowsIn(page, "Operations teams")).toHaveText([
+    /HR Journey/,
+    /UK HR/,
+  ]);
 });
 
 test("the seeded HR and Account teams cover GB and give their members their Apps, until an Administrator Archives one", async ({

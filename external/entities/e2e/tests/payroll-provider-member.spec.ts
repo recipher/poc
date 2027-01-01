@@ -1,6 +1,6 @@
 import { entitiesUrl, stubUrl, users } from "../config.ts";
 import { may } from "../fga-check.ts";
-import { expect, open, test } from "../test.ts";
+import { expect, open, rowsIn, test } from "../test.ts";
 
 // A Payroll provider's member sees what it runs, read-only, from when an
 // Administrator adds them until one removes them (ADR 0110): nora, of
@@ -40,17 +40,15 @@ test("a Payroll provider's member sees only what it runs, from being added until
   await expect(
     noras.getByRole("navigation", { name: "Sections" }).getByRole("link"),
   ).toHaveText(["Legal Entities", "Schedules"]);
-  const names = noras
-    .getByRole("region", { name: "Legal Entities" })
-    .locator("[data-legal-name]");
-  await expect(
-    names.filter({ hasText: /^Acme Construction Ltd$/ }),
-  ).toHaveCount(1);
-  await expect(names.filter({ hasText: /^Recipher Ltd$/ })).toHaveCount(1);
-  await expect(names.filter({ hasText: /Brightside/ })).toHaveCount(0);
+  const rows = rowsIn(noras, "Legal Entities");
+  await expect(rows.filter({ hasText: /^Acme Construction Ltd/ })).toHaveCount(
+    1,
+  );
+  await expect(rows.filter({ hasText: /^Recipher Ltd/ })).toHaveCount(1);
+  await expect(rows.filter({ hasText: /Brightside/ })).toHaveCount(0);
 
   // An Internal Legal Entity another provider runs, but for one Pay group.
-  await names.filter({ hasText: /^Recipher Ltd$/ }).click();
+  await rows.filter({ hasText: /^Recipher Ltd/ }).click();
   const payGroups = noras.getByRole("list", { name: "Pay groups" });
   await expect(payGroups.locator("[data-pay-group-name]")).toHaveText([
     "Weekly hourly",
