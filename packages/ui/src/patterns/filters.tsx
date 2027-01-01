@@ -205,14 +205,11 @@ function Panel({
 }) {
   const phone = useIsMobile();
   const button = (
-    <Button
-      variant="outline"
-      data-filter-button
-      // Not hidden text, which a browser would put a space before.
-      aria-label={inUse > 0 ? `Filter, ${inUse} in use` : undefined}
-    >
+    <Button variant="outline" data-filter-button>
       <FunnelIcon aria-hidden className="size-4" />
-      Filter
+      <span aria-hidden={inUse > 0}>Filter</span>
+      {/* The whole name, as a browser puts a space before hidden text. */}
+      {inUse > 0 && <span className="sr-only">Filter, {inUse} in use</span>}
       {inUse > 0 && (
         <span
           aria-hidden
