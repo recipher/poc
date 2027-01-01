@@ -1,3 +1,5 @@
+import { FormField } from "@poc/ui/components/form-field";
+import { RadioGroup, RadioGroupItem } from "@poc/ui/components/radio-group";
 import {
   Select,
   SelectContent,
@@ -8,7 +10,6 @@ import {
 import { useId } from "react";
 
 import type { ListedPolicy } from "../../data/policies-data";
-import { tickClass } from "../../lib/dialog-form";
 import type { AdoptableTemplate } from "../../lib/country-templates/template";
 import { shortDayText } from "../../lib/days";
 import { listedName, type SetupDraft } from "./copied-policy";
@@ -47,72 +48,66 @@ export function StartFrom({
   onNothing: () => void;
 }) {
   const id = useId();
+  const copies = changeCount(setup);
   return (
-    <fieldset className="flex flex-col gap-3">
-      <legend className="sr-only">Start from</legend>
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="radio"
-          name={`${id}-start`}
-          className={tickClass}
-          checked={sourceId === undefined && !adopting}
-          onChange={onNothing}
-        />
-        Nothing: everything as {possessive(parentName)}
-      </label>
-      {template && (
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="radio"
-            name={`${id}-start`}
-            className={tickClass}
-            checked={adopting}
-            onChange={onTemplate}
-          />
-          {atStart(possessive(title))} template: the least its law gives, as of{" "}
-          {shortDayText(template.lawAsOf)}
-        </label>
-      )}
-      {noTemplate && (
-        <p className="text-[13px] text-muted-foreground">{noTemplate}</p>
-      )}
-      <div className="flex flex-wrap items-center gap-2">
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="radio"
-            name={`${id}-start`}
-            className={tickClass}
-            checked={sourceId !== undefined}
-            disabled={sources.length === 0}
-            onChange={() => onSource(sources[0]?.id)}
-          />
-          A copy of what another Policy sets itself
-        </label>
-        {sourceId !== undefined && (
-          <Select value={sourceId} onValueChange={onSource}>
-            <SelectTrigger aria-label="Policy to copy" className="w-64">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {sources.map((listedPolicy) => (
-                <SelectItem key={listedPolicy.id} value={listedPolicy.id}>
-                  {listedName(listedPolicy)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+    <div className="flex flex-col gap-3">
+      <RadioGroup
+        aria-label="Start from"
+        value={
+          adopting ? "template" : sourceId === undefined ? "nothing" : "copy"
+        }
+        onValueChange={(from) => {
+          if (from === "nothing") onNothing();
+          else if (from === "template") onTemplate();
+          else onSource(sources[0]?.id);
+        }}
+      >
+        <RadioGroupItem value="nothing">
+          Nothing: everything as {possessive(parentName)}
+        </RadioGroupItem>
+        {template && (
+          <RadioGroupItem value="template">
+            {atStart(possessive(title))} template: the least its law gives, as
+            of {shortDayText(template.lawAsOf)}
+          </RadioGroupItem>
         )}
-      </div>
+        {noTemplate && (
+          <p className="text-sm text-muted-foreground">{noTemplate}</p>
+        )}
+        <RadioGroupItem value="copy" disabled={sources.length === 0}>
+          A copy of what another Policy sets itself
+        </RadioGroupItem>
+      </RadioGroup>
       {source && (
-        <p className="text-sm text-muted-foreground">
-          {copying
-            ? "Loading…"
-            : changeCount(setup) === 0
-              ? `${atStart(inText(listedName(source)))} sets nothing itself: there’s nothing to copy.`
-              : `Copies ${changeCount(setup)} ${changeCount(setup) === 1 ? "setting" : "settings"} from ${inText(listedName(source))}. Change or drop any of them in the list.`}
-        </p>
+        <FormField
+          name="source"
+          id={`${id}-source`}
+          label="Policy to copy"
+          hint={
+            copying
+              ? "Loading…"
+              : copies === 0
+                ? `${atStart(inText(listedName(source)))} sets nothing itself: there’s nothing to copy.`
+                : `Copies ${copies} ${copies === 1 ? "setting" : "settings"} from ${inText(listedName(source))}. Change or drop any of them in the list.`
+          }
+        >
+          {(control) => (
+            <Select value={source.id} onValueChange={onSource}>
+              <SelectTrigger {...control} className="w-64">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {sources.map((listedPolicy) => (
+                  <SelectItem key={listedPolicy.id} value={listedPolicy.id}>
+                    {listedName(listedPolicy)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        </FormField>
       )}
       {template && adopting && <TemplateNotes template={template} />}
-    </fieldset>
+    </div>
   );
 }

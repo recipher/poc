@@ -1,5 +1,5 @@
 import { cn } from "@poc/ui/lib/utils";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useId } from "react";
 
 import { FormError } from "../policy-dialogs/dialog-parts";
 import { LeaveYearsMovingNote } from "../policy-dialogs/leave-years-moving-note";
@@ -30,7 +30,7 @@ export function Review({
   preview: SetupPreview;
   typeName: (typeId: string) => string | undefined;
   parentName: string;
-  refusal: string | undefined;
+  refusal: { form?: string } | undefined;
   /** Whether there's a Policy there, which sets nothing. */
   there: boolean;
   /** The Account Policies that keep a Type it sets from their Workers. */
@@ -40,6 +40,15 @@ export function Review({
   const changes = settings.flatMap(({ part, name, here, unitNote }) =>
     here ? [{ part, name, is: here.is, ...here.inFull, unitNote }] : [],
   );
+
+  const id = useId();
+  // Its button was disabled while it was sent, and it may be off the screen.
+  useEffect(() => {
+    if (!refusal) return;
+    const why = document.getElementById(id);
+    why?.scrollIntoView({ block: "center" });
+    why?.focus({ preventScroll: true });
+  }, [refusal, id]);
 
   return (
     <>
@@ -70,6 +79,7 @@ export function Review({
                     !same && "line-through",
                   )}
                 >
+                  {!same && <span className="sr-only">Replaces </span>}
                   {same ? `The same as ${inText(parentName)}` : was}
                 </span>
                 {unitNote && (
@@ -85,7 +95,7 @@ export function Review({
       {children}
       <LeaveYearsMovingNote {...moving} />
       <SetupPreviewNote {...preview} typeName={typeName} />
-      <FormError>{refusal}</FormError>
+      <FormError id={id}>{refusal?.form}</FormError>
     </>
   );
 }

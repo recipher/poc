@@ -1,4 +1,4 @@
-import { ArrowLeftIcon } from "@heroicons/react/16/solid";
+import { BackLink } from "@poc/ui/patterns/back-link";
 import { cn } from "@poc/ui/lib/utils";
 import { useRef, useState } from "react";
 
@@ -28,6 +28,7 @@ import { SettingPane } from "./setting-pane";
 import { settingsOf } from "./settings-of";
 import { SetupBar } from "./setup-bar";
 import { StartFrom } from "./start-from";
+import { useFocusMoved } from "./use-focus-moved";
 import { useLeaveWarning } from "./use-leave-warning";
 import { changeCount, stepsPart, usePolicySetup } from "./use-policy-setup";
 
@@ -48,7 +49,8 @@ export function PolicySetup({
   fromTemplate: boolean;
 }) {
   const { layer, listed, above, today } = fresh;
-  const state = usePolicySetup({ fresh, fromTemplate });
+  const there = listed.some(isAtLayer(layer));
+  const state = usePolicySetup({ fresh, fromTemplate, title, there });
   const { setup, template, action, sent } = state;
   /** The part chosen, a setting's, its Steps', "start" or "review"; nothing until one is. */
   const [chosen, setChosen] = useState<string>();
@@ -90,7 +92,6 @@ export function PolicySetup({
     templateDealtWith: null,
     ...setup,
   };
-  const there = listed.some(isAtLayer(layer));
   // One that sets nothing is there to set up as if it weren't.
   const others = listed.filter((other) => !isAtLayer(layer)(other));
   const settings = settingsOf({
@@ -151,6 +152,13 @@ export function PolicySetup({
     listAlone && !chosen ? places[0]! : (places[at + 1] ?? places[at]!);
 
   const top = useRef<HTMLDivElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const list = useRef<HTMLElement>(null);
+  const moved = useFocusMoved({
+    heading: headingRef,
+    list,
+    onList: listAlone,
+  });
   /** Where a setting being checked, or its Cases listed, is being left for. */
   const target = useRef<string>(undefined);
   const go = (part: string) => {
@@ -161,6 +169,7 @@ export function PolicySetup({
       setOnList(false);
     }
     top.current?.scrollIntoView();
+    moved();
   };
   /**
    * Leaves for `part`, taking what's typed first. One set here already and
@@ -193,6 +202,7 @@ export function PolicySetup({
     if (form?.back && target.current !== before) {
       target.current = undefined;
       form.back();
+      moved();
     } else if (before) leaveFor(before);
   };
   const heading = setting
@@ -204,14 +214,15 @@ export function PolicySetup({
   return (
     <>
       <div ref={top} className="flex scroll-mt-24 flex-col gap-1 pt-1 pb-4">
-        <h2 className="text-lg font-semibold">Set up the {title} Policy</h2>
-        <p className="max-w-3xl text-[13px] text-muted-foreground">
+        <h2 className="text-xl font-semibold">Set up the {title} Policy</h2>
+        <p className="max-w-3xl text-sm text-muted-foreground">
           Everything starts as {possessive(parentName)}. Change only what
           differs: the rest follows {inText(parentName)} when it changes.
         </p>
       </div>
       <div className="grid flex-1 grid-cols-[minmax(0,1fr)] border-t md:grid-cols-[19rem_minmax(0,1fr)]">
         <SettingList
+          ref={list}
           settings={settings}
           startsFrom={
             template
@@ -237,19 +248,24 @@ export function PolicySetup({
             onList ? "hidden" : "flex",
           )}
         >
-          <button
-            type="button"
-            className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground md:hidden"
-            disabled={state.copying}
-            onClick={() => leaveFor(theList)}
-          >
-            <ArrowLeftIcon aria-hidden className="size-4" />
-            All settings
-          </button>
+          <div className="md:hidden">
+            <BackLink
+              place="all settings"
+              renderLink={(props) => (
+                <button
+                  type="button"
+                  disabled={state.copying}
+                  onClick={() => leaveFor(theList)}
+                  {...props}
+                />
+              )}
+            />
+          </div>
           <h3
             id="chosen-setting"
-            aria-live="polite"
-            className="text-base font-semibold"
+            ref={headingRef}
+            tabIndex={-1}
+            className="w-fit rounded-sm text-lg font-semibold outline-offset-4 outline-none focus-visible:outline-2 focus-visible:outline-ring"
           >
             {heading}
           </h3>

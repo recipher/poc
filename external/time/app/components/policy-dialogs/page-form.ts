@@ -8,6 +8,8 @@ import {
   useState,
 } from "react";
 
+import { focusIsNowhere } from "@poc/ui/lib/focus";
+
 import { onFieldsChange } from "../../lib/form-fields";
 
 /** A setting's form as the page it shows in sees it, whose buttons send it. */
@@ -160,9 +162,11 @@ export function usePageForm({
   // What's wrong may be off the screen, in a form taller than it.
   useEffect(() => {
     if (show && (invalid || times > 0)) {
-      form.current?.querySelector(refusals)?.scrollIntoView({
-        block: "center",
-      });
+      const wrong = form.current?.querySelector<HTMLElement>(refusals);
+      wrong?.scrollIntoView({ block: "center" });
+      // Its own checks go to the field: what the action refuses comes later,
+      // once the button that sent it has been disabled.
+      if (focusIsNowhere()) wrong?.focus({ preventScroll: true });
     }
   }, [show, invalid, times]);
   // A dialog's checks go to the first field that's wrong, whose message may

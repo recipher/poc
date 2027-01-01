@@ -73,10 +73,16 @@ const isBasePart = (part: string): part is BasePart =>
 export function usePolicySetup({
   fresh,
   fromTemplate,
+  title,
+  there,
 }: {
   fresh: NewPolicyData;
   /** Whether it's started from its template, where it has one, rather than nothing. */
   fromTemplate: boolean;
+  /** What the Policy is called, for what's said once it's added. */
+  title: string;
+  /** Whether it's there already, setting nothing. */
+  there: boolean;
 }) {
   const { layer, listed, above, types } = fresh;
   const startsAdopting = fromTemplate && fresh.template !== undefined;
@@ -114,7 +120,7 @@ export function usePolicySetup({
   const adder = useFetcher<PolicyFormResult>();
   const adding = adder.state !== "idle";
   const refusal =
-    adder.data && "errors" in adder.data ? adder.data.errors.form : undefined;
+    adder.data && "errors" in adder.data ? adder.data.errors : undefined;
   const sent = {
     ...setup,
     inheritedUnits: inheritedUnitsOf(setup, above),
@@ -186,11 +192,17 @@ export function usePolicySetup({
     /** The address the setup's forms check their fields against, and it's added at. */
     action,
     adding,
+    /** Why it was refused, a new one each time it is. */
     refusal,
     sent,
     submit: () =>
       void adder.submit(
-        { intent: "add-policy", setup: JSON.stringify(sent) },
+        {
+          intent: "add-policy",
+          name: title,
+          setup: JSON.stringify(sent),
+          ...(there && { there: "true" }),
+        },
         { method: "post", action },
       ),
   };

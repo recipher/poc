@@ -53,6 +53,22 @@ describe("what a toast says once a Policy's dialog has saved", () => {
   });
 
   it.each([
+    [{}, "Added Botswana’s Policy"],
+    // There already, setting nothing.
+    [{ there: "true" }, "Saved Botswana’s Policy"],
+  ])("for a Policy set up in one go, with %o, is %s", (fields, saved) => {
+    const said = savedBy({
+      intent: "add-policy",
+      setup: "{}",
+      name: "Botswana",
+      ...fields,
+    });
+    expect(said?.saved).toBe(saved);
+    // On its own page, so nothing is there to hide a toast.
+    expect(said?.failedIn).toBeUndefined();
+  });
+
+  it.each([
     "check-type",
     "check-timesheet",
     "check-leave-year",

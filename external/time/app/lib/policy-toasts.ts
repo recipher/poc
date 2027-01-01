@@ -83,8 +83,10 @@ export function policyToasts(
         saved: `Renamed ${name} to ${String(submitted.get("typeName") ?? "").trim()}`,
       };
     case "add-policy":
-      // Setting one up says how it went on its own page.
-      return submitted.has("setup") ? undefined : says("Added", "add", policy);
+      // Setting one up may be for one that's there already, setting nothing.
+      return submitted.has("there")
+        ? says("Saved", "save", policy)
+        : says("Added", "add", policy);
     case "remove-policy":
       return says("Removed", "remove", policy, "dialog");
     case "archive-type":

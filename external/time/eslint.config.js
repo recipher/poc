@@ -115,14 +115,6 @@ export default defineConfig([
     },
   },
   {
-    // The last raw colours, until Policy setup moves onto the Tones.
-    files: [
-      "app/components/policy-setup/setting-list.tsx",
-      "app/components/policy-setup/setup-bar.tsx",
-    ],
-    rules: { "poc/no-palette": "off" },
-  },
-  {
     // The last empty state of its own, until this page takes the shared ones.
     files: ["app/routes/entitlements.tsx"],
     rules: { "poc/no-match-text": "off" },
@@ -145,13 +137,12 @@ export default defineConfig([
     rules: { "poc/no-raw-checkbox": "off" },
   },
   {
-    // The last raw radios: Policy setup, and Time off's own forms.
+    // The last raw radios: Time off's own forms.
     files: [
       "app/components/adjustment-dialog.tsx",
       "app/components/arrival-fields.tsx",
       "app/components/field.tsx",
       "app/components/occasion-choice.tsx",
-      "app/components/policy-setup/start-from.tsx",
     ],
     rules: { "poc/no-raw-radio": "off" },
   },
@@ -162,14 +153,6 @@ export default defineConfig([
       "app/components/timesheet-export.tsx",
     ],
     rules: { "poc/no-raw-date-input": "off" },
-  },
-  {
-    // The last sizes of their own: Policy setup.
-    files: [
-      "app/components/policy-setup/policy-setup.tsx",
-      "app/components/policy-setup/start-from.tsx",
-    ],
-    rules: { "poc/no-type-size": "off" },
   },
   {
     // Applied migrations, never edited (ADR 0012), that name their release.
