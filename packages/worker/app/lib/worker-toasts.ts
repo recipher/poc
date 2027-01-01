@@ -16,14 +16,16 @@ function verbsFor(submitted: FormData) {
 
 /**
  * What Worker's toasts say about a form submitted: what it did and the
- * Worker its `name` names, with what an owner's email change sent.
+ * Worker its `name` names, with what an owner's email change sent. Archiving asks
+ * in a dialog, which shows its own failure.
  */
 export function workerToasts(submitted: FormData): SubmissionMessages {
   const { done, failed } = verbsFor(submitted);
   const name = submitted.get("name");
   return {
     saved: `${done} ${name}${ownerChangeToast(submitted, "email")}`,
-    failed: `Couldn't ${failed} ${name}: something went wrong. Try again.`,
+    failed: `Couldn’t ${failed} ${name}: something went wrong. Try again.`,
+    failedIn: submitted.get("intent") === "archive" ? "dialog" : "toast",
   };
 }
 
