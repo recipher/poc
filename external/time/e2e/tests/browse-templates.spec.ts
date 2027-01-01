@@ -31,7 +31,7 @@ test("goes from the Policies to a template, back to the table where it was, and 
     page.getByRole("heading", { name: "Colorado template" }),
   ).toBeVisible();
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
-  await page.getByRole("link", { name: "Templates", exact: true }).click();
+  await page.getByRole("link", { name: "Back to Templates" }).click();
   await expect(colorado).toBeInViewport();
   expect(
     Math.abs((await page.evaluate(() => window.scrollY)) - scrolled),

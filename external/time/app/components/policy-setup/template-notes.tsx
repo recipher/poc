@@ -19,7 +19,7 @@ export function TemplateNotes({
     template;
   const [is, it] = archived.length === 1 ? ["is", "it"] : ["are", "them"];
   return (
-    <div className="flex flex-col gap-3 rounded-md border p-3 text-[13px]">
+    <div className="flex flex-col gap-3 rounded-md border p-3 text-sm">
       <NotReviewed>
         {comparing
           ? "This changes nothing in the Policy, which is yours to keep up with the law."

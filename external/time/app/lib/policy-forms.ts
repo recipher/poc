@@ -56,3 +56,7 @@ export type PolicyFormResult =
       errors: Partial<Record<string, string>>;
       values: Record<string, string>;
     };
+
+/** Why what a fetcher sent was refused, where that belongs to no field. */
+export const refusalOf = (answer: PolicyFormResult | undefined) =>
+  answer && "errors" in answer ? answer.errors.form : undefined;

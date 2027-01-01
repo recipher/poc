@@ -177,10 +177,9 @@ describe("a template's address", () => {
   it("goes back to the table as it was", async () => {
     open("/policies/templates/JP?q=ja&open=US");
     await sets("Japan’s");
-    expect(screen.getByRole("link", { name: "Templates" })).toHaveAttribute(
-      "href",
-      "/policies/templates?q=ja&open=US",
-    );
+    expect(
+      screen.getByRole("link", { name: "Back to Templates" }),
+    ).toHaveAttribute("href", "/policies/templates?q=ja&open=US");
   });
 
   it("is refused to a User who can't manage Policies", async () => {
@@ -197,7 +196,7 @@ describe("a template's address", () => {
 describe("the ways in from Policies", () => {
   const link = (name: string) => screen.findByRole("link", { name });
 
-  it("are at the foot of the list, and on a place with no Policy yet", async () => {
+  it("are above the list, and on a place with no Policy yet", async () => {
     open("/policies/JP");
     expect(await link("Browse templates")).toHaveAttribute(
       "href",

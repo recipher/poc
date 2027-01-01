@@ -6,6 +6,7 @@ import { type StepDifference, stepDifferences } from "../lib/step-differences";
 import type { Step } from "../lib/steps";
 import { countsFromText, stepText } from "../lib/steps-text";
 import { AboveGives, AddedTag } from "./case-marks";
+import { PlainCell, PlainHead, PlainRow } from "./plain-table";
 import type { GridLayer } from "./policy-grid";
 
 const steppingIn = (resolved: Resolved | undefined) => {
@@ -58,13 +59,13 @@ export function StepsRow({
   const policy = stack.at(-1)!;
   const cell = "block w-full rounded px-2 py-1.5 text-left";
   return (
-    <tr>
-      <th
+    <PlainRow>
+      <PlainHead
         scope="row"
-        className="sticky left-0 z-10 border-b bg-background py-2 pr-3 pl-4 text-left align-top font-normal"
+        className="sticky left-0 z-10 border-b bg-background py-2 pr-3 pl-4 font-normal"
       >
         Steps
-      </th>
+      </PlainHead>
       {stack.map((layer, index) => {
         const stepping = steppingIn(
           resolveType(stack.slice(0, index + 1), type.id),
@@ -115,12 +116,9 @@ export function StepsRow({
         );
         const own = layer.id === policy.id;
         return (
-          <td
+          <PlainCell
             key={layer.id}
-            className={cn(
-              "border-b border-l p-0.5 align-top",
-              own && "bg-primary/5",
-            )}
+            className={cn("border-b border-l p-0.5", own && "bg-primary/5")}
           >
             {own && !type.archived && stepping ? (
               <button
@@ -143,9 +141,9 @@ export function StepsRow({
             ) : (
               <span className={cell}>{content}</span>
             )}
-          </td>
+          </PlainCell>
         );
       })}
-    </tr>
+    </PlainRow>
   );
 }

@@ -1,6 +1,10 @@
-import { redirect, type ShouldRevalidateFunctionArgs } from "react-router";
+import { BackLink } from "@poc/ui/patterns/back-link";
+import {
+  Link,
+  redirect,
+  type ShouldRevalidateFunctionArgs,
+} from "react-router";
 
-import { BackLink } from "../components/back-link";
 import { PolicySetup } from "../components/policy-setup/policy-setup";
 import { TimePage } from "../components/time-header";
 import { newPolicyData } from "../data/new-policy.server";
@@ -58,7 +62,10 @@ export function meta({ loaderData }: Route.MetaArgs) {
 export default function PolicySetupPage({ loaderData }: Route.ComponentProps) {
   return (
     <TimePage className="flex min-w-0 flex-1 flex-col px-6 pt-6">
-      <BackLink to="/policies">Policies</BackLink>
+      <BackLink
+        place="Policies"
+        renderLink={(props) => <Link to="/policies" {...props} />}
+      />
       <PolicySetup
         // Another layer's starts afresh.
         key={policyHref(loaderData.fresh.layer)}

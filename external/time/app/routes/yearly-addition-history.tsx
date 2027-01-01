@@ -1,3 +1,4 @@
+import { BackLink } from "@poc/ui/patterns/back-link";
 import {
   type ChangeField,
   ChangesTab,
@@ -7,7 +8,6 @@ import {
 } from "@poc/ui/patterns/changes-tab";
 import { data, Link, useLocation } from "react-router";
 
-import { BackLink } from "../components/back-link";
 import { TimePage } from "../components/time-header";
 import { entitlementsDataContext } from "../data/entitlements.server";
 import { isIsoDate, shortDayText } from "../lib/days";
@@ -85,10 +85,16 @@ export default function YearlyAdditionHistory({
   const { pathname } = useLocation();
   return (
     <TimePage className="flex min-w-0 flex-1 flex-col gap-4 p-6">
-      <BackLink to={`${sectionPaths.entitlements}?worker=${workerId}`}>
-        {workerName}’s Entitlements
-      </BackLink>
-      <h2 className="text-lg font-semibold">
+      <BackLink
+        place={`${workerName}’s Entitlements`}
+        renderLink={(props) => (
+          <Link
+            to={`${sectionPaths.entitlements}?worker=${workerId}`}
+            {...props}
+          />
+        )}
+      />
+      <h2 className="text-xl font-semibold">
         {workerName}’s Yearly addition to {typeName}
       </h2>
       <div className="max-w-3xl">

@@ -1,13 +1,15 @@
+import { DetailList } from "@poc/ui/components/detail-list";
+import { Table, TableBody, TableHeader } from "@poc/ui/components/table";
 import { cn } from "@poc/ui/lib/utils";
 import { useState } from "react";
 
 import type { TemplatePageData } from "../data/templates-page.server";
 import type { TemplateRead, TypeRead } from "../lib/country-templates/reading";
 import { possessive } from "../lib/place-names";
+import { PlainCell, PlainHead, PlainRow } from "./plain-table";
 
-const cell = "border-b border-l px-3 py-2.5 align-top";
-const rowHeading =
-  "w-28 border-b py-2.5 pr-3 text-left align-top font-medium sm:w-40";
+const cell = "border-b border-l px-3 py-2.5";
+const rowHeading = "w-28 border-b py-2.5 pr-3 sm:w-40";
 const theirsColumn = cn(cell, "hidden sm:table-cell");
 
 function Settings({ name, settings }: Pick<TypeRead, "name" | "settings">) {
@@ -24,20 +26,18 @@ function Settings({ name, settings }: Pick<TypeRead, "name" | "settings">) {
         <span className="sr-only">of {name}</span>
       </button>
       {open && (
-        <dl className="mt-2 grid gap-x-3 gap-y-0.5 text-[13px] sm:grid-cols-[8.5rem_1fr] sm:gap-y-1">
-          {settings.map(({ part, lines }) => (
-            <div key={part} className="contents">
-              <dt className="text-muted-foreground">{part}</dt>
-              <dd>
-                {lines.map((line, index) => (
-                  <span key={index} className="block">
-                    {line}
-                  </span>
-                ))}
-              </dd>
-            </div>
-          ))}
-        </dl>
+        <div className="mt-2">
+          <DetailList
+            details={settings.map(({ part, lines }) => ({
+              label: part,
+              value: lines.map((line, index) => (
+                <span key={index} className="block">
+                  {line}
+                </span>
+              )),
+            }))}
+          />
+        </div>
       )}
     </>
   );
@@ -55,12 +55,12 @@ function TypeRow({
   theirs: string | null;
 } & Pick<TemplatePageData, "above" | "noun">) {
   return (
-    <tr>
-      <th scope="row" className={rowHeading}>
+    <PlainRow>
+      <PlainHead scope="row" className={rowHeading}>
         {name}
-      </th>
+      </PlainHead>
       {above && (
-        <td className={theirsColumn}>
+        <PlainCell className={theirsColumn}>
           {theirs === null ? (
             <span className="text-muted-foreground">Not set</span>
           ) : figure === null ? (
@@ -71,9 +71,9 @@ function TypeRow({
               {theirs}
             </s>
           )}
-        </td>
+        </PlainCell>
       )}
-      <td className={cn(cell, "bg-primary/5")}>
+      <PlainCell className={cn(cell, "bg-primary/5")}>
         {figure === null ? (
           <span className="text-muted-foreground">
             {above
@@ -90,10 +90,10 @@ function TypeRow({
               : `Replaces ${possessive(above.name)} ${theirs}`}
           </span>
         )}
-        {about && <p className="mt-1 text-[13px]">{about}</p>}
+        {about && <p className="mt-1">{about}</p>}
         {figure !== null && <Settings name={name} settings={settings} />}
-      </td>
-    </tr>
+      </PlainCell>
+    </PlainRow>
   );
 }
 
@@ -111,35 +111,35 @@ export function TemplateTypes({
   template: TemplateRead;
 }) {
   return (
-    <table
+    <Table
       aria-label={`What ${possessive(name)} template sets`}
-      className="w-full border-separate border-spacing-0 text-sm wrap-anywhere"
+      className="border-separate border-spacing-0 wrap-anywhere"
     >
       {/* A Country's has one column, which its page's heading names. */}
-      <thead className={above ? undefined : "sr-only"}>
-        <tr className="text-left">
-          <th scope="col" className="border-b">
+      <TableHeader className={above ? undefined : "sr-only"}>
+        <PlainRow>
+          <PlainHead scope="col" className="border-b">
             <span className="sr-only">Setting</span>
-          </th>
+          </PlainHead>
           {above && (
-            <th scope="col" className={cn(theirsColumn, "w-44 font-medium")}>
+            <PlainHead scope="col" className={cn(theirsColumn, "w-44")}>
               {above.name}
-            </th>
+            </PlainHead>
           )}
-          <th scope="col" className={cn(cell, "bg-primary/5 font-medium")}>
+          <PlainHead scope="col" className={cn(cell, "bg-primary/5")}>
             {name}
-          </th>
-        </tr>
-      </thead>
-      <tbody>
+          </PlainHead>
+        </PlainRow>
+      </TableHeader>
+      <TableBody>
         {template.own.map(({ what, text }) => (
-          <tr key={what}>
-            <th scope="row" className={rowHeading}>
+          <PlainRow key={what}>
+            <PlainHead scope="row" className={rowHeading}>
               {what}
-            </th>
-            {above && <td className={theirsColumn} />}
-            <td className={cn(cell, "bg-primary/5")}>{text}</td>
-          </tr>
+            </PlainHead>
+            {above && <PlainCell className={theirsColumn} />}
+            <PlainCell className={cn(cell, "bg-primary/5")}>{text}</PlainCell>
+          </PlainRow>
         ))}
         {template.types.map((type) => (
           <TypeRow
@@ -152,7 +152,7 @@ export function TemplateTypes({
             {...(above && { above })}
           />
         ))}
-      </tbody>
-    </table>
+      </TableBody>
+    </Table>
   );
 }

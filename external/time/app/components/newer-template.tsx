@@ -4,7 +4,7 @@ import { useFetcher } from "react-router";
 
 import type { NewerTemplate } from "../data/policy-page.server";
 import { listed } from "../lib/listed";
-import type { PolicyFormResult } from "../lib/policy-forms";
+import { type PolicyFormResult, refusalOf } from "../lib/policy-forms";
 import { PolicyDifferences } from "./policy-differences";
 import { atStart, possessive } from "../lib/place-names";
 
@@ -18,9 +18,7 @@ export function NewerTemplateNote({
 }: { name: string } & NewerTemplate) {
   const fetcher = useFetcher<PolicyFormResult>();
   const refused =
-    fetcher.state === "idle" && fetcher.data && "errors" in fetcher.data
-      ? fetcher.data.errors.form
-      : undefined;
+    fetcher.state === "idle" ? refusalOf(fetcher.data) : undefined;
   return (
     <Alert
       tone="warning"
@@ -91,6 +89,7 @@ export function NewerTemplateNote({
         ))}
         <fetcher.Form method="post" className="flex flex-col items-start gap-1">
           <input type="hidden" name="intent" value="deal-with-template" />
+          <input type="hidden" name="name" value={name} />
           <input type="hidden" name="version" value={version} />
           <Button
             type="submit"
@@ -101,9 +100,9 @@ export function NewerTemplateNote({
             Mark version {version} as dealt with
           </Button>
           {refused && (
-            <p role="alert" className="text-sm text-destructive">
-              {refused}
-            </p>
+            <Alert tone="critical">
+              <AlertTitle>{refused}</AlertTitle>
+            </Alert>
           )}
         </fetcher.Form>
       </div>

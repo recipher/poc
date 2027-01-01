@@ -1,4 +1,6 @@
 import { PlusIcon } from "@heroicons/react/16/solid";
+import { UsersIcon } from "@heroicons/react/20/solid";
+import { Alert, AlertDescription } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
 import {
   ChangesTab,
@@ -7,6 +9,10 @@ import {
   yesNo,
   type ChangeField,
 } from "@poc/ui/patterns/changes-tab";
+import { ConfirmDialog } from "@poc/ui/patterns/confirm-dialog";
+import { NothingYet } from "@poc/ui/patterns/empty-state";
+import { RecordHeader } from "@poc/ui/patterns/record-header";
+import { submissionOf } from "@poc/ui/react-router";
 import { Pager } from "@poc/ui/components/pager";
 import { TabBar } from "@poc/ui/components/tab-bar";
 import { type Country, countryName, isCountry } from "@poc/ui/lib/countries";
@@ -29,7 +35,9 @@ import {
   timesheetText,
 } from "../lib/policies";
 import { leaveYearText, monthNames } from "../lib/leave-year-setting";
-import type { PolicyFormResult } from "../lib/policy-forms";
+import { workerNoun } from "../lib/nouns";
+import { policiesSearchFor, policiesSearchOf } from "../lib/policies-search";
+import { type PolicyFormResult, refusalOf } from "../lib/policy-forms";
 import { allowanceInFullText } from "../lib/steps-text";
 import { sectionPaths } from "../lib/sections";
 import { durationText } from "../lib/timesheet";
@@ -39,19 +47,10 @@ import { CountryTemplateNote } from "./country-template-note";
 import { NotReachedNote } from "./not-reached";
 import { SetUpPolicy } from "./set-up-policy";
 import { templateHref } from "../lib/template-table";
-import { BackLink } from "./back-link";
 import { WarningNote } from "./policy-dialogs/dialog-parts";
 import { PolicyGrid } from "./policy-grid";
 import { TemplateComparison } from "./template-comparison";
 import { atStart, inText, possessive } from "../lib/place-names";
-
-export function BackToPolicies() {
-  return (
-    <div className="md:hidden">
-      <BackLink to="/policies">All Policies</BackLink>
-    </div>
-  );
-}
 
 function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
   if (value === null) return "Not set here";
@@ -218,31 +217,35 @@ function fieldsOf({
   };
 }
 
-/** Removes an empty Policy, which adding it again revives. */
+/** Removes an empty Policy, once asked, which adding it again revives. */
 function RemovePolicy({ name }: { name: string }) {
   const fetcher = useFetcher<PolicyFormResult>();
-  const refused =
-    fetcher.state === "idle" && fetcher.data && "errors" in fetcher.data
-      ? fetcher.data.errors.form
-      : undefined;
+  const { running, error } = submissionOf(fetcher);
+  const record = `${possessive(name)} Policy`;
   return (
-    <fetcher.Form method="post" className="flex flex-col items-start gap-1">
-      <input type="hidden" name="intent" value="remove-policy" />
-      <Button
-        type="submit"
-        variant="outline"
-        size="sm"
-        disabled={fetcher.state !== "idle"}
-        aria-label={`Remove ${possessive(name)} Policy`}
-      >
-        Remove
-      </Button>
-      {refused && (
-        <p role="alert" className="text-sm text-destructive">
-          {refused}
+    <ConfirmDialog
+      trigger={
+        <Button variant="outline" size="sm" aria-label={`Remove ${record}`}>
+          Remove
+        </Button>
+      }
+      verb="Remove"
+      record={record}
+      text={
+        <p>
+          It sets nothing, so nobody’s Time off changes. You can add it again.
         </p>
+      }
+      running={running}
+      error={error ?? refusalOf(fetcher.data)}
+      renderForm={({ children, ...props }) => (
+        <fetcher.Form method="post" {...props}>
+          <input type="hidden" name="intent" value="remove-policy" />
+          <input type="hidden" name="name" value={name} />
+          {children}
+        </fetcher.Form>
       )}
-    </fetcher.Form>
+    />
   );
 }
 
@@ -254,9 +257,12 @@ function RemovePolicy({ name }: { name: string }) {
 function HiddenNote({
   policy,
   hidden,
+  kept,
 }: {
   policy: PolicyPageData["stack"][number];
   hidden: PolicyPageData["hidden"];
+  /** The list's search, which a link to another Policy keeps. */
+  kept: string;
 }) {
   if (hidden.length === 0) return null;
   return (
@@ -269,7 +275,7 @@ function HiddenNote({
       <ul className="mt-1 flex list-disc flex-col gap-0.5 pl-4">
         {hidden.map(({ id, name, href, types }) => (
           <li key={id}>
-            <Link to={href} className="font-medium underline">
+            <Link to={href + kept} className="font-medium underline">
               {name}
             </Link>
             : {types.join(", ")}
@@ -315,16 +321,22 @@ export function PolicyPage({
     newer,
   } = data;
   const policy = stack.at(-1)!;
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  /** This page with what it's `asked`, and the list as it is. */
+  const at = (asked?: Record<string, string>) =>
+    pathname + policiesSearchFor(policiesSearchOf(search), asked);
+  const kept = policiesSearchFor(policiesSearchOf(search));
   const isDefault = policy.country === null;
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <BackToPolicies />
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold">{policy.name}</h2>
-          <p className="text-sm text-muted-foreground">
+      <RecordHeader
+        title={policy.name}
+        actions={
+          removable && !comparison && <RemovePolicy name={policy.name} />
+        }
+        summary={
+          <p>
             {workersPaging.total === 1
               ? "1 Worker"
               : `${workersPaging.total} Workers`}
@@ -334,40 +346,38 @@ export function PolicyPage({
               : "Read left to right: each column is what a Type comes to once that Policy has had its say."}{" "}
             Allowance and Accrual changes apply to the whole open Leave year.
           </p>
-        </div>
-        {removable && !comparison && <RemovePolicy name={policy.name} />}
-      </header>
+        }
+        details={[]}
+      />
       {fresh && !changes && !comparison && (
-        <div
-          role="note"
-          aria-label="Nothing set"
-          className="flex max-w-4xl flex-wrap items-center justify-between gap-3 rounded-md border p-3 text-sm"
-        >
-          <p>
+        <Alert role="note" aria-label="Nothing set" className="max-w-4xl">
+          <AlertDescription>
             This Policy sets nothing yet. Set it up in one go
             {fresh.template &&
               `, from ${possessive(policy.name)} template if you like`}
             .
-          </p>
-          <SetUpPolicy layer={fresh.layer} />
-        </div>
+          </AlertDescription>
+          <div className="col-start-2 mt-2">
+            <SetUpPolicy layer={fresh.layer} />
+          </div>
+        </Alert>
       )}
       {newer && <NewerTemplateNote name={policy.name} {...newer} />}
       <div>
         <TabBar
           label="This Policy"
           tabs={[
-            { label: "Settings", href: pathname, current: view === "settings" },
+            { label: "Settings", href: at(), current: view === "settings" },
             {
               label: "Changes",
-              href: `${pathname}?view=changes`,
+              href: at({ view: "changes" }),
               current: view === "changes",
             },
             ...(comparable
               ? [
                   {
                     label: "Template",
-                    href: `${pathname}?view=template`,
+                    href: at({ view: "template" }),
                     current: view === "template",
                   },
                 ]
@@ -379,7 +389,7 @@ export function PolicyPage({
         />
         {!changes && !comparison && (
           <>
-            <HiddenNote policy={policy} hidden={hidden} />
+            <HiddenNote policy={policy} hidden={hidden} kept={kept} />
             <PolicyGrid
               stack={stack}
               types={types}
@@ -401,7 +411,7 @@ export function PolicyPage({
           total={changes.total}
           fields={fieldsOf({ country: policy.country, ...changes })}
           showArchiveFields
-          href={(to) => `${pathname}?view=changes&changes-page=${to}`}
+          href={(to) => at({ view: "changes", "changes-page": String(to) })}
           renderLink={({ href, ...props }) => (
             <Link to={href} preventScrollReset {...props} />
           )}
@@ -417,7 +427,7 @@ export function PolicyPage({
                 {accounts.map((account) => (
                   <li key={account.id}>
                     <Button asChild variant="outline" size="sm">
-                      <Link to={account.href}>{account.name}</Link>
+                      <Link to={account.href + kept}>{account.name}</Link>
                     </Button>
                   </li>
                 ))}
@@ -429,7 +439,7 @@ export function PolicyPage({
               Workers under this Policy
             </h3>
             {workers.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Nobody yet.</p>
+              <NothingYet icon={UsersIcon} noun={workerNoun} />
             ) : (
               <ul
                 aria-labelledby="workers-under"
@@ -486,7 +496,7 @@ export function PolicyPage({
                 ))}
               </ul>
             )}
-            {workersPaging.pages > 1 && (
+            {workersPaging.total > 0 && (
               <div className="mt-2 max-w-4xl">
                 <Pager
                   label="Pages of Workers"
@@ -494,7 +504,7 @@ export function PolicyPage({
                   pages={workersPaging.pages}
                   size={workersPaging.size}
                   total={workersPaging.total}
-                  href={(to) => `${pathname}?workers-page=${to}`}
+                  href={(to) => at({ "workers-page": String(to) })}
                   renderLink={({ href, ...props }) => (
                     <Link to={href} preventScrollReset {...props} />
                   )}
@@ -522,8 +532,7 @@ export function NoPolicy({
 }) {
   return (
     <div className="flex flex-col items-start gap-3">
-      <BackToPolicies />
-      <h2 className="text-lg font-semibold">
+      <h2 className="text-xl font-semibold">
         No Policy for {inText(name)} yet
       </h2>
       <p className="text-sm text-muted-foreground">
@@ -543,6 +552,7 @@ export function NoPolicy({
       <div className="flex flex-wrap gap-2">
         <Form method="post">
           <input type="hidden" name="intent" value="add-policy" />
+          <input type="hidden" name="name" value={name} />
           <Button type="submit" size="sm">
             <PlusIcon aria-hidden className="size-4" />
             Add

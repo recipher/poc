@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { openFilters } from "../test/list";
 import { policyPages } from "../test/policy-page";
 import { contextOf, location, renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
@@ -86,7 +87,7 @@ describe("the table of templates", () => {
       "Workaround",
       "Open",
     ]);
-    expect(location()).toBe("/policies/templates?open=US");
+    await waitFor(() => expect(location()).toBe("/policies/templates?open=US"));
     expect(shown.getByRole("link", { name: "California" })).toHaveAttribute(
       "href",
       "/policies/templates/US/regions/US-CA?open=US",
@@ -111,21 +112,31 @@ describe("the table of templates", () => {
     await waitFor(() =>
       expect(names(shown)).toEqual(["United States", "California"]),
     );
-    expect(location()).toBe("/policies/templates?q=californ");
+    await waitFor(() =>
+      expect(location()).toBe("/policies/templates?q=californ"),
+    );
   });
 
   it("is filtered by grade and by whether there's a Policy", async () => {
     const shown = await table("?q=canada");
     // Canada's own fits, and stays for the 11 of its Regions that don't.
-    await chooseOption(screen, "Grade", "Workaround");
+    await chooseOption(await openFilters(), "Grade", "Workaround");
     await waitFor(() => expect(names(shown)).toHaveLength(12));
     expect(names(shown)).not.toContain("Nunavut");
     expect(names(shown)[0]).toBe("Canada");
 
-    await chooseOption(screen, "Policy", "Has a Policy");
-    expect(await screen.findByText("No templates match.")).toBeInTheDocument();
-    expect(location()).toBe(
-      "/policies/templates?q=canada&grade=workaround&policy=yes",
+    await chooseOption(await openFilters(), "Policy", "Has a Policy");
+    expect(await screen.findByText("No templates match")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "You searched for “canada”, with these filters: Workaround, Has a Policy.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("table")).toBeNull();
+    await waitFor(() =>
+      expect(location()).toBe(
+        "/policies/templates?q=canada&grade=workaround&policy=yes",
+      ),
     );
   });
 

@@ -19,6 +19,7 @@ import {
   setupPage,
   type,
 } from "../test/policy-setup";
+import { policyRows } from "../test/list";
 import { press } from "../test/press";
 import { location, renderAt } from "../test/render";
 import { toolFixtures } from "../test/tool-fixtures";
@@ -105,19 +106,14 @@ describe("an Account's Policy for one Region", () => {
     fireEvent.change(screen.getByRole("searchbox", { name: /Policies/ }), {
       target: { value: "karnat" },
     });
-    const list = within(
-      screen.getByRole("navigation", { name: "Policies list" }),
-    );
-    await waitFor(() =>
+    await waitFor(async () =>
       expect(
-        within(list.getByRole("list"))
-          .getAllByRole("link")
-          .map((link) => link.getAttribute("aria-label")?.split(",")[0]),
+        (await policyRows()).map((row) => row.textContent.replace(/\d.*/, "")),
       ).toEqual([
         "India",
-        "Acme Construction",
-        "Acme Construction in Karnataka",
-        "Karnataka",
+        "Acme ConstructionIn India · ",
+        "Acme ConstructionIn Karnataka · ",
+        "KarnatakaState or union territory · ",
       ]),
     );
   });
@@ -159,6 +155,7 @@ describe("an Account's Policy for one Region", () => {
     fireEvent.click(
       await screen.findByRole("button", { name: `Remove ${name}’s Policy` }),
     );
+    await press(await dialog(), "Remove");
     await screen.findByRole("heading", { name: `No Policy for ${name} yet` });
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
     await grid(name);

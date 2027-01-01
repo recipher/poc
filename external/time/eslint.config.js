@@ -97,10 +97,8 @@ export default defineConfig([
     rules: { "poc/typographic-quotes": "error" },
   },
   {
-    // The design system's. Off until their last use goes: `no-type-size`,
-    // `no-raw-table`, `no-raw-checkbox`, `no-raw-radio`,
-    // `no-raw-date-input` and
-    // `no-date-format`.
+    // The design system's. Off until their last use goes: `no-raw-radio`,
+    // `no-raw-date-input` and `no-date-format`.
     files: ["**/*.{ts,tsx}"],
     ignores: ["**/*.test.{ts,tsx}"],
     plugins: { poc },
@@ -110,6 +108,9 @@ export default defineConfig([
       "poc/no-palette": "error",
       "poc/no-list-column": "error",
       "poc/no-match-text": "error",
+      "poc/no-raw-checkbox": "error",
+      "poc/no-raw-table": "error",
+      "poc/no-type-size": "error",
     },
   },
   {
@@ -121,13 +122,38 @@ export default defineConfig([
     rules: { "poc/no-palette": "off" },
   },
   {
-    // The last empty states of their own, until these pages take the shared list.
-    files: [
-      "app/routes/entitlements.tsx",
-      "app/routes/policies-list.tsx",
-      "app/routes/templates.tsx",
-    ],
+    // The last empty state of its own, until this page takes the shared ones.
+    files: ["app/routes/entitlements.tsx"],
     rules: { "poc/no-match-text": "off" },
+  },
+  {
+    // The last hand-built tables.
+    files: [
+      "app/components/carry-overs-view.tsx",
+      "app/components/leaves-table.tsx",
+      "app/components/rolling-card.tsx",
+      "app/components/week-sheet.tsx",
+      "app/components/working-patterns.tsx",
+      "app/routes/entitlements.tsx",
+    ],
+    rules: { "poc/no-raw-table": "off" },
+  },
+  {
+    // The last raw checkboxes: a Policy's settings, and the Time off form.
+    files: [
+      "app/components/policy-dialogs/**/*.tsx",
+      "app/components/time-off-form.tsx",
+    ],
+    rules: { "poc/no-raw-checkbox": "off" },
+  },
+  {
+    // The last sizes of their own: a Policy's settings and its setup.
+    files: [
+      "app/components/policy-dialogs/dialog-parts.tsx",
+      "app/components/policy-setup/policy-setup.tsx",
+      "app/components/policy-setup/start-from.tsx",
+    ],
+    rules: { "poc/no-type-size": "off" },
   },
   {
     // Applied migrations, never edited (ADR 0012), that name their release.
