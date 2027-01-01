@@ -2,8 +2,8 @@ import * as React from "react";
 
 import { isCountry } from "../lib/countries";
 import { formatDate, isDate } from "../lib/date";
-import { exactTime, relativeTime } from "../lib/relative-time";
 import { CountryWithFlag } from "../components/country-with-flag";
+import { Moment } from "../components/moment";
 import { Pager, type PagerLinkProps } from "../components/pager";
 
 /** `kind` is a string, not the union, so a kind from a newer deploy still shows. */
@@ -128,15 +128,10 @@ export function ChangesTab({
                   </span>
                 )}
               </header>
-              <time
-                dateTime={change.at.toISOString()}
-                title={exactTime(change.at)}
+              <Moment
+                at={change.at}
                 className="text-sm text-muted-foreground"
-                // Relative to now, which moves between server and browser.
-                suppressHydrationWarning
-              >
-                {relativeTime(change.at)}
-              </time>
+              />
             </div>
             {(showArchiveFields || !withoutFields.has(change.kind)) && (
               <FieldLines change={change} fields={fields} />

@@ -490,11 +490,11 @@ describe("a Worker's Service date on the form", () => {
     const edit = await within(pane()).findByRole("link", { name: "Edit" });
     expect(
       within(pane()).getByText("Service date").nextElementSibling,
-    ).toHaveTextContent("2 Sept 2016");
+    ).toHaveTextContent("2 Sep 2016");
 
     fireEvent.click(edit);
     await screen.findByRole("heading", { name: "Edit Kenji Watanabe" });
-    expect(field("Service date")).toHaveTextContent("2 Sept 2016");
+    expect(field("Service date")).toHaveTextContent("2 Sep 2016");
     fireEvent.click(field("Service date"));
     fireEvent.click(await screen.findByRole("button", { name: "Clear" }));
     save();

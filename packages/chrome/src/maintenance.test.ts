@@ -1,6 +1,8 @@
 import { screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { formatMoment } from "@poc/ui/lib/moment";
+
 import { apps } from "./apps";
 import { maintenancePage } from "./maintenance";
 
@@ -52,13 +54,11 @@ describe("the maintenance page", () => {
     expect(updates).toHaveTextContent(
       "Closed until maintenance work is completed.",
     );
-    expect(within(updates).getByText(/09:00 UTC/)).toHaveAttribute(
+    expect(within(updates).getByText("10 Dec 2026, 09:00 UTC")).toHaveAttribute(
       "datetime",
       "2026-12-10T09:00:00.000Z",
     );
-    expect(page.body).toHaveTextContent(
-      "Started 09:00 UTC on 10 December 2026",
-    );
+    expect(page.body).toHaveTextContent("Started 10 Dec 2026, 09:00 UTC");
     expect(page.body).toHaveTextContent("No end time given");
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
     expect(screen.queryByText(/Expected back/)).not.toBeInTheDocument();
@@ -95,10 +95,10 @@ describe("the maintenance page", () => {
     expect(screen.getByRole("list", { name: "Updates" })).toHaveTextContent(
       "Moving Worker to a new database.",
     );
-    const until = screen.getByText("11:30 UTC on 10 December 2026");
+    const until = screen.getByText("10 Dec 2026, 11:30 UTC");
     expect(until).toHaveAttribute("datetime", "2026-12-10T11:30:00.000Z");
     expect(until.parentElement).toHaveTextContent(
-      "Expected back 11:30 UTC on 10 December 2026",
+      "Expected back 10 Dec 2026, 11:30 UTC",
     );
     expect(page.body).not.toHaveTextContent("No end time given");
   });
@@ -141,11 +141,24 @@ describe("the maintenance page", () => {
 
     runScripts(html);
 
-    const until = page.querySelector('time[datetime^="2099"]');
-    expect(until).toHaveTextContent(/9:30/);
-    expect(until).toHaveTextContent(/2099/);
-    expect(until).toHaveTextContent(/GMT\+9/);
+    expect(page.body).toHaveTextContent("Started 1 Jan 2099, 07:00 GMT+9");
+    expect(page.body).toHaveTextContent(
+      "Expected back 1 Jan 2099, 09:30 GMT+9",
+    );
     expect(page.body).not.toHaveTextContent(/UTC/);
+  });
+
+  it("writes its times as the rest of the suite does, September and midnight too", () => {
+    inZone("Europe/London");
+    const since = "2026-09-04T23:00:00Z";
+    const html = maintenancePage({ since });
+    show(html);
+
+    runScripts(html);
+
+    const shown = formatMoment(new Date(since));
+    expect(shown).toBe("5 Sep 2026, 00:00");
+    expect(page.body).toHaveTextContent(`Started ${shown} BST`);
   });
 
   it("leaves out an until that isn't a time", () => {

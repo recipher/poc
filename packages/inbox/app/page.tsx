@@ -15,7 +15,6 @@ import {
 } from "@heroicons/react/20/solid";
 import { findApp } from "@poc/chrome/apps";
 import { AppHeader } from "@poc/chrome/components/app-header";
-import { timeAgo } from "@poc/chrome/time-ago";
 import { ShellLink } from "@poc/frame/next";
 import {
   type Notification,
@@ -27,6 +26,7 @@ import { Badge } from "@poc/ui/components/badge";
 import { Button } from "@poc/ui/components/button";
 import { Checkbox } from "@poc/ui/components/checkbox";
 import { EmptyState } from "@poc/ui/patterns/empty-state";
+import { Moment } from "@poc/ui/components/moment";
 import { Pager } from "@poc/ui/components/pager";
 import {
   Select,
@@ -468,12 +468,12 @@ function Row({
           {app?.label ?? notification.app}
         </span>
       )}
-      <time
-        dateTime={createdAt}
+      <Moment
+        at={createdAt}
+        show="ago"
+        now={now}
         className="w-24 shrink-0 text-right text-xs text-muted-foreground"
-      >
-        {timeAgo(createdAt, now)}
-      </time>
+      />
     </li>
   );
 }

@@ -1,3 +1,5 @@
+import { formatMoment } from "@poc/ui/lib/moment";
+
 import { apps, findApp } from "./apps";
 import {
   escapeHtml,
@@ -11,7 +13,7 @@ import { themeScript } from "./theme-script";
  * Maintenance 503 page (ADR 0048): a self-contained HTML document needing no
  * User or stylesheet, since `@poc/auth` middleware answers with it before
  * sign-in. Its only CSP is `frame-ancestors`, allowing the inline scripts to
- * run. Server-rendered times are UTC (no User timezone) and rewritten client-side.
+ * run.
  */
 export function maintenancePage({
   slug,
@@ -102,19 +104,7 @@ function appList() {
 }
 
 function time(date: Date) {
-  return `<time datetime="${date.toISOString()}">${escapeHtml(utc(date))}</time>`;
-}
-
-function utc(date: Date) {
-  const time = new Intl.DateTimeFormat("en-GB", {
-    timeStyle: "short",
-    timeZone: "UTC",
-  }).format(date);
-  const day = new Intl.DateTimeFormat("en-GB", {
-    dateStyle: "long",
-    timeZone: "UTC",
-  }).format(date);
-  return `${time} UTC on ${day}`;
+  return `<time datetime="${date.toISOString()}">${formatMoment(date, { zone: "UTC" })} UTC</time>`;
 }
 
 /**
@@ -124,16 +114,18 @@ function utc(date: Date) {
 const framedScript = `if (window.parent !== window) document.documentElement.classList.add("framed");`;
 
 /**
+ * Writes times as `formatMoment` does, which this page can't load, and names
+ * their zone, as without this script they're UTC.
+ *
  * Uses `redirect: "manual"` on the `HEAD` recheck so a redirect to Auth0
  * returns status 0 (triggering reload) instead of failing on CORS.
  */
 const behaviour = `(function () {
-  var full = { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "short" };
-  var short = { hour: "2-digit", minute: "2-digit", timeZoneName: "short" };
-  var today = new Date().toDateString();
+  var day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  var clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZoneName: "short" });
   for (var time of document.querySelectorAll("time[datetime]")) {
     var at = new Date(time.getAttribute("datetime"));
-    time.textContent = at.toLocaleString(undefined, at.toDateString() === today ? short : full);
+    time.textContent = day.format(at).replace("Sept", "Sep") + ", " + clock.format(at);
   }
   var bar = document.querySelector("[role=progressbar]");
   var fill = bar && bar.firstElementChild;

@@ -2,7 +2,7 @@ import * as React from "react";
 import { CalendarIcon } from "@heroicons/react/16/solid";
 import { cn } from "cn";
 
-import { formatDate, isDate } from "../lib/date";
+import { formatDate, isDate, isoDay } from "../lib/date";
 import { Button } from "./button";
 import { Calendar } from "./calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
@@ -28,11 +28,6 @@ function toDay(iso: string | undefined) {
   if (!iso || !isDate(iso)) return undefined;
   const [year, month, day] = iso.split("-").map(Number);
   return new Date(year!, month! - 1, day);
-}
-
-function toIso(day: Date) {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
 }
 
 const yearsAhead = 10;
@@ -117,7 +112,7 @@ function DatePicker({
           endMonth={last ?? new Date(today.getFullYear() + yearsAhead, 11, 31)}
           disabled={disabled}
           // The chosen day, clicked again, keeps it: Clear is what clears.
-          onSelect={(day) => (day ? choose(toIso(day)) : setOpen(false))}
+          onSelect={(day) => (day ? choose(isoDay(day)) : setOpen(false))}
         />
         {!required && chosen && (
           <div className="border-t p-2">
