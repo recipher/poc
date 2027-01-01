@@ -1,5 +1,5 @@
 import { useShellLeaveWarning } from "@poc/frame/react-router";
-import { useCallback } from "react";
+import { type RefObject, useCallback, useRef } from "react";
 import { useBeforeUnload, useBlocker } from "react-router";
 
 export interface LeaveWarning {
@@ -7,6 +7,8 @@ export interface LeaveWarning {
   leaving: boolean;
   leave: () => void;
   stay: () => void;
+  /** What had focus as it was stopped, such as the link. */
+  opener: RefObject<HTMLElement | null>;
 }
 
 /** What's asked before leaving, said here and by the Shell. */
@@ -27,10 +29,12 @@ export function useLeaveWarning(unsaved: boolean): LeaveWarning {
     unsaved,
     `${leaveQuestion.title} ${leaveQuestion.loses}`,
   );
-  const blocker = useBlocker(
-    ({ currentLocation, nextLocation }) =>
-      currentLocation.pathname !== nextLocation.pathname && unsaved,
-  );
+  const opener = useRef<HTMLElement>(null);
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => {
+    const stops = currentLocation.pathname !== nextLocation.pathname && unsaved;
+    if (stops) opener.current = document.activeElement as HTMLElement | null;
+    return stops;
+  });
   useBeforeUnload(
     useCallback(
       (event) => {
@@ -42,6 +46,7 @@ export function useLeaveWarning(unsaved: boolean): LeaveWarning {
   const leaving = blocker.state === "blocked";
   return {
     leaving,
+    opener,
     leave: () => blocker.proceed?.(),
     stay: () => {
       if (leaving) blocker.reset();

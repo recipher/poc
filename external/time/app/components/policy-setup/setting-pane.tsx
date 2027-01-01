@@ -28,10 +28,10 @@ function Way({
       aria-describedby={refusal && refusalId}
       onClick={onChoose}
       className={cn(
-        "rounded-[5px] px-3 py-1 text-sm disabled:opacity-50",
+        "cursor-pointer rounded-sm px-3 py-1 text-sm focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50",
         current
-          ? "bg-background font-medium shadow-sm"
-          : "text-muted-foreground",
+          ? "bg-background font-medium"
+          : "text-muted-foreground enabled:hover:text-foreground",
       )}
     >
       {children}
@@ -58,8 +58,10 @@ function TypeTabs({
               aria-current={current || undefined}
               onClick={() => onChoose(part)}
               className={cn(
-                "-mb-px border-b-2 border-transparent pb-2 text-muted-foreground",
-                current && "border-primary font-medium text-foreground",
+                "-mb-px cursor-pointer border-b-2 pb-2 font-medium focus-visible:outline-2 focus-visible:outline-ring",
+                current
+                  ? "border-primary text-foreground"
+                  : "border-transparent text-muted-foreground hover:border-border hover:text-foreground",
               )}
             >
               {label}
@@ -100,7 +102,7 @@ export function SettingPane({
         <div
           role="group"
           aria-label={`What ${name} is here`}
-          className="flex w-fit flex-wrap rounded-md bg-muted p-1"
+          className="flex w-fit flex-wrap gap-1 rounded-md bg-muted p-1"
         >
           <Way
             current={!isSetting && !withdrawn}

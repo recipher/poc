@@ -12,7 +12,7 @@ import type { FieldControl, GroupControl } from "@poc/ui/components/form-field";
 import { Input } from "@poc/ui/components/input";
 import { cn } from "@poc/ui/lib/utils";
 import { Label } from "@poc/ui/components/label";
-import { type ReactNode, useContext } from "react";
+import { type ReactNode, useContext, useEffect, useRef } from "react";
 
 import { amountText } from "../../lib/policies";
 import type { Typed } from "./dialog-values";
@@ -40,10 +40,27 @@ export function FormError({
   children?: string | undefined;
 }) {
   return children ? (
-    <Alert tone="critical" data-refusal id={id} tabIndex={id ? -1 : undefined}>
+    <Alert tone="critical" data-refusal id={id} tabIndex={-1}>
       <AlertDescription>{children}</AlertDescription>
     </Alert>
   ) : null;
+}
+
+/** Takes focus as it shows, as what it's the title of has replaced what was pressed. */
+function PageTitle({ children }: { children: string }) {
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (document.hasFocus()) title.current?.focus();
+  }, []);
+  return (
+    <h4
+      ref={title}
+      tabIndex={-1}
+      className="w-fit scroll-mt-24 rounded-sm font-medium outline-offset-4 outline-none focus-visible:outline-2 focus-visible:outline-ring"
+    >
+      {children}
+    </h4>
+  );
 }
 
 /**
@@ -72,7 +89,7 @@ export function FormDialog({
   if (useInPage()) {
     return (
       <div className="flex min-w-0 flex-col gap-4 text-sm">
-        {pageTitle && <h4 className="font-medium">{pageTitle}</h4>}
+        {pageTitle && <PageTitle key={pageTitle}>{pageTitle}</PageTitle>}
         {description && (
           <p className="text-sm text-muted-foreground">{description}</p>
         )}
