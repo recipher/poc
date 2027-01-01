@@ -58,6 +58,7 @@ export default defineConfig([
     "**/next-env.d.ts",
     "**/.sst",
     "**/coverage",
+    "**/playwright-report",
     "**/sst-env.d.ts",
     ".agents",
     ".claude",
