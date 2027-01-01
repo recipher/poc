@@ -15,6 +15,7 @@ Import each from `@poc/ui/patterns/<name>`.
 - **`archived-badge`**: marks an Archived record
 - **`back-link`**: the way back from a full page, above its heading
 - **`changes-tab`**: a record’s History, paged
+- **`closures-and-holidays`**: a year of Holidays with a record’s own Closures and Worked Holidays, and where they’re edited
 - **`confirm-dialog`**: asks “are you sure?” about one action on one record, with the standard words for archiving
 - **`empty-state`**: the messages where there’s nothing to show: no match, nothing yet, nothing chosen, couldn’t load and not found
 - **`filters`**: a list’s search beside one Filter button, with a chip for each filter in use

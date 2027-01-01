@@ -112,7 +112,7 @@ test.describe("the Accounts list", () => {
       accountApp,
     );
     const list = opened.app.getByRole("region", { name: "Accounts" });
-    await expect(list.getByText(`No Accounts match ${word}.`)).toBeVisible();
+    await expect(list.getByText("No Accounts match")).toBeVisible();
 
     const app = appIn(page);
     await page.goto(`${urls.shell}/account/accounts/new`);
@@ -409,9 +409,7 @@ test.describe("an Account's Workers tab", () => {
     const other = await context.newPage();
     // The Workers tab is at the Account's own address.
     const opened = await openHearing(other, pathOf(page), accountApp);
-    await expect(
-      opened.app.getByText("No Workers for this Account."),
-    ).toBeVisible();
+    await expect(opened.app.getByText("No Workers yet")).toBeVisible();
     const tab = workersTab(opened.app);
 
     await (await newWorkerOffering(page, account)).click();
@@ -431,9 +429,7 @@ test.describe("an Account's Workers tab", () => {
     );
 
     await archive(app, "Selected Worker");
-    await expect(
-      opened.app.getByText("No Workers for this Account."),
-    ).toBeVisible(nudged);
+    await expect(opened.app.getByText("No Workers yet")).toBeVisible(nudged);
 
     await restore(app, "Selected Worker");
     await expect(tab.getByRole("link", { name: renamed })).toBeVisible(nudged);

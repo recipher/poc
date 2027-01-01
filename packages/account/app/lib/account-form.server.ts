@@ -1,4 +1,5 @@
 import type { FieldErrors } from "@poc/ui/hooks/use-inline-checks";
+import { noteFields } from "@poc/ui/lib/note";
 import { data, redirect } from "react-router";
 import type { z } from "zod";
 
@@ -9,7 +10,7 @@ import {
   memberRolesInput,
   noteInput,
 } from "../data/account-input.server";
-import { accountFields, memberFields, noteFields } from "./account-checks";
+import { accountFields, memberFields } from "./account-checks";
 import { accountPath } from "./account-path";
 
 export function readAccount(request: Request) {

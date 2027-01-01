@@ -84,7 +84,7 @@ describe("Accounts", () => {
     expect(
       screen.getByRole("region", { name: "Accounts" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Select an Account")).toBeInTheDocument();
+    expect(screen.getByText("Choose an Account")).toBeInTheDocument();
   });
 
   it("leads each account's row with its country's flag", async () => {
@@ -127,15 +127,9 @@ describe("Accounts", () => {
     expect(links).toHaveLength(1);
     expect(links[0]).toHaveAttribute("href", `/accounts/${acme.id}?q=acme`);
     expect(links[0]).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("link", { name: "All Accounts" })).toHaveAttribute(
-      "href",
-      "/?q=acme",
-    ); // On the name's line, as one row, not above the header.
     expect(
-      screen.getByRole("link", { name: "All Accounts" }).parentElement,
-    ).toBe(
-      screen.getByRole("heading", { level: 2 }).parentElement?.parentElement,
-    );
+      screen.getByRole("link", { name: "Back to Accounts" }),
+    ).toHaveAttribute("href", "/?q=acme");
   });
 
   it("shows the account's Region and country by name as its Country, its flag left unannounced", async () => {
@@ -155,10 +149,17 @@ describe("Accounts", () => {
   it("says when nothing matches", async () => {
     renderAt("/?q=zzz");
 
-    expect(
-      (await screen.findByText("zzz", { selector: "strong" })).closest("p"),
-    ).toHaveTextContent(/^No Accounts match zzz\.$/);
+    expect(await screen.findByText("No Accounts match")).toBeInTheDocument();
+    expect(screen.getByText("You searched for “zzz”.")).toBeInTheDocument();
     expect(screen.queryByRole("list")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+
+    await waitFor(() =>
+      expect(within(accountsList()).getAllByRole("link")).toHaveLength(
+        accounts.length,
+      ),
+    );
   });
 
   it("searches without losing the selection", async () => {

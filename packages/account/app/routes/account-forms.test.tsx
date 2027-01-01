@@ -470,7 +470,7 @@ describe("editing an Account", () => {
       within(pane()).getByText("Owned by priya@x.test"),
     ).toBeInTheDocument();
     expect(
-      within(pane()).getByRole("link", { name: "All Accounts" }),
+      screen.getByRole("link", { name: "Back to Accounts" }),
     ).toHaveAttribute("href", "/?q=acme");
     expect(
       await owner
@@ -481,6 +481,24 @@ describe("editing an Account", () => {
     ).toEqual({
       updatedBy: { id: user.id, name: user.name, email: user.email },
     });
+  });
+
+  it("can't be saved twice: Save is disabled until the saved Account shows, keeping its label", async () => {
+    renderAt(`/accounts/${cobalt.id}/edit`);
+    await screen.findByRole("heading", { name: "Edit Cobalt Facilities" });
+    const button = within(pane()).getByRole("button", { name: "Save" });
+
+    save();
+
+    // Each state it passes through on the way, its redirect's loading included.
+    const seen: string[] = [];
+    while (button.isConnected) {
+      seen.push(
+        `${button.textContent}${button.hasAttribute("disabled") ? ", disabled" : ""}`,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    expect([...new Set(seen.slice(1))]).toEqual(["Save, disabled"]);
   });
 
   it("shows a field error for a bad change, keeping the input, without a toast", async () => {
@@ -523,7 +541,7 @@ describe("a save that fails unexpectedly", () => {
       save();
 
       expect(await findToast("alert")).toHaveTextContent(
-        "Couldn't save Cobalt FM: something went wrong. Try again.",
+        "Couldn’t save Cobalt FM: something went wrong. Try again.",
       );
       expect(queryToast("status")).not.toBeInTheDocument();
       expect(
@@ -550,7 +568,7 @@ describe("a save that fails unexpectedly", () => {
     save();
 
     expect(await findToast("alert")).toHaveTextContent(
-      "Couldn't save Juniper Builds: something went wrong. Try again.",
+      "Couldn’t save Juniper Builds: something went wrong. Try again.",
     );
     expect(screen.getByRole("heading", { name: "New Account" })).toBeVisible();
     expect(field("Name")).toHaveValue("Juniper Builds");
