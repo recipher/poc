@@ -6,7 +6,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createHolidaysData } from "../data/holidays.server";
-import { location, renderAt } from "../test/render";
+import {
+  holidaysColumn,
+  location,
+  openFilters,
+  pressBack,
+  renderAt,
+  rows,
+} from "../test/render";
 
 // The tests add Regions and Holidays, so they get their own database. Only
 // the owner may add Regions, as Sync does.
@@ -45,14 +52,6 @@ function added(name: string, date: string, regions: string[] = []) {
   return data.addHoliday("GB", 2026, { name, date, observed: null, regions });
 }
 
-const holidaysColumn = (name = "United Kingdom") =>
-  within(screen.getByRole("region", { name }));
-/** The year's rows, as their text. */
-const rows = () =>
-  holidaysColumn()
-    .queryAllByRole("listitem")
-    .map((row) => row.textContent);
-
 /** The open Holiday's Details' values, by label. */
 async function details(name: string) {
   const holiday = within(await screen.findByRole("article", { name }));
@@ -63,26 +62,40 @@ async function details(name: string) {
   );
 }
 
-/** Picks `option` in the Holidays column's select labelled `label`. */
-async function pick(label: string, option: string) {
-  fireEvent.keyDown(holidaysColumn().getByRole("combobox", { name: label }), {
+/** Chooses `option` in the select of `within`. */
+async function choose(
+  within: Pick<ReturnType<typeof holidaysColumn>, "getByRole">,
+  label: string,
+  option: string,
+) {
+  fireEvent.keyDown(within.getByRole("combobox", { name: label }), {
     key: "Enter",
   });
   fireEvent.click(await screen.findByRole("option", { name: option }));
 }
+const chooseRegion = async (option: string) =>
+  choose(await openFilters(), "Region", option);
+/** What narrows the list, and adds to it, in words. */
+const chips = () =>
+  holidaysColumn()
+    .queryAllByRole("button", { name: /^Remove filter: / })
+    .map((chip) => chip.getAttribute("aria-label")!.split(": ")[1]);
 
-describe("the Region picker", () => {
+describe("the Region filter", () => {
   it("offers All Regions and each of a Country's Regions by name", async () => {
     renderAt("/countries/gb/2026", data);
     await screen.findByRole("heading", { level: 2, name: "United Kingdom" });
 
-    const region = holidaysColumn().getByRole("combobox", { name: "Region" });
+    const region = (await openFilters()).getByRole("combobox", {
+      name: "Region",
+    });
     expect(region).toHaveTextContent("All Regions");
     fireEvent.keyDown(region, { key: "Enter" });
 
     const options = await screen.findAllByRole("option");
     expect(options.map((option) => option.textContent)).toEqual([
       "All Regions",
+      "Nationwide only",
       "England",
       "Northern Ireland",
       "Scotland",
@@ -94,9 +107,13 @@ describe("the Region picker", () => {
     renderAt("/countries/fr/2026", data);
     await screen.findByRole("heading", { level: 2, name: "France" });
 
+    const filters = await openFilters();
     expect(
-      holidaysColumn("France").queryByRole("combobox", { name: "Region" }),
+      filters.queryByRole("combobox", { name: "Region" }),
     ).not.toBeInTheDocument();
+    expect(
+      filters.getByRole("switch", { name: "Show removed" }),
+    ).toBeInTheDocument();
   });
 
   it("shows a Region's own Holidays and the nationwide ones, keeping the search", async () => {
@@ -107,7 +124,7 @@ describe("the Region picker", () => {
     renderAt("/countries/gb/2026?q=uni", data);
     await waitFor(() => expect(rows()).toHaveLength(4));
 
-    await pick("Region", "Scotland");
+    await chooseRegion("Scotland");
 
     await waitFor(() =>
       expect(location()).toBe("/countries/gb/2026?q=uni&region=gb-sct"),
@@ -118,20 +135,72 @@ describe("the Region picker", () => {
       expect.stringContaining("Early May bank holiday"),
       expect.stringContaining("St Andrew's Day"),
     ]);
-    expect(
-      holidaysColumn().getByRole("combobox", { name: "Region" }),
-    ).toHaveTextContent("Scotland");
+    expect(chips()).toEqual(["Scotland"]);
+  });
+
+  it("shows only what the whole Country keeps", async () => {
+    await added("New Year's Day", "2026-01-01");
+    await added("St Andrew's Day", "2026-11-30", ["GB-SCT"]);
+    renderAt("/countries/gb/2026?q=uni", data);
+    await waitFor(() => expect(rows()).toHaveLength(2));
+
+    await chooseRegion("Nationwide only");
+
+    await waitFor(() =>
+      expect(location()).toBe("/countries/gb/2026?q=uni&region=nationwide"),
+    );
+    await waitFor(() => expect(rows()).toHaveLength(1));
+    expect(rows()).toEqual([expect.stringContaining("New Year's Day")]);
+    expect(chips()).toEqual(["Nationwide only"]);
+  });
+
+  it("ignores Nationwide only for a Country with no Regions", async () => {
+    await data.addHoliday("FR", 2026, {
+      name: "Bastille Day",
+      date: "2026-07-14",
+      observed: null,
+      regions: [],
+    });
+    renderAt("/countries/fr/2026?region=nationwide", data);
+
+    await waitFor(() => expect(rows()).toHaveLength(1));
+    expect(chips()).toEqual([]);
   });
 });
 
 describe("a Region in the URL", () => {
+  it("names itself when it leaves no Holidays, and can be cleared there", async () => {
+    await added("St David's Day", "2026-03-01", ["GB-WLS"]);
+    renderAt("/countries/gb/2026?region=gb-sct&removed=1", data);
+
+    expect(await screen.findByText("No Holidays match")).toBeInTheDocument();
+    expect(screen.getByText("Filters in use: Scotland.")).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getAllByRole("button", { name: "Clear filters" }).at(-1)!,
+    );
+    await waitFor(() => expect(rows()).toHaveLength(1));
+    expect(location()).toBe("/countries/gb/2026?removed=1");
+  });
+
+  it("keeps the Countries' page when it changes", async () => {
+    renderAt("/countries/gb/2026?page=2&region=gb-sct", data);
+    await screen.findByRole("heading", { level: 2, name: "United Kingdom" });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Remove filter: Scotland" }),
+    );
+
+    await waitFor(() => expect(location()).toBe("/countries/gb/2026?page=2"));
+  });
+
   it("goes back to every Region from All Regions", async () => {
     await added("New Year's Day", "2026-01-01");
     await added("St David's Day", "2026-03-01", ["GB-WLS"]);
     renderAt("/countries/gb/2026?region=gb-sct&removed=1", data);
     await waitFor(() => expect(rows()).toHaveLength(1));
 
-    await pick("Region", "All Regions");
+    await chooseRegion("All Regions");
 
     await waitFor(() =>
       expect(location()).toBe("/countries/gb/2026?removed=1"),
@@ -144,7 +213,7 @@ describe("a Region in the URL", () => {
     renderAt(`/countries/gb/2026/holidays/${day.id}?q=uni`, data);
     await screen.findByRole("article", { name: "St Andrew's Day" });
 
-    await pick("Region", "Wales");
+    await chooseRegion("Wales");
 
     await waitFor(() =>
       expect(location()).toBe("/countries/gb/2026?q=uni&region=gb-wls"),
@@ -159,7 +228,7 @@ describe("a Region in the URL", () => {
     renderAt(`/countries/gb/2026?q=uni&region=gb-sct`, data);
 
     const row = within(
-      await screen.findByRole("list", { name: "Holidays" }),
+      await screen.findByRole("region", { name: "Holidays" }),
     ).getByRole("link", { name: /St Andrew's Day/ });
     expect(row).toHaveAttribute(
       "href",
@@ -168,14 +237,12 @@ describe("a Region in the URL", () => {
     fireEvent.click(row);
     await screen.findByRole("article", { name: "St Andrew's Day" });
 
-    await pick("Year", "2027");
+    await choose(holidaysColumn(), "Year", "2027");
 
     await waitFor(() =>
       expect(location()).toBe("/countries/gb/2027?q=uni&region=gb-sct"),
     );
-    expect(
-      holidaysColumn().getByRole("combobox", { name: "Region" }),
-    ).toHaveTextContent("Scotland");
+    expect(chips()).toEqual(["Scotland"]);
   });
 
   it("is dropped by picking another Country, which keeps the rest of the search", async () => {
@@ -194,9 +261,95 @@ describe("a Region in the URL", () => {
     renderAt("/countries/gb/2026?region=fr-idf", data);
 
     await waitFor(() => expect(rows()).toHaveLength(2));
+    expect(chips()).toEqual([]);
+  });
+});
+
+describe("a year still on its way", () => {
+  /** Opens the United Kingdom's 2026, whose next loads wait for the function it gives. */
+  async function openSlowly(search = "") {
+    let release = () => {};
+    let arrives = Promise.resolve();
+    renderAt(`/countries/gb/2026${search}`, data, {
+      yearArrives: () => arrives,
+    });
+    await screen.findByRole("heading", { level: 2, name: "United Kingdom" });
+    arrives = new Promise((done) => (release = done));
+    return () => release();
+  }
+
+  it("keeps a Region chosen just before another year", async () => {
+    const load = await openSlowly("?q=uni");
+
+    await chooseRegion("Scotland");
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    await choose(holidaysColumn(), "Year", "2027");
+    load();
+
+    await waitFor(() =>
+      expect(location()).toBe("/countries/gb/2027?q=uni&region=gb-sct"),
+    );
+  });
+
+  it("builds every link from what was asked for, and says it's loading", async () => {
+    await added("New Year's Day", "2026-01-01");
+    const load = await openSlowly();
+
+    await chooseRegion("Scotland");
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+
+    const href = (name: RegExp | string) =>
+      holidaysColumn().getByRole("link", { name }).getAttribute("href");
+    await waitFor(() =>
+      expect(href("Add")).toBe("/countries/gb/2026/holidays/new?region=gb-sct"),
+    );
+    expect(href(/New Year's Day/)).toMatch(/\?region=gb-sct$/);
+    expect(href("Calendar")).toBe(
+      "/countries/gb/2026?region=gb-sct&view=calendar",
+    );
     expect(
-      holidaysColumn().getByRole("combobox", { name: "Region" }),
-    ).toHaveTextContent("All Regions");
+      await holidaysColumn().findByText("Loading Holidays…"),
+    ).toBeInTheDocument();
+    load();
+    expect(await holidaysColumn().findByText("1 Holiday")).toBeInTheDocument();
+  });
+
+  it("isn't loading while a Holiday opens", async () => {
+    await added("New Year's Day", "2026-01-01");
+    const load = await openSlowly();
+
+    fireEvent.click(
+      holidaysColumn().getByRole("link", { name: /New Year's Day/ }),
+    );
+    // As long as a list takes to say so.
+    await new Promise((done) => setTimeout(done, 1200));
+
+    expect(
+      holidaysColumn().queryByText("Loading Holidays…"),
+    ).not.toBeInTheDocument();
+    load();
+    await screen.findByRole("article", { name: "New Year's Day" });
+  });
+});
+
+describe("a filter's place in the history", () => {
+  it("is never a step of its own, even when it closes a Holiday", async () => {
+    const day = await added("St Andrew's Day", "2026-11-30", ["GB-SCT"]);
+    renderAt("/countries/gb/2026?q=uni", data);
+    await screen.findByRole("heading", { level: 2, name: "United Kingdom" });
+    fireEvent.click(
+      holidaysColumn().getByRole("link", { name: /St Andrew's/ }),
+    );
+    await waitFor(() => expect(location()).toContain(day.id));
+    await screen.findByRole("article", { name: "St Andrew's Day" });
+
+    await chooseRegion("Wales");
+    await waitFor(() =>
+      expect(location()).toBe("/countries/gb/2026?q=uni&region=gb-wls"),
+    );
+    pressBack();
+
+    await waitFor(() => expect(location()).toBe("/countries/gb/2026?q=uni"));
   });
 });
 
@@ -214,12 +367,12 @@ describe("a Holiday's Regions", () => {
     await waitFor(() => expect(rows()).toHaveLength(3));
 
     expect(rows()).toEqual([
-      "1 JanNew Year's DayAdded by hand",
-      "4 MayEarly May bank holidayENG, SCTAdded by hand",
-      "31 AugSummer bank holidayENG, NIR, SCT, +1Added by hand",
+      "New Year's Day1 JanAdded by hand",
+      "Early May bank holiday4 May · ENG, SCTEngland, ScotlandAdded by hand",
+      "Summer bank holiday31 Aug · ENG, NIR, SCT, +1England, Northern Ireland, Scotland, WalesAdded by hand",
     ]);
     expect(holidaysColumn().getByTitle("England, Scotland")).toHaveTextContent(
-      /^ENG, SCT$/,
+      /^ENG, SCT/,
     );
   });
 
@@ -285,19 +438,28 @@ describe("the form's Regions", () => {
 
   it("aren't offered for a Country whose Regions Sync doesn't know", async () => {
     renderAt("/countries/fr/2026/holidays/new", data);
-    await screen.findByRole("region", { name: "New holiday" });
+    await screen.findByRole("region", { name: "New Holiday" });
 
     expect(
-      form("New holiday").queryByRole("combobox", { name: "Regions" }),
+      form("New Holiday").queryByRole("combobox", { name: "Regions" }),
     ).not.toBeInTheDocument();
   });
 
   it("start Nationwide on Add for every Region", async () => {
     renderAt("/countries/gb/2026/holidays/new", data);
-    await screen.findByRole("region", { name: "New holiday" });
+    await screen.findByRole("region", { name: "New Holiday" });
 
     expect(
-      form("New holiday").getByRole("combobox", { name: "Regions" }),
+      form("New Holiday").getByRole("combobox", { name: "Regions" }),
+    ).toHaveTextContent(/^Nationwide$/);
+  });
+
+  it("start Nationwide on Add while only those are shown", async () => {
+    renderAt("/countries/gb/2026/holidays/new?region=nationwide", data);
+    await screen.findByRole("region", { name: "New Holiday" });
+
+    expect(
+      form("New Holiday").getByRole("combobox", { name: "Regions" }),
     ).toHaveTextContent(/^Nationwide$/);
   });
 
@@ -309,23 +471,23 @@ describe("the form's Regions", () => {
       "/countries/gb/2026/holidays/new?region=gb-sct",
     );
     fireEvent.click(add);
-    await screen.findByRole("region", { name: "New holiday" });
+    await screen.findByRole("region", { name: "New Holiday" });
 
     expect(
-      form("New holiday").getByRole("combobox", { name: "Regions" }),
+      form("New Holiday").getByRole("combobox", { name: "Regions" }),
     ).toHaveTextContent(/^Scotland$/);
   });
 
   it("are saved as chosen on Add", async () => {
     renderAt("/countries/gb/2026/holidays/new", data);
-    await screen.findByRole("region", { name: "New holiday" });
-    fireEvent.change(form("New holiday").getByLabelText("Name"), {
+    await screen.findByRole("region", { name: "New Holiday" });
+    fireEvent.change(form("New Holiday").getByLabelText("Name"), {
       target: { value: "St Patrick's Day" },
     });
-    await pickDate(form("New holiday").getByLabelText("Date"), "2026-03-17");
-    await choose("New holiday", "Northern Ireland");
+    await pickDate(form("New Holiday").getByLabelText("Date"), "2026-03-17");
+    await choose("New Holiday", "Northern Ireland");
 
-    save("New holiday");
+    save("New Holiday");
 
     expect(await details("St Patrick's Day")).toMatchObject({
       Regions: "Northern Ireland",
@@ -353,24 +515,24 @@ describe("the form's Regions", () => {
 
   it("only of the Country's are saved, any other shown inline", async () => {
     renderAt("/countries/gb/2026/holidays/new", data);
-    await screen.findByRole("region", { name: "New holiday" });
-    fireEvent.change(form("New holiday").getByLabelText("Name"), {
+    await screen.findByRole("region", { name: "New Holiday" });
+    fireEvent.change(form("New Holiday").getByLabelText("Name"), {
       target: { value: "Bastille Day" },
     });
-    await pickDate(form("New holiday").getByLabelText("Date"), "2026-07-14");
+    await pickDate(form("New Holiday").getByLabelText("Date"), "2026-07-14");
     // As a form from a stale page, or a hand-made post, would send.
     const stale = document.createElement("input");
     stale.type = "hidden";
     stale.name = "regions";
     stale.value = "FR-IDF";
-    form("New holiday")
+    form("New Holiday")
       .getByRole("button", { name: "Save" })
       .closest("form")!
       .append(stale);
 
-    save("New holiday");
+    save("New Holiday");
 
-    const regions = form("New holiday").getByRole("combobox", {
+    const regions = form("New Holiday").getByRole("combobox", {
       name: "Regions",
     });
     await waitFor(() =>
@@ -383,7 +545,7 @@ describe("the form's Regions", () => {
     expect((await data.listHolidays("GB", 2026)).length).toBe(0);
 
     // It stays while the Regions are as they were sent.
-    fireEvent.change(form("New holiday").getByLabelText("Name"), {
+    fireEvent.change(form("New Holiday").getByLabelText("Name"), {
       target: { value: "Fête nationale" },
     });
     expect(regions).toHaveAttribute("aria-invalid", "true");

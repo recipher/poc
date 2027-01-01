@@ -5,15 +5,10 @@ import {
   XCircleIcon,
   XMarkIcon,
 } from "@heroicons/react/16/solid";
+import { Alert, AlertDescription } from "@poc/ui/components/alert";
 import { Badge } from "@poc/ui/components/badge";
 import { Button } from "@poc/ui/components/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@poc/ui/components/select";
+import { Moment } from "@poc/ui/components/moment";
 import { toastError, toastSuccess } from "@poc/ui/components/sonner";
 import {
   Table,
@@ -23,25 +18,18 @@ import {
   TableHeader,
   TableRow,
 } from "@poc/ui/components/table";
+import { YearSelect } from "@poc/ui/components/year-select";
+import type { Tone } from "@poc/ui/lib/tone";
 import { cn } from "@poc/ui/lib/utils";
+import { toastUnexpectedFailure, useSubmission } from "@poc/ui/react-router";
 import { Fragment, useEffect, useRef, useState } from "react";
-import {
-  data,
-  Form,
-  Link,
-  useNavigate,
-  useNavigation,
-  useRevalidator,
-} from "react-router";
+import { data, Form, Link, useNavigate, useRevalidator } from "react-router";
 
-import { BackLink } from "../components/back-link";
-import { FailedCountries, StartedBy, When } from "../components/sync-run";
+import { FailedCountries, StartedBy } from "../components/sync-run";
 import { holidaysDataContext } from "../data/holidays.server";
 import type { SyncedYear, SyncPage, SyncRun } from "../data/syncs.server";
-import { backClasses, columnClasses, useDepth } from "../lib/columns";
 import { currentYear } from "../lib/country";
 import { useListSearch } from "../lib/search";
-import { toastUnexpectedFailure } from "../lib/submission-toast";
 import { countsText, holidaysText, reasonText, syncSearch } from "../lib/sync";
 
 import type { Route } from "./+types/sync";
@@ -59,9 +47,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   return {
     ...page,
     year,
-    years: [
-      ...new Set([...page.years, now - 1, now, now + 1, now + 2, year]),
-    ].sort((a, b) => a - b),
+    years: [...page.years, now - 1, now, now + 1, now + 2],
   };
 }
 
@@ -77,10 +63,9 @@ export async function clientAction({
   serverAction,
 }: Route.ClientActionArgs) {
   const year = (await request.clone().formData()).get("year");
-  const result = await toastUnexpectedFailure(
-    () => serverAction(),
-    `Couldn’t start ${year}’s Sync`,
-  );
+  const result = await toastUnexpectedFailure(() => serverAction(), {
+    failed: `Couldn’t start ${year}’s Sync: something went wrong. Try again.`,
+  });
   if ("started" in result) {
     if (result.started) toastSuccess(`${year}’s Sync started`);
     else toastError("A Sync is already running");
@@ -92,17 +77,12 @@ export function meta() {
   return [{ title: "Sync · Holidays" }];
 }
 
-/**
- * The Sync page, in place of the second and third columns: the year select
- * and Sync, and the running run, if any. Its ← to the Countries shows while
- * they're hidden.
- */
 export default function Sync({ loaderData }: Route.ComponentProps) {
   const { year, years, running, synced } = loaderData;
-  const depth = useDepth();
   const search = useListSearch();
   const navigate = useNavigate();
-  const submitting = useNavigation().state === "submitting";
+  const { running: starting } = useSubmission({});
+  const page = useRef<HTMLElement>(null);
   // A stuck run doesn't hold Sync back: starting one marks it failed.
   const blocked = running && !running.stuck;
   // Watches it work, until it has an outcome.
@@ -112,60 +92,48 @@ export default function Sync({ loaderData }: Route.ComponentProps) {
 
   return (
     <section
+      ref={page}
+      tabIndex={-1}
       aria-labelledby="sync-heading"
-      className={cn(
-        "min-w-0 flex-1 flex-col gap-4 py-6",
-        columnClasses(2, depth),
-      )}
+      className="flex flex-col gap-4 outline-none"
     >
-      <div className="flex items-start gap-1">
-        <BackLink
-          to={{ pathname: "/", search }}
-          label="All countries"
-          className={backClasses(2, depth)}
-        />
-        <h2 id="sync-heading" className="text-2xl leading-9 font-semibold">
-          Synchronize Holidays
-        </h2>
-      </div>
+      <h2 id="sync-heading" className="text-xl font-semibold">
+        Sync Holidays
+      </h2>
       <Form method="post" className="flex flex-wrap items-center gap-3">
-        <Select
-          value={String(year)}
-          onValueChange={(picked) =>
+        <YearSelect
+          year={year}
+          years={years}
+          onChoose={(chosen) =>
             void navigate({
               pathname: "/sync",
-              search: syncSearch(search, Number(picked)),
+              search: syncSearch(search, chosen),
             })
           }
-        >
-          <SelectTrigger aria-label="Year" className="w-28">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {years.map((offered) => (
-              <SelectItem key={offered} value={String(offered)}>
-                {offered}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        />
         <input type="hidden" name="year" value={year} />
-        <Button type="submit" size="sm" disabled={blocked || submitting}>
+        <Button type="submit" size="sm" disabled={blocked || starting}>
           <ArrowPathIcon aria-hidden className="size-4" />
           Sync
         </Button>
       </Form>
       {blocked && (
-        <p className="text-sm text-muted-foreground">
-          {running.year}’s Sync is running; you can start another once it
-          finishes.
-        </p>
+        <Alert role="note">
+          <AlertDescription>
+            {running.year}’s Sync is running; you can start another once it
+            finishes.
+          </AlertDescription>
+        </Alert>
       )}
       {watched && watched.id !== closed && (
         <RunCard
           run={watched}
           search={search}
-          onClose={() => setClosed(watched.id)}
+          onClose={() => {
+            setClosed(watched.id);
+            // Its button goes with it.
+            page.current?.focus();
+          }}
         />
       )}
       {synced.length > 0 && (
@@ -219,54 +187,56 @@ function useRevalidateEvery(ms: number | undefined) {
   }, [ms]);
 }
 
-/** A run's outcome, as its year's badge says it. */
-function OutcomeBadge({ outcome }: { outcome: SyncRun["outcome"] }) {
-  switch (outcome) {
-    case "finished":
-      return (
-        <Badge variant="secondary">
-          <CheckCircleIcon
-            aria-hidden
-            data-icon="inline-start"
-            className={runStates.finished.icon}
-          />
-          Synced
-        </Badge>
-      );
-    case "finished-with-failures":
-      return (
-        <Badge variant="outline">
-          <ExclamationTriangleIcon
-            aria-hidden
-            data-icon="inline-start"
-            className={runStates.finished.icon}
-          />
-          Finished with failures
-        </Badge>
-      );
-    case "failed":
-      return (
-        <Badge variant="destructive">
-          <XCircleIcon
-            aria-hidden
-            data-icon="inline-start"
-            className={runStates.failed.icon}
-          />
-          Failed
-        </Badge>
-      );
-    case null:
-      return (
-        <Badge variant="outline">
-          <ArrowPathIcon
-            aria-hidden
-            data-icon="inline-start"
-            className={runStates.running.icon}
-          />
-          Running
-        </Badge>
-      );
+/** How a run stands, in its badge and its card, by its outcome. */
+const runStates: Record<
+  NonNullable<SyncRun["outcome"]> | "running",
+  {
+    badge: string;
+    tone: Tone;
+    icon: React.ComponentType<React.ComponentProps<"svg">>;
+    /** The card's name, and its progress bar's colour. */
+    card: string;
+    bar: string;
   }
+> = {
+  running: {
+    badge: "Running",
+    tone: "progress",
+    icon: ArrowPathIcon,
+    card: "Running Sync",
+    bar: "bg-progress-mark",
+  },
+  finished: {
+    badge: "Synced",
+    tone: "success",
+    icon: CheckCircleIcon,
+    card: "Finished Sync",
+    bar: "bg-success-mark",
+  },
+  "finished-with-failures": {
+    badge: "Finished with failures",
+    tone: "warning",
+    icon: ExclamationTriangleIcon,
+    card: "Finished Sync",
+    bar: "bg-warning-mark",
+  },
+  failed: {
+    badge: "Failed",
+    tone: "critical",
+    icon: XCircleIcon,
+    card: "Failed Sync",
+    bar: "bg-critical-mark",
+  },
+};
+
+function OutcomeBadge({ outcome }: Pick<SyncRun, "outcome">) {
+  const { badge, tone, icon: Icon } = runStates[outcome ?? "running"];
+  return (
+    <Badge tone={tone}>
+      <Icon aria-hidden data-icon="inline-start" />
+      {badge}
+    </Badge>
+  );
 }
 
 /**
@@ -285,70 +255,72 @@ function YearsTable({
   search: string;
 }) {
   return (
-    <Table aria-label="Years">
-      <TableHeader>
-        <TableRow>
-          <TableHead>Year</TableHead>
-          <TableHead>Outcome</TableHead>
-          <TableHead>Started</TableHead>
-          <TableHead>By</TableHead>
-          <TableHead className="text-right">Holidays</TableHead>
-          <TableHead className="text-right">Added</TableHead>
-          <TableHead className="text-right">Updated</TableHead>
-          <TableHead className="text-right">Dropped</TableHead>
-          <TableHead className="text-right">Kept</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {synced.map(({ year, latest, lastSynced, holidays }) => (
-          <Fragment key={year}>
-            <TableRow data-state={year === open ? "selected" : undefined}>
-              <TableHead scope="row">
-                <Link
-                  to={{ pathname: "/sync", search: syncSearch(search, year) }}
-                  aria-current={year === open ? "true" : undefined}
-                  className="font-medium underline-offset-4 hover:underline"
-                >
-                  {year}
-                </Link>
-              </TableHead>
-              <TableCell>
-                <div className="flex flex-col items-start gap-1">
-                  <OutcomeBadge outcome={latest.outcome} />
-                  {latest.outcome === "failed" && (
-                    <span className="text-xs text-muted-foreground">
-                      {lastSynced ? (
-                        <>
-                          Last Synced <When at={lastSynced} />
-                        </>
-                      ) : (
-                        "Never fully Synced"
-                      )}
-                    </span>
-                  )}
-                </div>
-              </TableCell>
-              <TableCell>
-                <When at={latest.startedAt} />
-              </TableCell>
-              <TableCell>{latest.startedBy.name}</TableCell>
-              <TableCell className="text-right">{holidays}</TableCell>
-              <TableCell className="text-right">{latest.added}</TableCell>
-              <TableCell className="text-right">{latest.updated}</TableCell>
-              <TableCell className="text-right">{latest.dropped}</TableCell>
-              <TableCell className="text-right">{latest.kept}</TableCell>
-            </TableRow>
-            {year === open && (
-              <TableRow>
-                <TableCell colSpan={9} className="whitespace-normal">
-                  <OpenRow run={latest} holidays={holidays} search={search} />
+    <div className="@container">
+      <Table aria-label="Years">
+        <TableHeader>
+          <TableRow>
+            <TableHead>Year</TableHead>
+            <TableHead>Outcome</TableHead>
+            <TableHead>Started</TableHead>
+            <TableHead>By</TableHead>
+            <TableHead className="text-right">Holidays</TableHead>
+            <TableHead className="text-right">Added</TableHead>
+            <TableHead className="text-right">Updated</TableHead>
+            <TableHead className="text-right">Dropped</TableHead>
+            <TableHead className="text-right">Kept</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {synced.map(({ year, latest, lastSynced, holidays }) => (
+            <Fragment key={year}>
+              <TableRow data-state={year === open ? "selected" : undefined}>
+                <TableHead scope="row">
+                  <Link
+                    to={{ pathname: "/sync", search: syncSearch(search, year) }}
+                    aria-current={year === open ? "true" : undefined}
+                    className="font-medium underline-offset-4 hover:underline"
+                  >
+                    {year}
+                  </Link>
+                </TableHead>
+                <TableCell>
+                  <div className="flex flex-col items-start gap-1">
+                    <OutcomeBadge outcome={latest.outcome} />
+                    {latest.outcome === "failed" && (
+                      <span className="text-xs text-muted-foreground">
+                        {lastSynced ? (
+                          <>
+                            Last Synced <Moment at={lastSynced} show="ago" />
+                          </>
+                        ) : (
+                          "Never fully Synced"
+                        )}
+                      </span>
+                    )}
+                  </div>
                 </TableCell>
+                <TableCell>
+                  <Moment at={latest.startedAt} />
+                </TableCell>
+                <TableCell>{latest.startedBy.name}</TableCell>
+                <TableCell className="text-right">{holidays}</TableCell>
+                <TableCell className="text-right">{latest.added}</TableCell>
+                <TableCell className="text-right">{latest.updated}</TableCell>
+                <TableCell className="text-right">{latest.dropped}</TableCell>
+                <TableCell className="text-right">{latest.kept}</TableCell>
               </TableRow>
-            )}
-          </Fragment>
-        ))}
-      </TableBody>
-    </Table>
+              {year === open && (
+                <TableRow>
+                  <TableCell colSpan={9} className="whitespace-normal">
+                    <OpenRow run={latest} holidays={holidays} search={search} />
+                  </TableCell>
+                </TableRow>
+              )}
+            </Fragment>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
   );
 }
 
@@ -370,7 +342,8 @@ function OpenRow({
     <div
       role="region"
       aria-label={`${run.year}’s latest Sync`}
-      className="flex flex-col gap-2 py-2"
+      // As wide as what's seen of the table, and there however it's scrolled.
+      className="sticky left-2 flex w-[calc(100cqw-1rem)] flex-col gap-2 py-2"
     >
       {run.outcome === null ? (
         <p className="text-sm">
@@ -379,11 +352,15 @@ function OpenRow({
           {countsText(run)}.
         </p>
       ) : run.outcome === "failed" ? (
-        <p className="text-sm">
-          {holidaysText(run.year, holidays)}{" "}
-          {run.reason && reasonText(run.reason)} It stopped after{" "}
-          {run.countriesDone} of {run.countriesTotal} Countries.
-        </p>
+        <>
+          <p className="text-sm">{holidaysText(run.year, holidays)}</p>
+          <Alert tone="critical" role="note">
+            <AlertDescription>
+              {run.reason && reasonText(run.reason)} It stopped after{" "}
+              {run.countriesDone} of {run.countriesTotal} Countries.
+            </AlertDescription>
+          </Alert>
+        </>
       ) : (
         <p className="text-sm">
           {holidaysText(run.year, holidays)} {countsText(run)}
@@ -401,37 +378,10 @@ function OpenRow({
 /** A run the card shows, and whether it's stuck. */
 type WatchedRun = SyncRun & { stuck: boolean };
 
-/** How a run looks, by how it stands: its card's label, its bar, and its badge's icon, in the toasts' icons' colours. */
-const runStates = {
-  running: {
-    label: "Running Sync",
-    bar: "bg-amber-600 dark:bg-amber-500",
-    icon: "text-amber-600 dark:text-amber-500",
-  },
-  finished: {
-    label: "Finished Sync",
-    bar: "bg-green-600 dark:bg-green-500",
-    icon: "text-green-600 dark:text-green-500",
-  },
-  failed: {
-    label: "Failed Sync",
-    bar: "bg-destructive",
-    icon: "text-destructive",
-  },
-} as const;
-
-/** How a run stands: going, finished (with or without failed Countries), or failed. */
-function runState(run: SyncRun): keyof typeof runStates {
-  if (run.outcome === null) return "running";
-  return run.outcome === "failed" ? "failed" : "finished";
-}
-
 /**
  * The run going now, or the one the page watched until it ended: its year,
  * who started it and when, how many of the Countries it's done, its counts
- * and failed Countries. Its bar is amber while it runs, then green when it
- * finishes or red when it fails, as the toasts' icons are. A stuck one says
- * starting another fails it. Its × closes it once the run has ended.
+ * and failed Countries. A stuck one says starting another fails it. Its × closes it once the run has ended.
  */
 function RunCard({
   run,
@@ -442,19 +392,22 @@ function RunCard({
   search: string;
   onClose: () => void;
 }) {
-  const state = runState(run);
+  const state = run.outcome ?? "running";
   return (
     <section
-      aria-label={runStates[state].label}
+      aria-label={runStates[state].card}
       className="flex flex-col gap-3 rounded-lg border p-4"
     >
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-lg font-semibold">{run.year}</h3>
+        <div className="flex items-center gap-2">
+          <h3 className="text-lg font-semibold">{run.year}</h3>
+          <OutcomeBadge outcome={run.outcome} />
+        </div>
         <Button
           type="button"
           variant="ghost"
           size="icon-sm"
-          aria-label="Close"
+          aria-label={`Close ${run.year}’s Sync`}
           disabled={state === "running"}
           onClick={onClose}
         >
@@ -465,9 +418,12 @@ function RunCard({
         <StartedBy by={run.startedBy} at={run.startedAt} />
       </p>
       {run.stuck && (
-        <p className="text-sm">
-          It seems to have stopped responding: starting a Sync marks it failed.
-        </p>
+        <Alert tone="warning" role="note">
+          <AlertDescription>
+            It seems to have stopped responding: starting a Sync marks it
+            failed.
+          </AlertDescription>
+        </Alert>
       )}
       <div
         role="progressbar"

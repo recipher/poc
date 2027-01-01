@@ -5,8 +5,9 @@ import { FormField, type FieldControl } from "@poc/ui/components/form-field";
 import { FormSection } from "@poc/ui/components/form-section";
 import { MultiCombobox } from "@poc/ui/components/multi-combobox";
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
+import { useSubmission } from "@poc/ui/react-router";
 import { useMemo, type ReactNode } from "react";
-import { Form, Link, useNavigation, type To } from "react-router";
+import { Form, Link, type To } from "react-router";
 
 import {
   holidayCheckFor,
@@ -38,7 +39,6 @@ type HolidayFormProps = {
   regions: readonly { code: string; name: string }[];
   invalid?: HolidayFormErrors;
   cancelTo: To;
-  back?: ReactNode;
 };
 
 export function HolidayForm({
@@ -49,9 +49,8 @@ export function HolidayForm({
   regions,
   invalid,
   cancelTo,
-  back,
 }: HolidayFormProps) {
-  const saving = useNavigation().state === "submitting";
+  const { running: saving } = useSubmission(intent ? { intent } : {});
   const check = useMemo(() => holidayCheckFor(year), [year]);
   // The hook reads the Regions, which the form submits one by one, joined
   // with commas.
@@ -102,17 +101,11 @@ export function HolidayForm({
       className="flex max-w-2xl flex-col gap-6"
       {...checks.form}
     >
-      <div className="flex items-start gap-1">
-        {back}
-        <h2
-          id="holiday-form-heading"
-          className="text-xl leading-9 font-semibold"
-        >
-          {title}
-        </h2>
-      </div>
+      <h2 id="holiday-form-heading" className="text-xl font-semibold">
+        {title}
+      </h2>
       {intent && <input type="hidden" name="intent" value={intent} />}
-      <FormSection title="The holiday">
+      <FormSection title="The Holiday">
         {row(
           "name",
           "Name",
@@ -137,7 +130,7 @@ export function HolidayForm({
               defaultValue={invalid?.values.regions ?? holiday?.regions}
               emptyLabel="Nationwide"
               countLabel={(count) => `${count} Regions`}
-              searchPlaceholder="Search regions"
+              searchPlaceholder="Search Regions"
             />
           ))}
       </FormSection>

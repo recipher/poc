@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createHolidaysData } from "../data/holidays.server";
-import { location, renderAt, shownAt } from "../test/render";
+import { location, openFilters, renderAt } from "../test/render";
 
 // The tests add Regions and Holidays, so they get their own database. Only
 // the owner may add Regions, as Sync does.
@@ -82,11 +82,10 @@ const months = () =>
     .map((month) => month.getAttribute("aria-label"));
 
 describe("a Country's year's calendar", () => {
-  it("shows beside the Holidays from lg only, with the year's 12 months", async () => {
+  it("shows the year's 12 months beside the Holidays", async () => {
     await added("Christmas Day", "2026-12-25");
     await shown("/countries/gb/2026");
 
-    expect(shownAt(calendar())).toEqual({ sm: false, md: false, lg: true });
     expect(months()).toEqual([
       "January 2026",
       "February 2026",
@@ -193,6 +192,34 @@ describe("a Country's year's calendar", () => {
     expect(marked({ muted: true })).toEqual(["2026-12-25", "2026-12-26"]);
   });
 
+  it("draws a day by the Holiday that still counts, striking the Removed one through in its list", async () => {
+    await addRemovedAndDropped();
+    await shown("/countries/gb/2026?removed=1");
+    const mixed = within(calendar()).getByRole("button", { name: /Hogmanay/ });
+    const struck = (root: HTMLElement) =>
+      [...root.querySelectorAll("s")].map((each) => each.textContent);
+
+    expect(marked()).toContain("2026-12-31");
+    fireEvent.pointerMove(mixed);
+    const tooltip = await screen.findByRole("tooltip");
+    expect(struck(tooltip)).toEqual(["Hogmanay"]);
+
+    fireEvent.click(mixed);
+    const list = await screen.findByRole("dialog");
+    expect(struck(list)).toEqual(["Hogmanay"]);
+    expect(list).toHaveTextContent("Hogmanay (Removed)");
+    expect(list).toHaveTextContent("Old Year's Night");
+  });
+
+  it("leaves a day whose only Holidays are Removed or Dropped with nothing to open, until Show removed", async () => {
+    await addRemovedAndDropped();
+    await shown("/countries/gb/2026");
+
+    for (const date of ["2026-12-25", "2026-12-26"]) {
+      expect(within(day(date)).queryByRole("link")).not.toBeInTheDocument();
+    }
+  });
+
   it("doesn't mark a Holiday's Observed date", async () => {
     await data.addHoliday("GB", 2026, {
       name: "Christmas Day",
@@ -209,7 +236,9 @@ describe("a Country's year's calendar", () => {
     const path = `/countries/gb/2026/holidays/${christmas.id}?q=uni&region=gb-sct&removed=1`;
     await shown("/countries/gb/2026?q=uni&region=gb-sct&removed=1");
 
-    const day = within(calendar()).getByRole("link", { name: "Christmas Day" });
+    const day = within(calendar()).getByRole("link", {
+      name: "Friday 25 December 2026: Christmas Day",
+    });
     expect(day).toHaveAttribute("href", path);
     fireEvent.click(day);
 
@@ -225,6 +254,70 @@ describe("a Country's year's calendar", () => {
     expect(marked()).toEqual(["2026-11-30"]);
   });
 
+  it("names each day and what its Holidays are", async () => {
+    await addRemovedAndDropped();
+    await added("St Andrew's Day", "2026-11-30", ["GB-SCT"]);
+    await added("Staff party", "2026-06-01");
+    await shown("/countries/gb/2026?removed=1");
+
+    const names = [
+      ...within(calendar()).getAllByRole("link"),
+      ...within(calendar()).getAllByRole("button"),
+    ].map((each) => each.getAttribute("aria-label"));
+    expect(names).toEqual([
+      "Thursday 1 January 2026: New Year's Day",
+      "Monday 1 June 2026, today: Staff party",
+      "Monday 30 November 2026: St Andrew's Day (some Regions)",
+      "Friday 25 December 2026: Christmas Day (Removed)",
+      "Saturday 26 December 2026: Boxing Day (Dropped)",
+      "Thursday 31 December 2026: Hogmanay (Removed), Old Year's Night",
+    ]);
+  });
+
+  it("explains its marks in words", async () => {
+    await shown("/countries/gb/2026?removed=1");
+
+    const key = within(calendar()).getByRole("list", { name: "Key" });
+    expect(
+      within(key)
+        .getAllByRole("listitem")
+        .map((line) => line.textContent),
+    ).toEqual([
+      "Holiday in the whole Country",
+      "Holiday in some Regions",
+      "1Removed or Dropped",
+      "Non-working day",
+      "1Today",
+    ]);
+  });
+
+  it("leaves Removed and Dropped out of its key unless they show", async () => {
+    await shown("/countries/gb/2026");
+
+    expect(
+      within(calendar()).queryByText("Removed or Dropped"),
+    ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["gb", "Monday to Friday, set for none", ["03", "04"]],
+    ["bh", "its own", ["02", "03"]],
+  ])(
+    "marks the days outside the Working week of %s, %s",
+    async (country, _, days) => {
+      renderAt(`/countries/${country}/2026`, data);
+      const year = await screen.findByRole("region", { name: "Calendar" });
+
+      const january = within(year).getAllByRole("grid")[0];
+      const named = within(january)
+        .getAllByRole("gridcell", { name: /, non-working day$/ })
+        .slice(0, 2);
+      expect(named.map((each) => each.getAttribute("data-day"))).toEqual(
+        days.map((each) => `2026-01-${each}`),
+      );
+    },
+  );
+
   it("names a day's Holidays when it's hovered", async () => {
     await added("St Andrew's Day", "2026-11-30", ["GB-SCT"]);
     await added("Remembrance Monday", "2026-11-30", ["GB-WLS"]);
@@ -232,11 +325,12 @@ describe("a Country's year's calendar", () => {
 
     fireEvent.pointerMove(
       within(calendar()).getByRole("button", {
-        name: "Remembrance Monday, St Andrew's Day",
+        name: /Remembrance Monday.*St Andrew's Day/,
       }),
     );
 
     const tooltip = await screen.findByRole("tooltip");
+    expect(tooltip).toHaveTextContent("Monday 30 November 2026");
     expect(tooltip).toHaveTextContent("St Andrew's Day");
     expect(tooltip).toHaveTextContent("Remembrance Monday");
   });
@@ -246,7 +340,9 @@ describe("a Country's year's calendar", () => {
     await shown("/countries/gb/2026");
 
     fireEvent.pointerMove(
-      within(calendar()).getByRole("link", { name: "Christmas Day" }),
+      within(calendar()).getByRole("link", {
+        name: "Friday 25 December 2026: Christmas Day",
+      }),
     );
 
     expect(await screen.findByRole("tooltip")).toHaveTextContent(
@@ -264,7 +360,7 @@ describe("a Country's year's calendar", () => {
 
     fireEvent.click(
       within(calendar()).getByRole("button", {
-        name: "Remembrance Monday, St Andrew's Day",
+        name: /Remembrance Monday.*St Andrew's Day/,
       }),
     );
 
@@ -274,10 +370,13 @@ describe("a Country's year's calendar", () => {
       links.map((link) => [link.textContent, link.getAttribute("href")]),
     ).toEqual([
       [
-        "Remembrance Monday",
+        "Remembrance Monday (some Regions)",
         `/countries/gb/2026/holidays/${remembrance.id}${search}`,
       ],
-      ["St Andrew's Day", `/countries/gb/2026/holidays/${andrew.id}${search}`],
+      [
+        "St Andrew's Day (some Regions)",
+        `/countries/gb/2026/holidays/${andrew.id}${search}`,
+      ],
     ]);
 
     fireEvent.click(links[0]);
@@ -303,7 +402,9 @@ describe("a Country's year's calendar", () => {
       ).not.toBeInTheDocument();
 
       // Show removed closes it.
-      fireEvent.click(screen.getByRole("link", { name: "Show removed" }));
+      fireEvent.click(
+        (await openFilters()).getByRole("switch", { name: "Show removed" }),
+      );
       expect(
         await screen.findByRole("region", { name: "Calendar" }),
       ).toBeInTheDocument();
@@ -312,7 +413,7 @@ describe("a Country's year's calendar", () => {
 
   it("is gone with Add open", async () => {
     await shown("/countries/gb/2026/holidays/new");
-    await screen.findByRole("region", { name: "New holiday" });
+    await screen.findByRole("region", { name: "New Holiday" });
 
     expect(
       screen.queryByRole("region", { name: "Calendar" }),
@@ -331,21 +432,20 @@ const highlightedDays = () =>
   [...calendar().querySelectorAll("[data-highlighted]")].map((highlighted) =>
     highlighted.getAttribute("data-day"),
   );
-const list = () => screen.getByRole("list", { name: "Holidays" });
+const list = () => screen.getByRole("region", { name: "Holidays" });
 /** The list's row for the Holiday named `name`. */
 const row = (name: string) => {
-  const found = within(list())
-    .getAllByRole("link")
-    .find((link) => link.textContent.includes(name));
+  const found = [...list().querySelectorAll<HTMLElement>("[data-row]")].find(
+    (each) => each.textContent.includes(name),
+  );
   if (!found) throw new Error(`No row for ${name}`);
   return found;
 };
 /** The list's highlighted rows, by their Holidays' names. */
 const highlightedRows = () =>
-  within(list())
-    .getAllByRole("link")
-    .filter((link) => link.hasAttribute("data-highlighted"))
-    .map((link) => link.querySelector("time + span")?.textContent);
+  [...list().querySelectorAll("[data-row][data-highlighted]")].map(
+    (each) => each.querySelector(".font-medium")?.textContent,
+  );
 
 describe("a Country's year's highlight", () => {
   it("highlights a row's day while it's hovered", async () => {
@@ -405,7 +505,7 @@ describe("a Country's year's highlight", () => {
     await added("Remembrance Monday", "2026-11-30", ["GB-WLS"]);
     await shown("/countries/gb/2026");
     const trigger = within(calendar()).getByRole("button", {
-      name: "Remembrance Monday, St Andrew's Day",
+      name: /Remembrance Monday.*St Andrew's Day/,
     });
     fireEvent.pointerEnter(trigger);
     fireEvent.click(trigger);

@@ -27,7 +27,8 @@ import {
 import { createContext } from "react-router";
 
 import type { DB, Holidays } from "../../db/types.ts";
-import { sameRegions } from "../lib/regions.ts";
+import { isGone } from "../lib/is-gone.ts";
+import { nationwide, sameRegions } from "../lib/regions.ts";
 import { slug } from "../lib/slug.ts";
 import { changeFields, record, regionNames } from "./changes.server.ts";
 import {
@@ -60,6 +61,8 @@ export interface CountriesPage {
   countries: CountryListing[];
   page: number;
   pages: number;
+  size: number;
+  total: number;
 }
 
 export type Holiday = Pick<
@@ -133,6 +136,7 @@ export interface HolidaysData extends SyncsData, WorkingWeeksData {
 
   listRegions(country: Country): Promise<Region[]>;
 
+  /** `region` may be `nationwide`, for only those the whole Country keeps. */
   listHolidays(
     country: Country,
     year: number,
@@ -238,11 +242,11 @@ function withSynced({
 const added = (eb: ExpressionBuilder<DB, "holidays">) =>
   eb("uuid", "is", null).$castTo<boolean>().as("added");
 
+const keptByAll = (eb: ExpressionBuilder<DB, "holidays">) =>
+  eb("regions", "=", sql<string[]>`'{}'`);
+
 const keptIn = (region: string) => (eb: ExpressionBuilder<DB, "holidays">) =>
-  eb.or([
-    eb("regions", "=", sql<string[]>`'{}'`),
-    eb(sql.val(region), "=", eb.fn.any("regions")),
-  ]);
+  eb.or([keptByAll(eb), eb(sql.val(region), "=", eb.fn.any("regions"))]);
 
 /**
  * Holidays' data, read and written as `user` on `db` (`holidays_app`).
@@ -290,6 +294,8 @@ export function createHolidaysData(
         countries: matching.slice(offset, offset + size),
         page: shown,
         pages,
+        size,
+        total: matching.length,
       };
     },
 
@@ -321,7 +327,9 @@ export function createHolidaysData(
         .select(added)
         .where("country", "=", country)
         .where("year", "=", year)
-        .$if(region !== undefined, (query) => query.where(keptIn(region!)))
+        .$if(region !== undefined, (query) =>
+          query.where(region === nationwide ? keptByAll : keptIn(region!)),
+        )
         .$if(!removed, (query) =>
           query.where("removed", "=", false).where("dropped", "=", false),
         )
@@ -440,7 +448,7 @@ export function createHolidaysData(
       return writing(async (trx) => {
         const current = await forUpdate(trx, id);
         if (!current) return { ok: false, failure: "notFound" } as const;
-        if (current.removed || current.dropped) {
+        if (isGone(current)) {
           const failure = current.removed ? "removed" : "dropped";
           return { ok: false, failure, holiday: shownOf(current) } as const;
         }

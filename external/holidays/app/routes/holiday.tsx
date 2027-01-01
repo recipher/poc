@@ -1,7 +1,15 @@
 import { PencilIcon } from "@heroicons/react/16/solid";
+import { CalendarDaysIcon } from "@heroicons/react/20/solid";
 import { Button } from "@poc/ui/components/button";
 import { TabBar } from "@poc/ui/components/tab-bar";
-import { countryName } from "@poc/ui/lib/countries";
+import { toastSuccess } from "@poc/ui/components/sonner";
+import { RecordNotFound } from "@poc/ui/patterns/empty-state";
+import { RecordHeader } from "@poc/ui/patterns/record-header";
+import {
+  leaveUnsaved,
+  toastSubmission,
+  useLeaveUnsaved,
+} from "@poc/ui/react-router";
 import {
   data,
   isRouteErrorResponse,
@@ -9,12 +17,10 @@ import {
   Outlet,
   redirect,
   useLocation,
-  useParams,
 } from "react-router";
 
 import { useMemo } from "react";
 
-import { BackLink } from "../components/back-link";
 import { StateBadges } from "../components/holiday-state";
 import { RemoveHoliday } from "../components/remove-holiday";
 import { RestoreHoliday } from "../components/restore-holiday";
@@ -22,17 +28,11 @@ import {
   holidaysDataContext,
   type HolidayWithSynced,
 } from "../data/holidays.server";
-import { backClasses } from "../lib/columns";
-import { countryOfParam, countryYearPath, holidayPath } from "../lib/country";
+import { holidayPath } from "../lib/country";
+import { holidayToasts, refusals } from "../lib/holiday-toasts";
 import { notFound } from "../lib/not-found";
+import { holidayNoun } from "../lib/noun";
 import { keepListSearch, useListSearch } from "../lib/search";
-import {
-  leaveUnsaved,
-  refusals,
-  type SavedWithNote,
-  toastSubmission,
-  useLeaveUnsaved,
-} from "../lib/submission-toast";
 
 import type { Route } from "./+types/holiday";
 
@@ -63,8 +63,7 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
  * Removes or restores the Holiday, as the form's `intent` says, then shows
  * its page again, keeping the search. A repeat of either does nothing, and
  * says it's done. A restore that Drops it, as HolidayAPI no longer lists it,
- * answers where to go with a note for the `clientAction`'s toast, which a
- * redirect can't carry. A restore of one Sync Dropped since the page loaded
+ * answers where to go, as its toast says more than a redirect can carry. A restore of one Sync Dropped since the page loaded
  * isn't restored: the `clientAction` says so.
  */
 export async function action({ request, params, context }: Route.ActionArgs) {
@@ -89,18 +88,16 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   }
   const to = holidayPath(written.holiday) + search;
   if (intent === "restore" && written.holiday.dropped) {
-    return {
-      saved: { to, note: "HolidayAPI no longer lists it, so it’s Dropped" },
-    } satisfies SavedWithNote;
+    return { refused: undefined, to };
   }
   return redirect(to);
 }
 
 /**
- * Says it Removed or restored the Holiday once it's done, or keeps the page
- * as it was, with an error toast, if it fails unexpectedly. Each form
- * submits the Holiday's `name` for the toast. If Sync Dropped it since the
- * page loaded, says it wasn't restored, and shows it as it is.
+ * Says it Removed or restored the Holiday once it's done, and that a restore
+ * Dropped it if it did. If it fails unexpectedly, the page stays as it was,
+ * and the dialog that asked, or else an error toast, says so. If Sync Dropped
+ * it since the page loaded, says it wasn't restored, and shows it as it is.
  */
 export async function clientAction({
   request,
@@ -108,12 +105,18 @@ export async function clientAction({
 }: Route.ClientActionArgs) {
   // A clone, as the server action still has to read the body.
   const name = (await request.clone().formData()).get("name");
-  const written = await toastSubmission(serverAction, request);
-  if (written && "refused" in written) {
-    return leaveUnsaved(
-      `Couldn’t restore ${name}: ${refusals[written.refused]}`,
-      written.to,
+  const written = await toastSubmission(serverAction, request, holidayToasts);
+  if (written && "to" in written) {
+    if (written.refused) {
+      return leaveUnsaved(
+        `Couldn’t restore ${name}: ${refusals[written.refused]}`,
+        written.to,
+      );
+    }
+    toastSuccess(
+      `Restored ${name}: HolidayAPI no longer lists it, so it’s Dropped`,
     );
+    return redirect(written.to);
   }
   return written;
 }
@@ -126,11 +129,6 @@ export function meta({ loaderData }: Route.MetaArgs) {
   ];
 }
 
-/**
- * The Holiday column, the deepest: the Holiday's name, badges and actions
- * above its tabs, and the current tab below them. Its ← to the year sits
- * before the name, at every width.
- */
 export default function HolidayPage({ loaderData }: Route.ComponentProps) {
   const { holiday, regions } = loaderData;
   const regionNames = useMemo(
@@ -145,31 +143,19 @@ export default function HolidayPage({ loaderData }: Route.ComponentProps) {
 
   return (
     <article aria-labelledby="holiday-heading" className="flex flex-col gap-4">
-      <header className="flex items-start justify-between gap-4">
-        <div className="flex flex-col gap-2">
-          <div className="flex items-start gap-1">
-            <BackLink
-              to={{
-                pathname: countryYearPath(holiday.country, holiday.year),
-                search,
-              }}
-              label={`${countryName(holiday.country)} ${holiday.year}`}
-            />
-            <h2
-              id="holiday-heading"
-              className="text-xl leading-9 font-semibold"
-            >
-              {holiday.name}
-            </h2>
-          </div>
-          <StateBadges holiday={holiday} />
-        </div>
-        <HolidayActions
-          holiday={holiday}
-          regionNames={regionNames}
-          search={search}
-        />
-      </header>
+      <RecordHeader
+        title={<span id="holiday-heading">{holiday.name}</span>}
+        badges={<StateBadges holiday={holiday} />}
+        actions={
+          <HolidayActions
+            holiday={holiday}
+            regionNames={regionNames}
+            search={search}
+          />
+        }
+        // On the Details tab, each with what HolidayAPI says.
+        details={[]}
+      />
       <TabBar
         label="Holiday"
         tabs={tabs.map((tab) => ({
@@ -219,33 +205,8 @@ function HolidayActions({
   );
 }
 
-/**
- * An unknown Holiday: the column's not-found, beside the year's Holidays.
- * Anything else goes to the root's.
- */
+/** An unknown Holiday, beside the year's. */
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  const params = useParams();
-  const search = useListSearch();
   if (!isRouteErrorResponse(error) || error.status !== 404) throw error;
-  const country = countryOfParam(params.country);
-  const year = Number(params.year);
-
-  return (
-    <section
-      aria-labelledby="holiday-not-found"
-      className="flex flex-col gap-4"
-    >
-      <BackLink
-        to={{ pathname: countryYearPath(country, year), search }}
-        label={`${countryName(country)} ${year}`}
-        className={backClasses(3, 3)}
-      />
-      <h2 id="holiday-not-found" className="text-xl font-semibold">
-        Holiday not found
-      </h2>
-      <p className="text-sm text-muted-foreground">
-        Pick a Holiday from the list.
-      </p>
-    </section>
-  );
+  return <RecordNotFound icon={CalendarDaysIcon} noun={holidayNoun} />;
 }

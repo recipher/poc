@@ -10,13 +10,7 @@ import { Button } from "../components/button";
 import { DatePicker } from "../components/date-picker";
 import { FormField } from "../components/form-field";
 import { Input } from "../components/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "../components/select";
+import { YearSelect } from "../components/year-select";
 import { type FieldErrors, useInlineChecks } from "../hooks/use-inline-checks";
 import type { AppFormProps } from "../lib/app-form";
 import { checkClosure, type ClosureField, closureFields } from "../lib/closure";
@@ -150,21 +144,7 @@ export function ClosuresAndHolidays({
           renderForm={editing.renderForm}
         />
       )}
-      <Select
-        value={String(year)}
-        onValueChange={(chosen) => onYearChange(Number(chosen))}
-      >
-        <SelectTrigger aria-label="Year" className="w-28">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {years.map((offered) => (
-            <SelectItem key={offered} value={String(offered)}>
-              {offered}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <YearSelect year={year} years={years} onChoose={onYearChange} />
       {!held && (
         <p className="text-sm text-muted-foreground">
           No Holidays for {countryName(country)} {year} yet
