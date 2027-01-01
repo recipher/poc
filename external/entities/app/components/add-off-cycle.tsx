@@ -146,6 +146,7 @@ function OffCycleForm({
   useEffect(() => void load(route), [load, route]);
   // Saving redirects, which leaves no data behind: any there is says why not.
   const [sent, setSent] = useState(false);
+  if (saving.state !== "idle" && !sent) setSent(true);
   const saved = sent && saving.state === "idle" && saving.data === undefined;
   const editing = offCycle !== undefined;
   useEffect(() => {
@@ -169,7 +170,6 @@ function OffCycleForm({
       <saving.Form
         method="post"
         action={`${route}${search}`}
-        onSubmit={() => setSent(true)}
         className="flex flex-col gap-4"
       >
         <input type="hidden" name="intent" value={offCycle ? "edit" : "add"} />
