@@ -22,6 +22,15 @@ A form’s fields show what’s wrong with them inline, in the line of help unde
 - **Keep `required` on the controls**, for assistive tech: `useInlineChecks` sets `noValidate`, so the browser’s own bubbles never show.
 - **Ids and `autoComplete`.** These forms hold someone else’s details, so the User’s own are never right. Chrome and Edge ignore `autoComplete="off"` on a field they guess is personal info, partly from its id, so give each control an id that doesn’t look like one (`idPrefix`: `worker-name`, not `name`), and a text input an `autoComplete` token browsers don’t know (`off-worker-name`).
 
+## Dates and moments
+
+A **date** is a calendar day, such as a Pay date: it has no zone, and reads the same everywhere. A **moment** is when something happened, such as a Note being added: it needs a zone. They have separate functions, so a date never shifts by a day.
+
+- **Dates**: `lib/date`, which takes ISO `YYYY-MM-DD`. Leave the year out only where it’s already on show.
+- **Moments**: draw `components/moment` (`Moment`), which ends in the reader’s zone after a full page load. `lib/moment` gives plain text in the zone of whatever runs it, which on the server isn’t the reader’s.
+- **How long ago** is for where freshness matters, such as Notes. Histories, versions and tables show the exact time.
+- **A page with a fixed zone says so.** In a sentence `Moment` labels UK time itself; in a table the column’s heading does, and `Moment` leaves the label out. A day alone is never labelled.
+
 ## Lint rules
 
 `@poc/ui/eslint` is the platform’s own ESLint plugin, `poc`. The root config and each External App’s take its rules from here.
