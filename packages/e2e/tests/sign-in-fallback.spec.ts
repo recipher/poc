@@ -36,6 +36,19 @@ async function dropWorkerSession(
   });
 }
 
+/**
+ * Refuses the Worker's pages their Nudges, so that they don't revalidate by
+ * themselves: on connecting more than 2 s after the page loaded, or on a
+ * parallel test's write. With the Session gone, a revalidation reloads the
+ * page the frame is on, to sign in, which can replace the navigation under
+ * test.
+ */
+async function withoutNudges(page: Page) {
+  await page.route(`${urls.worker}/nudges/token`, (route) =>
+    route.fulfill({ status: 403 }),
+  );
+}
+
 test.describe("when a framed silent sign-in is refused", () => {
   test.use({ requireConsent: true });
 
@@ -151,6 +164,7 @@ test("an App in a Bridge whose silent sign-in is refused signs in at the top lev
   page,
   context,
 }) => {
+  await withoutNudges(page);
   await page.goto(`${urls.worker}/`);
   const { core, app } = bridged(page);
   await expect(
@@ -176,6 +190,7 @@ test("a framed App whose Session lapsed signs in silently on its next navigation
   page,
   context,
 }) => {
+  await withoutNudges(page);
   await page.goto(`${urls.shell}/worker`);
   const app = appIn(page);
   await expect(
