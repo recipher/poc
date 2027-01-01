@@ -1,7 +1,6 @@
 import { pageOf, pageSize, sizeOf } from "@poc/db/paging";
 import { searchOf } from "@poc/ui/lib/search-string";
-import { useCallback } from "react";
-import { useLocation, useNavigate } from "react-router";
+import { useLocation } from "react-router";
 
 export interface ListSearch {
   query: string;
@@ -56,18 +55,6 @@ export function narrowed({ query, archived, misassigned, eor }: ListSearch) {
   return Boolean(query.trim()) || archived || misassigned || eor;
 }
 
-/** The same list's address with no search or filter. */
-export function clearedSearch({ size }: ListSearch) {
-  return searchFor({
-    query: "",
-    archived: false,
-    misassigned: false,
-    eor: false,
-    page: 1,
-    size,
-  });
-}
-
 export function useListSearch() {
   return keepListSearch(useLocation().search);
 }
@@ -90,29 +77,4 @@ export function tabSearchFor(
 
 export function listSearchOfRequest(request: Request) {
   return listSearchOf(new URL(request.url).search);
-}
-
-/** Replaces the history entry so each search isn't a step back, and keeps the current path so a selection stays open. */
-export function useSearch() {
-  const { pathname, search } = useLocation();
-  const navigate = useNavigate();
-  const { archived, misassigned, eor, size } = listSearchOf(search);
-  return useCallback(
-    (query: string) =>
-      void navigate(
-        {
-          pathname,
-          search: searchFor({
-            query,
-            archived,
-            misassigned,
-            eor,
-            page: 1,
-            size,
-          }),
-        },
-        { replace: true, preventScrollReset: true },
-      ),
-    [navigate, pathname, archived, misassigned, eor, size],
-  );
 }

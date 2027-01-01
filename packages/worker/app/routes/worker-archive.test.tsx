@@ -9,6 +9,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { toggleFilter } from "@poc/ui/testing";
 import { testDb } from "@poc/db/testing";
 import { createRoutesStub, RouterContextProvider } from "react-router";
 import { describe, expect, it } from "vitest";
@@ -105,6 +106,8 @@ const list = () => screen.getByRole("region", { name: "Workers" });
 const listed = () =>
   within(list())
     .queryAllByRole("listitem")
+    // A filter's chip has no link.
+    .filter((item) => within(item).queryByRole("link"))
     .map((item) => item.textContent);
 
 describe("archiving a Worker", () => {
@@ -207,13 +210,10 @@ describe("showing archived Workers", () => {
     renderAt("/");
     await screen.findByRole("heading", { level: 1, name: "Worker" });
 
-    const show = within(list()).getByRole("link", { name: "Show Archived" });
-    expect(show).toHaveAttribute("href", "/?archived");
-    fireEvent.click(show);
+    await toggleFilter("Show Archived");
 
-    await within(list()).findByRole("link", { name: "Hide Archived" });
-    expect(listed().join()).not.toContain("Sanne Visser");
-    expect(listed().join()).toContain("Mariana Quispe");
+    await waitFor(() => expect(listed().join()).toContain("Mariana Quispe"));
+    expect(listed().join()).not.toContain("Aigerim Seitkali");
     expect(listed().join()).toContain("Aminata Diop");
     expect(
       within(list()).getByRole("link", { name: /Mariana Quispe/ }),
@@ -229,9 +229,12 @@ describe("showing archived Workers", () => {
 
     await waitFor(() => expect(listed()).toHaveLength(1));
     expect(listed()[0]).toContain("Aminata Diop");
-    expect(
-      within(list()).getByRole("link", { name: "Hide Archived" }),
-    ).toHaveAttribute("href", "/?q=diop");
+    fireEvent.click(
+      within(list()).getByRole("button", { name: "Remove filter: Archived" }),
+    );
+
+    expect(await screen.findByText("No Workers match")).toBeInTheDocument();
+    expect(screen.getByText("You searched for “diop”.")).toBeInTheDocument();
   });
 
   it("says when no Archived Worker matches", async () => {
@@ -248,11 +251,14 @@ describe("showing archived Workers", () => {
     renderAt("/?archived");
 
     expect(await screen.findByText("No Archived Workers")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    // Beside the chip, and in the message.
+    const clear = screen.getAllByRole("button", { name: "Clear filters" });
+    expect(clear).toHaveLength(2);
+    fireEvent.click(clear[1]!);
 
     expect(await screen.findByText("Aigerim Seitkali")).toBeInTheDocument();
     expect(
-      within(list()).getByRole("link", { name: "Show Archived" }),
+      within(list()).getByRole("button", { name: "Filter" }),
     ).toBeInTheDocument();
   });
 });

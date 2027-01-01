@@ -101,9 +101,9 @@ const shown = async () =>
   within(await screen.findByRole("region", { name: "Workers" }));
 /** The listed Workers' names, once they show. */
 const names = async () => {
-  const rows = within(await (await shown()).findByRole("list")).getAllByRole(
-    "link",
-  );
+  // The rows, after the chips of any filter in use.
+  const lists = await (await shown()).findAllByRole("list");
+  const rows = within(lists.at(-1)!).getAllByRole("link");
   return rows.map((row) => row.querySelector(".font-medium")!.textContent);
 };
 
