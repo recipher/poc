@@ -1,7 +1,4 @@
-import {
-  ArrowPathIcon,
-  InformationCircleIcon,
-} from "@heroicons/react/16/solid";
+import { ArrowPathIcon } from "@heroicons/react/16/solid";
 import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import { Badge } from "@poc/ui/components/badge";
 import { Button } from "@poc/ui/components/button";
@@ -236,7 +233,6 @@ export default function PayrollProviderMembers({
         )}
         {members.length === 0 ? (
           <Alert role="note" className="border-0 bg-transparent px-0">
-            <InformationCircleIcon aria-hidden className="size-4" />
             <AlertTitle>This Payroll provider has no members yet.</AlertTitle>
           </Alert>
         ) : (

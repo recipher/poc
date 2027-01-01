@@ -182,7 +182,7 @@ describe("/schedules", () => {
     expect((await shown()).map(({ legalName }) => legalName)).toEqual([
       "Acme Construction (Scotland) Ltd",
     ]);
-    expect(within(await list()).getByText("Page 2 of 2")).toBeVisible();
+    expect(within(await list()).getByText("3 to 3 of 3")).toBeVisible();
     expect(
       within(await list()).getByRole("link", { name: "Previous page" }),
     ).toHaveAttribute("href", "/schedules?q=acme&size=2");

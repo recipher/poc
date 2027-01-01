@@ -22,7 +22,7 @@ import type {
 import { ulid } from "../lib/ulid.ts";
 
 import type { MilestoneSetsData } from "./milestone-sets.server.ts";
-import { pageOfMatches } from "./paging.server.ts";
+import { pageOfMatches, type Paged } from "./paging.server.ts";
 import type { PayGroupMilestoneSetData } from "./pay-group-milestone-sets.server.ts";
 import { payGroupColumns, payGroupOf } from "./pay-groups.server.ts";
 import { generatablePayGroups } from "./bulk-generation-scope.server.ts";
@@ -99,10 +99,8 @@ export interface ScheduleListing extends ScheduleLegalEntity {
   }[];
 }
 
-export interface SchedulesPage {
+export interface SchedulesPage extends Paged {
   legalEntities: ScheduleListing[];
-  page: number;
-  pages: number;
 }
 
 export interface SchedulePayGroup {
@@ -474,8 +472,7 @@ export function createSchedulesData(
                 : [],
           ),
         })),
-        page: paged.page,
-        pages: paged.pages,
+        ...paged,
       };
     },
 

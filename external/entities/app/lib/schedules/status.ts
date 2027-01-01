@@ -1,4 +1,4 @@
-import type { TooltipColour } from "@poc/ui/components/tooltip";
+import type { Tone } from "@poc/ui/lib/tone";
 
 export type PeriodStatus =
   | { kind: "none" }
@@ -20,12 +20,8 @@ export function statusInWords(status: PeriodStatus): string {
   }
 }
 
-/**
- * The status tooltip's colour, as the calendars colour a Schedule: green
- * Live, amber Draft, red Out of date.
- */
-export function statusColour(status: PeriodStatus): TooltipColour {
-  if (status.kind === "none") return "plain";
-  if (status.kind === "live") return "green";
-  return status.outOfDate ? "red" : "amber";
+export function statusTone(status: PeriodStatus): Tone {
+  if (status.kind === "none") return "neutral";
+  if (status.kind === "live") return "success";
+  return status.outOfDate ? "critical" : "progress";
 }

@@ -128,9 +128,9 @@ async function tooltipOf(trigger: Element) {
   const tooltip = await screen.findByRole("tooltip");
   const shown = {
     text: tooltip.textContent,
-    colour: document
+    tone: document
       .querySelector("[data-slot=tooltip-content]")
-      ?.getAttribute("data-colour"),
+      ?.getAttribute("data-tone"),
   };
   await act(async () => {
     fireEvent.blur(trigger);
@@ -279,7 +279,7 @@ describe("the Month calendar", () => {
     expect(flag).toHaveTextContent(/^Dec ’26 starts$/);
     expect(await tooltipOf(flag)).toEqual({
       text: expect.stringContaining("Live v1"),
-      colour: "green",
+      tone: "success",
     });
     expect(
       within(day("Wed 2 Dec 2026")).queryByRole("button", { name: /starts/ }),

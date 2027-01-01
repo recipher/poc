@@ -2,10 +2,10 @@ import {
   ChangesTab,
   countryValue,
   rawValue,
+  regionValue,
   yesNo,
   type ChangeField,
-} from "@poc/ui/components/changes-tab";
-import { regionValue } from "@poc/ui/components/country-and-region";
+} from "@poc/ui/patterns/changes-tab";
 import { Link, useLocation } from "react-router";
 
 import { requireAdministrator } from "../lib/fga.server";
@@ -57,7 +57,7 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
 export default function OperationsTeamChanges({
   loaderData,
 }: Route.ComponentProps) {
-  const { changes, page, pages } = loaderData;
+  const { changes, page, pages, size, total } = loaderData;
   const { pathname, search } = useLocation();
 
   return (
@@ -65,6 +65,8 @@ export default function OperationsTeamChanges({
       changes={changes}
       page={page}
       pages={pages}
+      size={size}
+      total={total}
       fields={fields}
       showArchiveFields
       href={(to) =>

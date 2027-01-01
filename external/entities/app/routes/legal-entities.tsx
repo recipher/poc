@@ -46,6 +46,7 @@ export async function loader({ url, context }: Route.LoaderArgs) {
     ...offered,
     page: found.page,
     pages: found.pages,
+    total: found.total,
     legalEntities: found.legalEntities.map(
       ({ id, legalName, country, belongsTo, operationsTeam, ...row }) => ({
         id,
@@ -75,6 +76,7 @@ export default function LegalEntities({ loaderData }: Route.ComponentProps) {
     legalEntities,
     page,
     pages,
+    total,
   } = loaderData;
   const search = useListSearch();
   const navigateList = useListNavigate();
@@ -88,6 +90,7 @@ export default function LegalEntities({ loaderData }: Route.ComponentProps) {
       path={legalEntitiesPath}
       list={listSearch}
       pages={pages}
+      total={total}
       searchFor={searchFor}
       empty={legalEntities.length === 0}
       filters={

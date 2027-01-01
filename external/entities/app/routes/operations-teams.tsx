@@ -69,6 +69,7 @@ export default function OperationsTeams({ loaderData }: Route.ComponentProps) {
     operationsTeams,
     page,
     pages,
+    total,
   } = loaderData;
   const search = useOperationsTeamSearch();
   const navigateList = useOperationsTeamListNavigate();
@@ -82,6 +83,7 @@ export default function OperationsTeams({ loaderData }: Route.ComponentProps) {
       path={operationsTeamsPath}
       list={listSearch}
       pages={pages}
+      total={total}
       searchFor={operationsTeamSearchFor}
       empty={operationsTeams.length === 0}
       filters={

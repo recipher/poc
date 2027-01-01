@@ -34,8 +34,16 @@ export function meta() {
 }
 
 export default function Schedules({ loaderData }: Route.ComponentProps) {
-  const { query, archived, size, legalEntities, page, pages, generates } =
-    loaderData;
+  const {
+    query,
+    archived,
+    size,
+    legalEntities,
+    page,
+    pages,
+    total,
+    generates,
+  } = loaderData;
   const search = useOtherPayGroupSearch();
   const location = useLocation();
   const navigateList = useScheduleListNavigate();
@@ -56,6 +64,7 @@ export default function Schedules({ loaderData }: Route.ComponentProps) {
       path={schedulesPath}
       list={listSearch}
       pages={pages}
+      total={total}
       searchFor={scheduleSearchFor}
       empty={legalEntities.length === 0}
       filters={

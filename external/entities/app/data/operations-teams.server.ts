@@ -24,7 +24,7 @@ import {
   createOperationsTeamMembersData,
   type OperationsTeamMembersData,
 } from "./operations-team-members.server.ts";
-import { pageOfMatches } from "./paging.server.ts";
+import { pageOfMatches, type Paged } from "./paging.server.ts";
 import {
   announcingRecord,
   pickColumns,
@@ -35,10 +35,8 @@ import {
   type NameTaken,
 } from "./writes.server.ts";
 
-export interface OperationsTeamsPage {
+export interface OperationsTeamsPage extends Paged {
   operationsTeams: OperationsTeam[];
-  page: number;
-  pages: number;
 }
 
 export type AddOperationsTeamResult = Result<OperationsTeam> | NameTaken;
@@ -184,7 +182,7 @@ export function createOperationsTeamsData(
         .limit(limit)
         .offset(offset)
         .execute();
-      return { operationsTeams, page: paged.page, pages: paged.pages };
+      return { operationsTeams, ...paged };
     },
 
     async listOperationsTeams() {

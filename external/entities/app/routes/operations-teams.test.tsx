@@ -288,7 +288,7 @@ describe("/teams", () => {
     const pager = within(await list()).getByRole("navigation", {
       name: "Pages",
     });
-    expect(within(pager).getByText("Page 2 of 4")).toBeVisible();
+    expect(within(pager).getByText("2 to 2 of 4")).toBeVisible();
     expect(
       within(pager).getByRole("link", { name: "Previous page" }),
     ).toHaveAttribute("href", `/teams/${ukPayrollTeam}?q=payroll&size=1`);

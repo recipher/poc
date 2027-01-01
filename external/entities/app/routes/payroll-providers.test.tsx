@@ -203,7 +203,7 @@ describe("/providers", () => {
     renderAt("/providers?country=XX&kind=agency&page=x&size=y", data);
 
     expect(await shownNames()).toHaveLength(5);
-    expect(within(await list()).getByText("Page 1 of 1")).toBeVisible();
+    expect(within(await list()).getByText("1 to 5 of 5")).toBeVisible();
     const [first] = await rows();
     expect(first).toHaveAttribute(
       "href",
@@ -214,7 +214,7 @@ describe("/providers", () => {
   it("shows the last page for one past the end", async () => {
     renderAt("/providers?page=9&size=2", data);
 
-    expect(await within(await list()).findByText("Page 3 of 3")).toBeVisible();
+    expect(await within(await list()).findByText("5 to 5 of 5")).toBeVisible();
     expect(await shownNames()).toEqual(["Recipher Payroll NL"]);
   });
 
@@ -224,7 +224,7 @@ describe("/providers", () => {
     const pager = within(await list()).getByRole("navigation", {
       name: "Pages",
     });
-    expect(within(pager).getByText("Page 2 of 3")).toBeVisible();
+    expect(within(pager).getByText("2 to 2 of 3")).toBeVisible();
     expect(
       within(pager).getByRole("link", { name: "Previous page" }),
     ).toHaveAttribute("href", "/providers?q=l&kind=external&size=1");

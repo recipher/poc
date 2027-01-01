@@ -1,4 +1,3 @@
-import { ExclamationTriangleIcon } from "@heroicons/react/16/solid";
 import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
 import { CountrySelect } from "@poc/ui/components/country-select";
@@ -165,8 +164,7 @@ export function PayrollProviderForm({
         {hasOverseasBasis &&
           payrollProvider &&
           chosenCountry !== payrollProvider.country && (
-            <Alert role="status">
-              <ExclamationTriangleIcon aria-hidden className="size-4" />
+            <Alert role="status" tone="warning">
               <AlertTitle>
                 Changing the Country removes the Overseas basis, which was
                 recorded for {countryName(payrollProvider.country)}.

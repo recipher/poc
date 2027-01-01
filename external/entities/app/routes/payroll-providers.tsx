@@ -71,6 +71,7 @@ export default function PayrollProviders({ loaderData }: Route.ComponentProps) {
     payrollProviders,
     page,
     pages,
+    total,
   } = loaderData;
   const search = usePayrollProviderSearch();
   const navigateList = usePayrollProviderListNavigate();
@@ -84,6 +85,7 @@ export default function PayrollProviders({ loaderData }: Route.ComponentProps) {
       path={payrollProvidersPath}
       list={listSearch}
       pages={pages}
+      total={total}
       searchFor={payrollProviderSearchFor}
       empty={payrollProviders.length === 0}
       filters={

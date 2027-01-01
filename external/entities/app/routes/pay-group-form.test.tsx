@@ -101,8 +101,9 @@ const save = () =>
 function errorFor(label: string) {
   const control = field(label);
   expect(control).toHaveAttribute("aria-invalid", "true");
-  return document.getElementById(control.getAttribute("aria-describedby")!)
-    ?.textContent;
+  // A date picker is described by its value first.
+  const described = control.getAttribute("aria-describedby")!.split(" ");
+  return document.getElementById(described.at(-1)!)?.textContent;
 }
 
 async function openAt(url: string, title: string) {
@@ -172,7 +173,7 @@ describe("/entities/:id/pay-groups/new", () => {
     await choose("Pay frequency", "Four-weekly");
 
     expect(field("Name")).toHaveValue("Four-weekly");
-    expect(field("Period start")).toHaveTextContent("Pick a date");
+    expect(field("Period start")).toHaveTextContent("Choose a date");
   });
 
   it("adds it, going to the Pay groups tab with a toast, keeping the search, with its Added Change", async () => {

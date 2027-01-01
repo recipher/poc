@@ -1,7 +1,7 @@
 import { trackPayGroupPage } from "@poc/chrome/record-pages";
 import { ShellLink } from "@poc/frame/react-router";
 import { Flag } from "@poc/ui/components/flag";
-import { RecordHeader } from "@poc/ui/components/record-header";
+import { RecordHeader } from "@poc/ui/patterns/record-header";
 import { TabBar } from "@poc/ui/components/tab-bar";
 import { data, Link, Outlet, useLocation } from "react-router";
 

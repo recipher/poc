@@ -4,7 +4,7 @@ import {
   rawValue,
   yesNo,
   type ChangeField,
-} from "@poc/ui/components/changes-tab";
+} from "@poc/ui/patterns/changes-tab";
 import { Link, useLocation } from "react-router";
 
 import { requireAdministrator } from "../lib/fga.server";
@@ -107,7 +107,7 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
 export default function MilestoneSetChanges({
   loaderData,
 }: Route.ComponentProps) {
-  const { changes, page, pages } = loaderData;
+  const { changes, page, pages, size, total } = loaderData;
   const { pathname, search } = useLocation();
 
   return (
@@ -115,6 +115,8 @@ export default function MilestoneSetChanges({
       changes={changes}
       page={page}
       pages={pages}
+      size={size}
+      total={total}
       fields={fields}
       showArchiveFields
       // Previous and Next keep the list's search, so it doesn't reset.

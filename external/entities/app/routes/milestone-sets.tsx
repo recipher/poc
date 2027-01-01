@@ -48,8 +48,17 @@ export function meta() {
 }
 
 export default function MilestoneSets({ loaderData }: Route.ComponentProps) {
-  const { query, frequency, kind, archived, size, milestoneSets, page, pages } =
-    loaderData;
+  const {
+    query,
+    frequency,
+    kind,
+    archived,
+    size,
+    milestoneSets,
+    page,
+    pages,
+    total,
+  } = loaderData;
   const search = useMilestoneSetSearch();
   const navigateList = useMilestoneSetListNavigate();
   const listSearch = { query, frequency, kind, archived, page, size };
@@ -62,6 +71,7 @@ export default function MilestoneSets({ loaderData }: Route.ComponentProps) {
       path={milestoneSetsPath}
       list={listSearch}
       pages={pages}
+      total={total}
       searchFor={milestoneSetSearchFor}
       empty={milestoneSets.length === 0}
       filters={

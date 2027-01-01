@@ -1,9 +1,9 @@
-import { InformationCircleIcon, PencilIcon } from "@heroicons/react/16/solid";
+import { PencilIcon } from "@heroicons/react/16/solid";
 import { Alert, AlertTitle } from "@poc/ui/components/alert";
-import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
 import { Button } from "@poc/ui/components/button";
 import { CountryAndRegion } from "@poc/ui/components/country-and-region";
-import { RecordHeader } from "@poc/ui/components/record-header";
+import { RecordHeader } from "@poc/ui/patterns/record-header";
 import { TabBar } from "@poc/ui/components/tab-bar";
 import { data, Link, Outlet, redirect, useLocation } from "react-router";
 
@@ -140,7 +140,6 @@ export default function OperationsTeam({ loaderData }: Route.ComponentProps) {
       />
       {note && (
         <Alert role="note" className="border-0 bg-transparent px-0">
-          <InformationCircleIcon aria-hidden className="size-4" />
           <AlertTitle>{note}</AlertTitle>
         </Alert>
       )}

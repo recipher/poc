@@ -3,10 +3,10 @@ import {
   countryValue,
   isOneOf,
   rawValue,
+  regionValue,
   yesNo,
   type ChangeField,
-} from "@poc/ui/components/changes-tab";
-import { regionValue } from "@poc/ui/components/country-and-region";
+} from "@poc/ui/patterns/changes-tab";
 import { formatDate } from "@poc/ui/lib/date";
 import { countryName } from "@poc/ui/lib/countries";
 import { Link, useLocation } from "react-router";
@@ -97,7 +97,7 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
 export default function PayrollProviderChanges({
   loaderData,
 }: Route.ComponentProps) {
-  const { changes, page, pages } = loaderData;
+  const { changes, page, pages, size, total } = loaderData;
   const { pathname, search } = useLocation();
 
   return (
@@ -105,6 +105,8 @@ export default function PayrollProviderChanges({
       changes={changes}
       page={page}
       pages={pages}
+      size={size}
+      total={total}
       fields={fields}
       showArchiveFields
       // Previous and Next keep the list's search, so it doesn't reset.

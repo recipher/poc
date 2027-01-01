@@ -1,4 +1,3 @@
-import { InformationCircleIcon } from "@heroicons/react/16/solid";
 import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import { data, redirect } from "react-router";
 
@@ -142,7 +141,6 @@ export default function OperationsTeamMembers({
       )}
       {members.length === 0 ? (
         <Alert role="note" className="border-0 bg-transparent px-0">
-          <InformationCircleIcon aria-hidden className="size-4" />
           <AlertTitle>This Operations team has no members yet.</AlertTitle>
         </Alert>
       ) : (

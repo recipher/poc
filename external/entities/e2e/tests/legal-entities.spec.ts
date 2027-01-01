@@ -13,7 +13,7 @@ test("an Administrator filters by whom they belong to, and every link keeps the 
   const rows = list.getByRole("list", { name: "Legal Entities" });
 
   // Every seeded Legal Entity, a page of 10 at a time.
-  await expect(list.getByText("Page 1 of 2")).toBeVisible();
+  await expect(list.getByText("1 to 10 of 12")).toBeVisible();
 
   // The setup Archived Cobalt Facilities' Copy, which Belongs to marks.
   await list.getByRole("combobox", { name: "Belongs to" }).click();

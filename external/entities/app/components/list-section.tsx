@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Link, Outlet, useLocation } from "react-router";
 
 export function ListSection<
-  S extends { query: string; archived: boolean; page: number },
+  S extends { query: string; archived: boolean; page: number; size: number },
 >({
   label,
   selectedLabel,
@@ -12,6 +12,7 @@ export function ListSection<
   path,
   list,
   pages,
+  total,
   searchFor,
   filters,
   empty,
@@ -23,6 +24,7 @@ export function ListSection<
   path: string;
   list: S;
   pages: number;
+  total: number;
   searchFor: (list: S) => string;
   filters: ReactNode;
   empty: boolean;
@@ -54,6 +56,8 @@ export function ListSection<
         <Pager
           page={page}
           pages={pages}
+          size={list.size}
+          total={total}
           href={(to) => pathname + searchFor({ ...list, page: to })}
           renderLink={({ href, ...props }) => (
             <Link to={href} preventScrollReset {...props} />

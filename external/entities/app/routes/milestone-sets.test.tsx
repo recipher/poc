@@ -289,7 +289,7 @@ describe("/milestones", () => {
     renderAt("/milestones?frequency=daily&kind=shared&page=x&size=y", data);
 
     expect(await shownNames()).toHaveLength(10);
-    expect(within(await list()).getByText("Page 1 of 2")).toBeVisible();
+    expect(within(await list()).getByText("1 to 10 of 19")).toBeVisible();
     const [first] = await rows();
     expect(first).toHaveAttribute(
       "href",
@@ -300,7 +300,9 @@ describe("/milestones", () => {
   it("shows the last page for one past the end", async () => {
     renderAt("/milestones?page=9&size=8", data);
 
-    expect(await within(await list()).findByText("Page 3 of 3")).toBeVisible();
+    expect(
+      await within(await list()).findByText("17 to 19 of 19"),
+    ).toBeVisible();
     expect(await shownNames()).toEqual([
       "Semi-monthly (internal)",
       "Weekly (external)",
@@ -314,7 +316,7 @@ describe("/milestones", () => {
     const pager = within(await list()).getByRole("navigation", {
       name: "Pages",
     });
-    expect(within(pager).getByText("Page 2 of 10")).toBeVisible();
+    expect(within(pager).getByText("2 to 2 of 10")).toBeVisible();
     expect(
       within(pager).getByRole("link", { name: "Previous page" }),
     ).toHaveAttribute("href", "/milestones?q=e&kind=external&size=1");

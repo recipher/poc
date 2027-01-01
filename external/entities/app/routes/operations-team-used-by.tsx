@@ -1,6 +1,5 @@
-import { InformationCircleIcon } from "@heroicons/react/16/solid";
 import { Alert, AlertTitle } from "@poc/ui/components/alert";
-import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
 import { Flag } from "@poc/ui/components/flag";
 import { Link, redirect } from "react-router";
 
@@ -38,7 +37,6 @@ export default function OperationsTeamUsedBy({
   if (legalEntities.length === 0) {
     return (
       <Alert role="note" className="border-0 bg-transparent px-0">
-        <InformationCircleIcon aria-hidden className="size-4" />
         <AlertTitle>
           This Operations team operates no Legal Entity yet.
         </AlertTitle>

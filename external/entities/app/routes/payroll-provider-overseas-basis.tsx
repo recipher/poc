@@ -1,7 +1,4 @@
-import {
-  ExclamationTriangleIcon,
-  InformationCircleIcon,
-} from "@heroicons/react/16/solid";
+import {} from "@heroicons/react/16/solid";
 import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import { countryName } from "@poc/ui/lib/countries";
 import { formatDate } from "@poc/ui/lib/date";
@@ -118,7 +115,6 @@ export default function PayrollProviderOverseasBasis({
   if (!needsOverseasBasis(country)) {
     return (
       <Alert role="note" className="border-0 bg-transparent px-0">
-        <InformationCircleIcon aria-hidden className="size-4" />
         <AlertTitle>
           This Payroll provider is in the UK, so it needs no Overseas basis.
         </AlertTitle>
@@ -133,12 +129,7 @@ export default function PayrollProviderOverseasBasis({
         {countryName(country)}, as whoever handles data protection decided it.
         It must cover both UK and EU law.
       </p>
-      <Alert role="note">
-        {inForce ? (
-          <InformationCircleIcon aria-hidden className="size-4" />
-        ) : (
-          <ExclamationTriangleIcon aria-hidden className="size-4" />
-        )}
+      <Alert role="note" tone={inForce ? "neutral" : "warning"}>
         <AlertTitle>
           {inForce
             ? `In force until the end of ${formatDate(overseasBasis.reviewDate)}.`

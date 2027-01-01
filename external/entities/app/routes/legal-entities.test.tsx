@@ -253,13 +253,15 @@ describe("/entities", () => {
 
   it("falls back to the first page for a malformed one", async () => {
     renderAt("/entities?page=x&size=5", data);
-    expect(await within(await list()).findByText("Page 1 of 3")).toBeVisible();
+    expect(await within(await list()).findByText("1 to 5 of 12")).toBeVisible();
   });
 
   it("shows the last page for one past the end", async () => {
     renderAt("/entities?page=9&size=5", data);
 
-    expect(await within(await list()).findByText("Page 3 of 3")).toBeVisible();
+    expect(
+      await within(await list()).findByText("11 to 12 of 12"),
+    ).toBeVisible();
     expect(await shownNames()).toEqual(["Recipher B.V.", "Recipher Ltd"]);
   });
 
@@ -269,7 +271,7 @@ describe("/entities", () => {
     const pager = within(await list()).getByRole("navigation", {
       name: "Pages",
     });
-    expect(within(pager).getByText("Page 2 of 2")).toBeVisible();
+    expect(within(pager).getByText("3 to 3 of 3")).toBeVisible();
     expect(
       within(pager).getByRole("link", { name: "Previous page" }),
     ).toHaveAttribute("href", `/entities?q=a&size=2&belongs-to=${acme}`);

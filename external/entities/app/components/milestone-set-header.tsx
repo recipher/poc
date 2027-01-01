@@ -1,9 +1,7 @@
-import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
 import { Badge } from "@poc/ui/components/badge";
-import {
-  RecordHeader,
-  type RecordDetail,
-} from "@poc/ui/components/record-header";
+import type { Detail } from "@poc/ui/components/detail-list";
+import { RecordHeader } from "@poc/ui/patterns/record-header";
 
 import {
   milestoneSetKindNames,
@@ -22,7 +20,7 @@ export function MilestoneSetHeader({
   milestoneSet: Omit<MilestoneSet, "id" | "latestVersion">;
   badges?: React.ReactNode;
   actions?: React.ReactNode;
-  details: RecordDetail[];
+  details: Detail[];
   back?: React.ReactNode;
 }) {
   return (

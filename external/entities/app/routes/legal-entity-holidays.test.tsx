@@ -61,7 +61,7 @@ const addForm = async () =>
 
 async function addClosure(date: string, name?: string) {
   const form = await addForm();
-  await pickDate(form.getByRole("button", { name: "Date" }), date);
+  await pickDate(form.getByRole("button", { name: /^Date/ }), date);
   if (name) {
     fireEvent.change(form.getByRole("textbox", { name: /Name/ }), {
       target: { value: name },
