@@ -239,7 +239,7 @@ function Month({
   return (
     <section aria-label={heading} className="flex flex-col gap-1.5">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-sm font-medium">{heading}</h2>
+        <h2 className="text-sm font-medium whitespace-nowrap">{heading}</h2>
         {starts && (
           <span className="text-xs text-muted-foreground">
             Working pattern changes {dayMonthText(starts.from)}

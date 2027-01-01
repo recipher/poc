@@ -84,8 +84,13 @@ export function typeColours(
         types: sharing.length,
       };
     });
-    // Of those that clash least, the one fewest Types have, then the first.
-    uses.sort((a, b) => a.clashes - b.clashes || a.types - b.types);
+    // Of those that clash least, the one fewest Types have; but where each
+    // clashes, the last, away from the oldest Types, as annual leave is.
+    uses.sort(
+      (a, b) =>
+        a.clashes - b.clashes ||
+        (a.clashes === 0 ? a.types - b.types : b.colour - a.colour),
+    );
     colours.set(typeId, uses[0]!.colour);
   }
   return Object.fromEntries(colours);
