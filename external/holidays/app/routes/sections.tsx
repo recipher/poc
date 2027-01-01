@@ -1,6 +1,8 @@
 import { ArrowPathIcon } from "@heroicons/react/16/solid";
-import { AppHeader, sectionsAt } from "@poc/chrome/components/app-header";
+import { AppHeader } from "@poc/chrome/components/app-header";
+import { useSections } from "@poc/chrome/use-sections";
 import { Button } from "@poc/ui/components/button";
+import { WhileLoading } from "@poc/ui/patterns/while-loading";
 import { Link, Outlet, useLocation } from "react-router";
 
 import { keepListSearch, listSearchOf, searchFor } from "../lib/search";
@@ -21,9 +23,12 @@ const sectionPath = (pathname: string) =>
  * open Country's.
  */
 export default function Sections() {
-  const { pathname, search } = useLocation();
-  const path = sectionPath(pathname);
-  const { sections: shown } = sectionsAt(sections, { pathname: path, search });
+  const { search } = useLocation();
+  const {
+    sections: shown,
+    current,
+    loading,
+  } = useSections(sections, ({ pathname }) => sectionPath(pathname));
   return (
     <div className="flex min-h-svh flex-col">
       <AppHeader
@@ -31,7 +36,7 @@ export default function Sections() {
         sections={shown}
         renderLink={({ href, ...props }) => <Link to={href} {...props} />}
         action={
-          path === "/" && (
+          current?.path === "/" && (
             <Button size="sm" asChild>
               <Link
                 to={{
@@ -46,7 +51,13 @@ export default function Sections() {
           )
         }
       />
-      <Outlet />
+      <WhileLoading
+        loading={loading !== undefined}
+        label={loading}
+        className="flex flex-1 flex-col"
+      >
+        <Outlet />
+      </WhileLoading>
     </div>
   );
 }

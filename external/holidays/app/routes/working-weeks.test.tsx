@@ -145,6 +145,27 @@ describe("the App header's Sections", () => {
     },
   );
 
+  it("mark another Section at once, keeping the old page until it loads", async () => {
+    renderAt("/", {
+      ...data,
+      listWorkingWeeks: () => new Promise<never>(() => {}),
+    });
+    await sections();
+
+    fireEvent.click(screen.getByRole("link", { name: "Working weeks" }));
+
+    await waitFor(async () =>
+      expect(await sections()).toEqual([
+        ["Holidays", "/", null],
+        ["Working weeks", "/working-weeks", "page"],
+      ]),
+    );
+    expect(sync()).toBeInTheDocument();
+    expect(
+      await screen.findByText("Loading Working weeks…"),
+    ).toBeInTheDocument();
+  });
+
   it("keep the lists' search on Holidays' own link alone", async () => {
     renderAt("/countries/gb/2026?q=uni&removed=1", data);
 
