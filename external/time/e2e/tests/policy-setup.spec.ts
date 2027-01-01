@@ -217,6 +217,31 @@ test("is finished with the keyboard alone, focus going to what's next at each st
   ).toContainText("Added Kenya’s Policy");
 });
 
+test("gives focus back to Add where adding fails, its button having been disabled", async ({
+  page,
+}) => {
+  await open(page, setup);
+  await page.getByRole("button", { name: /^Review/ }).click();
+  const add = page.getByRole("button", { name: "Add Policy" });
+  await expect(add).toBeEnabled();
+  let fail = () => {};
+  const failing = new Promise<void>((resolve) => (fail = resolve));
+  await page.route("**/policies/PH*", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    await failing;
+    await route.abort();
+  });
+  await add.focus();
+  await page.keyboard.press("Enter");
+  await expect(add).toBeDisabled();
+  await expect(add).not.toBeFocused();
+  fail();
+  await expect(
+    page.getByRole("region", { name: /^Notifications/ }).getByRole("alert"),
+  ).toContainText("Couldn’t add the Philippines’ Policy");
+  await expect(add).toBeFocused();
+});
+
 test("keeps what a Type is here, and its tabs, where they are", async ({
   page,
 }) => {
