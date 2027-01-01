@@ -1,6 +1,8 @@
 "use client";
 
+import { ArrowRightEndOnRectangleIcon } from "@heroicons/react/20/solid";
 import { Badge } from "@poc/ui/components/badge";
+import { Moment } from "@poc/ui/components/moment";
 import { Pager } from "@poc/ui/components/pager";
 import {
   Table,
@@ -10,48 +12,53 @@ import {
   TableHeader,
   TableRow,
 } from "@poc/ui/components/table";
-import { useQuery } from "@tanstack/react-query";
+import { EmptyState } from "@poc/ui/patterns/empty-state";
+import { WhileLoading } from "@poc/ui/patterns/while-loading";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { formatDateTime } from "../../../../lib/format";
-import { signInsQuery } from "../../../../lib/queries";
+import { GreyLines } from "../../../../components/grey-lines";
+import { LoadFailed } from "../../../../components/load-failed";
+import { useSignIns } from "../../../../lib/queries";
 import {
   signInsSearchFor,
   useListSearch,
   useSignInsPage,
   useUserId,
 } from "../../../../lib/search";
-import { type SignIn, signInPageSize } from "../../../../lib/sign-ins";
+import {
+  type SignIn,
+  type SignInPage,
+  signInPageSize,
+} from "../../../../lib/sign-ins";
 
 export default function UserSignInsPage() {
   const id = useUserId();
+  const signIns = useSignIns(id, useSignInsPage());
+  const { data, isPlaceholderData } = signIns;
+
+  if (signIns.isError) {
+    return <LoadFailed query={signIns} what="Sign-ins" part />;
+  }
+  return (
+    <WhileLoading
+      loading={!data || isPlaceholderData}
+      label="Sign-ins"
+      placeholder={!data && <GreyLines />}
+    >
+      {data && <SignIns data={data} />}
+    </WhileLoading>
+  );
+}
+
+function SignIns({ data }: { data: SignInPage }) {
   const listSearch = useListSearch();
   const pathname = usePathname();
-  const { data, error } = useQuery(signInsQuery(id, useSignInsPage()));
-
-  if (error) {
-    return (
-      <p role="alert" className="text-destructive">
-        Couldn’t load sign-ins: {error.message}
-      </p>
-    );
-  }
-  if (!data) {
-    return (
-      <p role="status" className="text-sm text-muted-foreground">
-        Loading sign-ins…
-      </p>
-    );
-  }
   if (data.signIns.length === 0) {
     return (
-      <div className="flex flex-col gap-4">
-        <p className="text-sm text-muted-foreground">
-          No sign-ins in the time Auth0 keeps them
-        </p>
-        <Retention />
-      </div>
+      <EmptyState icon={ArrowRightEndOnRectangleIcon} className="text-sm">
+        No Sign-ins in the last 30 days, which is how long Auth0 keeps them.
+      </EmptyState>
     );
   }
   return (
@@ -69,7 +76,9 @@ export default function UserSignInsPage() {
         <TableBody>
           {data.signIns.map((signIn) => (
             <TableRow key={signIn.id}>
-              <TableCell>{formatDateTime(signIn.at)}</TableCell>
+              <TableCell>
+                <Moment at={signIn.at} />
+              </TableCell>
               <TableCell>
                 <Outcome signIn={signIn} />
               </TableCell>
@@ -93,16 +102,10 @@ export default function UserSignInsPage() {
         href={(to) => pathname + signInsSearchFor(listSearch, to)}
         renderLink={(props) => <Link scroll={false} {...props} />}
       />
-      <Retention />
+      <p className="text-sm text-muted-foreground">
+        Auth0 keeps Sign-ins for 30 days.
+      </p>
     </div>
-  );
-}
-
-function Retention() {
-  return (
-    <p className="text-sm text-muted-foreground">
-      Auth0 keeps sign-ins for 30 days
-    </p>
   );
 }
 

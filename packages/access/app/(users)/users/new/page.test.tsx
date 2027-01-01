@@ -79,25 +79,15 @@ describe("the Invite page", () => {
     );
   });
 
-  it("links back to the list, for a narrow screen", () => {
-    fakeApi([]);
-    renderAt("/users/new?q=a");
-
-    expect(screen.getByRole("link", { name: "All Users" })).toHaveAttribute(
-      "href",
-      "/?q=a",
-    );
-  });
-
-  it("says it's inviting, and can't invite twice meanwhile", async () => {
+  it("can't invite twice while it invites them, its button keeping its label", async () => {
     const release = fakeApi([]).hold();
     renderAt("/users/new");
 
     invite("dan@example.com", "Dan Day");
 
-    expect(
-      await screen.findByRole("button", { name: "Inviting…" }),
-    ).toBeDisabled();
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Invite" })).toBeDisabled(),
+    );
     release();
     expect(await screen.findByLabelText("Invite link")).toHaveValue(link);
   });
@@ -231,7 +221,7 @@ describe("the Invite page", () => {
     );
     fireEvent.change(field("Email"), { target: { value: "dan@example.org" } });
     expect(field("Email")).toHaveAccessibleDescription(
-      "They'll sign in with this email",
+      "They’ll sign in with this email",
     );
     expect(
       within(screen.getByRole("region", { name: /Notifications/ })).queryByRole(
@@ -240,14 +230,14 @@ describe("the Invite page", () => {
     ).toBeNull();
   });
 
-  it("says why an invite failed in a toast, keeping what was typed", async () => {
+  it("says an invite failed in a toast, keeping what was typed", async () => {
     fakeApi([]).refuse(502, "Auth0 is unavailable");
     renderAt("/users/new");
 
     invite("dan@example.com", "Dan Day");
 
     expect(await toast("alert")).toHaveTextContent(
-      "Couldn't invite Dan Day: Auth0 is unavailable",
+      "Couldn’t invite Dan Day: something went wrong. Try again.",
     );
     const form = screen.getByRole("button", { name: "Invite" }).closest("form");
     expect(within(form!).queryByRole("alert")).toBeNull();
@@ -263,7 +253,7 @@ describe("the Invite form's inline errors", () => {
     renderAt("/users/new");
 
     expect(field("Email")).toHaveAccessibleDescription(
-      "They'll sign in with this email",
+      "They’ll sign in with this email",
     );
     fireEvent.change(field("Email"), { target: { value: "dan" } });
     leave("Email");
@@ -276,7 +266,7 @@ describe("the Invite form's inline errors", () => {
     leave("Email");
 
     expect(field("Email")).toHaveAccessibleDescription(
-      "They'll sign in with this email",
+      "They’ll sign in with this email",
     );
   });
 

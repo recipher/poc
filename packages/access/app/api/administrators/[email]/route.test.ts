@@ -102,7 +102,9 @@ describe("DELETE /api/administrators/<email>", () => {
 
   it("answers 503 when FGA refuses", async () => {
     store.refuse = true;
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
 
     expect((await remove("ops@example.com")).status).toBe(503);
+    expect(error).toHaveBeenCalledWith("FGA is unavailable", expect.any(Error));
   });
 });
