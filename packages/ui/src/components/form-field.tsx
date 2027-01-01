@@ -34,8 +34,10 @@ type FormFieldProps = {
  * `checks` is `useInlineChecks`, which decides when each error shows. Errors that
  * aren't about one field go in an `Alert` above the form.
  *
- * Pass `group` when it holds a `RadioGroup`, which a `<label>` can't name: its
- * `control` then carries the label as `aria-labelledby`.
+ * Pass `group` when it holds a `RadioGroup` or several inputs, which a `<label>`
+ * can't name: its `control` then carries the label as `aria-labelledby`. For
+ * several inputs, that goes on a `role="group"` around them, and the rest on the
+ * first, each with a name of its own.
  */
 export function FormField({
   name,
