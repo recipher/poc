@@ -17,17 +17,14 @@ export interface NamedPayGroup {
 
 /** Links to Entities when `linked`, for a User who may open its Legal Entity there (ADR 0062). */
 export function WorkerPayGroup({
-  payGroupId,
   payGroup,
   linked,
   eor = false,
 }: {
-  payGroupId: string | null;
   payGroup: NamedPayGroup | null;
   linked: boolean;
   eor?: boolean;
 }) {
-  if (!payGroupId) return <>None</>;
   if (!payGroup) return <>{unknownCopy.payGroup}</>;
   const legalName = payGroup.legalName ?? unknownCopy.legalEntity;
 

@@ -1040,9 +1040,9 @@ describe("a Worker's Changes tab", () => {
       ],
     ]);
     expect(fields(assigned!)).toEqual([
-      ["Pay group", "None → Monthly, Acme Construction Ltd"],
+      ["Pay group", "— → Monthly, Acme Construction Ltd"],
     ]);
-    expect(fields(first!)).toContainEqual(["Pay group", "None"]);
+    expect(fields(first!)).toContainEqual(["Pay group", "—"]);
     expect(
       within(moved!).getByRole("link", { name: "Recipher Ltd" }),
     ).toHaveAttribute(

@@ -61,7 +61,7 @@ Ask “are you sure?” when an action can’t easily be undone, or when it affe
 - **Glossary terms keep their capitals**: “Pay run”, in an App’s `Noun` too.
 - **“Choose”**, never “Select” or “Pick”, placeholders included.
 - **Empty states** have their wording in [the `empty-state` Pattern](#patterns). An App writes only its noun, and for a list the User can’t add to, a line that says what makes its records appear, if it can: “Pay runs appear here once a Schedule is Live.”
-- **One empty value or cell** says “None yet”.
+- **One empty value or cell** says “None yet”. With no label beside it, say what’s missing: “Not allocated”. In a History it’s a dash, as it may be one taken out.
 - **A raw error** goes to the logs, never the page.
 - **A record the User may not see** is answered exactly as one that doesn’t exist, so that it isn’t revealed.
 - **A full page has a link back**, above its heading: [the `back-link` Pattern](#patterns). [The `list-and-detail` Pattern](#patterns) has its own, on a phone, and needs none beside the list.

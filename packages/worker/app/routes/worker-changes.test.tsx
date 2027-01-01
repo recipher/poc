@@ -273,8 +273,8 @@ describe("a Worker's Changes tab", () => {
     expect(fields(added)).toEqual([
       ["Name", "Ines Brandt"],
       ["Role", "Painter"],
-      ["Account", "None"],
-      ["Pay group", "None"],
+      ["Account", "—"],
+      ["Pay group", "—"],
       ["Location", "Leipzig"],
       ["Status", "Active"],
       ["Country", "Germany"],
@@ -371,9 +371,7 @@ describe("a Worker's Changes tab", () => {
       .execute();
     renderAt(`/workers/${lotte.id}/changes`);
 
-    expect(
-      await screen.findByText("No changes recorded yet"),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("No Changes yet")).toBeInTheDocument();
     expect(pane().queryByRole("list", { name: "Changes" })).toBeNull();
   });
 });
@@ -492,7 +490,7 @@ describe("how a Worker's Change shows its fields", () => {
     expect(fields(toBrightside)).toEqual([
       ["Account", "Acme Construction → Brightside Homes"],
     ]);
-    expect(fields(toAcme)).toEqual([["Account", "None → Acme Construction"]]);
+    expect(fields(toAcme)).toEqual([["Account", "— → Acme Construction"]]);
     expect(
       within(toBrightside).getByRole("link", { name: "Acme Construction" }),
     ).toHaveAttribute(
@@ -517,7 +515,7 @@ describe("how a Worker's Change shows its fields", () => {
     renderAt(`/workers/${id}/changes`);
 
     const [edited] = await changes();
-    expect(fields(edited)).toEqual([["Account", "None → Unknown Account"]]);
+    expect(fields(edited)).toEqual([["Account", "— → Unknown Account"]]);
     expect(
       within(edited).getByRole("link", { name: "Unknown Account" }),
     ).toHaveAttribute(

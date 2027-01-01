@@ -6,10 +6,10 @@ import {
   isOneOf,
   labelled,
   rawValue,
+  regionValue,
   yesNo,
   type ChangeField,
 } from "@poc/ui/patterns/changes-tab";
-import { regionValue } from "@poc/ui/components/country-and-region";
 import { formatDate, isDate } from "@poc/ui/lib/date";
 import { viewableRecord } from "@poc/fga/react-router.server";
 import { Link, useLocation } from "react-router";

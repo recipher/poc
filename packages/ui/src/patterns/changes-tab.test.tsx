@@ -1,7 +1,12 @@
 import { render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ChangesTab, yesNo, type ChangeEntry } from "./changes-tab";
+import {
+  ChangesTab,
+  regionValue,
+  yesNo,
+  type ChangeEntry,
+} from "./changes-tab";
 
 const alice = { name: "Alice" };
 const at = new Date("2026-01-01T12:00:00Z");
@@ -140,5 +145,16 @@ describe("ChangesTab", () => {
     ).toHaveAttribute("href", "/pay-runs/1/versions/1");
     expect(edited).toHaveTextContent(/Schedule version 2\s*Version 1/);
     expect(within(archive!).queryByRole("link")).toBeNull();
+  });
+});
+
+describe("regionValue", () => {
+  it("names a Region", () => {
+    expect(regionValue("DE-BY")).toBe("Bavaria");
+  });
+
+  it("shows none, and anything else, raw", () => {
+    expect(regionValue(null)).toBe("—");
+    expect(regionValue(42)).toBe("42");
   });
 });

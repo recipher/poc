@@ -1,10 +1,14 @@
+import { ClockIcon } from "@heroicons/react/20/solid";
 import * as React from "react";
 
 import { isCountry } from "../lib/countries";
 import { formatDate, isDate } from "../lib/date";
+import type { Noun } from "../lib/noun";
+import { regionName } from "../lib/regions";
 import { CountryWithFlag } from "../components/country-with-flag";
 import { Moment } from "../components/moment";
 import { Pager, type PagerLinkProps } from "../components/pager";
+import { NothingYet } from "./empty-state";
 
 /** `kind` is a string, not the union, so a kind from a newer deploy still shows. */
 export interface ChangeEntry {
@@ -46,6 +50,10 @@ export function countryValue(value: unknown): React.ReactNode {
   );
 }
 
+export function regionValue(value: unknown): string {
+  return typeof value === "string" ? regionName(value) : rawValue(value);
+}
+
 export function dateValue(value: unknown): string {
   return typeof value === "string" && isDate(value)
     ? formatDate(value)
@@ -66,14 +74,16 @@ const kindLabels: Record<string, string> = {
   started: "History starts here",
 };
 
+const noun: Noun = { one: "Change", many: "Changes", a: "a", it: "it" };
+
 const withoutFields = new Set(["archived", "restored"]);
 
 /**
  * A record's History, newest first and paged: who changed what, and when. `fields`
  * gives each field's label and how to show its value, in the order to show them;
- * `labelled`, `yesNo`, `countryValue` and `dateValue` cover the usual ones. A
- * field it isn't told about shows its raw name and value. What Users write about a
- * record is a Note, not a Change.
+ * `labelled`, `yesNo`, `countryValue`, `regionValue` and `dateValue` cover the
+ * usual ones. A field it isn't told about shows its raw name and value. What Users
+ * write about a record is a Note, not a Change.
  */
 export function ChangesTab({
   changes,
@@ -93,9 +103,7 @@ export function ChangesTab({
   showArchiveFields?: boolean;
 }) {
   if (changes.length === 0) {
-    return (
-      <p className="text-sm text-muted-foreground">No changes recorded yet</p>
-    );
+    return <NothingYet icon={ClockIcon} noun={noun} />;
   }
 
   return (
@@ -197,6 +205,7 @@ function FieldLines({
   );
 }
 
+/** A value as it was kept. An empty one is a dash, not "None yet": it may be one taken out. */
 export function rawValue(value: unknown): string {
   if (value === null || value === undefined) return "—";
   if (typeof value === "string") return value;

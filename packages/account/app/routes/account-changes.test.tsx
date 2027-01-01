@@ -361,9 +361,7 @@ describe("an Account's Changes tab", () => {
       .execute();
     renderAt(`/accounts/${fairway.id}/changes`);
 
-    expect(
-      await screen.findByText("No changes recorded yet"),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("No Changes yet")).toBeInTheDocument();
     expect(pane().queryByRole("list", { name: "Changes" })).toBeNull();
   });
 });
