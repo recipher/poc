@@ -358,6 +358,19 @@ With no “before”:
 
 These are 13 of the 42 pairs, and the new views. The rest: [before](1686/before) and [after](1686/after). The gallery’s ten new pictures are in `packages/gallery/pictures` on the ticket’s branch: `count`, `tab-bar/Counts`, `view-switch/CountsOnAPhone`, and `list-and-detail/TickedTogether` and `PhoneViewOnAPhone`.
 
+## #1686: who’s off all week, on a phone
+
+People off from Monday to Friday are listed once, at the top, instead of under every day. “Before” is #1686’s “after”. A wide screen is as it was.
+
+| | Before | After |
+| --- | --- | --- |
+| A busy week | <img src="1686-all-week/before/team-off-phone-light.png" width="180"> | <img src="1686-all-week/after/team-off-phone-light.png" width="180"> |
+| The same, in dark | <img src="1686-all-week/before/team-off-phone-dark.png" width="180"> | <img src="1686-all-week/after/team-off-phone-dark.png" width="180"> |
+| Next week | <img src="1686-all-week/before/team-off-next-week-phone-light.png" width="180"> | <img src="1686-all-week/after/team-off-next-week-phone-light.png" width="180"> |
+| 360px wide | <img src="1686-all-week/before/team-off-narrow-phone-light.png" width="180"> | <img src="1686-all-week/after/team-off-narrow-phone-light.png" width="180"> |
+
+These are 4 of the 6 pairs. The rest: [before](1686-all-week/before) and [after](1686-all-week/after).
+
 ## #1692 and #1693: Account
 
 In their own pull request. Each “before” is `main`. Account moves onto the shared list, filter, dialogs and Notes, and its Closures and holidays onto a new shared editor.
