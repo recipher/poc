@@ -602,6 +602,14 @@ describe("a Worker's panels from Time", () => {
       "Annual leaveRequested5 Jul (afternoon) – 9 Jul 2027",
       "ClosedClosure16 Jul 2027",
     ]);
+    expect(within(comingUp).getByText("Requested")).toHaveAttribute(
+      "data-tone",
+      "progress",
+    );
+    expect(within(comingUp).getByText("Recorded")).toHaveAttribute(
+      "data-tone",
+      "neutral",
+    );
     expect(comingUp).toHaveTextContent("The first 4. More are in Time.");
     expect(links(comingUp)).toEqual([shell("/time/my-time-off")]);
 
