@@ -8,28 +8,38 @@ import {
 
 import { toastError, toastSuccess } from "../components/sonner";
 
-type Unsaved = { unsaved: true; leave?: string };
+type Unsaved = { unsaved: true; leave?: string; failed?: string };
 
 /** What an App says about one submission: each is the whole toast. */
 export interface SubmissionMessages {
   saved: string;
   failed: string;
+  /**
+   * `dialog` leaves `failed` to the open dialog that asked, which would hide a
+   * toast: `useSubmission` gives it as `error`.
+   */
+  failedIn?: "toast" | "dialog";
 }
 
 /**
  * Runs a route's server action for its `clientAction`, turning unexpected
  * failures (network or 5xx) into an error toast, `failed`, and `Unsaved` with
- * a 500 so nothing is reloaded from a server that may be down.
+ * a 500 so nothing is reloaded from a server that may be down. With `failedIn` a
+ * dialog there's no toast, and the page gets `failed` to show there.
  */
 export async function toastUnexpectedFailure<T>(
   serverAction: () => Promise<T>,
   failed: string,
+  failedIn: SubmissionMessages["failedIn"] = "toast",
 ) {
   try {
     return await serverAction();
   } catch (error) {
     if (error instanceof Response) throw error;
     if (isRouteErrorResponse(error) && error.status < 500) throw error;
+    if (failedIn === "dialog") {
+      return data<Unsaved>({ unsaved: true, failed }, { status: 500 });
+    }
     toastError(failed);
     return data<Unsaved>({ unsaved: true }, { status: 500 });
   }
@@ -64,17 +74,23 @@ export async function toastSubmission<T>(
   messages: (submitted: FormData) => SubmissionMessages,
 ) {
   // A clone, as the server action still has to read the body.
-  const { saved, failed } = messages(await request.clone().formData());
-  return toastUnexpectedFailure(async () => {
-    try {
-      const result = await serverAction();
-      if (isRedirect(result)) toastSuccess(saved);
-      return result;
-    } catch (error) {
-      if (isRedirect(error)) toastSuccess(saved);
-      throw error;
-    }
-  }, failed);
+  const { saved, failed, failedIn } = messages(
+    await request.clone().formData(),
+  );
+  return toastUnexpectedFailure(
+    async () => {
+      try {
+        const result = await serverAction();
+        if (isRedirect(result)) toastSuccess(saved);
+        return result;
+      } catch (error) {
+        if (isRedirect(error)) toastSuccess(saved);
+        throw error;
+      }
+    },
+    failed,
+    failedIn,
+  );
 }
 
 /** Returns 409 so React Router skips revalidating before `useLeaveUnsaved` navigates away. */
@@ -89,7 +105,7 @@ export function invalidIn<T>(actionData: T) {
     : undefined;
 }
 
-function isUnsaved(actionData: unknown): actionData is Unsaved {
+export function isUnsaved(actionData: unknown): actionData is Unsaved {
   return (
     actionData != null &&
     typeof actionData === "object" &&
