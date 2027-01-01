@@ -15,6 +15,7 @@ type FormFieldProps = {
   name: string;
   id: string;
   label: string;
+  hiddenLabel?: boolean;
   hint?: string;
   error?: string;
 } & (
@@ -34,13 +35,20 @@ type FormFieldProps = {
  * `checks` is `useInlineChecks`, which decides when each error shows. Errors that
  * aren't about one field go in an `Alert` above the form.
  *
- * Pass `group` when it holds a `RadioGroup`, which a `<label>` can't name: its
- * `control` then carries the label as `aria-labelledby`.
+ * Pass `group` when it holds a `RadioGroup` or several inputs, which a `<label>`
+ * can't name: its `control` then carries the label as `aria-labelledby`. For
+ * several inputs, that goes on a `role="group"` around them, and the rest on the
+ * first, each with a name of its own.
+ *
+ * `hiddenLabel` leaves the label to screen readers, for one line of a list, such as
+ * a length of service and what it gives, whose own words say what it is. No line is
+ * held beneath it then, so that the list stays close.
  */
 export function FormField({
   name,
   id,
   label,
+  hiddenLabel = false,
   hint,
   error,
   ...field
@@ -52,9 +60,16 @@ export function FormField({
     "aria-describedby": help,
     ...(error && { "aria-invalid": true }),
   };
-  const labelClass = cn(error && "text-critical-text");
+  const labelClass = cn(
+    error && "text-critical-text",
+    hiddenLabel && "sr-only",
+  );
   return (
-    <div data-field={name} className="flex flex-col gap-1.5">
+    <div
+      data-field={name}
+      // `relative` keeps a hidden label inside whatever scrolls around it.
+      className={cn("flex flex-col gap-1.5", hiddenLabel && "relative")}
+    >
       {field.group ? (
         <Label asChild className={labelClass}>
           <span id={labelId}>{label}</span>
@@ -71,7 +86,8 @@ export function FormField({
         id={help}
         aria-live="polite"
         className={cn(
-          "min-h-4 text-xs",
+          hiddenLabel ? "empty:hidden" : "min-h-4",
+          "text-xs",
           error ? "font-medium text-critical-text" : "text-muted-foreground",
         )}
       >

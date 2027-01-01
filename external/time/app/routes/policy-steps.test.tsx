@@ -412,7 +412,7 @@ describe("which Leave year a Type's Steps count for", () => {
     fireEvent.click(await cell("Hungary", /^Later leave’s Steps: /));
     const form = await dialog();
     const choice = within(
-      form.getByRole("group", {
+      form.getByRole("radiogroup", {
         name: "A Step reached partway through a Leave year counts",
       }),
     );

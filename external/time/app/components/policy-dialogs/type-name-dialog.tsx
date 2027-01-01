@@ -1,15 +1,19 @@
 import { FormField } from "@poc/ui/components/form-field";
 import { Input } from "@poc/ui/components/input";
-import { useId, useState } from "react";
+import { RadioGroup, RadioGroupItem } from "@poc/ui/components/radio-group";
+import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
+import { useState } from "react";
 
 import {
   familyNames,
   families,
   type Family,
   type Type,
+  typeFields,
 } from "../../lib/policies";
-import { tickClass, useDialogForm } from "../../lib/dialog-form";
-import { FieldError, Buttons, FormDialog, FormError } from "./dialog-parts";
+import { useDialogForm } from "../../lib/dialog-form";
+import { checkNewType, checkTypeName } from "../../lib/policy-checks";
+import { Buttons, FormDialog, FormError, HiddenFields } from "./dialog-parts";
 
 export function TypeNameDialog({
   type,
@@ -38,31 +42,34 @@ export function TypeNameDialog({
 }
 
 function TypeNameForm({ type, close }: { type?: Type; close: () => void }) {
-  const id = useId();
-  const { fetcher, saving, errors, values } = useDialogForm(close);
+  const { fetcher, saving, server, errors, values } = useDialogForm(close);
+  const checks = useInlineChecks({
+    fields: typeFields,
+    idPrefix: "time-off-type",
+    check: type ? checkTypeName : checkNewType,
+    server,
+  });
   const [family, setFamily] = useState<Family>(
     (values?.family as Family | undefined) ?? "leave",
   );
   return (
     <fetcher.Form
       method="post"
-      // The action is the authority, its errors shown by each field.
-      noValidate
+      {...checks.form}
       aria-label={type ? `Rename ${type.name}` : "Add a Type"}
       className="flex flex-col gap-4"
     >
-      <input
-        type="hidden"
-        name="intent"
-        value={type ? "rename-type" : "add-type"}
+      <HiddenFields
+        fields={
+          type
+            ? { intent: "rename-type", typeId: type.id, name: type.name }
+            : { intent: "add-type" }
+        }
       />
-      {type && <input type="hidden" name="typeId" value={type.id} />}
       <FormField
-        name="typeName"
-        id={`${id}-name`}
+        {...checks.field("typeName")}
         label="Name"
         hint="Unique across every Type, Archived ones too"
-        error={errors.typeName}
       >
         {(control) => (
           <Input
@@ -70,34 +77,38 @@ function TypeNameForm({ type, close }: { type?: Type; close: () => void }) {
             name="typeName"
             defaultValue={values?.typeName ?? type?.name ?? ""}
             autoComplete="off"
+            required
           />
         )}
       </FormField>
       {!type && (
-        <fieldset className="flex flex-col gap-1.5">
-          <legend className="mb-1.5 text-sm font-medium">Family</legend>
-          <div className="flex gap-4">
-            {families.map((option) => (
-              <label key={option} className="flex items-center gap-2">
-                <input
-                  type="radio"
-                  name="family"
-                  value={option}
-                  className={tickClass}
-                  checked={family === option}
-                  onChange={() => setFamily(option)}
-                />
-                {familyNames[option]}
-              </label>
-            ))}
-          </div>
-          <p className="text-xs text-muted-foreground">
-            {family === "leave"
+        <FormField
+          {...checks.field("family")}
+          group
+          label="Family"
+          hint={
+            family === "leave"
               ? "Planned and asked for. A Policy starts it needing approval, with no backdating, counted."
-              : "Reported, not planned. A Policy starts it needing no approval, backdated without limit, not counted. Workers don’t see each other’s."}
-          </p>
-          {errors.family && <FieldError>{errors.family}</FieldError>}
-        </fieldset>
+              : "Reported, not planned. A Policy starts it needing no approval, backdated without limit, not counted. Workers don’t see each other’s."
+          }
+        >
+          {(control) => (
+            <RadioGroup
+              {...control}
+              name="family"
+              required
+              className="flex-row flex-wrap"
+              value={family}
+              onValueChange={(next) => setFamily(next as Family)}
+            >
+              {families.map((option) => (
+                <RadioGroupItem key={option} value={option}>
+                  {familyNames[option]}
+                </RadioGroupItem>
+              ))}
+            </RadioGroup>
+          )}
+        </FormField>
       )}
       <FormError>{errors.form}</FormError>
       <Buttons saving={saving} label={type ? "Save" : "Add"} onCancel={close} />

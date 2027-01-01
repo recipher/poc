@@ -7,38 +7,32 @@ import {
   SelectValue,
 } from "@poc/ui/components/select";
 
+import type { FieldOf } from "./dialog-parts";
+
 export function AccrualField({
-  id,
+  field,
   above,
   accrual,
   onAccrual,
   sent,
-  error,
 }: {
-  id: string;
+  field: FieldOf;
   above: string | undefined;
   accrual: string;
   onAccrual: (accrual: string) => void;
   sent: boolean;
-  error: string | undefined;
 }) {
   return (
     <FormField
-      name="accrual"
-      id={id}
+      {...field("accrual")}
       label="Accrual"
       hint="Earn the Allowance upfront or at the end of each month. Changes apply to the whole open Leave year."
-      error={error}
     >
       {(control) => (
         <>
           {sent && <input type="hidden" name="accrual" value={accrual} />}
           <Select value={accrual} onValueChange={onAccrual}>
-            <SelectTrigger
-              id={control.id}
-              aria-describedby={control["aria-describedby"]}
-              aria-invalid={control["aria-invalid"]}
-            >
+            <SelectTrigger {...control}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

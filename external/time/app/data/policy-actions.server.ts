@@ -1,4 +1,5 @@
 import type { EntitlementEffectsByWay } from "../lib/entitlement-effects.ts";
+import { newId } from "@poc/db";
 import type { Country } from "@poc/ui/lib/countries";
 import { data, type RouterContextProvider } from "react-router";
 import { z } from "zod";
@@ -28,12 +29,16 @@ import type { PolicyFormResult } from "../lib/policy-forms";
 import { requireAdministratorToWrite } from "../lib/sections.server";
 import { inheritedUnitSent } from "../lib/type-settings";
 import { isPart } from "../lib/type-settings/parts";
+import {
+  type PartRefused,
+  protectsItself,
+  putPart,
+} from "../lib/type-settings/put-part";
 import { todayContext } from "../lib/today.server";
 import { policiesDataContext } from "./policies.server";
 import {
   type CarryOverTooSmall,
   type HolidaysFloatInto,
-  type PartRefused,
   type PoliciesData,
   type UnitChanged,
   type UnitInherited,
@@ -48,7 +53,6 @@ import {
   typeSettingsInput,
 } from "./policy-input.server";
 import { standingIn, unitAbove } from "./policy-layers.server";
-import { protectsItself, settingsWithPart } from "./policy-type-parts.server";
 import {
   holidaysInput,
   timesheetInput,
@@ -302,11 +306,12 @@ const writes: Record<string, Write> = {
       draft === undefined
         ? inUse.find(isAtLayer(layer))?.entries[typeId]
         : draftedSettings(draft, inherited);
-    const put = settingsWithPart(
+    const put = putPart(
       typeId,
       part,
       sent,
       standingIn(inUse, layer, typeId, own),
+      newId,
     );
     const asked = ways.split(",");
     const switching: SwitchEffects = {};
@@ -358,11 +363,12 @@ const writes: Record<string, Write> = {
     const drafted =
       draft === undefined ? undefined : draftedSettings(draft, inherited);
     if (draft !== undefined && !drafted) return undefined;
-    const put = settingsWithPart(
+    const put = putPart(
       typeId,
       part,
       sent,
       standingIn(inUse, layer, typeId, drafted),
+      newId,
     );
     if (put.ok) return { ok: true, checked: put.settings };
     return put.failure === "changed" ? changedAbove : partRefused(put);

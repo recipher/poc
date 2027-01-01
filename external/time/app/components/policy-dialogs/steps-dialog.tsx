@@ -1,13 +1,16 @@
 import { PlusIcon, XMarkIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
+import { FormField } from "@poc/ui/components/form-field";
 import { Input } from "@poc/ui/components/input";
+import { RadioGroup, RadioGroupItem } from "@poc/ui/components/radio-group";
+import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
 import { cn } from "@poc/ui/lib/utils";
-import { useId, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 
 import type { DayCount } from "../../lib/day-counts";
 import {
   type FormCheck,
-  tickClass,
+  refusedAs,
   useDialogForm,
 } from "../../lib/dialog-form";
 import type { Resolved } from "../../lib/effective-policy";
@@ -21,7 +24,8 @@ import {
   unitNames,
   workingUnitOf,
 } from "../../lib/policies";
-import { partFields } from "../../lib/type-settings/parts";
+import { checkPart } from "../../lib/policy-checks";
+import { partFields, type Standing } from "../../lib/type-settings/parts";
 import { stepDifferences, stepsGiveLess } from "../../lib/step-differences";
 import {
   defaultStepsCountFrom,
@@ -34,14 +38,19 @@ import { stepField, type StepValues, stepValuesOf } from "../../lib/steps-form";
 import { stepText } from "../../lib/steps-text";
 import { AboveGives, AddedTag } from "../case-marks";
 import {
-  FieldError,
   AmountInput,
   Buttons,
   FormDialog,
   FormError,
+  HiddenFields,
   LessThanNote,
 } from "./dialog-parts";
-import { givenOf, type NamedPolicy, titleName } from "./dialog-values";
+import {
+  givenOf,
+  type NamedPolicy,
+  standingOf,
+  titleName,
+} from "./dialog-values";
 import { useDialogScroll, usePageForm } from "./page-form";
 import { StepsRule } from "./steps-rule";
 import { atStart, inText, possessive } from "../../lib/place-names";
@@ -88,6 +97,7 @@ export function StepsDialog({
             unit,
             setup: check && { entry, inherited },
           })}
+          standing={standingOf(entry, above)}
           allowance={counting.allowance}
           steps={counting.steps}
           above={
@@ -145,11 +155,26 @@ const countFromChoices = [
   ["next", "From the next Leave year"],
 ] as const satisfies readonly (readonly [StepsCountFrom, string])[];
 
+const lineOf = (key: number) => `step-${key}`;
+
+/** `errors` of Steps in the order of their `keys`, each by its line, wherever that has moved to. */
+const byLine = (
+  errors: Partial<Record<string, string>>,
+  keys: readonly number[],
+) =>
+  Object.fromEntries(
+    Object.entries(errors).map(([field, message]) => {
+      const key = keys.find((_, index) => stepField(index) === field);
+      return [key === undefined ? field : lineOf(key), message];
+    }),
+  ) as Record<string, string>;
+
 function StepsForm({
   type,
   unit,
   dayCount,
   sends,
+  standing,
   allowance,
   steps,
   above,
@@ -161,6 +186,7 @@ function StepsForm({
   unit: LeaveYearUnit;
   dayCount: DayCount | undefined;
   sends: Record<string, string>;
+  standing: Standing;
   allowance: number;
   steps: Steps | undefined;
   above: Above | undefined;
@@ -186,12 +212,34 @@ function StepsForm({
       field === "key" ? undefined : value,
     ),
   };
-  const { form } = usePageForm({ saving, invalid, sends: typed });
+  // The keys in the order last sent, which the server's errors are in.
+  const [sent, setSent] = useState<readonly number[]>([]);
+  const server = useMemo(
+    () =>
+      invalid &&
+      refusedAs({ ...invalid, errors: byLine(invalid.errors, sent) }),
+    [invalid, sent],
+  );
+  const keys = edited.map(({ key }) => key);
+  const checks = useInlineChecks<string>({
+    fields: [...keys.map(lineOf), "stepsCountFrom"],
+    idPrefix: "steps",
+    check: (values) =>
+      byLine(
+        checkPart(type.id, "steps", { ...values, ...sends }, standing),
+        keys,
+      ),
+    server,
+  });
+  const { form } = usePageForm({
+    saving,
+    invalid,
+    toFix: checks.toFix,
+    sends: typed,
+  });
   const scroll = useDialogScroll("max-h-[55vh] overflow-y-auto");
   // Whether it started again from amounts in another unit.
   const [afresh, setAfresh] = useState(false);
-  // The keys in the order last sent, which the errors' places are in.
-  const [sent, setSent] = useState<readonly number[]>([]);
   const elsewhere = Object.entries(errors).flatMap(([field, message]) =>
     message === undefined ||
     field.startsWith("steps.") ||
@@ -238,24 +286,27 @@ function StepsForm({
   return (
     <form
       ref={form}
-      // The action is the authority, its errors shown by each Step.
-      noValidate
+      {...checks.form}
       aria-label={`${type.name}’s Steps`}
       className="flex flex-col gap-3"
       onSubmit={(event) => {
+        checks.form.onSubmit(event);
+        if (event.defaultPrevented) return;
         event.preventDefault();
-        setSent(edited.map(({ key }) => key));
+        setSent(keys);
         void fetcher.submit(
           {
             ...sends,
             ...typed,
             intent: check ? "check-type" : "set-type",
             typeId: type.id,
+            name: type.name,
           },
           { method: "post", ...(check && { action: check.action }) },
         );
       }}
     >
+      <HiddenFields fields={{ steps: typed.steps }} />
       {edited.length === 0 ? (
         <p className="text-xs text-muted-foreground">
           Saving with none sets none here
@@ -268,84 +319,93 @@ function StepsForm({
         >
           {edited.map((one, index) => {
             const name = `Step ${index + 1}`;
-            const error = errors[stepField(sent.indexOf(one.key))];
-            const errorId = `${id}-${one.key}`;
-            const invalid = error
-              ? { "aria-invalid": true as const, "aria-describedby": errorId }
-              : {};
             return (
               <li key={one.key} className="flex flex-col gap-0.5">
-                <div className="flex flex-wrap items-center gap-1 text-sm">
-                  <span className="text-muted-foreground">From</span>
-                  <Input
-                    {...invalid}
-                    type="number"
-                    aria-label={`${name}, years`}
-                    min={0}
-                    max={mostStepYears}
-                    className="w-14"
-                    value={one.years}
-                    onChange={(event) =>
-                      change(one.key, { years: event.target.value })
-                    }
-                  />
-                  <span className="text-muted-foreground">years</span>
-                  <Input
-                    {...invalid}
-                    type="number"
-                    aria-label={`${name}, months`}
-                    min={0}
-                    max={11}
-                    className="w-14"
-                    value={one.months}
-                    onChange={(event) =>
-                      change(one.key, { months: event.target.value })
-                    }
-                  />
-                  <span className="mr-1 text-muted-foreground">months</span>
-                  <AmountInput
-                    control={invalid}
-                    name="allowance"
-                    label={`${name}, Allowance`}
-                    unit={unit}
-                    typed={{
-                      value: one.allowance,
-                      minutes: one.allowanceMinutes ?? "",
-                    }}
-                    onChange={({ value, minutes }) =>
-                      change(one.key, {
-                        allowance: value,
-                        ...(heldInMinutes(unit) && {
-                          allowanceMinutes: minutes,
-                        }),
-                      })
-                    }
-                  />
-                  {!heldInMinutes(unit) && (
-                    <span className="text-muted-foreground">days</span>
+                <FormField
+                  {...checks.field(lineOf(one.key))}
+                  group
+                  label={name}
+                  hiddenLabel
+                >
+                  {({ "aria-labelledby": label, ...control }) => (
+                    <div
+                      role="group"
+                      aria-labelledby={label}
+                      className="flex flex-wrap items-center gap-1 text-sm"
+                    >
+                      <span className="text-muted-foreground">From</span>
+                      <Input
+                        {...control}
+                        type="number"
+                        aria-label={`${name}, years`}
+                        min={0}
+                        max={mostStepYears}
+                        className="w-14"
+                        value={one.years}
+                        onChange={(event) =>
+                          change(one.key, { years: event.target.value })
+                        }
+                      />
+                      <span className="text-muted-foreground">years</span>
+                      <Input
+                        {...control}
+                        id={`${control.id}-months`}
+                        type="number"
+                        aria-label={`${name}, months`}
+                        min={0}
+                        max={11}
+                        className="w-14"
+                        value={one.months}
+                        onChange={(event) =>
+                          change(one.key, { months: event.target.value })
+                        }
+                      />
+                      <span className="mr-1 text-muted-foreground">months</span>
+                      <AmountInput
+                        inGroup
+                        control={{ ...control, id: `${control.id}-allowance` }}
+                        name="allowance"
+                        label={`${name}, Allowance`}
+                        unit={unit}
+                        typed={{
+                          value: one.allowance,
+                          minutes: one.allowanceMinutes ?? "",
+                        }}
+                        onChange={({ value, minutes }) =>
+                          change(one.key, {
+                            allowance: value,
+                            ...(heldInMinutes(unit) && {
+                              allowanceMinutes: minutes,
+                            }),
+                          })
+                        }
+                      />
+                      {!heldInMinutes(unit) && (
+                        <span className="text-muted-foreground">days</span>
+                      )}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-xs"
+                        aria-label={`Remove ${name}`}
+                        onClick={() =>
+                          setEdited((all) =>
+                            all.filter(({ key }) => key !== one.key),
+                          )
+                        }
+                      >
+                        <XMarkIcon className="size-4" />
+                      </Button>
+                      {differences?.steps[index]!.added && <AddedTag />}
+                    </div>
                   )}
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label={`Remove ${name}`}
-                    onClick={() =>
-                      setEdited((all) =>
-                        all.filter(({ key }) => key !== one.key),
-                      )
-                    }
-                  >
-                    <XMarkIcon className="size-4" />
-                  </Button>
-                  {differences?.steps[index]!.added && <AddedTag />}
-                </div>
+                </FormField>
                 {above && differences?.steps[index]!.was && (
                   <AboveGives
                     name={above.name}
                     was={[differences.steps[index]!.was]}
                   />
                 )}
-                {error && <FieldError id={errorId}>{error}</FieldError>}
               </li>
             );
           })}
@@ -382,33 +442,35 @@ function StepsForm({
         onFill={(filled) => replace(filled)}
       />
       {edited.length > 0 && (
-        <fieldset
-          aria-labelledby={`${id}-count-from`}
-          className="flex flex-col gap-1.5 text-sm"
-        >
-          <legend id={`${id}-count-from`} className="mb-1.5 font-medium">
-            A Step reached partway through a Leave year counts
-          </legend>
-          {countFromChoices.map(([value, label]) => (
-            <label key={value} className="flex items-center gap-2">
-              <input
-                type="radio"
+        <div className="flex flex-col gap-1">
+          <FormField
+            {...checks.field("stepsCountFrom")}
+            group
+            label="A Step reached partway through a Leave year counts"
+          >
+            {(control) => (
+              <RadioGroup
+                {...control}
                 name="stepsCountFrom"
-                value={value}
-                className={tickClass}
-                checked={countFrom === value}
-                onChange={() => setCountFrom(value)}
-              />
-              {label}
-            </label>
-          ))}
+                required
+                value={countFrom}
+                onValueChange={(from) => setCountFrom(from as StepsCountFrom)}
+              >
+                {countFromChoices.map(([value, label]) => (
+                  <RadioGroupItem key={value} value={value}>
+                    {label}
+                  </RadioGroupItem>
+                ))}
+              </RadioGroup>
+            )}
+          </FormField>
           {countFrom === "next" && above?.steps?.countFrom === "reachedIn" && (
             <p className="text-xs font-medium text-warning-text">
               Later than {inText(above.name)}, where a Step counts for the whole
               of the Leave year it’s reached in. Allowed, but is it meant?
             </p>
           )}
-        </fieldset>
+        </div>
       )}
       {above && (
         <LessThanNote

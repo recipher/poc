@@ -1,9 +1,11 @@
-import { Input } from "@poc/ui/components/input";
-import { useId } from "react";
+import { FormField } from "@poc/ui/components/form-field";
+import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
 
 import { useDialogForm } from "../../lib/dialog-form";
+import { standardDayFields } from "../../lib/policies";
 import { durationText } from "../../lib/timesheet";
-import { FieldError, Buttons, FormDialog, FormError } from "./dialog-parts";
+import { checkStandardDay } from "../../lib/policy-checks";
+import { Buttons, FormDialog, FormError, NumberInputs } from "./dialog-parts";
 import { titleName, type NamedPolicy } from "./dialog-values";
 
 export function StandardDayDialog({
@@ -62,54 +64,48 @@ function StandardDayForm({
   effect: string;
   close: () => void;
 }) {
-  const id = useId();
-  const { fetcher, saving, errors, values } = useDialogForm(close);
-  const field = (name: "hours" | "minutes", label: string, value: string) => (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={`${id}-${name}`} className="text-sm font-medium">
-        {label}
-      </label>
-      <Input
-        id={`${id}-${name}`}
-        name={name}
-        type="number"
-        min={0}
-        max={name === "hours" ? 24 : 59}
-        className="w-20"
-        aria-invalid={errors.standardDay ? true : undefined}
-        aria-describedby={`${id}-hint`}
-        defaultValue={values?.[name] ?? value}
-      />
-    </div>
-  );
+  const { fetcher, saving, server, errors, values } = useDialogForm(close);
+  const checks = useInlineChecks({
+    fields: standardDayFields,
+    idPrefix: "standard-day",
+    check: checkStandardDay,
+    server,
+  });
   return (
     <fetcher.Form
       method="post"
-      // The action is the authority, its errors shown by the fields.
-      noValidate
+      {...checks.form}
       aria-label="Standard day"
       className="flex flex-col gap-4"
     >
       <input type="hidden" name="intent" value="set-standard-day" />
-      <fieldset className="flex flex-col gap-1.5">
-        <legend className="mb-1.5 text-sm font-medium">Standard day</legend>
-        <div className="flex items-start gap-3">
-          {field(
-            "hours",
-            "Hours",
-            minutes === undefined ? "" : String(Math.floor(minutes / 60)),
-          )}
-          {field(
-            "minutes",
-            "Minutes",
-            minutes === undefined ? "" : String(minutes % 60),
-          )}
-        </div>
-        <p id={`${id}-hint`} className="text-xs text-muted-foreground">
-          {hint}
-        </p>
-        {errors.standardDay && <FieldError>{errors.standardDay}</FieldError>}
-      </fieldset>
+      <FormField
+        {...checks.field("standardDay")}
+        group
+        label="Standard day"
+        hint={hint}
+      >
+        {(control) => (
+          <NumberInputs
+            control={control}
+            inputs={[
+              {
+                name: "hours",
+                label: "Hours",
+                max: 24,
+                value: minutes === undefined ? "" : Math.floor(minutes / 60),
+              },
+              {
+                name: "minutes",
+                label: "Minutes",
+                max: 59,
+                value: minutes === undefined ? "" : minutes % 60,
+              },
+            ]}
+            values={values}
+          />
+        )}
+      </FormField>
       <p className="text-xs text-muted-foreground">{effect}</p>
       <FormError>{errors.form}</FormError>
       <Buttons saving={saving} onCancel={close} />

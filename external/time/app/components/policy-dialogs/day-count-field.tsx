@@ -1,4 +1,5 @@
 import { FormField } from "@poc/ui/components/form-field";
+import { RadioGroup, RadioGroupItem } from "@poc/ui/components/radio-group";
 import {
   Select,
   SelectContent,
@@ -7,7 +8,6 @@ import {
   SelectValue,
 } from "@poc/ui/components/select";
 import { type IsoWeekday, isoWeekdays } from "@poc/ui/lib/working-weeks";
-import { useId } from "react";
 
 import {
   type DayCount,
@@ -15,8 +15,7 @@ import {
   restDayName,
   usualRestDay,
 } from "../../lib/day-counts";
-import { FieldError } from "./dialog-parts";
-import { tickClass } from "../../lib/dialog-form";
+import type { FieldOf } from "./dialog-parts";
 
 const names = {
   every: ["Every day", "Weekends and Holidays cost a day too"],
@@ -30,52 +29,43 @@ const names = {
 export function DayCountField({
   dayCount: chosen,
   onDayCount: setChosen,
-  errors,
+  field,
 }: {
   dayCount: DayCount;
   onDayCount: (dayCount: DayCount) => void;
-  errors: Partial<Record<string, string>>;
+  field: FieldOf;
 }) {
-  const id = useId();
   return (
-    <fieldset aria-labelledby={`${id}-days`} className="flex flex-col gap-1.5">
-      <legend id={`${id}-days`} className="mb-1.5 text-sm font-medium">
-        Which days count
-      </legend>
-      {dayCountChoices.map((days) => {
-        const [name, hint] = names[days];
-        return (
-          <label key={days} className="flex items-center gap-2">
-            <input
-              type="radio"
-              name="dayCount"
-              value={days}
-              className={tickClass}
-              checked={chosen.days === days}
-              onChange={() =>
-                setChosen(
-                  days === "exceptHolidaysAndRestDay"
-                    ? { days, restDay: usualRestDay }
-                    : { days },
-                )
-              }
-            />
-            {/* One flex item, so the name and its hint wrap as text. */}
-            <span>
-              {name}{" "}
-              <span className="text-xs text-muted-foreground">{hint}</span>
-            </span>
-          </label>
-        );
-      })}
-      {errors.dayCount && <FieldError>{errors.dayCount}</FieldError>}
+    <>
+      <FormField {...field("dayCount")} group label="Which days count">
+        {(control) => (
+          <RadioGroup
+            {...control}
+            name="dayCount"
+            required
+            value={chosen.days}
+            onValueChange={(next) => {
+              const days = next as DayCount["days"];
+              setChosen(
+                days === "exceptHolidaysAndRestDay"
+                  ? { days, restDay: usualRestDay }
+                  : { days },
+              );
+            }}
+          >
+            {dayCountChoices.map((days) => {
+              const [name, hint] = names[days];
+              return (
+                <RadioGroupItem key={days} value={days} hint={hint}>
+                  {name}
+                </RadioGroupItem>
+              );
+            })}
+          </RadioGroup>
+        )}
+      </FormField>
       {chosen.days === "exceptHolidaysAndRestDay" && (
-        <FormField
-          name="restDay"
-          id={`${id}-rest-day`}
-          label="Weekly rest day"
-          error={errors.restDay}
-        >
+        <FormField {...field("restDay")} label="Weekly rest day">
           {(control) => (
             <>
               <input type="hidden" name="restDay" value={chosen.restDay} />
@@ -88,11 +78,7 @@ export function DayCountField({
                   })
                 }
               >
-                <SelectTrigger
-                  id={control.id}
-                  aria-describedby={control["aria-describedby"]}
-                  aria-invalid={control["aria-invalid"]}
-                >
+                <SelectTrigger {...control}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -107,6 +93,6 @@ export function DayCountField({
           )}
         </FormField>
       )}
-    </fieldset>
+    </>
   );
 }

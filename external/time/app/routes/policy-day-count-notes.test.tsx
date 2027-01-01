@@ -64,8 +64,8 @@ async function dialogOf(
 
 const chooseDays = (form: ReturnType<typeof within>, name: RegExp) =>
   fireEvent.click(form.getByRole("radio", { name }));
-const everyDay = /^Every day Weekends/;
-const butHolidays = /^Every day except Holidays Weekends/;
+const everyDay = /^Every day$/;
+const butHolidays = /^Every day except Holidays$/;
 
 describe("the note of a Policy that gives less, by which days each side counts", () => {
   it("compares a Rolling period's amounts only by the same Day count, as it's chosen", async () => {

@@ -1,6 +1,25 @@
 import type { SubmissionMessages } from "@poc/ui/react-router";
 
+import type { Part } from "./type-settings/parts";
 import { possessive } from "./place-names";
+
+/** Each part of a Type's settings, as its dialog names it after the Type. */
+const partNames = {
+  settings: "settings",
+  steps: "Steps",
+  protectedDays: "Protected days",
+  schedulingRules: "Scheduling rules",
+  cases: "Cases",
+} as const satisfies Record<Part, string>;
+
+/** Each of a Policy's settings that isn't a Type's, by what its `intent` ends with. */
+const settingNames: Record<string, string> = {
+  "leave-year": "the Leave year",
+  holidays: "the Holidays",
+  timesheet: "the Timesheet",
+  "standard-day": "the Standard day",
+  "full-time-week": "the Full-time week",
+};
 
 /**
  * What the toasts say of a form of the Policies' pages: what it did and to what,
@@ -22,7 +41,47 @@ export function policyToasts(
     refused: `You no longer have permission to ${failed} ${what}.`,
     ...(dialog && { failedIn: dialog }),
   });
-  switch (submitted.get("intent")) {
+  const intent = String(submitted.get("intent") ?? "");
+  const [does, ...of] = intent.split("-");
+  const setting = settingNames[of.join("-")];
+  if (setting && does === "set") {
+    return says("Saved", "save", setting, "dialog");
+  }
+  if (setting && does === "clear") {
+    return says("Handed back", "hand back", setting, "dialog");
+  }
+  switch (intent) {
+    case "set-type": {
+      const part = submitted.get("part") as Part | null;
+      const settings = `${possessive(name)} ${partNames[part ?? "settings"]}`;
+      return says("Saved", "save", settings, "dialog");
+    }
+    case "clear-type":
+      // With nothing above it, there's nobody to hand it back to.
+      return submitted.get("was") === "offered"
+        ? says("Stopped offering", "stop offering", name, "dialog")
+        : submitted.get("was") === "withdrawn"
+          ? says("Stopped withdrawing", "stop withdrawing", name, "dialog")
+          : says(
+              "Handed back",
+              "hand back",
+              `${possessive(name)} settings`,
+              "dialog",
+            );
+    case "withdraw-type":
+      return says("Withdrew", "withdraw", name, "dialog");
+    case "add-type":
+      return says(
+        "Added",
+        "add",
+        String(submitted.get("typeName") ?? "").trim(),
+        "dialog",
+      );
+    case "rename-type":
+      return {
+        ...says("Renamed", "rename", name, "dialog"),
+        saved: `Renamed ${name} to ${String(submitted.get("typeName") ?? "").trim()}`,
+      };
     case "add-policy":
       // Setting one up says how it went on its own page.
       return submitted.has("setup") ? undefined : says("Added", "add", policy);

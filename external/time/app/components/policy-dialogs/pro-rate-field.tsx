@@ -1,6 +1,6 @@
-import { tickClass } from "../../lib/dialog-form";
 import type { DayUnit, FullTimeWeek } from "../../lib/policies";
 import { proRateExample, scaledUpExample } from "../../lib/pro-rating";
+import { Tick } from "./tick";
 import type { useProRating } from "./use-pro-rating";
 
 export function ProRateField({
@@ -28,37 +28,27 @@ export function ProRateField({
   return (
     <div className="flex flex-col gap-1">
       <input type="hidden" name="proRateShown" value="on" />
-      <label className="flex items-center gap-2">
-        <input
-          type="checkbox"
-          name="proRate"
-          className={tickClass}
-          checked={proRate}
-          onChange={(event) => onProRate(event.target.checked)}
-        />
+      <Tick
+        name="proRate"
+        checked={proRate}
+        onTick={onProRate}
+        hint={proRateExample({ proRate, ...example })}
+      >
         Pro-rate by Working pattern
-      </label>
-      <p className="pl-6 text-xs text-muted-foreground">
-        {proRateExample({ proRate, ...example })}
-      </p>
+      </Tick>
       {proRate && (
         <div className="mt-1 flex flex-col gap-1 pl-6">
           {sendsScalesUp && (
             <input type="hidden" name="scalesUpShown" value="on" />
           )}
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              name="scalesUp"
-              className={tickClass}
-              checked={scalesUp}
-              onChange={(event) => onScalesUp(event.target.checked)}
-            />
+          <Tick
+            name="scalesUp"
+            checked={scalesUp}
+            onTick={onScalesUp}
+            hint={scaledUpExample({ scalesUp, ...example })}
+          >
             Give more than the Allowance above full-time
-          </label>
-          <p className="pl-6 text-xs text-muted-foreground">
-            {scaledUpExample({ scalesUp, ...example })}
-          </p>
+          </Tick>
         </div>
       )}
     </div>

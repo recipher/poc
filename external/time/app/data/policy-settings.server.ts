@@ -1,4 +1,4 @@
-import type { Author } from "@poc/db";
+import { type Author, newId } from "@poc/db";
 import type { TimeEvent } from "@poc/events";
 import { type Publisher, writeThenDrain } from "@poc/events/server";
 import type { Kysely } from "kysely";
@@ -7,6 +7,7 @@ import type { DB } from "../../db/types.ts";
 import { inheritsAmountsUnit } from "../lib/effective-policy.ts";
 import { isFullTimeWeek } from "../lib/policies.ts";
 import { changeValueOf } from "../lib/type-settings/index.ts";
+import { putPart } from "../lib/type-settings/put-part.ts";
 import { ulid } from "../lib/ulid.ts";
 import {
   readPoliciesInUse,
@@ -22,7 +23,6 @@ import {
   withEntry,
 } from "./policy-layers.server.ts";
 import { countingAgain } from "./switched-recounts.server.ts";
-import { settingsWithPart } from "./policy-type-parts.server.ts";
 import { createPolicyEdits } from "./policy-edits.server.ts";
 import { recordPolicyStartedCounting } from "./counting-since.server.ts";
 
@@ -85,7 +85,7 @@ export function createPolicySettingsData(
           typeId,
           await entryIn(trx, policyId, typeId),
         );
-        const put = settingsWithPart(typeId, part, sent, standing);
+        const put = putPart(typeId, part, sent, standing, newId);
         return put.ok
           ? ((await writeEntryIn(
               trx,

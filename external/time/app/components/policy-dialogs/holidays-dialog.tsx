@@ -1,5 +1,6 @@
 import { Button } from "@poc/ui/components/button";
 import { FormField } from "@poc/ui/components/form-field";
+import { RadioGroup, RadioGroupItem } from "@poc/ui/components/radio-group";
 import {
   Select,
   SelectContent,
@@ -7,21 +8,20 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@poc/ui/components/select";
-import { useId, useState } from "react";
+import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
+import { useState } from "react";
 
 import type { ResolvedHolidays } from "../../lib/effective-policy";
 import {
+  holidaysFields,
   holidaysText,
   type Holidays,
   type HolidaysKind,
   type Type,
 } from "../../lib/policies";
-import {
-  tickClass,
-  useDialogForm,
-  type FormCheck,
-} from "../../lib/dialog-form";
-import { FieldError, Buttons, FormDialog, FormError } from "./dialog-parts";
+import { useDialogForm, type FormCheck } from "../../lib/dialog-form";
+import { checkHolidays } from "../../lib/policy-checks";
+import { Buttons, FormDialog, FormError } from "./dialog-parts";
 import { titleName, type NamedPolicy } from "./dialog-values";
 import { usePageForm } from "./page-form";
 import { atStart, inText } from "../../lib/place-names";
@@ -101,12 +101,17 @@ function HolidaysForm({
   close: () => void;
   check?: FormCheck<Holidays>;
 }) {
-  const id = useId();
-  const { fetcher, saving, invalid, errors, values } = useDialogForm(
+  const { fetcher, saving, invalid, server, errors, values } = useDialogForm(
     close,
     check,
   );
-  const { form } = usePageForm({ saving, invalid });
+  const checks = useInlineChecks({
+    fields: holidaysFields,
+    idPrefix: "holidays",
+    check: checkHolidays,
+    server,
+  });
+  const { form } = usePageForm({ saving, invalid, toFix: checks.toFix });
   const [kind, setKind] = useState<HolidaysKind>(
     (values?.holidays as HolidaysKind | undefined) ?? initialKind,
   );
@@ -126,8 +131,7 @@ function HolidaysForm({
     <fetcher.Form
       ref={form}
       method="post"
-      // The action is the authority, its errors shown by each field.
-      noValidate
+      {...checks.form}
       action={check?.action}
       aria-label="Holidays"
       className="flex flex-col gap-4"
@@ -137,35 +141,32 @@ function HolidaysForm({
         name="intent"
         value={check ? "check-holidays" : "set-holidays"}
       />
-      <fieldset className="flex flex-col gap-1.5">
-        <legend className="mb-1.5 text-sm font-medium">Holidays are</legend>
-        {options.map((option) => (
-          <label key={option.value} className="flex items-center gap-2">
-            <input
-              type="radio"
-              name="holidays"
-              value={option.value}
-              className={tickClass}
-              checked={kind === option.value}
-              onChange={() => setKind(option.value)}
-            />
-            {option.label}
-            <span className="text-xs text-muted-foreground">{option.hint}</span>
-          </label>
-        ))}
-        {errors.holidays && <FieldError>{errors.holidays}</FieldError>}
-      </fieldset>
+      <FormField {...checks.field("holidays")} group label="Holidays are">
+        {(control) => (
+          <RadioGroup
+            {...control}
+            name="holidays"
+            required
+            value={kind}
+            onValueChange={(next) => setKind(next as HolidaysKind)}
+          >
+            {options.map(({ value, label, hint }) => (
+              <RadioGroupItem key={value} value={value} hint={hint}>
+                {label}
+              </RadioGroupItem>
+            ))}
+          </RadioGroup>
+        )}
+      </FormField>
       {kind === "floating" && (
         <FormField
-          name="holidaysTypeId"
-          id={`${id}-type`}
+          {...checks.field("holidaysTypeId")}
           label="Type"
           hint={
             types.length === 0
               ? "No Type counts per Leave year in this Policy"
               : "One that counts per Leave year here"
           }
-          error={errors.holidaysTypeId}
         >
           {(control) => (
             <>

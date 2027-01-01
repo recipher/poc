@@ -1,9 +1,10 @@
+import { pickDate } from "@poc/ui/testing";
 import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { seededAccount } from "../../db/seeded-accounts.ts";
 import { doesNotCount } from "../lib/policies";
-import { annual, dialog, grid, policyPages } from "../test/policy-page";
+import { annual, asked, dialog, grid, policyPages } from "../test/policy-page";
 import { press } from "../test/press";
 import { setUpDay } from "../test/set-up-day.ts";
 
@@ -232,8 +233,10 @@ describe("a Policy's Holidays", () => {
     );
     const form = await dialog();
     fireEvent.click(form.getByRole("button", { name: "Withdraw in Cambodia" }));
+    const asking = await asked();
+    await press(asking, "Withdraw");
 
-    expect(await form.findByRole("alert")).toHaveTextContent(
+    expect(await asking.findByRole("alert")).toHaveTextContent(
       "The Cambodia Policy floats its Holidays into that Type: make them Fixed there, or float them into another Type, first",
     );
   });
@@ -313,7 +316,9 @@ describe("a Policy's Timesheet", () => {
     let form = await dialog();
     fireEvent.click(form.getByRole("radio", { name: /^Required/ }));
     // The renderer's today.
-    expect(form.getByLabelText("Applies from")).toHaveValue("2026-06-15");
+    expect(form.getByLabelText("Applies from")).toHaveTextContent(
+      "15 Jun 2026",
+    );
     await press(form, "Save");
 
     fireEvent.click(
@@ -324,9 +329,7 @@ describe("a Policy's Timesheet", () => {
       }),
     );
     form = await dialog();
-    fireEvent.change(form.getByLabelText("Applies from"), {
-      target: { value: "2027-02-01" },
-    });
+    await pickDate(form.getByLabelText("Applies from"), "2027-02-01");
     await press(form, "Save");
 
     fireEvent.click(
@@ -354,32 +357,6 @@ describe("a Policy's Timesheet", () => {
       (
         await policies.policyAt({
           country: "JM",
-          region: null,
-          accountId: null,
-        })
-      )?.timesheet,
-    ).toBeNull();
-  });
-
-  it("refuses Required without a date, saving nothing", async () => {
-    await addedPolicy("BB");
-    open("/policies/BB");
-
-    await openTimesheet("Barbados");
-    const form = await dialog();
-    fireEvent.click(form.getByRole("radio", { name: /^Required/ }));
-    fireEvent.change(form.getByLabelText("Applies from"), {
-      target: { value: "" },
-    });
-    await press(form, "Save");
-
-    expect(
-      await form.findByText("Give the date it applies from"),
-    ).toBeVisible();
-    expect(
-      (
-        await policies.policyAt({
-          country: "BB",
           region: null,
           accountId: null,
         })

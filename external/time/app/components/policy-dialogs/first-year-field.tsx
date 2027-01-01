@@ -10,7 +10,7 @@ import {
 import { amountText } from "../../lib/policies";
 import type { FirstYearSlice } from "../../lib/type-settings/whole-first-year";
 import type { Unit } from "../../lib/unit-facts";
-import { AmountInput } from "./dialog-parts";
+import { AmountInput, type FieldOf } from "./dialog-parts";
 import {
   firstYearChoices,
   type FirstYearChoice,
@@ -41,17 +41,15 @@ function givesText(
 }
 
 export function FirstYearField({
-  id,
+  field,
   firstYear: { choice, onChoice, typed, onTyped, says, sent },
   allowance,
   unit,
-  errors,
 }: {
-  id: string;
+  field: FieldOf;
   firstYear: ReturnType<typeof useFirstYear>;
   allowance: number;
   unit: Unit;
-  errors: Partial<Record<string, string>>;
 }) {
   return (
     <>
@@ -63,22 +61,16 @@ export function FirstYearField({
         <input type="hidden" name="firstYearByMonth" value="on" />
       )}
       <FormField
-        name="wholeFirstYear"
-        id={id}
+        {...field("wholeFirstYear")}
         label="Give joiners in their first Leave year"
         hint={givesText(choice, says, allowance, unit)}
-        error={errors.wholeFirstYear}
       >
         {(control) => (
           <Select
             value={choice}
             onValueChange={(value) => onChoice(value as FirstYearChoice)}
           >
-            <SelectTrigger
-              id={control.id}
-              aria-describedby={control["aria-describedby"]}
-              aria-invalid={control["aria-invalid"]}
-            >
+            <SelectTrigger {...control}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -94,10 +86,8 @@ export function FirstYearField({
       {choice === "byMonth" && (
         <div className="grid grid-cols-2 gap-4">
           <FormField
-            name="firstYearMonthAmount"
-            id={`${id}-amount`}
+            {...field("firstYearMonthAmount")}
             label="For each full month"
-            error={errors.firstYearMonthAmount}
           >
             {(control) => (
               <AmountInput
@@ -110,12 +100,7 @@ export function FirstYearField({
               />
             )}
           </FormField>
-          <FormField
-            name="firstYearMost"
-            id={`${id}-most`}
-            label="Up to"
-            error={errors.firstYearMost}
-          >
+          <FormField {...field("firstYearMost")} label="Up to">
             {(control) => (
               <AmountInput
                 control={control}

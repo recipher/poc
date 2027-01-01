@@ -196,7 +196,7 @@ describe("a Type counted per Occasion", () => {
       expect(
         form.getByRole("radio", { name: /^Calendar days/ }),
       ).not.toBeChecked();
-      const units = form.getByRole("group", { name: "Counted in" });
+      const units = form.getByRole("radiogroup", { name: "Counted in" });
       expect(
         within(units).getAllByRole("radio", { checked: true }),
       ).toHaveLength(1);

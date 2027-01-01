@@ -97,8 +97,7 @@ export default defineConfig([
     rules: { "poc/typographic-quotes": "error" },
   },
   {
-    // The design system's. Off until their last use goes: `no-raw-radio`,
-    // `no-raw-date-input` and `no-date-format`.
+    // The design system's. Off until its last use goes: `no-date-format`.
     files: ["**/*.{ts,tsx}"],
     ignores: ["**/*.test.{ts,tsx}"],
     plugins: { poc },
@@ -109,6 +108,8 @@ export default defineConfig([
       "poc/no-list-column": "error",
       "poc/no-match-text": "error",
       "poc/no-raw-checkbox": "error",
+      "poc/no-raw-date-input": "error",
+      "poc/no-raw-radio": "error",
       "poc/no-raw-table": "error",
       "poc/no-type-size": "error",
     },
@@ -139,17 +140,32 @@ export default defineConfig([
     rules: { "poc/no-raw-table": "off" },
   },
   {
-    // The last raw checkboxes: a Policy's settings, and the Time off form.
-    files: [
-      "app/components/policy-dialogs/**/*.tsx",
-      "app/components/time-off-form.tsx",
-    ],
+    // The last raw checkbox.
+    files: ["app/components/time-off-form.tsx"],
     rules: { "poc/no-raw-checkbox": "off" },
   },
   {
-    // The last sizes of their own: a Policy's settings and its setup.
+    // The last raw radios: Policy setup, and Time off's own forms.
     files: [
-      "app/components/policy-dialogs/dialog-parts.tsx",
+      "app/components/adjustment-dialog.tsx",
+      "app/components/arrival-fields.tsx",
+      "app/components/field.tsx",
+      "app/components/occasion-choice.tsx",
+      "app/components/policy-setup/start-from.tsx",
+    ],
+    rules: { "poc/no-raw-radio": "off" },
+  },
+  {
+    // The last raw date inputs.
+    files: [
+      "app/components/rolling-adjustment-dialog.tsx",
+      "app/components/timesheet-export.tsx",
+    ],
+    rules: { "poc/no-raw-date-input": "off" },
+  },
+  {
+    // The last sizes of their own: Policy setup.
+    files: [
       "app/components/policy-setup/policy-setup.tsx",
       "app/components/policy-setup/start-from.tsx",
     ],

@@ -1,4 +1,10 @@
-import { useState, type FocusEvent, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FocusEvent,
+  type FormEvent,
+} from "react";
 
 export type FieldErrors<F extends string> = Partial<Record<F, string>>;
 
@@ -40,6 +46,10 @@ function valuesOf(form: HTMLFormElement) {
  *   refused. Each shows until its value changes.
  * - A field submitted more than once, as a `MultiCombobox`'s is, reaches `check`
  *   as its values joined with commas. Join the server's the same way.
+ * - A field of several inputs is checked once the User leaves the last of them:
+ *   give `FormField` `group`, and the first input the control's id.
+ * - A hidden input drawn from what's typed, such as a list as JSON, is checked
+ *   once it's drawn.
  * - Keep `required` on the controls, for assistive tech: `form` sets
  *   `noValidate`, so the browser's own bubbles never show.
  * - `idPrefix` starts each control's id, as in `worker-name`. When the details are
@@ -74,29 +84,40 @@ export function useInlineChecks<F extends string>({
     }
     return found;
   };
+  // What's checked once the page has drawn a change is checked as it then is.
+  const latest = useRef(wrongIn);
+  useEffect(() => {
+    latest.current = wrongIn;
+  });
 
-  // Don't validate when focus moves into a popover list the field aria-controls.
+  // Don't validate when focus moves into a popover list the field aria-controls,
+  // or to another input of the same field.
   const onBlur = (event: FocusEvent<HTMLFormElement>) => {
     const field = fieldOf(event.target, fields);
-    if (!field || opens(event.target, event.relatedTarget)) return;
+    const to = event.relatedTarget;
+    if (!field || opens(event.target, to)) return;
+    if (to && fieldOf(to, fields) === field) return;
     const found = wrongIn(event.currentTarget);
     setErrors((was) => ({ ...was, [field]: found[field] }));
   };
 
+  // Select and Combobox update their value on render after click/key without firing
+  // change, as does a hidden input drawn from what's typed.
+  const recheckSoon = (event: FormEvent<HTMLFormElement>) => {
+    if (!tried) return;
+    const form = event.currentTarget;
+    setTimeout(() => setErrors(latest.current(form)));
+  };
+
   const onChange = (event: FormEvent<HTMLFormElement>) => {
-    if (tried) setErrors(wrongIn(event.currentTarget));
+    if (!tried) return;
+    setErrors(wrongIn(event.currentTarget));
+    recheckSoon(event);
   };
 
   // DatePicker signals changes via an `input` event from its hidden input.
   const onInput = (event: FormEvent<HTMLFormElement>) => {
     if ((event.target as HTMLInputElement).type === "hidden") onChange(event);
-  };
-
-  // Select and Combobox update their value on render after click/key without firing change.
-  const recheckSoon = (event: FormEvent<HTMLFormElement>) => {
-    if (!tried) return;
-    const form = event.currentTarget;
-    setTimeout(() => setErrors(wrongIn(form)));
   };
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {

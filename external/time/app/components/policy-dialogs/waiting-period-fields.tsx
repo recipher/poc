@@ -7,7 +7,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@poc/ui/components/select";
-import { useId, useState } from "react";
+import { useState } from "react";
 
 import {
   mostWaitingPeriod,
@@ -15,6 +15,7 @@ import {
   waitingPeriodText,
   waitingPeriodUnits,
 } from "../../lib/policies";
+import type { FieldOf } from "./dialog-parts";
 import { WaitingPeriodNotes } from "./waiting-period-notes";
 
 export function WaitingPeriodFields({
@@ -22,17 +23,16 @@ export function WaitingPeriodFields({
   own,
   above,
   values,
-  errors,
+  field,
   noteOf,
 }: {
   isDefault: boolean;
   own: WaitingPeriodSetting | null | undefined;
   above: WaitingPeriodSetting | null | undefined;
   values: Record<string, string> | undefined;
-  errors: Partial<Record<string, string>>;
+  field: FieldOf;
   noteOf: (waitingPeriod: WaitingPeriodSetting) => string | undefined;
 }) {
-  const id = useId();
   const set = own && own !== "none" ? own : undefined;
   const [choice, setChoice] = useState(
     values?.waitingPeriod ??
@@ -70,11 +70,9 @@ export function WaitingPeriodFields({
   return (
     <>
       <FormField
-        name="waitingPeriod"
-        id={`${id}-choice`}
+        {...field("waitingPeriod")}
         label="Waiting period"
         hint="Once, from the Start date, before any of it is the Worker’s. Changes apply to the whole open Leave year."
-        error={errors.waitingPeriod}
       >
         {(control) => (
           <>
@@ -82,11 +80,7 @@ export function WaitingPeriodFields({
               <input type="hidden" name="waitingPeriod" value={choice} />
             )}
             <Select value={choice} onValueChange={setChoice}>
-              <SelectTrigger
-                id={control.id}
-                aria-describedby={control["aria-describedby"]}
-                aria-invalid={control["aria-invalid"]}
-              >
+              <SelectTrigger {...control}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -107,11 +101,9 @@ export function WaitingPeriodFields({
       {unit && (
         <div className="grid gap-4">
           <FormField
-            name="waitingPeriodLength"
-            id={`${id}-length`}
+            {...field("waitingPeriodLength")}
             label="Waiting period length"
             hint={`1 to ${mostWaitingPeriod[unit]} ${unit}`}
-            error={errors.waitingPeriodLength}
           >
             {(control) => (
               <Input
@@ -128,10 +120,8 @@ export function WaitingPeriodFields({
           </FormField>
           <div className="min-w-0">
             <FormField
-              name="waitingPeriodVariant"
-              id={`${id}-variant`}
+              {...field("waitingPeriodVariant")}
               label="During the Waiting period"
-              error={errors.waitingPeriodVariant}
             >
               {(control) => (
                 <>
@@ -142,9 +132,7 @@ export function WaitingPeriodFields({
                   />
                   <Select value={variant} onValueChange={setVariant}>
                     <SelectTrigger
-                      id={control.id}
-                      aria-describedby={control["aria-describedby"]}
-                      aria-invalid={control["aria-invalid"]}
+                      {...control}
                       // Its longer choice takes two lines on a phone.
                       className="max-w-full text-left whitespace-normal data-[size=default]:h-auto data-[size=default]:min-h-9 *:data-[slot=select-value]:line-clamp-none"
                     >

@@ -1,7 +1,7 @@
-import { useId } from "react";
+import { FormField } from "@poc/ui/components/form-field";
+import { RadioGroup, RadioGroupItem } from "@poc/ui/components/radio-group";
 
 import type { DayCount } from "../../lib/day-counts";
-import { tickClass } from "../../lib/dialog-form";
 import {
   type CountingPer,
   inheritUnit,
@@ -14,7 +14,7 @@ import {
   unitNames,
 } from "../../lib/policies";
 import type { Unit } from "../../lib/unit-facts";
-import { FieldError } from "./dialog-parts";
+import type { FieldOf } from "./dialog-parts";
 import { DayCountField } from "./day-count-field";
 
 const countingChoices = [
@@ -42,7 +42,7 @@ export function CountingFields({
   inherited,
   dayCount,
   onDayCount,
-  errors,
+  field,
 }: {
   counts: CountingPer;
   onCounts: (counts: CountingPer) => void;
@@ -52,9 +52,8 @@ export function CountingFields({
   inherited: LeaveYearUnit | undefined;
   dayCount: DayCount;
   onDayCount: (dayCount: DayCount) => void;
-  errors: Partial<Record<string, string>>;
+  field: FieldOf;
 }) {
-  const id = useId();
   const offered = {
     none: leaveYearUnits,
     leaveYear: leaveYearUnits,
@@ -67,91 +66,69 @@ export function CountingFields({
     inherited !== undefined &&
     !setsOwnUnit(counts) &&
     offered.some((unit) => unit === inherited);
+  const leftAbove = inherits && inheritable;
   return (
     <>
-      <fieldset
-        aria-labelledby={`${id}-counts`}
-        className="flex flex-col gap-1.5"
-      >
-        <legend id={`${id}-counts`} className="mb-1.5 text-sm font-medium">
-          Counts
-        </legend>
-        {/* One grid, so every hint starts where the longest name ends. */}
-        <div className="grid grid-cols-[auto_auto_1fr] gap-x-2 gap-y-1.5">
-          {countingChoices.map(([value, label, hint]) => (
-            <label
-              key={value}
-              className="col-span-full grid grid-cols-subgrid items-center"
-            >
-              <input
-                type="radio"
-                name="counts"
+      <FormField {...field("counts")} group label="Counts">
+        {(control) => (
+          <RadioGroup
+            {...control}
+            name="counts"
+            required
+            value={counts}
+            onValueChange={(next) => onCounts(next as CountingPer)}
+          >
+            {countingChoices.map(([value, label, hint]) => (
+              <RadioGroupItem key={value} value={value} hint={hint}>
+                {label}
+              </RadioGroupItem>
+            ))}
+          </RadioGroup>
+        )}
+      </FormField>
+      <FormField {...field("unit")} group label="Counted in">
+        {(control) => (
+          <RadioGroup
+            {...control}
+            name="unit"
+            required
+            value={leftAbove ? inheritUnit : unit}
+            onValueChange={(next) =>
+              next === inheritUnit
+                ? inherited && onUnit(inherited, true)
+                : onUnit(next as Unit)
+            }
+          >
+            {inheritable && (
+              <RadioGroupItem
+                value={inheritUnit}
+                hint="Left to them, days where they say none"
+              >
+                As the layers above: {unitNames[inherited]}
+              </RadioGroupItem>
+            )}
+            {offered.map((value) => (
+              <RadioGroupItem
+                key={value}
                 value={value}
-                className={tickClass}
-                checked={counts === value}
-                onChange={() => onCounts(value)}
-              />
-              <span className="mr-3 whitespace-nowrap">{label}</span>
-              <span className="text-xs text-muted-foreground">{hint}</span>
-            </label>
-          ))}
-        </div>
-        {errors.counts && <FieldError>{errors.counts}</FieldError>}
-      </fieldset>
-      <fieldset
-        aria-labelledby={`${id}-unit`}
-        className="flex flex-col gap-1.5"
-      >
-        <legend id={`${id}-unit`} className="mb-1.5 text-sm font-medium">
-          Counted in
-        </legend>
-        {inheritable && (
-          <label className="flex items-center gap-2">
-            <input
-              type="radio"
-              name="unit"
-              value={inheritUnit}
-              className={tickClass}
-              checked={inherits}
-              onChange={() => onUnit(inherited, true)}
-            />
-            {/* One flex item, so the name and its hint wrap as text. */}
-            <span>
-              As the layers above: {unitNames[inherited]}{" "}
-              <span className="text-xs text-muted-foreground">
-                Left to them, days where they say none
-              </span>
-            </span>
-          </label>
+                hint={
+                  (counts === "occasion" ? occasionUnitHints : unitHints)[value]
+                }
+              >
+                {unitNames[value]}
+              </RadioGroupItem>
+            ))}
+          </RadioGroup>
         )}
-        {inherits && inheritable && (
-          <input type="hidden" name="inheritedUnit" value={inherited} />
-        )}
-        {offered.map((value) => (
-          <label key={value} className="flex items-center gap-2">
-            <input
-              type="radio"
-              name="unit"
-              value={value}
-              className={tickClass}
-              checked={unit === value && !(inherits && inheritable)}
-              onChange={() => onUnit(value)}
-            />
-            <span>
-              {unitNames[value]}{" "}
-              <span className="text-xs text-muted-foreground">
-                {(counts === "occasion" ? occasionUnitHints : unitHints)[value]}
-              </span>
-            </span>
-          </label>
-        ))}
-        {errors.unit && <FieldError>{errors.unit}</FieldError>}
-      </fieldset>
+      </FormField>
+      {leftAbove && (
+        <input type="hidden" name="inheritedUnit" value={inherited} />
+      )}
       {unit === "calendarDays" && (
         <DayCountField
           dayCount={dayCount}
           onDayCount={onDayCount}
-          errors={errors}
+          field={field}
         />
       )}
     </>

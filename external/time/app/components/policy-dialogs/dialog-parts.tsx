@@ -8,9 +8,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@poc/ui/components/dialog";
-import type { FieldControl } from "@poc/ui/components/form-field";
+import type { FieldControl, GroupControl } from "@poc/ui/components/form-field";
 import { Input } from "@poc/ui/components/input";
 import { cn } from "@poc/ui/lib/utils";
+import { Label } from "@poc/ui/components/label";
 import { type ReactNode, useContext } from "react";
 
 import { amountText } from "../../lib/policies";
@@ -20,35 +21,30 @@ import { useInPage } from "./page-form";
 import { inText } from "../../lib/place-names";
 import { heldInMinutes, partsOfOne, type Unit } from "../../lib/unit-facts";
 
-export function FormError({ children }: { children?: string }) {
-  return children ? (
-    <p
-      role="alert"
-      data-refusal
-      className="text-sm font-medium text-destructive"
-    >
-      {children}
-    </p>
-  ) : null;
-}
+/** What a form's `useInlineChecks` gives the `FormField` of each of its fields. */
+export type FieldOf = (name: string) => {
+  name: string;
+  id: string;
+  error: string | undefined;
+};
 
-export const FieldError = ({
+/**
+ * What's wrong that isn't about one field, over a form's buttons. Given the `id` of
+ * one that its `useInlineChecks` says, it's gone to as the field would be.
+ */
+export function FormError({
   id,
-  className,
   children,
 }: {
   id?: string;
-  className?: string;
-  children: ReactNode;
-}) => (
-  <p
-    id={id}
-    data-refusal
-    className={cn("text-xs font-medium text-destructive", className)}
-  >
-    {children}
-  </p>
-);
+  children?: string | undefined;
+}) {
+  return children ? (
+    <Alert tone="critical" data-refusal id={id} tabIndex={id ? -1 : undefined}>
+      <AlertDescription>{children}</AlertDescription>
+    </Alert>
+  ) : null;
+}
 
 /**
  * A dialog of one of the Policy page's forms; or, in a page that shows it
@@ -78,7 +74,7 @@ export function FormDialog({
       <div className="flex min-w-0 flex-col gap-4 text-sm">
         {pageTitle && <h4 className="font-medium">{pageTitle}</h4>}
         {description && (
-          <p className="text-[13px] text-muted-foreground">{description}</p>
+          <p className="text-sm text-muted-foreground">{description}</p>
         )}
         {children}
       </div>
@@ -96,11 +92,7 @@ export function FormDialog({
       >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          {description && (
-            <DialogDescription className="text-[13px]">
-              {description}
-            </DialogDescription>
-          )}
+          {description && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>
         <TypeNotReachedNote accounts={accounts} />
         {children}
@@ -170,8 +162,10 @@ export function Buttons({
   );
 }
 
+/** An amount in `unit`. `inGroup` where its field's label is a group's, so it says its own. */
 export function AmountInput({
   control,
+  inGroup = false,
   name,
   label,
   unit,
@@ -179,6 +173,7 @@ export function AmountInput({
   onChange,
 }: {
   control?: Partial<FieldControl>;
+  inGroup?: boolean;
   name: string;
   label: string;
   unit: Unit;
@@ -191,7 +186,7 @@ export function AmountInput({
         {...control}
         name={name}
         type="number"
-        {...(!control?.id && { "aria-label": label })}
+        {...((inGroup || !control?.id) && { "aria-label": label })}
         min={0}
         step={1 / partsOfOne(unit)}
         className="w-24"
@@ -217,6 +212,7 @@ export function AmountInput({
         name={`${name}Minutes`}
         type="number"
         aria-label={`${label}, minutes`}
+        aria-describedby={control?.["aria-describedby"]}
         aria-invalid={control?.["aria-invalid"]}
         min={0}
         max={59}
@@ -228,6 +224,55 @@ export function AmountInput({
       />
       <span className="text-sm text-muted-foreground">m</span>
     </span>
+  );
+}
+
+/**
+ * The inputs of one `FormField` given `group`, each named above it: whole
+ * numbers that make one setting between them, such as its hours and minutes.
+ */
+export function NumberInputs({
+  control: { id, "aria-labelledby": labelledBy, ...control },
+  inputs,
+  values,
+}: {
+  control: GroupControl;
+  inputs: readonly {
+    name: string;
+    label: string;
+    max: number;
+    value: number | "";
+  }[];
+  /** What was typed, where the action refused it. */
+  values: Record<string, string> | undefined;
+}) {
+  return (
+    <div
+      role="group"
+      aria-labelledby={labelledBy}
+      className="flex items-start gap-3"
+    >
+      {inputs.map(({ name, label, max, value }, index) => {
+        const inputId = index === 0 ? id : `${id}-${name}`;
+        return (
+          <div key={name} className="flex flex-col gap-1.5">
+            <Label htmlFor={inputId} className="font-normal">
+              {label}
+            </Label>
+            <Input
+              {...control}
+              id={inputId}
+              name={name}
+              type="number"
+              min={0}
+              max={max}
+              className="w-20"
+              defaultValue={values?.[name] ?? value}
+            />
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
