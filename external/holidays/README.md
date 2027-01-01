@@ -11,6 +11,7 @@ Routes live in `app/routes.ts` and loaders/actions read and write through `creat
 - **Synced vs manual Holidays**: editing a Synced Holiday marks it **Corrected** so later Syncs leave it alone; Removing a Synced Holiday prevents Sync from restoring it. Restoring an Added Holiday lifts its Remove; restoring a Synced Holiday hands it back to Sync, reverting to the last-Synced values (or Dropping it if HolidayAPI no longer lists it). Removed and Dropped Holidays are read-only; last write wins otherwise.
 - **Sync concurrency**: only one Sync runs at a time across every year (enforced by a partial unique index on `syncs`). A run stuck past 15 minutes is marked failed (`stopped-responding`) when another starts.
 - **Licence error banner**: while the latest finished Sync of any year was stopped by HolidayAPI (licence, quota or refused key), a non-dismissible banner shows on every page until a later Sync finishes (with or without failed Countries).
+- **A year’s two views**: from `lg` a Country’s year shows its list and its calendar together. Narrower, a switch shows one, kept in the address as `?view=calendar` and on every link within the App (`app/lib/search.ts`). Each day on the calendar with Holidays can be pressed, so nothing depends on hovering.
 - **Access**: only Administrators use Holidays (`gated: true`, `notifies: true` in the platform’s `apps` list, [ADR 0023](../../docs/adr/0023-external-apps-are-admitted-into-the-platforms-static-list-of-apps.md)), enforced by both the Shell and Holidays’ own `appGate`.
 
 ### Working weeks

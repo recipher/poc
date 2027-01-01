@@ -208,7 +208,9 @@ describe("a Country's year's calendar", () => {
     const path = `/countries/gb/2026/holidays/${christmas.id}?q=uni&region=gb-sct&removed=1`;
     await shown("/countries/gb/2026?q=uni&region=gb-sct&removed=1");
 
-    const day = within(calendar()).getByRole("link", { name: "Christmas Day" });
+    const day = within(calendar()).getByRole("link", {
+      name: "Friday 25 December 2026: Christmas Day",
+    });
     expect(day).toHaveAttribute("href", path);
     fireEvent.click(day);
 
@@ -224,6 +226,43 @@ describe("a Country's year's calendar", () => {
     expect(marked()).toEqual(["2026-11-30"]);
   });
 
+  it("names each day and what its Holidays are", async () => {
+    await addRemovedAndDropped();
+    await added("St Andrew's Day", "2026-11-30", ["GB-SCT"]);
+    await added("Staff party", "2026-06-01");
+    await shown("/countries/gb/2026?removed=1");
+
+    const names = [
+      ...within(calendar()).getAllByRole("link"),
+      ...within(calendar()).getAllByRole("button"),
+    ].map((each) => each.getAttribute("aria-label"));
+    expect(names).toEqual([
+      "Thursday 1 January 2026: New Year's Day",
+      "Monday 1 June 2026, today: Staff party",
+      "Monday 30 November 2026: St Andrew's Day (some Regions)",
+      "Friday 25 December 2026: Christmas Day (Removed)",
+      "Saturday 26 December 2026: Boxing Day (Dropped)",
+      "Thursday 31 December 2026: Hogmanay (Removed), Old Year's Night",
+    ]);
+  });
+
+  it("explains its marks in words", async () => {
+    await shown("/countries/gb/2026");
+
+    const key = within(calendar()).getByRole("list", { name: "Key" });
+    expect(
+      within(key)
+        .getAllByRole("listitem")
+        .map((line) => line.textContent),
+    ).toEqual([
+      "Holiday in the whole Country",
+      "Holiday in some Regions",
+      "1Removed or Dropped",
+      "Weekend",
+      "1Today",
+    ]);
+  });
+
   it("names a day's Holidays when it's hovered", async () => {
     await added("St Andrew's Day", "2026-11-30", ["GB-SCT"]);
     await added("Remembrance Monday", "2026-11-30", ["GB-WLS"]);
@@ -231,11 +270,12 @@ describe("a Country's year's calendar", () => {
 
     fireEvent.pointerMove(
       within(calendar()).getByRole("button", {
-        name: "Remembrance Monday, St Andrew's Day",
+        name: /Remembrance Monday.*St Andrew's Day/,
       }),
     );
 
     const tooltip = await screen.findByRole("tooltip");
+    expect(tooltip).toHaveTextContent("Monday 30 November 2026");
     expect(tooltip).toHaveTextContent("St Andrew's Day");
     expect(tooltip).toHaveTextContent("Remembrance Monday");
   });
@@ -245,7 +285,9 @@ describe("a Country's year's calendar", () => {
     await shown("/countries/gb/2026");
 
     fireEvent.pointerMove(
-      within(calendar()).getByRole("link", { name: "Christmas Day" }),
+      within(calendar()).getByRole("link", {
+        name: "Friday 25 December 2026: Christmas Day",
+      }),
     );
 
     expect(await screen.findByRole("tooltip")).toHaveTextContent(
@@ -263,7 +305,7 @@ describe("a Country's year's calendar", () => {
 
     fireEvent.click(
       within(calendar()).getByRole("button", {
-        name: "Remembrance Monday, St Andrew's Day",
+        name: /Remembrance Monday.*St Andrew's Day/,
       }),
     );
 
@@ -273,10 +315,13 @@ describe("a Country's year's calendar", () => {
       links.map((link) => [link.textContent, link.getAttribute("href")]),
     ).toEqual([
       [
-        "Remembrance Monday",
+        "Remembrance Monday (some Regions)",
         `/countries/gb/2026/holidays/${remembrance.id}${search}`,
       ],
-      ["St Andrew's Day", `/countries/gb/2026/holidays/${andrew.id}${search}`],
+      [
+        "St Andrew's Day (some Regions)",
+        `/countries/gb/2026/holidays/${andrew.id}${search}`,
+      ],
     ]);
 
     fireEvent.click(links[0]);
@@ -405,7 +450,7 @@ describe("a Country's year's highlight", () => {
     await added("Remembrance Monday", "2026-11-30", ["GB-WLS"]);
     await shown("/countries/gb/2026");
     const trigger = within(calendar()).getByRole("button", {
-      name: "Remembrance Monday, St Andrew's Day",
+      name: /Remembrance Monday.*St Andrew's Day/,
     });
     fireEvent.pointerEnter(trigger);
     fireEvent.click(trigger);

@@ -10,6 +10,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@poc/ui/components/tooltip";
+import { formatDateInFull } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
 import {
   createContext,
@@ -25,6 +26,10 @@ import { holidayLink } from "../lib/country";
 import { localDate } from "../lib/dates";
 import { highlightWhileOn, type Highlight } from "../lib/highlight";
 
+/**
+ * A year as twelve months. A day with Holidays names them, and opens the one it has or
+ * lists them to choose from, so nothing needs a pointer that hovers.
+ */
 export function YearCalendar({
   year,
   holidays,
@@ -65,7 +70,8 @@ export function YearCalendar({
   );
 
   return (
-    <div className="@container flex flex-col gap-4">
+    <div className="@container flex flex-col gap-5">
+      <CalendarKey />
       <CalendarContext value={context}>
         <Calendar
           month={new Date(year, 0, 1)}
@@ -75,24 +81,20 @@ export function YearCalendar({
           showOutsideDays={false}
           weekStartsOn={1}
           modifiers={modifiers}
-          className="w-full p-0.5 [--cell-size:--spacing(6)]"
+          className="w-full p-0.5"
           classNames={{
             root: "w-full",
             months:
-              "grid grid-cols-2 gap-x-6 gap-y-5 @xl:grid-cols-3 @4xl:grid-cols-4",
+              "grid grid-cols-1 gap-x-6 gap-y-5 @sm:grid-cols-2 @xl:grid-cols-3 @4xl:grid-cols-4",
             month: "flex flex-col gap-1",
             month_caption: "flex h-6 items-center",
-            weekday: "flex-1 text-[11px] font-normal text-muted-foreground",
+            weekday: "flex-1 text-2xs font-normal text-muted-foreground",
             week: "mt-px flex w-full gap-px",
             day: "relative flex-1 p-0 text-center",
-            // Not the cell's `bg-muted`, which would look like a muted day's
-            // marking: `CalendarDay` marks today with a dot.
-            today: "",
           }}
           components={{ Day: CalendarDay }}
         />
       </CalendarContext>
-      <CalendarKey />
     </div>
   );
 }
@@ -128,25 +130,22 @@ function CalendarDay({
   const weekend = Boolean(modifiers.weekend) && !day.outside;
   const holidays = marked ? (holidaysByDate.get(day.isoDate) ?? []) : [];
   const highlighted = marked && day.isoDate === highlight.date;
+  const today = Boolean(modifiers.today) && !day.outside;
   const classes = cn(
-    "relative flex h-6 w-full items-center justify-center rounded-sm text-[11px]",
-    weekend && !marked && "bg-muted/60 text-muted-foreground",
+    // Taller where there's one month across, to be pressed.
+    "relative flex h-8 w-full items-center justify-center rounded-sm text-2xs @sm:h-6",
+    // Not under a Holiday, whose text it would mute.
+    weekend && (!marked || muted) && dayLooks.weekend,
     marked &&
-      cn(
-        "border",
-        muted
-          ? looks.muted
-          : cn("font-semibold", regional ? looks.regional : looks.country),
-      ),
-    modifiers.today &&
-      "font-semibold after:absolute after:bottom-0.5 after:size-1 after:rounded-full after:bg-current",
-    highlighted && "ring-2 ring-ring",
+      dayLooks[muted ? "gone" : regional ? "someRegions" : "wholeCountry"],
+    highlighted && "outline-2 outline-ring",
   );
+  const date = <span className={cn(today && "day-today")}>{children}</span>;
 
   return (
     <td
       {...props}
-      // Above the days after it, so their markings don't cover its ring.
+      // Above the days after it, so that they don't cover its outline.
       className={cn(className, highlighted && "z-10")}
       data-marked={marked || undefined}
       data-muted={muted || undefined}
@@ -155,32 +154,55 @@ function CalendarDay({
       {...(marked && highlightWhileOn(day.isoDate, highlight))}
     >
       {holidays.length > 0 ? (
-        <DayHolidays holidays={holidays} search={search} className={classes}>
-          {children}
+        <DayHolidays
+          date={day.isoDate}
+          today={today}
+          holidays={holidays}
+          search={search}
+          className={classes}
+        >
+          {date}
         </DayHolidays>
       ) : (
-        <span className={classes}>{children}</span>
+        <span className={classes}>{date}</span>
       )}
     </td>
   );
 }
 
+/** A Holiday's name, and in words what its day's look says of it. */
+function holidayWords({ name, regions, removed, dropped }: Holiday) {
+  const aside = removed
+    ? "Removed"
+    : dropped
+      ? "Dropped"
+      : regions.length > 0 && "some Regions";
+  return aside ? `${name} (${aside})` : name;
+}
+
 function DayHolidays({
+  date,
+  today,
   holidays,
   search,
   className,
   children,
 }: {
+  date: string;
+  today: boolean;
   holidays: readonly Holiday[];
   search: string;
   className: string;
   children: ReactNode;
 }) {
+  const inFull = formatDateInFull(date);
+  const label = `${inFull}${today ? ", today" : ""}: ${holidays.map(holidayWords).join(", ")}`;
   const names = (
     <TooltipContent>
+      <p>{inFull}</p>
       <ul>
-        {holidays.map(({ id, name }) => (
-          <li key={id}>{name}</li>
+        {holidays.map((holiday) => (
+          <li key={holiday.id}>{holidayWords(holiday)}</li>
         ))}
       </ul>
     </TooltipContent>
@@ -193,7 +215,7 @@ function DayHolidays({
           <TooltipTrigger asChild>
             <Link
               to={holidayLink(holidays[0], search)}
-              aria-label={holidays[0].name}
+              aria-label={label}
               className={cn(className, "hover:opacity-80")}
             >
               {children}
@@ -211,7 +233,7 @@ function DayHolidays({
         <Tooltip>
           <TooltipTrigger asChild>
             <PopoverTrigger
-              aria-label={holidays.map(({ name }) => name).join(", ")}
+              aria-label={label}
               className={cn(className, "cursor-pointer hover:opacity-80")}
             >
               {children}
@@ -227,7 +249,7 @@ function DayHolidays({
                   to={holidayLink(holiday, search)}
                   className="block rounded-sm px-2 py-1.5 hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
                 >
-                  {holiday.name}
+                  {holidayWords(holiday)}
                 </Link>
               </li>
             ))}
@@ -238,32 +260,51 @@ function DayHolidays({
   );
 }
 
-const looks = {
-  country: "border-emerald-500 bg-emerald-50 text-emerald-900",
-  regional: "border-violet-500 bg-violet-50 text-violet-900",
-  muted:
-    "border-dashed border-muted-foreground/50 text-muted-foreground line-through",
+/**
+ * Told apart by shape as well as shade, as both themes are grey: a Holiday has the line
+ * along the top, and a dashed edge where only part of the Country keeps it. One that's
+ * gone has neither, and is struck through as its row is.
+ */
+const dayLooks = {
+  wholeCountry: "day-holiday",
+  someRegions: "day-holiday border border-dashed border-muted-foreground",
+  gone: "border text-muted-foreground line-through",
+  weekend: "day-non-working",
 };
 
 function CalendarKey() {
   return (
-    <p className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
+    <ul
+      aria-label="Key"
+      className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground"
+    >
       {(
         [
-          [looks.country, "Whole Country"],
-          [looks.regional, "Some Regions"],
-          [looks.muted, "Removed or Dropped"],
-          ["border-transparent bg-muted/60", "Weekend"],
+          [dayLooks.wholeCountry, "Holiday in the whole Country"],
+          [dayLooks.someRegions, "Holiday in some Regions"],
+          [dayLooks.gone, "Removed or Dropped"],
+          [dayLooks.weekend, "Weekend"],
         ] as const
       ).map(([look, label]) => (
-        <span key={label} className="flex items-center gap-1">
+        <li key={label} className="flex items-center gap-1.5">
           <span
             aria-hidden
-            className={cn("inline-block h-3 w-4 rounded-sm border", look)}
-          />
+            className={cn(
+              "flex h-4 w-5 items-center justify-center rounded-sm text-2xs",
+              look,
+            )}
+          >
+            {look === dayLooks.gone && "1"}
+          </span>
           {label}
-        </span>
+        </li>
       ))}
-    </p>
+      <li className="flex items-center gap-1.5">
+        <span aria-hidden className="text-2xs day-today text-foreground">
+          1
+        </span>
+        Today
+      </li>
+    </ul>
   );
 }
