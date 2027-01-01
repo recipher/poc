@@ -170,14 +170,22 @@ function CalendarDay({
   );
 }
 
-/** A Holiday's name, and in words what its day's look says of it. */
-function holidayWords({ name, regions, removed, dropped }: Holiday) {
-  const aside = removed
-    ? "Removed"
-    : dropped
-      ? "Dropped"
-      : regions.length > 0 && "some Regions";
-  return aside ? `${name} (${aside})` : name;
+/** What a day's look says of its Holiday, in words, for after its name. */
+function aside({ regions, removed, dropped }: Holiday) {
+  if (removed) return " (Removed)";
+  if (dropped) return " (Dropped)";
+  return regions.length > 0 ? " (some Regions)" : "";
+}
+
+/** Its name is struck through as its row's is, as its day may not be. */
+function HolidayName({ holiday }: { holiday: Holiday }) {
+  const gone = holiday.removed || holiday.dropped;
+  return (
+    <>
+      {gone ? <s>{holiday.name}</s> : holiday.name}
+      {aside(holiday)}
+    </>
+  );
 }
 
 function DayHolidays({
@@ -196,13 +204,15 @@ function DayHolidays({
   children: ReactNode;
 }) {
   const inFull = formatDateInFull(date);
-  const label = `${inFull}${today ? ", today" : ""}: ${holidays.map(holidayWords).join(", ")}`;
+  const label = `${inFull}${today ? ", today" : ""}: ${holidays.map((holiday) => holiday.name + aside(holiday)).join(", ")}`;
   const names = (
     <TooltipContent>
       <p>{inFull}</p>
       <ul>
         {holidays.map((holiday) => (
-          <li key={holiday.id}>{holidayWords(holiday)}</li>
+          <li key={holiday.id}>
+            <HolidayName holiday={holiday} />
+          </li>
         ))}
       </ul>
     </TooltipContent>
@@ -249,7 +259,7 @@ function DayHolidays({
                   to={holidayLink(holiday, search)}
                   className="block rounded-sm px-2 py-1.5 hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
                 >
-                  {holidayWords(holiday)}
+                  <HolidayName holiday={holiday} />
                 </Link>
               </li>
             ))}
@@ -262,13 +272,13 @@ function DayHolidays({
 
 /**
  * Told apart by shape as well as shade, as both themes are grey: a Holiday has the line
- * along the top, and a dashed edge where only part of the Country keeps it. One that's
- * gone has neither, and is struck through as its row is.
+ * along the top, and an edge all round where only some Regions keep it. One that's gone
+ * has neither line nor fill, but a dashed edge, and is struck through as its row is.
  */
 const dayLooks = {
   wholeCountry: "day-holiday",
-  someRegions: "day-holiday border border-dashed border-muted-foreground",
-  gone: "border text-muted-foreground line-through",
+  someRegions: "day-holiday border border-muted-foreground",
+  gone: "border border-dashed border-muted-foreground text-muted-foreground line-through",
   weekend: "day-non-working",
 };
 

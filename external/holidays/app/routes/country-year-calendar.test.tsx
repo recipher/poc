@@ -192,6 +192,34 @@ describe("a Country's year's calendar", () => {
     expect(marked({ muted: true })).toEqual(["2026-12-25", "2026-12-26"]);
   });
 
+  it("draws a day by the Holiday that still counts, striking the Removed one through in its list", async () => {
+    await addRemovedAndDropped();
+    await shown("/countries/gb/2026?removed=1");
+    const mixed = within(calendar()).getByRole("button", { name: /Hogmanay/ });
+    const struck = (root: HTMLElement) =>
+      [...root.querySelectorAll("s")].map((each) => each.textContent);
+
+    expect(marked()).toContain("2026-12-31");
+    fireEvent.pointerMove(mixed);
+    const tooltip = await screen.findByRole("tooltip");
+    expect(struck(tooltip)).toEqual(["Hogmanay"]);
+
+    fireEvent.click(mixed);
+    const list = await screen.findByRole("dialog");
+    expect(struck(list)).toEqual(["Hogmanay"]);
+    expect(list).toHaveTextContent("Hogmanay (Removed)");
+    expect(list).toHaveTextContent("Old Year's Night");
+  });
+
+  it("leaves a day whose only Holidays are Removed or Dropped with nothing to open, until Show removed", async () => {
+    await addRemovedAndDropped();
+    await shown("/countries/gb/2026");
+
+    for (const date of ["2026-12-25", "2026-12-26"]) {
+      expect(within(day(date)).queryByRole("link")).not.toBeInTheDocument();
+    }
+  });
+
   it("doesn't mark a Holiday's Observed date", async () => {
     await data.addHoliday("GB", 2026, {
       name: "Christmas Day",
