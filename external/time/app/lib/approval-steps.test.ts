@@ -404,7 +404,7 @@ describe("the steps shown", () => {
       {
         approvers: ["workforce_manager"],
         standing: "passed",
-        passed: { by: "User 0", on: "2026-06-15" },
+        passed: { by: "User 0", at: "2026-06-15T09:00:00.000Z" },
       },
     ]);
   });

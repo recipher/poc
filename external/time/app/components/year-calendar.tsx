@@ -1,13 +1,11 @@
+import { formatDate, formatDateInFull, formatMonth } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
 
 import {
   addDays,
-  dayMonthText,
   dayNumber,
-  dayText,
   isoFrom,
   isoWeekdayOf,
-  monthText,
   partsOf,
 } from "../lib/days";
 import type { LeaveYearBounds } from "../lib/leave-year";
@@ -231,7 +229,7 @@ function Month({
 } & CalendarTimeOffProps) {
   const { year, month } = partsOf(first);
   const last = isoFrom(year, month + 1, 0);
-  const heading = monthText(first);
+  const heading = formatMonth(first);
   // A Working pattern coming into force this month, if one does.
   const starts = calendar.patterns?.find(
     ({ from }) => from >= first && from <= last,
@@ -242,7 +240,7 @@ function Month({
         <h2 className="text-sm font-medium whitespace-nowrap">{heading}</h2>
         {starts && (
           <span className="text-right text-xs text-balance text-muted-foreground">
-            Working pattern changes {dayMonthText(starts.from)}
+            Working pattern changes {formatDate(starts.from, { year: false })}
           </span>
         )}
       </div>
@@ -266,7 +264,7 @@ function Month({
           const day = dayOf(calendar, date);
           const held = heldOn(timeOff, date, today);
           const outside = outsideWords(employed, date);
-          const label = `${dayText(date)}: ${dayWords(day, calendar, date)}${heldWords(held)}${outside ? `, ${outside}` : ""}${date === today ? ", today" : ""}`;
+          const label = `${formatDateInFull(date)}: ${dayWords(day, calendar, date)}${heldWords(held)}${outside ? `, ${outside}` : ""}${date === today ? ", today" : ""}`;
           const heldWhole = held.morning && held.afternoon;
           const isPicked =
             picked !== undefined &&

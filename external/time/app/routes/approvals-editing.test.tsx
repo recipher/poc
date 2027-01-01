@@ -360,9 +360,9 @@ it("shows the History beside them, to someone who may only see them", async () =
   ).getAllByRole("listitem");
   expect(lines[0]).toHaveTextContent(/^Priya went back to the default, \d/);
   expect(lines[1]).toHaveTextContent(
-    /^Hana changed the steps, \d+ \w+ \d+: a Workforce manager$/,
+    /^Hana changed the steps, \d+ \w+ \d+, \d\d:\d\d: a Workforce manager$/,
   );
   expect(lines[2]).toHaveTextContent(
-    /^Priya set up its own steps, \d+ \w+ \d+: a Workforce manager, then an HR manager \(only for Study leave\)$/,
+    /^Priya set up its own steps, \d+ \w+ \d+, \d\d:\d\d: a Workforce manager, then an HR manager \(only for Study leave\)$/,
   );
 });

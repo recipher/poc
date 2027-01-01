@@ -1,5 +1,6 @@
+import { formatDate } from "@poc/ui/lib/date";
+
 import type { PolicyLayer } from "../effective-policy.ts";
-import { shortDayText } from "../days.ts";
 import { families, type Type } from "../policies.ts";
 import { adoptable, typeFor } from "./adopting.ts";
 import {
@@ -79,7 +80,7 @@ const wordsOf = (
   const texts = (all: readonly string[]) => all.map((text) => ({ text }));
   return {
     "Its law": texts([
-      `As of ${shortDayText(template.lawAsOf)}`,
+      `As of ${formatDate(template.lawAsOf)}`,
       gradeTexts[template.grade],
     ]),
     [notesTitles.cannotHold]: texts(template.cannotHold),

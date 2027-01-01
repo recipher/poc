@@ -2,9 +2,11 @@
  * An Occasion's History in words (ADR 0103), as its Worker and their
  * Approvers read it, so never naming it as one. Pure and client-safe.
  */
-import { shortDayText } from "./days.ts";
+import { formatDate } from "@poc/ui/lib/date";
+
 import type { FixedOccasionSetting } from "./occasions.ts";
 import { amountText } from "./policies.ts";
+import { exactly, said } from "./said.ts";
 import type { HistoryLine, TimeOffChange } from "./time-off-history.ts";
 
 export type OccasionChange = Pick<
@@ -35,7 +37,7 @@ function editedText(
       : []),
     ...(typeof before.date === "string" && typeof after.date === "string"
       ? [
-          `date changed from ${shortDayText(before.date)} to ${shortDayText(after.date)}`,
+          `date changed from ${formatDate(before.date)} to ${formatDate(after.date)}`,
         ]
       : []),
   ];
@@ -51,11 +53,11 @@ export const occasionHistoryLines = (
     const caseName = settingIn(after)?.caseName;
     const what =
       before === null
-        ? `Added${caseName === undefined ? "" : ` for “${caseName}”,`} with the date ${shortDayText(String(after.date))}`
+        ? `Added${caseName === undefined ? "" : ` for “${caseName}”,`} with the date ${formatDate(String(after.date))}`
         : editedText(before, after);
     const whom = by.id === "system" ? "System" : by.name;
     return {
       id,
-      words: `${what}, by ${whom}, ${shortDayText(at.slice(0, 10))}`,
+      words: said`${what}, by ${whom}, ${exactly(at)}`,
     };
   });

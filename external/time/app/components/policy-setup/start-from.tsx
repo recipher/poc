@@ -7,11 +7,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@poc/ui/components/select";
+import { formatDate } from "@poc/ui/lib/date";
 import { useId } from "react";
 
 import type { ListedPolicy } from "../../data/policies-data";
 import type { AdoptableTemplate } from "../../lib/country-templates/template";
-import { shortDayText } from "../../lib/days";
 import { listedName, type SetupDraft } from "./copied-policy";
 import { TemplateNotes } from "./template-notes";
 import { changeCount } from "./use-policy-setup";
@@ -68,7 +68,7 @@ export function StartFrom({
         {template && (
           <RadioGroupItem value="template">
             {atStart(possessive(title))} template: the least its law gives, as
-            of {shortDayText(template.lawAsOf)}
+            of {formatDate(template.lawAsOf)}
           </RadioGroupItem>
         )}
         {noTemplate && (

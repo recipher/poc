@@ -49,7 +49,7 @@ function Tick({
 function Problem({ children }: { children: string | undefined }) {
   return (
     children && (
-      <p role="alert" className="text-sm text-destructive">
+      <p role="alert" className="text-xs font-medium text-critical-text">
         {children}
       </p>
     )

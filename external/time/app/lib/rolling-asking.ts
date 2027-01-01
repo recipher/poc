@@ -7,8 +7,10 @@
  * `rollingLeaveOf`'s, the card's own, read without the days asked for and
  * with them. Pure and client-safe.
  */
+import { formatDate } from "@poc/ui/lib/date";
+
 import type { StandingDay } from "./balances.ts";
-import { datesNamed, shortDayText } from "./days.ts";
+import { datesNamed } from "./days.ts";
 import { type EffectivePolicy, proRateByOf } from "./effective-policy.ts";
 import type { LeaveYearUnit } from "./policies.ts";
 import { type RollingSetting, rollingSpanText } from "./rolling-setting.ts";
@@ -258,7 +260,7 @@ export const fallsInText = (
           `${inPeriodText(period, asking)}, leaving ${countedText(Math.max(0, period.left), asking.unit)}.`,
       )
     : [
-        `On ${shortDayText(asking.from)}, ${countedText(Math.max(0, asking.before), asking.unit)} could be taken.`,
+        `On ${formatDate(asking.from)}, ${countedText(Math.max(0, asking.before), asking.unit)} could be taken.`,
       ];
 
 /**
@@ -273,7 +275,7 @@ export const startsNewText = ({
     .filter(({ opened }) => opened)
     .map(
       ({ start, insteadOf }) =>
-        `Starts a new ${onePeriodText(length)} on ${shortDayText(start)}${insteadOf === undefined ? "" : `, not ${shortDayText(insteadOf)}`}.`,
+        `Starts a new ${onePeriodText(length)} on ${formatDate(start)}${insteadOf === undefined ? "" : `, not ${formatDate(insteadOf)}`}.`,
     );
 
 /**
@@ -288,7 +290,7 @@ export const leftInRollingText = (asking: RollingAsking): string[] =>
           `${inPeriodText(period, asking)}, left: ${fromToAmounts(period.left + period.amount, period.left, asking.unit)}`,
       )
     : [
-        `Left on ${shortDayText(asking.from)}: ${fromToAmounts(asking.before, asking.after, asking.unit)}`,
+        `Left on ${formatDate(asking.from)}: ${fromToAmounts(asking.before, asking.after, asking.unit)}`,
       ];
 
 /**
@@ -318,7 +320,7 @@ export function overRollingText(
   ];
   return warnings.length === 0 && after < 0 && after < before
     ? [
-        `With ${familyWord} already here, ${countedText(after, unit)} over on ${shortDayText(from)}.`,
+        `With ${familyWord} already here, ${countedText(after, unit)} over on ${formatDate(from)}.`,
       ]
     : warnings;
 }

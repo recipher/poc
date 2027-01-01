@@ -1,6 +1,7 @@
 import { Button } from "@poc/ui/components/button";
 import { FormField } from "@poc/ui/components/form-field";
 import { Textarea } from "@poc/ui/components/textarea";
+import { formatDate } from "@poc/ui/lib/date";
 import { useId, useState } from "react";
 
 import {
@@ -14,7 +15,7 @@ import {
   signedCountedText,
   weeksAndDaysOf,
 } from "../lib/units";
-import { addDays, shortDayText } from "../lib/days";
+import { addDays } from "../lib/days";
 import { useDialogForm } from "../lib/dialog-form";
 import { toastFields } from "../lib/time-off-toasts";
 import { Entry } from "./adjustment-dialog";
@@ -72,7 +73,7 @@ function MadeUp({ arrival }: { arrival: ArrivalEntitlement }) {
           label="Allowance"
           days={given === null ? "No limit" : countedText(given, unit)}
         >
-          {`The Policy closes the Window on ${shortDayText(arrival.policyLast)}.`}
+          {`The Policy closes the Window on ${formatDate(arrival.policyLast)}.`}
         </Entry>
         {arrival.adjustments.map((adjustment) => (
           <AdjustmentEntry
@@ -89,7 +90,7 @@ function MadeUp({ arrival }: { arrival: ArrivalEntitlement }) {
           }
           strong
         >
-          {`To take by ${shortDayText(arrival.window.last)}.`}
+          {`To take by ${formatDate(arrival.window.last)}.`}
         </Entry>
       </ul>
     </div>
@@ -236,14 +237,12 @@ function ArrivalAdjustmentForm({
           </p>
         )}
         <p>
-          Last day to take it: {shortDayText(arrival.window.last)}
+          Last day to take it: {formatDate(arrival.window.last)}
           {lastDay && (
             <>
               {" "}
               →{" "}
-              <strong className="text-foreground">
-                {shortDayText(lastDay)}
-              </strong>
+              <strong className="text-foreground">{formatDate(lastDay)}</strong>
             </>
           )}
         </p>

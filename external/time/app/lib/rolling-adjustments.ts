@@ -3,6 +3,7 @@
  * a date, which counts by that date alone (`rolling-periods.ts`), in the
  * Type's unit today, and in words. Pure and client-safe.
  */
+import { formatDate } from "@poc/ui/lib/date";
 import type { IsoWeekday } from "@poc/ui/lib/working-weeks";
 
 import {
@@ -11,7 +12,6 @@ import {
   averageWorkingDays,
 } from "./average-working-day.ts";
 import { type DayCount, dayCountField } from "./day-counts.ts";
-import { shortDayText } from "./days.ts";
 import type { EffectivePolicy } from "./effective-policy.ts";
 import type { LeaveYearUnit } from "./policies.ts";
 import { countedText } from "./units.ts";
@@ -83,4 +83,4 @@ export const rollingAdjustmentText = ({
   date,
   reason,
 }: Pick<RollingAdjustment, "amount" | "unit" | "date" | "reason">) =>
-  `${amount < 0 ? "Took away" : "Added"} ${countedText(amount, unit)} on ${shortDayText(date)}: “${reason}”.`;
+  `${amount < 0 ? "Took away" : "Added"} ${countedText(amount, unit)} on ${formatDate(date)}: “${reason}”.`;

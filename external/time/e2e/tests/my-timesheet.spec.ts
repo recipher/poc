@@ -72,7 +72,9 @@ test.describe("recording a week", () => {
     await page
       .getByRole("button", { name: "Copy last week into empty days" })
       .click();
-    await expect(page.getByRole("status")).toHaveText("Filled 2 days.");
+    await expect(
+      page.getByText("Filled the empty days from last week"),
+    ).toBeVisible();
     await expect(row(page, "Mon 8 Jun")).toContainText("09:00–13:00");
     await expect(row(page, "Tue 9 Jun")).toContainText("13:45–17:30");
     await expect(row(page, "Wed 10 Jun")).not.toContainText(":");
@@ -118,9 +120,11 @@ test.describe("a Correction", () => {
     );
     await enterTime(opened.getByLabel("End"), "17:30");
     await opened.getByRole("button", { name: "Save" }).click();
-    await expect(opened.getByRole("alert")).toHaveText(
-      "Say why you’re changing this day.",
+    const why = opened.getByLabel("Why");
+    await expect(why).toHaveAccessibleDescription(
+      /Say why you’re changing this day\./,
     );
+    await expect(why).toBeFocused();
 
     await opened.getByLabel("Why").fill("Stayed late to finish the pour.");
     await opened.getByRole("button", { name: "Save" }).click();

@@ -1,10 +1,10 @@
+import { formatDate } from "@poc/ui/lib/date";
 import type { ReactNode } from "react";
 
 import type {
   CountryTemplate,
   TemplateSource,
 } from "../lib/country-templates/template";
-import { shortDayText } from "../lib/days";
 import { WarningNote } from "./policy-dialogs/dialog-parts";
 
 export function NotReviewed({ children }: { children?: ReactNode }) {
@@ -57,7 +57,7 @@ export function TemplateSources({ sources }: Pick<CountryTemplate, "sources">) {
           >
             {what}
           </a>{" "}
-          ({sourceKinds[kind]}), checked {shortDayText(checked)}
+          ({sourceKinds[kind]}), checked {formatDate(checked)}
         </>
       ))}
     />

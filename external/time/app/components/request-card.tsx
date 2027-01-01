@@ -1,6 +1,7 @@
 import { approversText } from "@poc/fga/approvers";
 import { Alert, AlertDescription, AlertTitle } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
+import { formatDate } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
 import { type ReactNode, useId, useState } from "react";
 import { useFetcher } from "react-router";
@@ -12,7 +13,6 @@ import type {
   RequestToDecideCard,
   RequestToDecideView,
 } from "../lib/requests-to-decide.server";
-import { shortDayText } from "../lib/days";
 import { occasionLineText } from "../lib/occasion-figures";
 import { whatForHeading, whatForText } from "../lib/occasions";
 import { spanText } from "../lib/time-off";
@@ -126,7 +126,7 @@ function Beside({
           {same
             .map(
               (row) =>
-                `the one from ${shortDayText(row.date)} (${occasionLineText(row)})`,
+                `the one from ${formatDate(row.date)} (${occasionLineText(row)})`,
             )
             .join(" or ")}
           ? If it’s the same, decline it and ask them to choose that one.

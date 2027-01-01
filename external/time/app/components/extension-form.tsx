@@ -8,6 +8,7 @@ import {
   SelectValue,
 } from "@poc/ui/components/select";
 import { Textarea } from "@poc/ui/components/textarea";
+import { formatDate } from "@poc/ui/lib/date";
 import { useId, useState } from "react";
 
 import {
@@ -18,7 +19,7 @@ import {
   ordinaryUseByOf,
   partSourceText,
 } from "../lib/carry-overs";
-import { addDays, shortDayText } from "../lib/days";
+import { addDays } from "../lib/days";
 import { useDialogForm } from "../lib/dialog-form";
 import { toastFields } from "../lib/time-off-toasts";
 import { weeksAndDaysOf } from "../lib/units";
@@ -45,7 +46,7 @@ function extendableLinesOf(carryOver: CarryOver): Line[] {
       ? [
           {
             value: "tier:1",
-            label: `${daysText(carryOver.days)} ${ordinarySourceText(carryOver)}${twoTiers ? ", first Tier" : ""}, use by ${shortDayText(useBy)}`,
+            label: `${daysText(carryOver.days)} ${ordinarySourceText(carryOver)}${twoTiers ? ", first Tier" : ""}, use by ${formatDate(useBy)}`,
             useBy,
           },
         ]
@@ -55,7 +56,7 @@ function extendableLinesOf(carryOver: CarryOver): Line[] {
         ? [
             {
               value: "tier:2",
-              label: `${daysText(part.days)} ${ordinarySourceText(carryOver)}, second Tier, use by ${shortDayText(part.useBy)}`,
+              label: `${daysText(part.days)} ${ordinarySourceText(carryOver)}, second Tier, use by ${formatDate(part.useBy)}`,
               useBy: part.useBy,
             },
           ]
@@ -69,7 +70,7 @@ function extendableLinesOf(carryOver: CarryOver): Line[] {
         ? [
             {
               value: `part:${part.partId}`,
-              label: `${daysText(part.days)} ${partSourceText(part, carryOver)}, use by ${shortDayText(part.useBy)}`,
+              label: `${daysText(part.days)} ${partSourceText(part, carryOver)}, use by ${formatDate(part.useBy)}`,
               useBy: part.useBy,
             },
           ]
@@ -168,13 +169,13 @@ export function ExtensionForm({
         error={errors.extension}
       />
       <p className="text-sm text-muted-foreground">
-        Use by {shortDayText(chosen.useBy)}
+        Use by {formatDate(chosen.useBy)}
         {extension !== undefined && extension !== 0 && (
           <>
             {" "}
             →{" "}
             <strong className="text-foreground">
-              {shortDayText(addDays(chosen.useBy, extension))}
+              {formatDate(addDays(chosen.useBy, extension))}
             </strong>
           </>
         )}

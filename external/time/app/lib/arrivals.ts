@@ -3,6 +3,8 @@
  * share it: a Window by dates, and where one per-Arrival setting gives
  * less than another. Pure and client-safe.
  */
+import { formatDate } from "@poc/ui/lib/date";
+
 import { blocksOf } from "./blocks.ts";
 import {
   comparesWith,
@@ -12,7 +14,7 @@ import {
   dayCountText,
   everyDayCounts,
 } from "./day-counts.ts";
-import { addDays, type DaySpan, lastDayWithin, shortDayText } from "./days.ts";
+import { addDays, type DaySpan, lastDayWithin } from "./days.ts";
 import { blocksText } from "./deadlines.ts";
 import {
   arrivalAmountText,
@@ -50,7 +52,7 @@ const exampleDate = "2027-03-10";
 
 export function windowExampleText(window: WindowSetting) {
   const { first, last } = windowOf(exampleDate, window);
-  return `For a child due ${shortDayText(exampleDate)}, Leave may be taken from ${shortDayText(first)} to ${shortDayText(last)}.`;
+  return `For a child due ${formatDate(exampleDate)}, Leave may be taken from ${formatDate(first)} to ${formatDate(last)}.`;
 }
 
 /** An Allowance as the note says it, no limit included. */
@@ -170,8 +172,8 @@ export function arrivalText(arrival: ArrivalFacts) {
   const kind = arrival.kind === "birth" ? "Birth" : "Placement";
   const date =
     arrival.actualDate !== null
-      ? shortDayText(arrival.actualDate)
-      : `${arrival.kind === "birth" ? "due" : "expected"} ${shortDayText(arrival.expectedDate)}`;
+      ? formatDate(arrival.actualDate)
+      : `${arrival.kind === "birth" ? "due" : "expected"} ${formatDate(arrival.expectedDate)}`;
   return `${kind}${childrenText(arrival.children)}, ${date}`;
 }
 
@@ -388,9 +390,9 @@ export function windowRefusalText(
     early && late
       ? "Change both days."
       : early
-        ? `Start on ${shortDayText(window.first)} or later.`
-        : `End on ${shortDayText(window.last)} or earlier.`;
-  return `${typeName} for this Arrival can be taken from ${shortDayText(window.first)} to ${shortDayText(window.last)}. ${fix}`;
+        ? `Start on ${formatDate(window.first)} or later.`
+        : `End on ${formatDate(window.last)} or earlier.`;
+  return `${typeName} for this Arrival can be taken from ${formatDate(window.first)} to ${formatDate(window.last)}. ${fix}`;
 }
 
 /**
@@ -421,7 +423,7 @@ export function arrivalLeavesOf({
   blocks: number;
   window: WindowDates;
 }): { leaves: string[]; warnings: string[] } {
-  const by = shortDayText(window.last);
+  const by = formatDate(window.last);
   const leaves: string[] = [];
   const warnings: string[] = [];
   if (allowance === null) {
@@ -532,7 +534,7 @@ function arrivalCardOf(
       allowance === null || left === null || left < 0
         ? undefined
         : `of ${countedText(allowance, unit)}`,
-    when: `${text} · ${ended ? "ended" : "take it by"} ${shortDayText(window.last)}`,
+    when: `${text} · ${ended ? "ended" : "take it by"} ${formatDate(window.last)}`,
     split: `${countedText(taken, unit)} taken · ${countedText(booked, unit)} booked · ${countedText(awaiting, unit)} awaiting a decision`,
     warning:
       mostBlocks !== null && blocks > mostBlocks
@@ -625,7 +627,7 @@ export function windowsText(
     .map((fixed) => {
       const { first, last } = fixedWindowOf(arrival, fixed);
       const { typeId } = fixed;
-      return `${typeName(typeId)} may then be taken from ${shortDayText(first)} to ${shortDayText(last)}.`;
+      return `${typeName(typeId)} may then be taken from ${formatDate(first)} to ${formatDate(last)}.`;
     });
 }
 
@@ -691,15 +693,10 @@ export function outsideArrivalWindowNotes(
     };
     return [
       ...(early > 0
-        ? [
-            said(
-              early,
-              `before ${shortDayText(window.first)}, when it may start`,
-            ),
-          ]
+        ? [said(early, `before ${formatDate(window.first)}, when it may start`)]
         : []),
       ...(late > 0
-        ? [said(late, `after ${shortDayText(window.last)}, when it must end`)]
+        ? [said(late, `after ${formatDate(window.last)}, when it must end`)]
         : []),
     ];
   });

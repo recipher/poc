@@ -97,11 +97,12 @@ export default defineConfig([
     rules: { "poc/typographic-quotes": "error" },
   },
   {
-    // The design system's. Off until its last use goes: `no-date-format`.
+    // The design system's, every one.
     files: ["**/*.{ts,tsx}"],
     ignores: ["**/*.test.{ts,tsx}"],
     plugins: { poc },
     rules: {
+      "poc/no-date-format": "error",
       "poc/no-wrapped-import": "error",
       "poc/name-icon-button": "error",
       "poc/no-palette": "error",
@@ -113,23 +114,6 @@ export default defineConfig([
       "poc/no-raw-table": "error",
       "poc/no-type-size": "error",
     },
-  },
-  {
-    // The last empty state of its own, until this page takes the shared ones.
-    files: ["app/routes/entitlements.tsx"],
-    rules: { "poc/no-match-text": "off" },
-  },
-  {
-    // The last hand-built tables.
-    files: [
-      "app/components/carry-overs-view.tsx",
-      "app/components/leaves-table.tsx",
-      "app/components/rolling-card.tsx",
-      "app/components/week-sheet.tsx",
-      "app/components/working-patterns.tsx",
-      "app/routes/entitlements.tsx",
-    ],
-    rules: { "poc/no-raw-table": "off" },
   },
   {
     // Applied migrations, never edited (ADR 0012), that name their release.
@@ -215,7 +199,6 @@ export default defineConfig([
     // Over the limit already. This list should only shrink.
     files: [
       "app/components/policy-grid.tsx",
-      "app/components/working-patterns.tsx",
       "db/seeded-holiday-country-years.ts",
     ],
     rules: { "max-lines": "off" },

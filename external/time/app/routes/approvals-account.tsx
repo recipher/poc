@@ -1,6 +1,7 @@
 import { askFga } from "@poc/fga/react-router.server";
 import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
+import { Moment } from "@poc/ui/components/moment";
 import { toastSubmission } from "@poc/ui/react-router";
 import { useCallback, useState } from "react";
 import { data, useFetcher } from "react-router";
@@ -22,7 +23,6 @@ import {
   type ApprovalWorkflowChange,
   workflowToasts,
 } from "../lib/approval-workflow";
-import { shortDayText } from "../lib/days";
 import { notPermitted } from "../lib/sections.server";
 
 import type { Route } from "./+types/approvals-account";
@@ -172,12 +172,12 @@ function History({
     <aside aria-label="History" className="w-full lg:w-64 lg:shrink-0">
       <h3 className="mb-2 text-sm font-medium">History</h3>
       {changes.length === 0 ? (
-        <p className="text-xs text-muted-foreground">No changes yet.</p>
+        <p className="text-xs text-muted-foreground">None yet</p>
       ) : (
         <ol className="flex flex-col gap-2 border-l pl-3 text-xs text-muted-foreground">
-          {changes.map(({ id, by, on, did, steps }) => (
+          {changes.map(({ id, by, at, did, steps }) => (
             <li key={id}>
-              {by} {didText[did]}, {shortDayText(on)}
+              {by} {didText[did]}, <Moment at={at} />
               {steps && `: ${stepsText(steps, typeNames)}`}
             </li>
           ))}

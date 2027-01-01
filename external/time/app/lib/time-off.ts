@@ -4,15 +4,10 @@
  * passes over, how far back a Worker may enter it, and how its dates are
  * worded. Pure and client-safe; today is always an argument.
  */
+import { formatDate } from "@poc/ui/lib/date";
 import type { IsoWeekday } from "@poc/ui/lib/working-weeks";
 
-import {
-  addDays,
-  type DaySpan,
-  dayNumber,
-  isoOf,
-  shortDayText,
-} from "./days.ts";
+import { addDays, type DaySpan, dayNumber, isoOf } from "./days.ts";
 import {
   type CountedInByDate,
   dateCountedIn,
@@ -469,13 +464,13 @@ export function outsideNotes(
   if (before.length > 0) {
     const { parts, verb } = summed(before);
     notes.push(
-      `Started ${shortDayText(startDate)}: ${listed(parts)} ${verb} before it.`,
+      `Started ${formatDate(startDate)}: ${listed(parts)} ${verb} before it.`,
     );
   }
   if (leavingDate !== null && after.length > 0) {
     const { parts, verb } = summed(after);
     notes.push(
-      `${leavingDate < today ? "Left" : "Leaving"} ${shortDayText(leavingDate)}: ${listed(parts)} ${verb} after it.`,
+      `${leavingDate < today ? "Left" : "Leaving"} ${formatDate(leavingDate)}: ${listed(parts)} ${verb} after it.`,
     );
   }
   return notes;
@@ -513,9 +508,9 @@ export function spanText(span: TimeOffSpan) {
       : span.startsAfternoon
         ? " (afternoon)"
         : "";
-    return `${shortDayText(span.firstDay)}${half}`;
+    return `${formatDate(span.firstDay)}${half}`;
   }
-  return `${shortDayText(span.firstDay)}${span.startsAfternoon ? " (afternoon)" : ""} – ${shortDayText(span.lastDay)}${span.endsMorning ? " (morning)" : ""}`;
+  return `${formatDate(span.firstDay)}${span.startsAfternoon ? " (afternoon)" : ""} – ${formatDate(span.lastDay)}${span.endsMorning ? " (morning)" : ""}`;
 }
 
 /**

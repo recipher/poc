@@ -1,10 +1,11 @@
 import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
+import { formatDate } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
 import { useId, useState } from "react";
 import { Link } from "react-router";
 
-import { datesNamed, weekdayShortText } from "../lib/days";
+import { datesNamed } from "../lib/days";
 import { stateNames } from "../lib/time-off";
 import { categoryColour } from "../lib/type-colours";
 import {
@@ -100,7 +101,7 @@ const nobodyOff = "Nobody off";
 /** The day's date, marked where it's today. */
 const DayName = ({ date, today }: { date: string; today: string }) => (
   <span className={cn(date === today && "day-today")}>
-    {weekdayShortText(date)}
+    {formatDate(date, { weekday: true, year: false })}
   </span>
 );
 
@@ -171,7 +172,10 @@ export function WhosOffRegion({
                     <p className="text-xs text-muted-foreground">{nobodyOff}</p>
                   ) : (
                     <People
-                      label={weekdayShortText(day.date)}
+                      label={formatDate(day.date, {
+                        weekday: true,
+                        year: false,
+                      })}
                       off={day.off}
                       search={search}
                       className="flex flex-col gap-2"
@@ -312,7 +316,11 @@ function PhoneDay({
         {empty && ` ${nobody}`}
       </h3>
       {!empty && (
-        <PhonePeople label={weekdayShortText(date)} off={off} search={search} />
+        <PhonePeople
+          label={formatDate(date, { weekday: true, year: false })}
+          off={off}
+          search={search}
+        />
       )}
     </>
   );

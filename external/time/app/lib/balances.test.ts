@@ -18,6 +18,7 @@ import { leaveYearsOf } from "./leave-year.ts";
 import { doesNotCount, noCarryOver, shownDays } from "./policies.ts";
 import { type LeaveYear } from "./leave-year-setting.ts";
 import { yearFrom } from "../test/leave-years.ts";
+import { readIn } from "../test/said.ts";
 
 // Entitlements and Balances (ADR 0069): worked out from today's
 // Policy, nothing stored.
@@ -2319,7 +2320,7 @@ describe("What a request leaves", () => {
 });
 
 describe("What a request leaves of carried days", () => {
-  // 5 days carried, to use by 31 March 2026: 30 March uses 1 of them.
+  // 5 days carried, to use by 31 Mar 2026: 30 March uses 1 of them.
   const balances = [2026, 2027].flatMap((year) =>
     balancesOf({
       leaveYear: { day: 1, month: 1 },
@@ -2678,7 +2679,7 @@ describe("How an Entitlement is made up", () => {
           ],
         }),
         "days",
-      ),
+      ).map((one) => readIn(one)),
     ).toEqual([
       "The Policy gives 25 days of Annual leave a Leave year.",
       "Alice added 3 days on 2 Mar 2026: “Carried over from last year”.",
@@ -3569,7 +3570,11 @@ describe("A Balance in hours, in words", () => {
       carryOvers: [carried],
       unit: "hours",
     });
-    expect(madeUpText("Annual leave", entitlement, "hours")).toEqual(
+    expect(
+      madeUpText("Annual leave", entitlement, "hours").map((one) =>
+        readIn(one),
+      ),
+    ).toEqual(
       expect.arrayContaining([
         expect.stringMatching(/^5h carried over from the Leave year to/),
         expect.stringMatching(/ added 1h 30m on /),

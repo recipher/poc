@@ -25,6 +25,7 @@ import {
   HiddenFields,
 } from "./policy-dialogs/dialog-parts";
 import type { ArrivalEditing } from "../lib/arrival-opening";
+import { Said } from "./said";
 
 export function ArrivalEditNotes({
   arrival,
@@ -149,7 +150,9 @@ export function ArrivalDialog({
         <h3 className="font-medium">History</h3>
         <ul className="flex flex-col gap-1 text-muted-foreground">
           {history.map((line) => (
-            <li key={line.id}>{line.words}</li>
+            <li key={line.id}>
+              <Said words={line.words} />
+            </li>
           ))}
         </ul>
       </section>

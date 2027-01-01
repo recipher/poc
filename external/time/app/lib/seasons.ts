@@ -4,15 +4,9 @@
  * dates it has in a Leave year. Pure and client-safe: today is always an
  * argument.
  */
-import {
-  addDays,
-  dayMonthText,
-  dayNumber,
-  type DaySpan,
-  isoFrom,
-  partsOf,
-  shortDayText,
-} from "./days.ts";
+import { formatDate } from "@poc/ui/lib/date";
+
+import { addDays, dayNumber, type DaySpan, isoFrom, partsOf } from "./days.ts";
 import {
   leaveYearHolding,
   leaveYearsOf,
@@ -38,11 +32,11 @@ export interface Season {
 }
 
 /**
- * A day and month as a Season says it, as `dayMonthText` says a day: "1
+ * A day and month as a Season says it, as `formatDate` says a day: "1
  * May", "30 Sep".
  */
 export const dayMonthName = ({ day, month }: DayMonth) =>
-  dayMonthText(isoFrom(2025, month, day));
+  formatDate(isoFrom(2025, month, day), { year: false });
 
 /** The days of `month` in a year that isn't a leap year, never 29 February. */
 export const daysInMonth = (month: number) =>
@@ -117,8 +111,8 @@ export function seasonIn(
  */
 export const seasonDatesText = ({ firstDay, lastDay }: DaySpan) =>
   partsOf(firstDay).year === partsOf(lastDay).year
-    ? `${dayMonthText(firstDay)}–${shortDayText(lastDay)}`
-    : `${shortDayText(firstDay)} – ${shortDayText(lastDay)}`;
+    ? `${formatDate(firstDay, { year: false })}–${formatDate(lastDay)}`
+    : `${formatDate(firstDay)} – ${formatDate(lastDay)}`;
 
 /**
  * `season` in dates, for the Leave year starting on `leaveYear` that's
@@ -140,12 +134,12 @@ export function seasonExampleText(
       .map((opens) => seasonFrom(season, opens))
       .find(({ lastDay }) => lastDay >= today)!;
     const [when, is] = its.firstDay <= today ? ["Now", "was"] : ["Next", "is"];
-    return `${when}: ${seasonDatesText(its)}, for the Leave year each Worker ${is} in on ${shortDayText(its.firstDay)}.`;
+    return `${when}: ${seasonDatesText(its)}, for the Leave year each Worker ${is} in on ${formatDate(its.firstDay)}.`;
   }
   // No one Worker's: as for one who starts today, with none closed.
   const { bounds } = leaveYearHolding(
     leaveYearsOf({ leaveYear, startDate: today, carryOvers: [] }),
     today,
   );
-  return `For the Leave year from ${shortDayText(bounds.start)}: ${seasonDatesText(seasonIn(season, bounds)!)}`;
+  return `For the Leave year from ${formatDate(bounds.start)}: ${seasonDatesText(seasonIn(season, bounds)!)}`;
 }

@@ -3,10 +3,10 @@
  * a form, or, of one of several decided at once, by itself.
  */
 import { approversText } from "@poc/fga/approvers";
+import { formatDate } from "@poc/ui/lib/date";
 import { data } from "react-router";
 
 import { windowRefusalText } from "../lib/arrivals";
-import { shortDayText } from "../lib/days";
 import { extendingRefusedText, whyNotText } from "../lib/approval-steps";
 import { spanText, stateNames, type TimeOffState } from "../lib/time-off";
 import { timeOffMessages, type TimeOffField } from "../lib/time-off-forms";
@@ -33,7 +33,7 @@ type Errors = Partial<Record<TimeOffField, string>>;
 const otherText = (other: OverlappingTimeOff, whose: Whose) => {
   const dates =
     other.lastDay === null
-      ? `from ${shortDayText(other.firstDay)}, with no last day yet`
+      ? `from ${formatDate(other.firstDay)}, with no last day yet`
       : spanText({ ...other, lastDay: other.lastDay });
   return `${whose} ${other.typeName}, ${dates} (${stateNames[other.state]})`;
 };
@@ -41,8 +41,8 @@ const otherText = (other: OverlappingTimeOff, whose: Whose) => {
 /** Days refused for falling outside the Worker's employment, in words. */
 const outsideText = (result: OutsideEmploymentFailure) =>
   result.failure === "beforeStartDate"
-    ? `The Start date is ${shortDayText(result.startDate)}: no Time off can fall before it`
-    : `The Leaving date is ${shortDayText(result.leavingDate)}: no Time off can fall after it`;
+    ? `The Start date is ${formatDate(result.startDate)}: no Time off can fall before it`
+    : `The Leaving date is ${formatDate(result.leavingDate)}: no Time off can fall after it`;
 /** An actual date refused for being in the future. */
 export const futureText = "It can’t be in the future";
 
@@ -96,7 +96,7 @@ export function refusalText(
       };
     case "tooFarBack":
       return {
-        firstDay: `${typeName ?? "That Type"} can’t start before ${shortDayText(result.earliest)}`,
+        firstDay: `${typeName ?? "That Type"} can’t start before ${formatDate(result.earliest)}`,
       };
     case "typeNotOffered":
       return {
@@ -204,7 +204,7 @@ export function endRefusalText(
       return { form: "This has a last day already" };
     case "afterLeavingDate":
       return {
-        lastDay: `It can end no later than today or the Leaving date, ${shortDayText(result.leavingDate)}`,
+        lastDay: `It can end no later than today or the Leaving date, ${formatDate(result.leavingDate)}`,
       };
     case "beforeStartDate":
       return { form: outsideText(result) };

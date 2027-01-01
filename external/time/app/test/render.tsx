@@ -38,6 +38,7 @@ import MyWorkingPattern, {
 } from "../routes/my-working-pattern";
 import MyTimesheet, {
   action as myTimesheetAction,
+  clientAction as myTimesheetClientAction,
   loader as myTimesheetLoader,
 } from "../routes/my-timesheet";
 import NotFound, { loader as notFoundLoader } from "../routes/not-found";
@@ -53,6 +54,7 @@ import Entitlements, {
   loader as entitlementsLoader,
 } from "../routes/entitlements";
 import YearlyAdditionHistory, {
+  ErrorBoundary as YearlyAdditionHistoryError,
   loader as yearlyAdditionHistoryLoader,
 } from "../routes/yearly-addition-history";
 import Approvals, { loader as approvalsLoader } from "../routes/approvals";
@@ -105,10 +107,12 @@ import TeamWorkerTimeOff, {
 } from "../routes/team-worker-time-off";
 import TeamWorkerTimesheet, {
   action as teamWorkerTimesheetAction,
+  clientAction as teamWorkerTimesheetClientAction,
   loader as teamWorkerTimesheetLoader,
 } from "../routes/team-worker-timesheet";
 import TeamWorkerWorkingPattern, {
   action as teamWorkerWorkingPatternAction,
+  clientAction as teamWorkerWorkingPatternClientAction,
   loader as teamWorkerWorkingPatternLoader,
 } from "../routes/team-worker-working-pattern";
 import { loader as workerRedirectLoader } from "../routes/worker-redirect";
@@ -225,7 +229,7 @@ export function renderAt(
                 path: "my-timesheet",
                 Component: MyTimesheet,
                 loader: myTimesheetLoader,
-                action: myTimesheetAction,
+                action: withServer(myTimesheetClientAction, myTimesheetAction),
               },
               {
                 path: "team",
@@ -253,13 +257,19 @@ export function renderAt(
                         path: "timesheet",
                         Component: TeamWorkerTimesheet,
                         loader: teamWorkerTimesheetLoader,
-                        action: teamWorkerTimesheetAction,
+                        action: withServer(
+                          teamWorkerTimesheetClientAction,
+                          teamWorkerTimesheetAction,
+                        ),
                       },
                       {
                         path: "working-pattern",
                         Component: TeamWorkerWorkingPattern,
                         loader: teamWorkerWorkingPatternLoader,
-                        action: teamWorkerWorkingPatternAction,
+                        action: withServer(
+                          teamWorkerWorkingPatternClientAction,
+                          teamWorkerWorkingPatternAction,
+                        ),
                       },
                       {
                         path: ":year?",
@@ -373,6 +383,7 @@ export function renderAt(
                 path: "entitlements/yearly-additions/:id",
                 Component: YearlyAdditionHistory,
                 loader: yearlyAdditionHistoryLoader,
+                ErrorBoundary: YearlyAdditionHistoryError,
               },
             ],
           },
