@@ -38,7 +38,7 @@ export function WorkingWeeksGrid({
               {isoWeekdayShortNames[day]}
             </TableHead>
           ))}
-          <TableHead>
+          <TableHead className="max-md:sticky max-md:right-0 max-md:bg-background">
             <span className="sr-only">Actions</span>
           </TableHead>
         </TableRow>
@@ -58,7 +58,8 @@ export function WorkingWeeksGrid({
                 />
               </TableCell>
             ))}
-            <TableCell>
+            {/* In reach on a phone, where the days scroll beneath it. */}
+            <TableCell className="max-md:sticky max-md:right-0 max-md:bg-background">
               <RemoveWorkingWeek country={country} />
             </TableCell>
           </TableRow>

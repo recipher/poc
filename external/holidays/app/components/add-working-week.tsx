@@ -29,7 +29,7 @@ export function AddWorkingWeek({ listed }: { listed: readonly Country[] }) {
         required
         leaveOut={listed}
         aria-label="Country"
-        className="w-64"
+        className="w-64 min-w-0 shrink"
         onValueChange={setChosen}
       />
       <Button
