@@ -304,19 +304,19 @@ function PendingChange({
           <span>
             Expires <Moment at={expiresAt} />.
           </span>
-          <div>
-            <Button
-              type="submit"
-              name="intent"
-              value="cancelEmailChange"
-              variant="outline"
-              size="xs"
-              disabled={impersonating || fetcher.state !== "idle"}
-            >
-              Cancel change
-            </Button>
-          </div>
         </AlertDescription>
+        <div className="col-start-2 mt-1">
+          <Button
+            type="submit"
+            name="intent"
+            value="cancelEmailChange"
+            variant="outline"
+            size="xs"
+            disabled={impersonating || fetcher.state !== "idle"}
+          >
+            Cancel change
+          </Button>
+        </div>
       </Alert>
     </fetcher.Form>
   );

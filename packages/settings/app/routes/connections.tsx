@@ -120,7 +120,7 @@ function Unread() {
 
 function NoConnections({ gateway }: { gateway: string }) {
   return (
-    <div className="flex max-w-xl flex-col text-sm">
+    <div className="flex max-w-xl flex-col text-center text-sm">
       <NothingYet icon={LinkIcon} noun={noun} />
       <p>
         To make one, add this address in the External agent, then sign in:{" "}
