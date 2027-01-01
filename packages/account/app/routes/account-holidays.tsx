@@ -1,12 +1,19 @@
 import { recordActions } from "@poc/fga/react-router.server";
-import { toastError, toastSuccess } from "@poc/ui/components/sonner";
-import { formatDate, isDate } from "@poc/ui/lib/date";
-import { data, redirect } from "react-router";
+import { toastError } from "@poc/ui/components/sonner";
+import { checkClosure } from "@poc/ui/lib/closure";
+import { ClosuresAndHolidays } from "@poc/ui/patterns/closures-and-holidays";
+import {
+  invalidIn,
+  toastSubmission,
+  useEditingDays,
+  useOwnFormAction,
+} from "@poc/ui/react-router";
+import { data, Form, redirect, useNavigate } from "react-router";
 
-import { AccountHolidaysTab } from "../components/account-holidays";
 import { accountDataContext } from "../data/accounts.server";
+import { invalid } from "../lib/account-form.server";
+import { dayFailure, dayToasts } from "../lib/account-toasts";
 import { keepListSearch, useListSearch } from "../lib/search";
-import { toastUnexpectedFailure } from "../lib/submission-toast";
 
 import type { Route } from "./+types/account-holidays";
 
@@ -47,7 +54,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   };
 }
 
-/** Why each refusal can't be done, as its toast says. */
+/** Why each refusal can't be done, as its toast says, or the date's field. */
 const refusals = {
   alreadyClosed: "it’s already a Closure",
   worked: "it’s a Worked Holiday",
@@ -56,17 +63,22 @@ const refusals = {
   closed: "it’s a Closure",
   notWorked: "it’s no longer worked",
   archived: "its Account was Archived",
-  noDate: "choose a date",
 } as const;
 
+/** What a Closure's date is refused for, which the User can put right. */
+const dateErrors: Partial<Record<keyof typeof refusals, string>> = {
+  alreadyClosed: "It’s already a Closure",
+  worked: "It’s a Worked Holiday",
+};
+
 /**
- * Changes the Account's days on the form's `date`, as its `intent` says,
- * if FGA, asked with `HIGHER_CONSISTENCY`, says the User may edit it:
- * `add` a Closure (with its optional `name`), `remove` one, `work` a
- * Holiday (a Worked Holiday on `date`) or `restore` it. Then it shows the
- * tab at that date's year, keeping only the list's search. A refusal, such
- * as a second Closure on one date, is returned, for the `clientAction` to
- * say why, and the tab loads again, as it is now.
+ * Changes the Account's days on the form's `date`, as its `intent` and `day`
+ * say (`ClosuresAndHolidays`), if FGA, asked with `HIGHER_CONSISTENCY`, says
+ * the User may edit it: adds or removes a Closure, or removes a Holiday, adding
+ * a Worked Holiday, or restores it. Then it shows the tab at that date's year,
+ * keeping only the list's search. A Closure refused for its date is a 400 with
+ * its error and what was typed. Any other refusal is returned, for the
+ * `clientAction` to say why, and the tab loads again, as it is now.
  */
 export async function action({ request, params, context }: Route.ActionArgs) {
   const { can_edit } = await recordActions(
@@ -78,64 +90,47 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   if (!can_edit) throw data(null, { status: 403 });
 
   const form = await request.formData();
-  const intent = form.get("intent");
-  const date = form.get("date");
-  const name = form.get("name");
-  if (
-    intent !== "add" &&
-    intent !== "remove" &&
-    intent !== "work" &&
-    intent !== "restore"
-  ) {
-    throw data(null, { status: 400 });
-  }
-  if (typeof date !== "string" || !isDate(date)) {
-    return { refused: refusals.noDate };
-  }
+  const {
+    intent,
+    day,
+    date = "",
+    name = "",
+  } = Object.fromEntries(
+    [...form].filter((entry): entry is [string, string] => {
+      return typeof entry[1] === "string";
+    }),
+  );
+  const adds = intent === "add" && day === "closure";
   const accounts = context.get(accountDataContext);
-  const written =
-    intent === "add"
-      ? await accounts.addClosure(params.id, {
-          date,
-          name: typeof name === "string" ? name : null,
-        })
-      : intent === "remove"
-        ? await accounts.removeClosure(params.id, date)
-        : intent === "work"
-          ? await accounts.addWorkedHoliday(params.id, date)
-          : await accounts.removeWorkedHoliday(params.id, date);
+  const errors = checkClosure({ date });
+  if (adds && errors.date) return invalid(errors, { date, name });
+  const writes: Record<
+    string,
+    () => Promise<
+      { ok: true } | { ok: false; failure: keyof typeof refusals | "notFound" }
+    >
+  > = {
+    "add closure": () => accounts.addClosure(params.id, { date, name }),
+    "remove closure": () => accounts.removeClosure(params.id, date),
+    "remove holiday": () => accounts.addWorkedHoliday(params.id, date),
+    "restore holiday": () => accounts.removeWorkedHoliday(params.id, date),
+  };
+  const write = writes[`${intent} ${day}`];
+  if (!write || errors.date) throw data(null, { status: 400 });
+  const written = await write();
   if (!written.ok) {
-    if (written.failure === "notFound") throw data(null, { status: 404 });
-    return { refused: refusals[written.failure] };
+    const { failure } = written;
+    if (failure === "notFound") throw data(null, { status: 404 });
+    const error = adds && dateErrors[failure];
+    return error
+      ? invalid({ date: error }, { date, name })
+      : { refused: refusals[failure] };
   }
   return redirect(
     `/accounts/${params.id}/holidays/${date.slice(0, 4)}${keepListSearch(
       new URL(request.url).search,
     )}`,
   );
-}
-
-/**
- * What a form's submission says in its toasts: what it does, and what to,
- * as "Closure on 24 Dec 2026", or a Holiday by its name.
- */
-function saying(form: FormData) {
-  const intent = form.get("intent");
-  const date = form.get("date");
-  const holiday = form.get("holiday");
-  const on =
-    typeof date === "string" && isDate(date) ? ` on ${formatDate(date)}` : "";
-  const what =
-    typeof holiday === "string"
-      ? holiday
-      : `${intent === "add" || intent === "remove" ? "Closure" : "Holiday"}${on}`;
-  const [verb, done] =
-    intent === "add"
-      ? ["add", "Added"]
-      : intent === "restore"
-        ? ["restore", "Restored"]
-        : ["remove", "Removed"];
-  return { failed: `Couldn’t ${verb} ${what}`, done: `${done} ${what}` };
 }
 
 /**
@@ -147,20 +142,10 @@ export async function clientAction({
   serverAction,
 }: Route.ClientActionArgs) {
   // A clone, as the server action still has to read the body.
-  const said = saying(await request.clone().formData());
-  const done = () => toastSuccess(said.done);
-  const written = await toastUnexpectedFailure(async () => {
-    try {
-      const result = await serverAction();
-      if (result instanceof Response && result.status < 400) done();
-      return result;
-    } catch (error) {
-      if (error instanceof Response && error.status < 400) done();
-      throw error;
-    }
-  }, said.failed);
-  if (written && typeof written === "object" && "refused" in written) {
-    toastError(`${said.failed}: ${written.refused}`);
+  const submitted = await request.clone().formData();
+  const written = await toastSubmission(serverAction, request, dayToasts);
+  if (written && "refused" in written) {
+    toastError(`${dayFailure(submitted)}: ${written.refused}`);
   }
   return written;
 }
@@ -168,20 +153,47 @@ export async function clientAction({
 /**
  * The Account's Holidays tab, at the Account's address plus `/holidays`
  * and, for another year than this, the year: its Country's Holidays for
- * one year, beside its Closures and Worked Holidays (`AccountHolidaysTab`).
+ * one year, beside its Closures and Worked Holidays. An Account has no
+ * Regions' Holidays (ADR 0063).
  */
 export default function AccountHolidays({
   loaderData,
+  actionData,
   params,
 }: Route.ComponentProps) {
   const { holidays, years, editable } = loaderData;
+  const { country, year, held, days } = holidays;
+  const editing = useEditingDays();
+  const action = useOwnFormAction();
   const search = useListSearch();
+  const navigate = useNavigate();
   return (
-    <AccountHolidaysTab
-      holidays={holidays}
-      years={years}
-      editable={editable}
-      yearTo={(year) => `/accounts/${params.id}/holidays/${year}${search}`}
-    />
+    <section id="holidays">
+      <ClosuresAndHolidays
+        // A Closure half written is this Account's, not the next one opened.
+        key={params.id}
+        country={country}
+        year={year}
+        years={years}
+        onYearChange={(to) =>
+          void navigate(`/accounts/${params.id}/holidays/${to}${search}`)
+        }
+        held={held}
+        days={days}
+        editing={
+          editable
+            ? {
+                ...editing,
+                invalid: invalidIn(actionData),
+                renderForm: ({ children, ...props }) => (
+                  <Form method="post" action={action} {...props}>
+                    {children}
+                  </Form>
+                ),
+              }
+            : undefined
+        }
+      />
+    </section>
   );
 }

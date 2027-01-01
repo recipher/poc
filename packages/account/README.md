@@ -59,9 +59,9 @@ Account members and their Account roles live in `account_members` ([ADR 0062](..
 ## Saving
 
 - **Browser checks mirror the server’s schema** (`app/lib/account-checks.ts`), which stays the authority; `account-checks.test.ts` checks they agree. Change both together.
-- **Toasts follow `@poc/ui`’s README**: the submitting frame shows the toast from each saving route’s `clientAction` (`app/lib/submission-toast.ts`) once the server action redirects, rather than watching the page load (which a fast load or slow device can skip).
+- **Toasts follow [the design system guide](../../docs/design-system.md#saving)**: the submitting frame shows the toast from each saving route’s `clientAction` (`toastSubmission` from `@poc/ui/react-router`, saying what `app/lib/account-toasts.ts` has) once the server action redirects, rather than watching the page load (which a fast load or slow device can skip).
 - **A network failure or 5xx** returns `{ unsaved: true }` from `clientAction` so the page doesn’t reload from a server that may be down and what was typed stays intact (forms read invalid fields with `invalidIn(actionData)`).
-- **An edit to an Account Archived since the form opened** redirects to its read-only page with an error toast. The Archive dialog closes as it submits so a failure toast isn’t hidden behind it.
+- **An edit to an Account Archived since the form opened** redirects to its read-only page with an error toast. Archiving, or removing an Account member, that fails says so in its dialog, which stays open.
 
 ## Legal Entities
 

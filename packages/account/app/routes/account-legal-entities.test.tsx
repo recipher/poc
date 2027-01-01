@@ -305,17 +305,17 @@ describe("an Account's Legal Entities tab", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("says when the Account has none, with Add below for an Administrator", async () => {
+  it("says when the Account has none, with Add for an Administrator", async () => {
     renderAt(`/accounts/${cobalt.id}/legal-entities`);
 
-    expect(await screen.findByRole("note")).toHaveTextContent(
-      "No Legal Entities for this Account.",
-    );
+    expect(
+      await screen.findByText("No Legal Entities yet"),
+    ).toBeInTheDocument();
     expect(
       pane().queryByRole("list", { name: "Legal Entities" }),
     ).not.toBeInTheDocument();
     expect(
-      pane().getByRole("link", { name: "Add Legal Entity" }),
+      pane().getByRole("link", { name: "Add a Legal Entity" }),
     ).toHaveAttribute(
       "href",
       `${shell}/entities/entities/new?belongs-to=${cobalt.id}`,
@@ -325,12 +325,10 @@ describe("an Account's Legal Entities tab", () => {
   it("says when the Account has none, with no Add for anyone else", async () => {
     renderAt(`/accounts/${cobalt.id}/legal-entities`, accountOwner(acme.id));
 
-    expect(await screen.findByRole("note")).toHaveTextContent(
-      "No Legal Entities for this Account.",
-    );
     expect(
-      pane().queryByRole("link", { name: "Add Legal Entity" }),
-    ).not.toBeInTheDocument();
+      await screen.findByText("No Legal Entities yet"),
+    ).toBeInTheDocument();
+    expect(pane().queryByRole("link", { name: /Add/ })).not.toBeInTheDocument();
   });
 
   it("hides Add on an Archived Account, still linking its rows", async () => {

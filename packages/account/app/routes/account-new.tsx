@@ -1,11 +1,12 @@
 import { mayCreate } from "@poc/fga/react-router.server";
+import { invalidIn, toastSubmission } from "@poc/ui/react-router";
 import { data } from "react-router";
 
 import { AccountForm } from "../components/account-form";
 import { accountDataContext } from "../data/accounts.server";
 import { readAccount, toAccount } from "../lib/account-form.server";
+import { accountToasts } from "../lib/account-toasts";
 import { useListSearch } from "../lib/search";
-import { invalidIn, toastSubmission } from "../lib/submission-toast";
 
 import type { Route } from "./+types/account-new";
 
@@ -40,7 +41,7 @@ export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  return toastSubmission(serverAction, request);
+  return toastSubmission(serverAction, request, accountToasts);
 }
 
 export function meta() {

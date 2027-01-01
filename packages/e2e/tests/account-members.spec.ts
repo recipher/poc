@@ -81,12 +81,12 @@ test.describe("an Account member", () => {
     const quinns = await pageAs(browser, "quinn");
     const owners = appIn(quinns);
     await quinns.goto(`${accountUrl}/members`);
-    await expect(owners.getByText("No Account members yet.")).toBeVisible();
+    await expect(owners.getByText("No Account members yet")).toBeVisible();
     await addMember(owners, "rhys@elsewhere.test", "Payroll manager");
     await expect(
       owners.getByText("Enter an email on the Owner’s domain, quillco.test"),
     ).toBeVisible();
-    await expect(owners.getByText("No Account members yet.")).toBeVisible();
+    await expect(owners.getByText("No Account members yet")).toBeVisible();
 
     await addMember(owners, "rhys@quillco.test", "Payroll manager");
     await expect(membersIn(owners)).toHaveCount(1);
@@ -127,7 +127,7 @@ test.describe("an Account member", () => {
       .getByRole("dialog")
       .getByRole("button", { name: "Remove" })
       .click();
-    await expect(owners.getByText("No Account members yet.")).toBeVisible();
+    await expect(owners.getByText("No Account members yet")).toBeVisible();
 
     await expect(async () => {
       const response = await rhyss.goto(accountUrl);

@@ -1,11 +1,12 @@
 import { PlusIcon } from "@heroicons/react/16/solid";
+import { BuildingLibraryIcon } from "@heroicons/react/20/solid";
 import { legalEntityPage, newLegalEntityPage } from "@poc/chrome/record-pages";
 import { canViewLegalEntities, platform } from "@poc/fga";
 import { askFga, recordActions } from "@poc/fga/react-router.server";
 import { ShellLink } from "@poc/frame/react-router";
 import { useNudges } from "@poc/nudge/react-router";
-import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
+import { NothingYet } from "@poc/ui/patterns/empty-state";
 import { Button } from "@poc/ui/components/button";
 import { Flag } from "@poc/ui/components/flag";
 import { Pager } from "@poc/ui/components/pager";
@@ -16,6 +17,7 @@ import {
   type AccountLegalEntity,
   accountDataContext,
 } from "../data/accounts.server";
+import { legalEntityNoun } from "../lib/noun";
 import { listSearchOf, tabPageOf, tabSearchFor } from "../lib/search";
 
 import type { Route } from "./+types/account-legal-entities";
@@ -76,16 +78,22 @@ export default function AccountLegalEntities({
   const { pathname, search } = useLocation();
   useNudges({ kinds: ["legal-entity"] });
 
-  const add = canAdd && <AddLegalEntity accountId={accountId} />;
-
   if (legalEntities.length === 0) {
     return (
-      <div className="flex flex-col gap-4">
-        <Alert role="note" className="border-0 bg-transparent px-0">
-          <AlertTitle>No Legal Entities for this Account.</AlertTitle>
-        </Alert>
-        {add}
-      </div>
+      <NothingYet
+        icon={BuildingLibraryIcon}
+        noun={legalEntityNoun}
+        renderAdd={
+          canAdd
+            ? (props) => (
+                <ShellLink
+                  {...newLegalEntityPage({ belongsTo: accountId })}
+                  {...props}
+                />
+              )
+            : undefined
+        }
+      />
     );
   }
 
@@ -124,7 +132,7 @@ export default function AccountLegalEntities({
           <Link to={href} preventScrollReset {...props} />
         )}
       />
-      {add}
+      {canAdd && <AddLegalEntity accountId={accountId} />}
     </div>
   );
 }

@@ -275,7 +275,7 @@ describe("the account pages' other links", () => {
     );
   });
 
-  it("keep the list's search on the list's Pager and the Archived toggle, dropping workers-page", async () => {
+  it("keep the list's search on the list's Pager, dropping workers-page", async () => {
     renderAt(at);
     await names();
 
@@ -284,13 +284,9 @@ describe("the account pages' other links", () => {
       "href",
       `/accounts/${paged.id}?size=5`,
     );
-    expect(list().getByRole("link", { name: "Show Archived" })).toHaveAttribute(
-      "href",
-      "/?archived&size=5",
-    );
   });
 
-  it("keep the list's search through a search, dropping workers-page", async () => {
+  it("keep the list's search through a search, leaving the Workers tab at its page", async () => {
     renderAt(at);
     await names();
 
@@ -300,17 +296,17 @@ describe("the account pages' other links", () => {
     fireEvent.submit(list().getByRole("search"));
 
     await waitFor(() =>
-      expect(workersPager().getByText("1 to 10 of 23")).toBeInTheDocument(),
+      expect(
+        workersPager().getByRole("link", { name: "Next page" }),
+      ).toHaveAttribute(
+        "href",
+        `/accounts/${paged.id}?q=paged&size=5&workers-page=3`,
+      ),
     );
-    expect(
-      workersPager().getByRole("link", { name: "Next page" }),
-    ).toHaveAttribute(
-      "href",
-      `/accounts/${paged.id}?q=paged&size=5&workers-page=2`,
-    );
+    expect(workersPager().getByText("11 to 20 of 23")).toBeInTheDocument();
   });
 
-  it("keep the list's search on the tabs, Edit and the back arrow, dropping workers-page", async () => {
+  it("keep the list's search on the tabs, Edit and the way back, dropping workers-page", async () => {
     renderAt(at);
     await names();
 
@@ -330,10 +326,9 @@ describe("the account pages' other links", () => {
       "href",
       `/accounts/${paged.id}/edit?page=2&size=5`,
     );
-    expect(pane().getByRole("link", { name: "All Accounts" })).toHaveAttribute(
-      "href",
-      "/?page=2&size=5",
-    );
+    expect(
+      screen.getByRole("link", { name: "Back to Accounts" }),
+    ).toHaveAttribute("href", "/?page=2&size=5");
   });
 
   it("start the Workers tab again at page 1 after Notes", async () => {
@@ -342,7 +337,7 @@ describe("the account pages' other links", () => {
     expect(workersPager().getByText("11 to 20 of 23")).toBeInTheDocument();
 
     fireEvent.click(tabs().getByRole("link", { name: "Notes" }));
-    await pane().findByText("No Notes yet.");
+    await pane().findByText("No Notes yet");
     fireEvent.click(tabs().getByRole("link", { name: "Workers" }));
 
     await waitFor(() =>

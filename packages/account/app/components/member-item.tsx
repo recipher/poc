@@ -1,15 +1,6 @@
 import { EllipsisVerticalIcon, XMarkIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
 import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@poc/ui/components/dialog";
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -17,12 +8,17 @@ import {
 } from "@poc/ui/components/dropdown-menu";
 import { Label } from "@poc/ui/components/label";
 import { Switch } from "@poc/ui/components/switch";
-import { useId, useState } from "react";
+import { ConfirmDialog } from "@poc/ui/patterns/confirm-dialog";
+import {
+  invalidIn,
+  useOwnFormAction,
+  useSubmission,
+} from "@poc/ui/react-router";
+import { type RefObject, useId, useRef, useState } from "react";
 import { Form, useFetcher } from "react-router";
 
 import { accountRoles, type AccountRole } from "../../db/values.ts";
 import { accountRoleLabels } from "../lib/account-checks";
-import { invalidIn } from "../lib/submission-toast";
 import { type MemberFormErrors, RoleBadges } from "./member-forms";
 
 export function MemberItem({
@@ -41,6 +37,7 @@ export function MemberItem({
   onChangingChange: (changing: boolean) => void;
 }) {
   const [removing, setRemoving] = useState(false);
+  const menu = useRef<HTMLButtonElement>(null);
   const rolesId = useId();
 
   return (
@@ -50,6 +47,7 @@ export function MemberItem({
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
+                ref={menu}
                 variant="ghost"
                 size="icon-sm"
                 aria-label={`Actions for ${email}`}
@@ -97,6 +95,7 @@ export function MemberItem({
           email={email}
           open={removing}
           onOpenChange={setRemoving}
+          opener={menu}
         />
       )}
     </li>
@@ -158,7 +157,7 @@ function RoleSwitches({
       {refused && (
         <p
           role="alert"
-          className="basis-full text-xs font-medium text-destructive"
+          className="basis-full text-xs font-medium text-critical-text"
         >
           {refused}
         </p>
@@ -172,41 +171,33 @@ function RemoveMember({
   email,
   open,
   onOpenChange,
+  opener,
 }: {
   name: string;
   email: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  opener: RefObject<HTMLButtonElement | null>;
 }) {
+  const action = useOwnFormAction();
+  const removing = useSubmission({ intent: "remove", email });
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent showCloseButton={false}>
-        <DialogHeader>
-          <DialogTitle>Remove {email}?</DialogTitle>
-          <DialogDescription>
-            They lose their roles on {name}. You can add them again.
-          </DialogDescription>
-        </DialogHeader>
-        <Form method="post" onSubmit={() => onOpenChange(false)}>
+    <ConfirmDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      opener={opener}
+      verb="Remove"
+      record={email}
+      text={<p>They lose their roles on {name}. You can add them again.</p>}
+      {...removing}
+      renderForm={({ children, ...props }) => (
+        <Form method="post" action={action} {...props}>
+          <input type="hidden" name="intent" value="remove" />
           <input type="hidden" name="name" value={name} />
           <input type="hidden" name="email" value={email} />
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button type="button" variant="outline">
-                Cancel
-              </Button>
-            </DialogClose>
-            <Button
-              type="submit"
-              name="intent"
-              value="remove"
-              variant="destructive"
-            >
-              Remove
-            </Button>
-          </DialogFooter>
+          {children}
         </Form>
-      </DialogContent>
-    </Dialog>
+      )}
+    />
   );
 }

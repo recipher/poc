@@ -54,11 +54,6 @@ const fields = {
   ChangeField
 >;
 
-const shortWeekday = new Intl.DateTimeFormat("en-GB", {
-  weekday: "short",
-  timeZone: "UTC",
-});
-
 /** Whether `value` is a Closure or Worked Holiday, as a Change holds one. */
 const isDay = (value: unknown): value is { date: string; name?: unknown } =>
   typeof value === "object" &&
@@ -69,17 +64,16 @@ const isDay = (value: unknown): value is { date: string; name?: unknown } =>
 /**
  * An Account's Closures or Worked Holidays as a Change holds them (ADR
  * 0063): each by its weekday and date, a Closure with its name if it has
- * one, "Thu 24 Dec 2026 · Christmas Eve", one to a line, or None.
+ * one, "Thu 24 Dec 2026 · Christmas Eve", one to a line, or a dash.
  */
 function daysValue(value: unknown) {
   if (!Array.isArray(value) || !value.every(isDay)) return rawValue(value);
-  if (value.length === 0) return "None";
+  if (value.length === 0) return "—";
   return (
     <ul className="flex flex-col gap-1">
       {value.map(({ date, name }) => (
         <li key={date}>
-          {shortWeekday.format(new Date(`${date}T00:00:00Z`))}{" "}
-          {formatDate(date)}
+          {formatDate(date, { weekday: true })}
           {typeof name === "string" && ` · ${name}`}
         </li>
       ))}
@@ -89,11 +83,11 @@ function daysValue(value: unknown) {
 
 /**
  * An Account's members as a Change holds them: each email with its roles,
- * one to a line, or None.
+ * one to a line, or a dash.
  */
 function membersValue(value: unknown) {
   if (!Array.isArray(value)) return rawValue(value);
-  if (value.length === 0) return "None";
+  if (value.length === 0) return "—";
   return (
     <ul className="flex flex-col gap-1">
       {(value as AccountMember[]).map(({ email, roles }) => (

@@ -88,9 +88,17 @@ function renderAt(url: string) {
 }
 
 const list = () => within(screen.getByRole("region", { name: "Accounts" }));
+/** Turns a filter on or off in the Filter button's panel. */
+async function toggleFilter(name: string) {
+  fireEvent.click(list().getByRole("button", { name: /^Filter/ }));
+  fireEvent.click(await screen.findByRole("switch", { name }));
+}
+
 const pager = () => within(list().getByRole("navigation", { name: "Pages" }));
 /** The rows' links. */
-const rows = () => within(list().getByRole("list")).getAllByRole("link");
+const rows = () =>
+  // After the chips of any filter in use.
+  within(list().getAllByRole("list").at(-1)!).getAllByRole("link");
 const names = () =>
   rows().map((row) => row.querySelector(".font-medium")!.textContent);
 
@@ -160,13 +168,10 @@ describe("the Accounts list's page size", () => {
 
     expect(await screen.findByText("1 to 28 of 28")).toBeInTheDocument();
     expect(rows()).toHaveLength(28);
-    expect(list().getByRole("link", { name: "Show Archived" })).toHaveAttribute(
-      "href",
-      "/?archived&size=100",
-    );
+    expect(rows()[0]!.getAttribute("href")).toMatch(/\?size=100$/);
   });
 
-  it("keeps the size on the rows, Add and the Archived toggle", async () => {
+  it("keeps the size on the rows and Add", async () => {
     renderAt("/?q=paged&page=2&size=5");
     await screen.findByText("6 to 10 of 20");
 
@@ -179,10 +184,6 @@ describe("the Accounts list's page size", () => {
     expect(screen.getByRole("link", { name: "Add Account" })).toHaveAttribute(
       "href",
       "/accounts/new?q=paged&page=2&size=5",
-    );
-    expect(list().getByRole("link", { name: "Show Archived" })).toHaveAttribute(
-      "href",
-      "/?q=paged&archived&size=5",
     );
 
     fireEvent.click(rows()[0]!);
@@ -210,7 +211,8 @@ describe("the Accounts list's page size", () => {
         "/?q=paged&page=2&size=5",
       ),
     );
-    expect(pager().getByText("1 to 5 of 20")).toBeInTheDocument();
+    // Next has the search at once, ahead of the rows.
+    expect(await pager().findByText("1 to 5 of 20")).toBeInTheDocument();
     expect(rows()).toHaveLength(5);
   });
 });
@@ -230,17 +232,12 @@ describe("the Accounts list's pages", () => {
     );
   });
 
-  it("sits below the list and above Show Archived", async () => {
+  it("sits below the list", async () => {
     renderAt("/");
 
     const nav = await screen.findByRole("navigation", { name: "Pages" });
-    const showArchived = list().getByRole("link", { name: "Show Archived" });
     expect(
       list().getByRole("list").compareDocumentPosition(nav) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(
-      nav.compareDocumentPosition(showArchived) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
@@ -308,9 +305,7 @@ describe("the Accounts list's pages", () => {
   it("leaves the paging out beside the empty message", async () => {
     renderAt("/?q=zzz&page=2");
 
-    expect(
-      (await screen.findByText("zzz", { selector: "strong" })).closest("p"),
-    ).toHaveTextContent(/^No Accounts match zzz\.$/);
+    expect(await screen.findByText("No Accounts match")).toBeInTheDocument();
     expect(list().queryByRole("navigation", { name: "Pages" })).toBeNull();
   });
 
@@ -373,7 +368,7 @@ describe("the Accounts list's pages", () => {
     );
   });
 
-  it("pages Archived Accounts, and the toggle and a search start at page 1", async () => {
+  it("pages Archived Accounts, and the filter and a search start at page 1", async () => {
     const ids: string[] = [];
     for (let i = 0; i < 12; i++) {
       ids.push(await add(`Thatch ${i}`, "Tess Thatcher"));
@@ -381,21 +376,13 @@ describe("the Accounts list's pages", () => {
     for (const id of ids) await data.archiveAccount(id);
 
     renderAt("/?q=thatch&page=2");
-    await screen.findByText("thatch", { selector: "strong" });
-    expect(list().getByRole("link", { name: "Show Archived" })).toHaveAttribute(
-      "href",
-      "/?q=thatch&archived",
-    );
+    await screen.findByText("No Accounts match");
 
-    fireEvent.click(list().getByRole("link", { name: "Show Archived" }));
+    await toggleFilter("Show Archived");
 
     await screen.findByText("1 to 10 of 12");
     fireEvent.click(pager().getByRole("link", { name: "Next page" }));
     await screen.findByText("11 to 12 of 12");
-    expect(list().getByRole("link", { name: "Hide Archived" })).toHaveAttribute(
-      "href",
-      "/?q=thatch",
-    );
 
     fireEvent.change(list().getByRole("searchbox"), {
       target: { value: "thatch 1" },
@@ -406,7 +393,7 @@ describe("the Accounts list's pages", () => {
     await waitFor(() => expect(rows()).toHaveLength(3));
     expect(pager().getByText("1 to 3 of 3")).toBeInTheDocument();
     expect(
-      list().getByRole("link", { name: "Hide Archived" }),
+      list().getByRole("button", { name: "Filter, 1 in use" }),
     ).toBeInTheDocument();
   });
 });

@@ -482,7 +482,9 @@ describe("an Account team member", () => {
     renderAt("/", { grants: accountTeamMemberOf() });
 
     expect(
-      await screen.findByText("Your Account teams cover no Accounts yet."),
+      await screen.findByText(
+        "Accounts appear here once your Account teams cover them.",
+      ),
     ).toBeInTheDocument();
   });
 

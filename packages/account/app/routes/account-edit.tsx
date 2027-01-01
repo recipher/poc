@@ -1,4 +1,5 @@
 import { toEmailKey } from "@poc/events";
+import { BackLink } from "@poc/ui/patterns/back-link";
 import { ProfileSplit } from "@poc/ui/patterns/profile-split";
 import {
   ownerChangeField,
@@ -10,23 +11,25 @@ import {
   movedOutOfView,
   recordActions,
 } from "@poc/fga/react-router.server";
-import { data, redirect } from "react-router";
+import { data, Link, redirect } from "react-router";
 
 import { AccountForm } from "../components/account-form";
 import { accountIdentity } from "../components/account-identity";
+import { AccountNotFound } from "../components/account-not-found";
 import { accountDataContext } from "../data/accounts.server";
 import { accountPageActions } from "../lib/account-actions.server";
 import { readAccount, toAccount } from "../lib/account-form.server";
 import { accountPath } from "../lib/account-path";
 import { emailChangeOffered } from "@poc/auth/email-change.server";
-import { useOneRecord } from "@poc/ui/react-router";
-import { keepListSearch, useListSearch } from "../lib/search";
 import {
   invalidIn,
   leaveUnsaved,
   toastSubmission,
   useLeaveUnsaved,
-} from "../lib/submission-toast";
+  useOneRecord,
+} from "@poc/ui/react-router";
+import { accountToasts } from "../lib/account-toasts";
+import { keepListSearch, useListSearch } from "../lib/search";
 
 import type { Route } from "./+types/account-edit";
 
@@ -112,10 +115,10 @@ export async function clientAction({
   params,
   serverAction,
 }: Route.ClientActionArgs) {
-  const saved = await toastSubmission(serverAction, request);
+  const saved = await toastSubmission(serverAction, request, accountToasts);
   if (saved && "archived" in saved) {
     return leaveUnsaved(
-      `Couldn't save ${saved.archived}: it was Archived by someone else`,
+      `Couldn’t save ${saved.archived}: it was Archived by someone else`,
       accountPath(request, params.id),
     );
   }
@@ -142,6 +145,7 @@ export default function AccountEdit({
   const oneAccount = useOneRecord();
   useLeaveUnsaved();
 
+  const record = { pathname: `/accounts/${account.id}`, search };
   const form = (
     <AccountForm
       title={`Edit ${account.name}`}
@@ -149,7 +153,7 @@ export default function AccountEdit({
       ownerEditable={ownerEditable}
       asksOwnerChange={asksOwnerChange}
       invalid={invalidIn(actionData)}
-      cancelTo={{ pathname: `/accounts/${account.id}`, search }}
+      cancelTo={record}
     />
   );
   // The User's only Account: its profile stays on the left, without the
@@ -159,9 +163,18 @@ export default function AccountEdit({
       label="Account"
       profile={<RecordProfile {...accountIdentity(account)} />}
     >
+      {/* With no list to go back to, it's back to the record. */}
+      <BackLink
+        place={account.name}
+        renderLink={(props) => <Link to={record} {...props} />}
+      />
       {form}
     </ProfileSplit>
   ) : (
     form
   );
+}
+
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  return <AccountNotFound error={error} />;
 }

@@ -23,7 +23,7 @@ import { accountTeamMemberOf, ownerOf } from "../test/fga";
 import { TestRoot } from "../test/test-root";
 import Account, { loader as accountLoader } from "./account";
 import { networkFailure, serverError, withServer } from "../test/server-action";
-import { expectNoToast } from "../test/toasts";
+import { findToast } from "../test/toasts";
 import AccountNotes, {
   action as notesAction,
   clientAction as notesClientAction,
@@ -174,12 +174,12 @@ describe("an Account's Notes tab", () => {
     expect(note.querySelector("b")).toBeNull();
   });
 
-  it("says “No Notes yet.” when there are none", async () => {
+  it("says “No Notes yet” when there are none", async () => {
     const id = await addAccount();
     renderAt(`/accounts/${id}/notes`);
 
-    // A `note`, not an `alert`: nothing to interrupt a screen reader for.
-    expect(await screen.findByRole("note")).toHaveTextContent("No Notes yet.");
+    // Nothing to interrupt a screen reader for.
+    expect(await screen.findByText("No Notes yet")).toBeInTheDocument();
     expect(pane().queryByRole("alert")).toBeNull();
     expect(screen.queryByRole("list", { name: "Notes" })).toBeNull();
   });
@@ -234,7 +234,7 @@ const addIt = () =>
   fireEvent.click(screen.getByRole("button", { name: "Add Note" }));
 
 describe("adding a Note", () => {
-  it("shows it at the top, by the User, and clears the form, without a toast", async () => {
+  it("shows it at the top, by the User, and clears the form, with a toast", async () => {
     const id = await addAccount();
     await addNote(id, "Older.", asBob);
     renderAt(`/accounts/${id}/notes`);
@@ -250,7 +250,7 @@ describe("adding a Note", () => {
       ]),
     );
     expect(noteField()).toHaveValue("");
-    await expectNoToast();
+    expect(await findToast("status")).toHaveTextContent(/^Added the Note to /);
   });
 
   it("lands on the first page, the new Note on top, when added from a later one", async () => {
@@ -281,7 +281,7 @@ describe("adding a Note", () => {
   it("shows a Note added elsewhere on a Nudge, keeping what the User is typing", async () => {
     const id = await addAccount();
     renderAt(`/accounts/${id}/notes`);
-    await screen.findByText("No Notes yet.");
+    await screen.findByText("No Notes yet");
     write("Half written");
 
     await addNote(id, "From another tab.", asBob);
@@ -294,7 +294,7 @@ describe("adding a Note", () => {
   it("announces one Account note added, naming the Note, its Author and the Account by id, without its text", async () => {
     const id = await addAccount();
     renderAt(`/accounts/${id}/notes`);
-    await screen.findByText("No Notes yet.");
+    await screen.findByText("No Notes yet");
     publisher.published.length = 0;
 
     write("Renewal call booked.");
@@ -328,13 +328,13 @@ describe("adding a Note", () => {
   it("adds the first Note to an empty tab", async () => {
     const id = await addAccount();
     renderAt(`/accounts/${id}/notes`);
-    await screen.findByText("No Notes yet.");
+    await screen.findByText("No Notes yet");
 
     write("The first.");
     addIt();
 
     expect((await notes()).map(shown)).toEqual([["Alice", "The first."]]);
-    expect(screen.queryByText("No Notes yet.")).toBeNull();
+    expect(screen.queryByText("No Notes yet")).toBeNull();
   });
 
   it.each([
@@ -349,7 +349,7 @@ describe("adding a Note", () => {
     async (_, text, error) => {
       const id = await addAccount();
       renderAt(`/accounts/${id}/notes`);
-      await screen.findByText("No Notes yet.");
+      await screen.findByText("No Notes yet");
 
       write(text);
       addIt();
@@ -367,7 +367,7 @@ describe("adding a Note", () => {
   ])("keeps what was typed when %s, with an error toast", async (_, server) => {
     const id = await addAccount({ name: "Larch Lane" });
     renderAt(`/accounts/${id}/notes`, { server });
-    await screen.findByText("No Notes yet.");
+    await screen.findByText("No Notes yet");
 
     write("Call back.");
     addIt();
@@ -437,7 +437,7 @@ describe("who may read and add Notes", () => {
   ])("lets %s, with can_edit, add one", async (_, grantsOn) => {
     const id = await addAccount();
     renderAt(`/accounts/${id}/notes`, { grants: grantsOn(id) });
-    await screen.findByText("No Notes yet.");
+    await screen.findByText("No Notes yet");
 
     write("From the form.");
     addIt();
@@ -496,7 +496,7 @@ describe("an Archived Account's Notes", () => {
   it("refuse a Note from a form opened before it was Archived, saying so, and drop the form", async () => {
     const id = await addAccount({ name: "Moss Lane" });
     renderAt(`/accounts/${id}/notes`);
-    await screen.findByText("No Notes yet.");
+    await screen.findByText("No Notes yet");
 
     // Someone else Archives it while the User types.
     await asAlice.archiveAccount(id);
@@ -507,7 +507,7 @@ describe("an Archived Account's Notes", () => {
       "Couldn’t add the Note to Moss Lane: it was Archived by someone else",
     );
     await waitFor(() => expect(noteForm()).toBeNull());
-    expect(screen.getByText("No Notes yet.")).toBeInTheDocument();
+    expect(screen.getByText("No Notes yet")).toBeInTheDocument();
     expect((await asAlice.listNotes(id)).notes).toEqual([]);
   });
 });

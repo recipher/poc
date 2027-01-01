@@ -4,6 +4,7 @@ import { fakeWriter, type Grants } from "@poc/fga/testing";
 import { testDb } from "@poc/db/testing";
 import { pickDate } from "@poc/ui/testing";
 import {
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -24,7 +25,11 @@ import { applyCountryYear } from "../data/holiday-country-years.server";
 import { memberOf, ownerOf } from "../test/fga";
 import { networkFailure, withServer } from "../test/server-action";
 import { TestRoot } from "../test/test-root";
-import Account, { loader as accountLoader } from "./account";
+import { findToast, queryToast } from "../test/toasts";
+import Account, {
+  ErrorBoundary as AccountErrorBoundary,
+  loader as accountLoader,
+} from "./account";
 import AccountHolidays, {
   action as holidaysAction,
   clientAction as holidaysClientAction,
@@ -128,6 +133,7 @@ function renderAt(
               {
                 path: "/accounts/:id",
                 Component: Account,
+                ErrorBoundary: AccountErrorBoundary,
                 loader: accountLoader,
                 children: [
                   { index: true, Component: Outlet },
@@ -172,13 +178,13 @@ const addForm = async () =>
 /** Adds a Closure on `date`, named `name` if given, from the Add form. */
 async function addClosure(date: string, name?: string) {
   const form = await addForm();
-  await pickDate(form.getByRole("button", { name: /^Date / }), date);
+  await pickDate(form.getByRole("button", { name: /^Date/ }), date);
   if (name) {
     fireEvent.change(form.getByRole("textbox", { name: /Name/ }), {
       target: { value: name },
     });
   }
-  fireEvent.click(form.getByRole("button", { name: "Add" }));
+  fireEvent.click(form.getByRole("button", { name: "Add Closure" }));
 }
 
 describe("/accounts/:id/holidays, the Holidays tab", () => {
@@ -254,7 +260,7 @@ describe("/accounts/:id/holidays, the Holidays tab", () => {
 
     await addClosure("2031-01-02", "Winter shutdown");
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast("status")).toHaveTextContent(
       "Added Closure on 2 Jan 2031",
     );
     await waitFor(async () =>
@@ -262,16 +268,21 @@ describe("/accounts/:id/holidays, the Holidays tab", () => {
     );
   });
 
-  it("is not found for an unknown Account, or a year that isn't four digits", async () => {
+  it("is not found, beside the list, for an unknown Account or a year that isn't four digits", async () => {
     const id = await addAccount();
     for (const url of [
       "/accounts/01KJ4M8Z2B3W5Q6R7T8V9XYZZZ/holidays",
       `/accounts/${id}/holidays/31`,
     ]) {
       renderAt(url);
-      expect(
-        await screen.findByRole("heading", { name: "Not found" }),
-      ).toBeVisible();
+      await waitFor(() =>
+        expect(
+          screen.getByRole("region", { name: "Selected Account" }),
+        ).toHaveTextContent(
+          "Account not foundThe link may be wrong, or you may not have access. Choose another from the list.",
+        ),
+      );
+      cleanup();
     }
   });
 });
@@ -283,7 +294,7 @@ describe("Add a Closure", () => {
 
     await addClosure("2026-12-24", "Christmas Eve");
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast("status")).toHaveTextContent(
       "Added Closure on 24 Dec 2026",
     );
     await waitFor(async () =>
@@ -320,9 +331,15 @@ describe("Add a Closure", () => {
 
     await addClosure("2026-12-24", "Again");
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn’t add Closure on 24 Dec 2026: it’s already a Closure",
+    expect(
+      await screen.findByText("It’s already a Closure"),
+    ).toBeInTheDocument();
+    const form = await addForm();
+    expect(form.getByRole("button", { name: /^Date/ })).toHaveTextContent(
+      "24 Dec 2026",
     );
+    expect(form.getByRole("textbox", { name: /Name/ })).toHaveValue("Again");
+    expect(queryToast("alert")).not.toBeInTheDocument();
     expect(await rows()).toContain("24 DecClosure");
   });
 
@@ -333,9 +350,9 @@ describe("Add a Closure", () => {
 
     await addClosure("2026-12-25");
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn’t add Closure on 25 Dec 2026: it’s a Worked Holiday",
-    );
+    expect(
+      await screen.findByText("It’s a Worked Holiday"),
+    ).toBeInTheDocument();
   });
 
   it("keeps the page, with an error toast, when the save fails", async () => {
@@ -344,7 +361,7 @@ describe("Add a Closure", () => {
 
     await addClosure("2026-12-24");
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
+    expect(await findToast("alert")).toHaveTextContent(
       "Couldn’t add Closure on 24 Dec 2026: something went wrong. Try again.",
     );
   });
@@ -362,7 +379,7 @@ describe("Remove and Restore", () => {
       }),
     );
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast("status")).toHaveTextContent(
       "Removed Closure on 24 Dec 2026",
     );
     await waitFor(async () =>
@@ -378,9 +395,7 @@ describe("Remove and Restore", () => {
       await screen.findByRole("button", { name: "Remove Boxing Day" }),
     );
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Removed Boxing Day",
-    );
+    expect(await findToast("status")).toHaveTextContent("Removed Boxing Day");
     await waitFor(async () =>
       expect(await rows()).toContain("26 DecBoxing DayWorkedObserved 28 Dec"),
     );
@@ -469,7 +484,11 @@ describe("who sees Add, Remove and Restore", () => {
       holidaysAction({
         request: new Request(`http://account.test/accounts/${id}/holidays`, {
           method: "POST",
-          body: new URLSearchParams({ intent: "add", date: "2026-12-24" }),
+          body: new URLSearchParams({
+            intent: "add",
+            day: "closure",
+            date: "2026-12-24",
+          }),
         }),
         params: { id },
         context: withFga(context, memberOf(id)),

@@ -108,10 +108,11 @@ describe("the Workers tab's Add", () => {
   it("shows on an Account with no Workers, so its Owner can add the first", async () => {
     renderTab(empty.id, ownerOf(brightside.id, empty.id));
 
-    expect(await add()).toHaveAttribute("href", newWorkerFor(empty.id));
-    expect(
-      screen.getByText("No Workers for this Account."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("No Workers yet")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Add a Worker" })).toHaveAttribute(
+      "href",
+      newWorkerFor(empty.id),
+    );
   });
 
   it("shows for an Administrator", async () => {

@@ -86,7 +86,7 @@ function expectNoList() {
     screen.queryByRole("link", { name: "Add Account" }),
   ).not.toBeInTheDocument();
   expect(
-    screen.queryByRole("link", { name: "All Accounts" }),
+    screen.queryByRole("link", { name: "Back to Accounts" }),
   ).not.toBeInTheDocument();
 }
 
@@ -129,6 +129,9 @@ describe("an Account Owner of one Account", () => {
       screen.getByRole("heading", { name: "Edit Brightside Homes" }),
     ).toBeInTheDocument();
     expect(left.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Back to Brightside Homes" }),
+    ).toHaveAttribute("href", `/accounts/${brightside.id}`);
     expect(screen.getAllByRole("textbox").length).toBeGreaterThan(0);
     expectNoList();
   });

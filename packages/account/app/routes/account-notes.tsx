@@ -1,17 +1,19 @@
 import { recordActions } from "@poc/fga/react-router.server";
-import { Alert, AlertTitle } from "@poc/ui/components/alert";
-import { Pager } from "@poc/ui/components/pager";
 import { toastError } from "@poc/ui/components/sonner";
-import { exactTime, relativeTime } from "@poc/ui/lib/relative-time";
-import { data, Link, redirect, useLocation } from "react-router";
+import { Notes } from "@poc/ui/patterns/notes";
+import {
+  invalidIn,
+  toastSubmission,
+  useAddingNote,
+  useOwnFormAction,
+} from "@poc/ui/react-router";
+import { data, Form, Link, redirect, useLocation } from "react-router";
 
-import { NoteForm } from "../components/note-form";
 import { accountDataContext } from "../data/accounts.server";
 import { readNote } from "../lib/account-form.server";
 import { accountPath } from "../lib/account-path";
+import { noteToasts } from "../lib/account-toasts";
 import { listSearchOf, tabPageOf, tabSearchFor } from "../lib/search";
-import { invalidIn, toastUnexpectedFailure } from "../lib/submission-toast";
-import { useNotesAdded } from "../lib/use-notes-added";
 
 import type { Route } from "./+types/account-notes";
 
@@ -67,20 +69,16 @@ export async function action({ request, params, context }: Route.ActionArgs) {
 }
 
 /**
- * Keeps the page and what was typed as they were, with an error toast, if
- * adding fails unexpectedly. A Note to an Account Archived since the form
- * opened is refused with an error toast, and the page reloads, read-only.
+ * Says it added the Note, or keeps the page and what was typed as they were,
+ * with an error toast, if adding fails unexpectedly. A Note to an Account
+ * Archived since the form opened is refused with an error toast, and the page
+ * reloads, read-only.
  */
 export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  // A clone, as the server action still has to read the body.
-  const name = (await request.clone().formData()).get("name");
-  const added = await toastUnexpectedFailure(
-    serverAction,
-    `Couldn’t add the Note to ${name}`,
-  );
+  const added = await toastSubmission(serverAction, request, noteToasts);
   if (added && "archived" in added) {
     toastError(
       `Couldn’t add the Note to ${added.archived}: it was Archived by someone else`,
@@ -91,71 +89,51 @@ export async function clientAction({
 
 /**
  * The Account's Notes tab, at the Account's address plus `/notes`. Its
- * section keeps `id="notes"`, so `#notes` opens it. It has no heading of
- * its own: the tab already says Notes. A User who may add a Note gets the
- * form above the list. Its page is `notes-page`, which only its own Pager
- * sets.
+ * section keeps `id="notes"`, so `#notes` opens it. Its page is `notes-page`,
+ * which only its own Pager sets.
  */
 export default function AccountNotes({
+  params,
   loaderData,
   actionData,
 }: Route.ComponentProps) {
   const { notes, page, pages, size, total, name, mayAdd } = loaderData;
+  const addingNote = useAddingNote();
+  const action = useOwnFormAction();
   const { pathname, search } = useLocation();
-  // Each Note added starts the form again, empty.
-  const added = useNotesAdded();
 
   return (
-    <section id="notes" className="flex flex-col gap-4">
-      {mayAdd && (
-        <NoteForm key={added} name={name} invalid={invalidIn(actionData)} />
-      )}
-      {notes.length === 0 ? (
-        // A `note`, not an `alert`: an empty tab is nothing to interrupt a
-        // screen reader for.
-        <Alert role="note" className="border-0 bg-transparent px-0">
-          <AlertTitle>No Notes yet.</AlertTitle>
-        </Alert>
-      ) : (
-        <>
-          <ul aria-label="Notes" className="flex flex-col divide-y">
-            {notes.map((note) => (
-              <li key={note.id} className="flex flex-col gap-1 py-3">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="text-sm font-medium">{note.by.name}</span>
-                  <time
-                    dateTime={note.at.toISOString()}
-                    title={exactTime(note.at)}
-                    className="text-sm text-muted-foreground"
-                    // Relative to now, which moves between server and browser.
-                    suppressHydrationWarning
-                  >
-                    {relativeTime(note.at)}
-                  </time>
-                </div>
-                {/* Plain text, its line breaks kept. */}
-                <p className="text-sm break-words whitespace-pre-wrap">
-                  {note.text}
-                </p>
-              </li>
-            ))}
-          </ul>
-          <Pager
-            label="Notes pages"
-            page={page}
-            pages={pages}
-            size={size}
-            total={total}
-            // Previous and Next keep the list's search, so it doesn't reset.
-            href={(to) =>
-              pathname + tabSearchFor(listSearchOf(search), "notes-page", to)
-            }
-            renderLink={({ href, ...props }) => (
-              <Link to={href} preventScrollReset {...props} />
-            )}
-          />
-        </>
-      )}
+    <section id="notes">
+      <Notes
+        // A Note half written is about this Account, not the next one opened.
+        key={params.id}
+        notes={notes}
+        page={page}
+        pages={pages}
+        size={size}
+        total={total}
+        // Previous and Next keep the list's search, so it doesn't reset.
+        href={(to) =>
+          pathname + tabSearchFor(listSearchOf(search), "notes-page", to)
+        }
+        renderLink={({ href, ...props }) => (
+          <Link to={href} preventScrollReset {...props} />
+        )}
+        form={
+          mayAdd
+            ? {
+                ...addingNote,
+                invalid: invalidIn(actionData),
+                renderForm: ({ children, ...props }) => (
+                  <Form method="post" action={action} {...props}>
+                    <input type="hidden" name="name" value={name} />
+                    {children}
+                  </Form>
+                ),
+              }
+            : undefined
+        }
+      />
     </section>
   );
 }

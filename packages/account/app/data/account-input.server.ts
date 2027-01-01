@@ -1,3 +1,4 @@
+import { mostNoteCharacters, noteMessages } from "@poc/ui/lib/note";
 import type { FieldErrors } from "@poc/ui/hooks/use-inline-checks";
 import { countries } from "@poc/ui/lib/countries";
 import { isRegionOf } from "@poc/ui/lib/regions";
@@ -8,9 +9,7 @@ import {
   accountMessages as messages,
   emailPattern,
   memberMessages,
-  mostNoteCharacters,
   mostSeats,
-  noteMessages,
 } from "../lib/account-checks";
 
 const required = (message: string) =>

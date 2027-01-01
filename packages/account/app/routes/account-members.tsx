@@ -3,8 +3,10 @@ import {
   fgaContext,
   recordActions,
 } from "@poc/fga/react-router.server";
-import { Alert, AlertTitle } from "@poc/ui/components/alert";
-import { toastError, toastSuccess } from "@poc/ui/components/sonner";
+import { UsersIcon } from "@heroicons/react/20/solid";
+import { toastError } from "@poc/ui/components/sonner";
+import { NothingYet } from "@poc/ui/patterns/empty-state";
+import { invalidIn, toastSubmission, useAdding } from "@poc/ui/react-router";
 import { useState } from "react";
 import { data, redirect } from "react-router";
 
@@ -18,8 +20,8 @@ import {
   readMemberRoles,
 } from "../lib/account-form.server";
 import { accountPath } from "../lib/account-path";
-import { invalidIn, toastUnexpectedFailure } from "../lib/submission-toast";
-import { useNotesAdded } from "../lib/use-notes-added";
+import { memberFailure, memberToasts } from "../lib/account-toasts";
+import { memberNoun } from "../lib/noun";
 
 import type { Route } from "./+types/account-members";
 
@@ -133,8 +135,8 @@ export async function action({ request, params, context }: Route.ActionArgs) {
 }
 
 /**
- * Says what changed once it's done, or keeps the page as it was, with an
- * error toast, if it fails unexpectedly. A change to an Account Archived
+ * Says what changed once it's done, or keeps the page as it was if it fails
+ * unexpectedly, saying so in the Remove dialog or a toast. A change to an Account Archived
  * since the form opened is refused with an error toast, and the page
  * reloads, read-only.
  */
@@ -143,31 +145,10 @@ export async function clientAction({
   serverAction,
 }: Route.ClientActionArgs) {
   // A clone, as the server action still has to read the body.
-  const form = await request.clone().formData();
-  const intent = form.get("intent");
-  const name = form.get("name");
-  const email = form.get("email");
-  const said = {
-    add: { failed: `Couldn’t add ${email} to ${name}`, done: `Added ${email}` },
-    roles: {
-      failed: `Couldn’t change ${email}’s roles`,
-      done: `Saved ${email}’s roles`,
-    },
-    remove: { failed: `Couldn’t remove ${email}`, done: `Removed ${email}` },
-  }[intent === "add" || intent === "roles" ? intent : "remove"];
-  const done = () => toastSuccess(said.done);
-  const result = await toastUnexpectedFailure(async () => {
-    try {
-      const result = await serverAction();
-      if (result instanceof Response && result.status < 400) done();
-      return result;
-    } catch (error) {
-      if (error instanceof Response && error.status < 400) done();
-      throw error;
-    }
-  }, said.failed);
-  if (result && typeof result === "object" && "archived" in result) {
-    toastError(`${said.failed}: it was Archived by someone else`);
+  const submitted = await request.clone().formData();
+  const result = await toastSubmission(serverAction, request, memberToasts);
+  if (result && "archived" in result) {
+    toastError(`${memberFailure(submitted)}: it was Archived by someone else`);
   }
   return result;
 }
@@ -185,7 +166,7 @@ export default function AccountMembers({
 }: Route.ComponentProps) {
   const { members, name, mayManage } = loaderData;
   // Each member added starts the form again, empty.
-  const added = useNotesAdded(addsAMember);
+  const { adding, added } = useAdding({ intent: "add" });
   // Whose roles are being changed: one member's at a time.
   const [changing, setChanging] = useState<string | null>(null);
 
@@ -195,15 +176,12 @@ export default function AccountMembers({
         <AddMemberForm
           key={added}
           name={name}
+          adding={adding}
           invalid={invalidIn(actionData)}
         />
       )}
       {members.length === 0 ? (
-        // A `note`, not an `alert`: an empty tab is nothing to interrupt a
-        // screen reader for.
-        <Alert role="note" className="border-0 bg-transparent px-0">
-          <AlertTitle>No Account members yet.</AlertTitle>
-        </Alert>
+        <NothingYet icon={UsersIcon} noun={memberNoun} />
       ) : (
         <ul aria-label="Account members" className="flex flex-col divide-y">
           {members.map((member) => (
@@ -224,6 +202,3 @@ export default function AccountMembers({
     </section>
   );
 }
-
-/** Whether a submission is the form adding a member. */
-const addsAMember = (form: FormData) => form.get("intent") === "add";

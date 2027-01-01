@@ -59,20 +59,17 @@ const emails = [
  * last use.
  */
 const designSystemOff = {
-  "no-palette": ["packages/{account,home,service}/**"],
+  "no-palette": ["packages/{home,service}/**"],
   "no-type-size": ["packages/{assistant,home}/**"],
   "no-wrapped-import": ["packages/ui/**"],
   "no-raw-table": ["packages/ui/**"],
   "no-raw-checkbox": ["packages/ui/**"],
   "no-raw-date-input": ["packages/ui/**"],
   "no-raw-radio": ["packages/ui/**"],
-  "no-date-format": [
-    "packages/{access,account,assistant,service,ui}/**",
-    ...emails,
-  ],
+  "no-date-format": ["packages/{access,assistant,service,ui}/**", ...emails],
   "name-icon-button": ["packages/ui/**"],
-  "no-list-column": ["packages/{access,account,ui}/**"],
-  "no-match-text": ["packages/{access,account,gallery,service,ui}/**"],
+  "no-list-column": ["packages/{access,ui}/**"],
+  "no-match-text": ["packages/{access,gallery,service,ui}/**"],
 };
 
 export default defineConfig([
