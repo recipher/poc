@@ -3,7 +3,7 @@ import { runSeed, SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import type { LegalEntityEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { createEntitiesData } from "../app/data/legal-entities.server.ts";
 import { seed } from "./seed.ts";
@@ -15,9 +15,10 @@ import {
   offCycleKeyOf,
   supplementaryCycleKeyOf,
 } from "../app/lib/schedules/schedule-keys.ts";
+import { databaseSeededAt } from "../app/test/seeded-at.ts";
 
-// Reads the Schedules the test database's seed made today, through the
-// App's own reads, as an Administrator would see them.
+// Reads the Schedules the test database's seed made, through the App's own
+// reads, as an Administrator would see them the day it ran.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const data = createEntitiesData(
@@ -26,8 +27,15 @@ const data = createEntitiesData(
   memoryPublisher<LegalEntityEvent>(),
 );
 
-const today = new Date().toISOString().slice(0, 10);
-const nextYear = new Date().getUTCFullYear() + 1;
+const today = databaseSeededAt.toISOString().slice(0, 10);
+const nextYear = databaseSeededAt.getUTCFullYear() + 1;
+
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: databaseSeededAt });
+});
+afterAll(() => {
+  vi.useRealTimers();
+});
 
 /** Recipher Ltd's Monthly salaried. */
 const recipherMonthly = "01KJ4M8Z2B3W5Q6R7T8V9PG001";
