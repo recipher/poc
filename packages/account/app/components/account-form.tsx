@@ -16,7 +16,7 @@ import { countries, type Country } from "@poc/ui/lib/countries";
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
 import { useOwnerChange } from "@poc/ui/patterns/owner-change-dialog";
 import { useState, type FormEvent, type ReactNode } from "react";
-import { useSubmission } from "@poc/ui/react-router";
+import { useOwnFormAction, useSubmission } from "@poc/ui/react-router";
 import { Form, Link, type To } from "react-router";
 
 import { accountStatuses, plans } from "../../db/values.ts";
@@ -69,6 +69,7 @@ export function AccountForm({
     current: account?.ownerEmail,
     field: "ownerEmail",
   });
+  const action = useOwnFormAction();
   const saving = useSubmission({}).running;
   const checks = useInlineChecks({
     fields: accountFields,
@@ -140,6 +141,7 @@ export function AccountForm({
     <>
       <Form
         method="post"
+        action={action}
         className="flex max-w-2xl flex-col gap-6"
         {...checks.form}
         onSubmit={onSubmit}

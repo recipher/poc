@@ -1,3 +1,4 @@
+import { toggleFilter } from "@poc/ui/testing";
 import { memoryPublisher } from "@poc/events/server";
 import { withFga } from "@poc/fga/react-router.testing";
 import { fakeWriter } from "@poc/fga/testing";
@@ -88,12 +89,6 @@ function renderAt(url: string) {
 }
 
 const list = () => within(screen.getByRole("region", { name: "Accounts" }));
-/** Turns a filter on or off in the Filter button's panel. */
-async function toggleFilter(name: string) {
-  fireEvent.click(list().getByRole("button", { name: /^Filter/ }));
-  fireEvent.click(await screen.findByRole("switch", { name }));
-}
-
 const pager = () => within(list().getByRole("navigation", { name: "Pages" }));
 /** The rows' links. */
 const rows = () =>

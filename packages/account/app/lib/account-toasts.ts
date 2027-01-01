@@ -42,31 +42,40 @@ export function noteToasts(submitted: FormData): SubmissionMessages {
   };
 }
 
-/** What a member's form couldn't do, for the start of an error toast. */
-export function memberFailure(submitted: FormData) {
-  const intent = submitted.get("intent");
+/** What an Account member's form did, or couldn't do. */
+function memberSaying(submitted: FormData) {
   const email = submitted.get("email");
-  return intent === "add"
-    ? `Couldn’t add ${email} to ${submitted.get("name")}`
-    : intent === "roles"
-      ? `Couldn’t change ${email}’s roles`
-      : `Couldn’t remove ${email}`;
+  switch (submitted.get("intent")) {
+    case "add":
+      return {
+        done: `Added ${email}`,
+        failed: `Couldn’t add ${email} to ${submitted.get("name")}`,
+      };
+    case "roles":
+      return {
+        done: `Saved ${email}’s roles`,
+        failed: `Couldn’t change ${email}’s roles`,
+      };
+    default:
+      return {
+        done: `Removed ${email}`,
+        failed: `Couldn’t remove ${email}`,
+      };
+  }
 }
+
+/** What an Account member's form couldn't do, for the start of an error toast. */
+export const memberFailure = (submitted: FormData) =>
+  memberSaying(submitted).failed;
 
 /** The same for an Account member. Removing one asks in a dialog. */
 export function memberToasts(submitted: FormData): SubmissionMessages {
-  const intent = submitted.get("intent");
-  const email = submitted.get("email");
+  const { done, failed } = memberSaying(submitted);
   return {
-    saved:
-      intent === "add"
-        ? `Added ${email}`
-        : intent === "roles"
-          ? `Saved ${email}’s roles`
-          : `Removed ${email}`,
-    failed: `${memberFailure(submitted)}: ${wentWrong}`,
+    saved: done,
+    failed: `${failed}: ${wentWrong}`,
     refused: "You no longer have permission to change this Account’s members.",
-    failedIn: intent === "remove" ? "dialog" : "toast",
+    failedIn: submitted.get("intent") === "remove" ? "dialog" : "toast",
   };
 }
 

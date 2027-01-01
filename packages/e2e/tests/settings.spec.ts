@@ -755,8 +755,9 @@ async function changeOwnerEmail(
     .getByRole("dialog", { name: "New Owner or the same person?" })
     .getByRole("button", { name: change })
     .click();
-  const toast = app.getByRole("status");
-  await expect(toast).toContainText("Saved");
+  // The list has a status too, which says when it's slow to load.
+  const toast = app.getByRole("status").filter({ hasText: "Saved" });
+  await expect(toast).toBeVisible();
   return toast;
 }
 

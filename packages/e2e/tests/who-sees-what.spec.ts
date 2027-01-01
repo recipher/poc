@@ -276,7 +276,7 @@ test.describe("an Account Owner", () => {
     await page.goto(`${urls.shell}/account/accounts/${acmeId}`);
 
     await expect(
-      appIn(page).getByText("Not found", { exact: true }),
+      appIn(page).getByRole("heading", { name: "Account not found" }),
     ).toBeVisible();
   });
 
@@ -570,7 +570,7 @@ test.describe("an Account team member", () => {
     await page.goto(`${urls.shell}/account/accounts/${brightsideId}`);
 
     await expect(
-      appIn(page).getByText("Not found", { exact: true }),
+      appIn(page).getByRole("heading", { name: "Account not found" }),
     ).toBeVisible();
   });
 

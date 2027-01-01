@@ -1,3 +1,4 @@
+import { toggleFilter } from "@poc/ui/testing";
 import { memoryPublisher } from "@poc/events/server";
 import { withFga } from "@poc/fga/react-router.testing";
 import { fakeWriter } from "@poc/fga/testing";
@@ -247,10 +248,7 @@ describe("showing archived Accounts", () => {
     renderAt("/");
     await screen.findByRole("region", { name: "Accounts" });
 
-    fireEvent.click(within(list()).getByRole("button", { name: "Filter" }));
-    fireEvent.click(
-      await screen.findByRole("switch", { name: "Show Archived" }),
-    );
+    await toggleFilter("Show Archived");
 
     await waitFor(() =>
       expect(listed().join()).not.toContain("Acme Construction"),

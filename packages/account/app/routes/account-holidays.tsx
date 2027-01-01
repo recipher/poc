@@ -54,22 +54,20 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   };
 }
 
-/** Why each refusal can't be done, as its toast says, or the date's field. */
+/** Why a Closure can't be added on its date, which the User can put right. */
+const dateErrors = {
+  alreadyClosed: "It’s already a Closure",
+  worked: "It’s a Worked Holiday",
+} as const;
+
+/** Why anything else can't be done, as its toast says. */
 const refusals = {
-  alreadyClosed: "it’s already a Closure",
-  worked: "it’s a Worked Holiday",
   notClosed: "it’s no longer a Closure",
   alreadyWorked: "it’s already worked",
   closed: "it’s a Closure",
   notWorked: "it’s no longer worked",
   archived: "its Account was Archived",
 } as const;
-
-/** What a Closure's date is refused for, which the User can put right. */
-const dateErrors: Partial<Record<keyof typeof refusals, string>> = {
-  alreadyClosed: "It’s already a Closure",
-  worked: "It’s a Worked Holiday",
-};
 
 /**
  * Changes the Account's days on the form's `date`, as its `intent` and `day`
@@ -107,7 +105,11 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   const writes: Record<
     string,
     () => Promise<
-      { ok: true } | { ok: false; failure: keyof typeof refusals | "notFound" }
+      | { ok: true }
+      | {
+          ok: false;
+          failure: keyof typeof dateErrors | keyof typeof refusals | "notFound";
+        }
     >
   > = {
     "add closure": () => accounts.addClosure(params.id, { date, name }),
@@ -121,9 +123,8 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   if (!written.ok) {
     const { failure } = written;
     if (failure === "notFound") throw data(null, { status: 404 });
-    const error = adds && dateErrors[failure];
-    return error
-      ? invalid({ date: error }, { date, name })
+    return failure === "alreadyClosed" || failure === "worked"
+      ? invalid({ date: dateErrors[failure] }, { date, name })
       : { refused: refusals[failure] };
   }
   return redirect(

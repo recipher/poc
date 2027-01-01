@@ -160,10 +160,12 @@ export async function clientAction({
  * change their roles, one member's at a time, each switch saving as it's
  * flipped, or Remove them. Its section keeps `id="members"`, so `#members` opens it.
  */
-export default function AccountMembers({
-  loaderData,
-  actionData,
-}: Route.ComponentProps) {
+export default function AccountMembers(props: Route.ComponentProps) {
+  // An email half typed is for this Account, not the next one opened.
+  return <Members key={props.params.id} {...props} />;
+}
+
+function Members({ loaderData, actionData }: Route.ComponentProps) {
   const { members, name, mayManage } = loaderData;
   // Each member added starts the form again, empty.
   const { adding, added } = useAdding({ intent: "add" });
