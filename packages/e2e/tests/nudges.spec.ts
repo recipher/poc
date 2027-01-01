@@ -230,10 +230,14 @@ test.describe("Worker's own pages", () => {
     await fillWorker(app, added);
     await save(app, added, "Selected Worker");
 
-    await expect(app.getByRole("status")).toHaveText(`Saved ${added}`);
+    // The list has a status too, which says when it's slow to load.
+    const toast = { hasText: "Saved" };
+    await expect(app.getByRole("status").filter(toast)).toHaveText(
+      `Saved ${added}`,
+    );
     await expect(page.getByRole("status")).toHaveCount(0);
     await expect(list.getByRole("link", { name: added })).toBeVisible(nudged);
-    await expect(listed.app.getByRole("status")).toHaveCount(0);
+    await expect(listed.app.getByRole("status").filter(toast)).toHaveCount(0);
   });
 });
 
