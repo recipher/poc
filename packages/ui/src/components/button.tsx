@@ -40,6 +40,15 @@ const buttonVariants = cva(
   },
 );
 
+/**
+ * Does something, or with `asChild` around a link, goes somewhere. Use one
+ * `default` for the page's or dialog's main action, `outline` for the others
+ * beside it, and `ghost` for icons and quiet actions in a row. `destructive` is
+ * only for an action that can't be undone: archiving can be, so it isn't.
+ *
+ * An icon alone takes an `icon` size and an `aria-label` that says what it does
+ * and to what. While it saves, disable it and leave its label alone.
+ */
 function Button({
   className,
   variant = "default",

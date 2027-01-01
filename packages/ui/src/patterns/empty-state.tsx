@@ -1,5 +1,10 @@
 import { cn } from "cn";
 
+/**
+ * An icon and a line in the middle of a space with nothing in it: a list with no
+ * records, or a page with nothing chosen. For one empty value or cell write
+ * "None yet", and for something that went wrong use an `Alert`.
+ */
 function EmptyState({
   icon: Icon,
   className,

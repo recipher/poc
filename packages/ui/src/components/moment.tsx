@@ -23,6 +23,10 @@ const useLoaded = () =>
 /**
  * When something happened, in the reader's zone. The server can't know that
  * zone, so it draws UTC, hidden but holding its space, until the page loads.
+ *
+ * It's for an instant, such as when a Note was added. A calendar day, such as a
+ * Pay date, has no zone: use `formatDate` from `lib/date`. Where only text will do,
+ * such as a toast, use `lib/moment`.
  */
 export function Moment({
   at,

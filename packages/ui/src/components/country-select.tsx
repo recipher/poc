@@ -40,6 +40,11 @@ type CountrySelectProps = {
   "aria-label" | "aria-invalid" | "aria-describedby"
 >;
 
+/**
+ * Chooses a Country, by name or code, and submits its code. `leaveOut` drops those
+ * already taken. Put it in a `FormField`, beside a `RegionSelect` if the record
+ * has a Region.
+ */
 export function CountrySelect({
   leaveOut = [],
   required,

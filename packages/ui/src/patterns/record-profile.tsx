@@ -1,5 +1,10 @@
 import type { RecordIdentity } from "./record-header";
 
+/**
+ * A record's name, badges, details and actions in a narrow column, for the left of
+ * a `ProfileSplit`. Across a page or beside a list, use a `RecordHeader`, which
+ * takes the same `RecordIdentity`.
+ */
 function RecordProfile({
   title,
   badges,

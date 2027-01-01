@@ -5,6 +5,12 @@ import { Dialog as SheetPrimitive } from "radix-ui";
 import { Button } from "@poc/ui/components/button";
 import { XMarkIcon } from "@heroicons/react/16/solid";
 
+/**
+ * A panel from the edge of the screen, for something read or used beside the
+ * page, such as the bell's Notifications. For a question or a form that stops the
+ * User use a `Dialog`. `SheetContent` always needs a `SheetTitle`, and takes the
+ * `side` it comes from.
+ */
 function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
   return <SheetPrimitive.Root data-slot="sheet" {...props} />;
 }
