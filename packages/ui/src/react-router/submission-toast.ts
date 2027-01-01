@@ -1,5 +1,3 @@
-import { ownerChangeToast } from "@poc/ui/patterns/owner-change-dialog";
-import { toastError, toastSuccess } from "@poc/ui/components/sonner";
 import { useEffect } from "react";
 import {
   data,
@@ -8,36 +6,31 @@ import {
   useNavigate,
 } from "react-router";
 
-export type Unsaved = { unsaved: true; leave?: string };
+import { toastError, toastSuccess } from "../components/sonner";
 
-const verbs = {
-  save: { failed: "save", done: "Saved" },
-  archive: { failed: "archive", done: "Archived" },
-  restore: { failed: "restore", done: "Restored" },
-};
+type Unsaved = { unsaved: true; leave?: string };
 
-function verbsFor(submitted: FormData) {
-  const intent = submitted.get("intent");
-  return intent === "archive" || intent === "restore"
-    ? verbs[intent]
-    : verbs.save;
+/** What an App says about one submission: each is the whole toast. */
+export interface SubmissionMessages {
+  saved: string;
+  failed: string;
 }
 
 /**
  * Runs a route's server action for its `clientAction`, turning unexpected
- * failures (network or 5xx) into a toast and `Unsaved` with a 500 so nothing
- * is reloaded from a server that may be down.
+ * failures (network or 5xx) into an error toast, `failed`, and `Unsaved` with
+ * a 500 so nothing is reloaded from a server that may be down.
  */
 export async function toastUnexpectedFailure<T>(
   serverAction: () => Promise<T>,
-  failurePrefix: string,
+  failed: string,
 ) {
   try {
     return await serverAction();
   } catch (error) {
     if (error instanceof Response) throw error;
     if (isRouteErrorResponse(error) && error.status < 500) throw error;
-    toastError(`${failurePrefix}: something went wrong. Try again.`);
+    toastError(failed);
     return data<Unsaved>({ unsaved: true }, { status: 500 });
   }
 }
@@ -54,17 +47,13 @@ function isRedirect(value: unknown): value is Response {
 
 /**
  * Runs a route's server action for its `clientAction`, and says how the
- * submission went, naming what it did and the record its form's `name`
- * names.
+ * submission went, in the App's `messages` for the form submitted.
  *
  * - **Saved**: every save redirects, so a redirect, returned or thrown (as
- *   React Router throws a server action's), shows a success toast, "Saved
- *   Ada Lovelace", "Archived Ada Lovelace", with what an owner's
- *   email change sent, and goes on. It's said here, where the outcome is
- *   known, rather than by the page watching itself load, which a fast load
- *   or a slow device can skip.
- * - **Failed unexpectedly**: as `toastUnexpectedFailure`, "Couldn't save
- *   Ada Lovelace: something went wrong. Try again."
+ *   React Router throws a server action's), shows `saved` and goes on. It's
+ *   said here, where the outcome is known, rather than by the page watching
+ *   itself load, which a fast load or a slow device can skip.
+ * - **Failed unexpectedly**: as `toastUnexpectedFailure`, with `failed`.
  * - **Anything else** goes on as it would, saying nothing: a refusal the
  *   page shows inline, or an error response, such as a 404, for its error
  *   boundary.
@@ -72,23 +61,20 @@ function isRedirect(value: unknown): value is Response {
 export async function toastSubmission<T>(
   serverAction: () => Promise<T>,
   request: Request,
+  messages: (submitted: FormData) => SubmissionMessages,
 ) {
   // A clone, as the server action still has to read the body.
-  const form = await request.clone().formData();
-  const verbs = verbsFor(form);
-  const name = form.get("name");
-  const saved = () =>
-    toastSuccess(`${verbs.done} ${name}${ownerChangeToast(form, "email")}`);
+  const { saved, failed } = messages(await request.clone().formData());
   return toastUnexpectedFailure(async () => {
     try {
       const result = await serverAction();
-      if (isRedirect(result)) saved();
+      if (isRedirect(result)) toastSuccess(saved);
       return result;
     } catch (error) {
-      if (isRedirect(error)) saved();
+      if (isRedirect(error)) toastSuccess(saved);
       throw error;
     }
-  }, `Couldn't ${verbs.failed} ${name}`);
+  }, failed);
 }
 
 /** Returns 409 so React Router skips revalidating before `useLeaveUnsaved` navigates away. */

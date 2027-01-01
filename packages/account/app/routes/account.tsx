@@ -14,7 +14,7 @@ import { ArchiveAccount } from "../components/archive-account";
 import { accountDataContext } from "../data/accounts.server";
 import { accountPageActions } from "../lib/account-actions.server";
 import { toAccount } from "../lib/account-form.server";
-import { useOneRecord } from "@poc/chrome/one-record";
+import { useOneRecord } from "@poc/ui/react-router";
 import { useListSearch } from "../lib/search";
 import { toastSubmission } from "../lib/submission-toast";
 

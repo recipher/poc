@@ -1,6 +1,6 @@
 # @poc/ui
 
-The shared shadcn components, patterns, hooks, styles, flags and Regions every package draws with (see `package.json` for subpath exports). The package knows no framework: nothing here imports React Router or Next.js, and lint refuses it. Only the `@poc/ui/react-router` entry point is exempt.
+The shared shadcn components, patterns, hooks, styles, flags and Regions every package draws with (see `package.json` for subpath exports). The package knows no framework: nothing here imports React Router or Next.js, and lint refuses it. Only the `@poc/ui/react-router` entry point is exempt, for behaviour that needs the router. React Router is an optional peer dependency, so Access, on Next.js, goes without it and passes its own callbacks.
 
 Any package with a `components.json` routes `npx shadcn add` into `packages/ui` (see root `AGENTS.md` for the icon and coverage steps).
 
@@ -19,6 +19,7 @@ A form’s fields show what’s wrong with them inline, in the line of help unde
 
 - **The server stays the authority.** `check` is the browser’s copy of the App’s zod schema, which the browser doesn’t load. The App shares the messages between them and tests that the two agree (Worker’s `app/lib/worker-checks.ts`).
 - **A field submitted more than once** (a `MultiCombobox`‘s) reaches `check`, and is compared with the server’s values, as its values joined with commas.
+- **A `RadioGroup` needs `group` on its `FormField`**, as a `<label>` can’t name a group: the types refuse it without.
 - **Keep `required` on the controls**, for assistive tech: `useInlineChecks` sets `noValidate`, so the browser’s own bubbles never show.
 - **Ids and `autoComplete`.** These forms hold someone else’s details, so the User’s own are never right. Chrome and Edge ignore `autoComplete="off"` on a field they guess is personal info, partly from its id, so give each control an id that doesn’t look like one (`idPrefix`: `worker-name`, not `name`), and a text input an `autoComplete` token browsers don’t know (`off-worker-name`).
 
@@ -51,7 +52,7 @@ Use toasts only for the User’s own writes, and in the Shell for a new Notifica
 - not a flash cookie, because cookies in cross-origin frames are fragile (see `@poc/auth`‘s README on `SameSite` in frames);
 - not a query parameter, because the App’s Location report would put it in the Shell’s address bar and the browser history, and a reload or a shared link would show the toast again.
 
-Each App wires its own submissions to the helpers (Worker’s `toastSubmission`, Access’s `useSetBlocked`). Say a save worked where its outcome is known, as Worker’s `clientAction` does once the server action redirects, not from the page watching itself load: a fast load or a slow device can skip the render that would see it.
+An App on React Router runs each saving route’s server action through `toastSubmission` from `@poc/ui/react-router`, in its `clientAction`. The mechanism is shared and the messages stay in the App, which passes what to say for the form submitted (Worker’s `app/lib/worker-toasts.ts`). Access, on Next.js, calls the helpers itself (`useSetBlocked`). Say a save worked where its outcome is known, as `toastSubmission` does once the server action redirects, not from the page watching itself load: a fast load or a slow device can skip the render that would see it.
 
 ### Things the code won’t tell you
 
