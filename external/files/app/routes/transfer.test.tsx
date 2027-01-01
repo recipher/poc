@@ -507,6 +507,21 @@ describe("a possible mistake", () => {
     ).toHaveTextContent("Nobody downloaded it");
   });
 
+  it("is asked about afresh each time it's opened", async () => {
+    const { dialog } = await reported();
+    fireEvent.click(dialog.getByRole("radio", { name: /^No, .*wrong file$/ }));
+    expect(
+      dialog.getByRole("button", { name: "Recall Transfer" }),
+    ).toBeVisible();
+    fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Answer" }));
+
+    const again = within(
+      await screen.findByRole("dialog", { name: /^Was this meant for Oliver/ }),
+    );
+    expect(again.getByRole("button", { name: "Open it again" })).toBeVisible();
+  });
+
   it("is marked once it has Expired, and its status stays", async () => {
     const { id } = await available(db, storage);
     await db
