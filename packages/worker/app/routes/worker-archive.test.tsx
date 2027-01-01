@@ -18,7 +18,7 @@ import { workers } from "../../db/seed.ts";
 import type { DB } from "../../db/types.ts";
 import { createWorkerData, workerDataContext } from "../data/workers.server";
 import { TestRoot } from "../test/test-root";
-import { expectNoToast } from "../test/toasts";
+import { expectNoToast, findToast, queryToast } from "../test/toasts";
 import {
   networkFailure,
   overTheNetwork,
@@ -149,9 +149,7 @@ describe("archiving a Worker", () => {
     ).not.toBeInTheDocument();
     await waitFor(() => expect(listed().join()).not.toContain("Tendai Moyo"));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Archived Tendai Moyo",
-    );
+    expect(await findToast("status")).toHaveTextContent("Archived Tendai Moyo");
   });
 });
 
@@ -175,7 +173,7 @@ describe("an Archive or restore that fails unexpectedly", () => {
       expect(await screen.findByRole("alert")).toHaveTextContent(
         "Couldn't archive Sanne Visser: something went wrong. Try again.",
       );
-      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      expect(queryToast("status")).not.toBeInTheDocument();
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
       expect(within(pane()).queryByText("Archived")).not.toBeInTheDocument();
       expect(
@@ -195,7 +193,7 @@ describe("an Archive or restore that fails unexpectedly", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Couldn't restore Sefo Tuilagi: something went wrong. Try again.",
     );
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(queryToast("status")).not.toBeInTheDocument();
     expect(within(pane()).getByText("Archived")).toBeInTheDocument();
     expect(
       within(pane()).getByRole("button", { name: "Restore" }),
@@ -281,7 +279,7 @@ describe("restoring a Worker", () => {
     expect(
       within(pane()).getByRole("link", { name: "Edit" }),
     ).toBeInTheDocument();
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast("status")).toHaveTextContent(
       "Restored Valentina Rodríguez",
     );
   });
@@ -305,13 +303,11 @@ describe("a Worker's detail page", () => {
         name: "Archive",
       }),
     );
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast("status")).toHaveTextContent(
       "Archived Kenji Watanabe",
     );
     dismissToasts();
-    await waitFor(() =>
-      expect(screen.queryByRole("status")).not.toBeInTheDocument(),
-    );
+    await waitFor(() => expect(queryToast("status")).not.toBeInTheDocument());
 
     // Someone else restores it, and the page hears of it.
     await data.restoreWorker(kenji.id);
@@ -366,7 +362,7 @@ describe("an edit to a Worker Archived since its form opened", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Couldn't save Andrés Paredes: it was Archived by someone else",
     );
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(queryToast("status")).not.toBeInTheDocument();
     expect(await data.findWorker(andres.id)).toMatchObject({
       name: "Andrés Paredes",
     });
