@@ -170,6 +170,28 @@ describe("adding an Off-cycle from the Schedules tab", () => {
 
     expect(await dialog.findByText("Enter a name")).toBeVisible();
   });
+
+  it("checks its name and Pay date before it's sent", async () => {
+    const { payGroupId } = await addSchedulablePayGroup(owner, data, "VA");
+    renderAt(`/schedules/${payGroupId}`, data);
+
+    const dialog = await openAdd();
+    const name = dialog.getByLabelText("Name");
+    fireEvent.change(name, { target: { value: "x".repeat(101) } });
+    fireEvent.blur(name);
+    expect(name).toHaveAccessibleDescription(
+      "Keep the name to 100 characters or fewer",
+    );
+
+    fireEvent.change(name, { target: { value: "" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Add" }));
+    // At once, with no answer to wait for.
+    expect(name).toHaveAccessibleDescription("Enter a name");
+    expect(name).toHaveFocus();
+    expect(dialog.getByLabelText("Pay date")).toHaveAccessibleDescription(
+      /Choose a Pay date$/,
+    );
+  });
 });
 
 describe("an Off-cycle on the Schedules tab", () => {

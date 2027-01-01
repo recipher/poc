@@ -21,18 +21,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@poc/ui/components/select";
+import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
 import { submissionOf } from "@poc/ui/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import { useFetcher } from "react-router";
 
+import { offCycleErrors, offCycleFields } from "../lib/off-cycle-checks";
 import { schedulesPath, useScheduleSearch } from "../lib/schedule-search";
 import type { UnmadeReason } from "../lib/schedules/schedule";
 import { UnmadeReasons } from "./unmade-reasons";
-import type {
-  action,
-  loader,
-  OffCycleFields,
-} from "../routes/schedules-off-cycle";
+import type { action, loader } from "../routes/schedules-off-cycle";
 
 /** The Milestone set select's value for Default: a Select's item can't be "". */
 const defaultKey = "default";
@@ -119,7 +117,12 @@ function OffCycleForm({
   const result =
     saving.data && "errors" in saving.data ? saving.data : undefined;
   const { running, error: failed } = submissionOf(saving);
-  const errors: Partial<Record<OffCycleFields, string>> = result?.errors ?? {};
+  const { form, field } = useInlineChecks({
+    fields: offCycleFields,
+    check: offCycleErrors,
+    idPrefix: "off-cycle",
+    server: result,
+  });
   const refusal =
     result?.refusal ??
     (offers.data?.closed
@@ -171,9 +174,8 @@ function OffCycleForm({
         </DialogDescription>
       </DialogHeader>
       <saving.Form
+        {...form}
         method="post"
-        // Each field says itself what's wrong, as the server answers.
-        noValidate
         action={`${route}${search}`}
         className="flex flex-col gap-4"
       >
@@ -181,12 +183,7 @@ function OffCycleForm({
         {offCycle && (
           <input type="hidden" name="offCycleId" value={offCycle.id} />
         )}
-        <FormField
-          name="name"
-          id="off-cycle-name"
-          label="Name"
-          error={errors.name}
-        >
+        <FormField {...field("name")} label="Name">
           {(control) => (
             <Input
               {...control}
@@ -197,11 +194,9 @@ function OffCycleForm({
           )}
         </FormField>
         <FormField
-          name="payDate"
-          id="off-cycle-pay-date"
+          {...field("payDate")}
           label="Pay date"
           hint="Moved to the Working day before, should it fall on a non-working day"
-          error={errors.payDate}
         >
           {(control) => (
             <DatePicker
@@ -216,12 +211,7 @@ function OffCycleForm({
             />
           )}
         </FormField>
-        <FormField
-          name="milestoneSetId"
-          id="off-cycle-milestone-set"
-          label="Milestone set"
-          error={errors.milestoneSetId}
-        >
+        <FormField {...field("milestoneSetId")} label="Milestone set">
           {(control) => (
             <>
               <input
