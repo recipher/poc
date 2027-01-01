@@ -199,7 +199,7 @@ function WhatHappened({
         {[...changes].reverse().map((change) => (
           <li key={change.id} className="flex flex-wrap gap-x-3">
             <Moment at={change.at} uk className="w-52 text-muted-foreground" />
-            <span className="min-w-0 flex-1 break-words">
+            <span className="min-w-0 flex-1 basis-60 break-words">
               {whatChanged(change)}
             </span>
           </li>

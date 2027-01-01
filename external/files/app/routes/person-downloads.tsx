@@ -168,7 +168,7 @@ function Theirs({
           </h2>
           <p className="text-sm text-muted-foreground">{person.email}</p>
         </div>
-        <div className="w-80 max-w-full">
+        <div className="w-full sm:w-80">
           <DateRange
             size="sm"
             first={{

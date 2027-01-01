@@ -1,6 +1,6 @@
 import type { Noun } from "@poc/ui/lib/noun";
 
-/** What Everything and a Counterparty's page list, in one table. */
+/** What Everything lists, in one table. */
 export const entryNoun: Noun = {
   one: "Transfer or File request",
   many: "Transfers or File requests",

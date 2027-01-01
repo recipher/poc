@@ -85,17 +85,20 @@ function Group({
             />
           ))}
         </ul>
-        <Pager
-          label={`Pages of ${heading}`}
-          page={page}
-          pages={pages}
-          size={pageSize}
-          total={found}
-          href={(to) => listPageHref("/", search, param, to)}
-          renderLink={({ href, ...props }) => (
-            <Link to={href} preventScrollReset {...props} />
-          )}
-        />
+        {/* The heading already says how many a single page has. */}
+        {pages > 1 && (
+          <Pager
+            label={`Pages of ${heading}`}
+            page={page}
+            pages={pages}
+            size={pageSize}
+            total={found}
+            href={(to) => listPageHref("/", search, param, to)}
+            renderLink={({ href, ...props }) => (
+              <Link to={href} preventScrollReset {...props} />
+            )}
+          />
+        )}
       </ListLoading>
     </section>
   );

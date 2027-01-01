@@ -33,11 +33,7 @@ export function FilterHead({
       <span className="md:hidden">{label}</span>
       <Popover>
         <PopoverTrigger asChild>
-          <Button
-            size="sm"
-            variant="ghost"
-            className="-ml-2.5 max-md:hidden"
-          >
+          <Button size="sm" variant="ghost" className="-ml-2.5 max-md:hidden">
             <span aria-hidden>{label}</span>
             <span className="sr-only">
               {`Filter by ${inWords}${on ? `, ${chosen} chosen` : ""}`}

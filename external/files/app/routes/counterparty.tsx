@@ -1,8 +1,6 @@
-import { DocumentIcon } from "@heroicons/react/20/solid";
 import { useNudges } from "@poc/nudge/react-router";
 import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
 import { Pager } from "@poc/ui/components/pager";
-import { NothingYet } from "@poc/ui/patterns/empty-state";
 import { RecordHeader } from "@poc/ui/patterns/record-header";
 import { data, Link, useLocation } from "react-router";
 
@@ -16,7 +14,6 @@ import { exchangedParam } from "../lib/everything";
 import { newFileRequestPath } from "../lib/file-requests";
 import { askFiles } from "../lib/files-data.server";
 import { askedPageOf, listPageHref, pageSize } from "../lib/list-page";
-import { entryNoun } from "../lib/nouns";
 import { counterpartyPage } from "../lib/other-apps";
 import {
   type CounterpartyType,
@@ -92,36 +89,28 @@ export default function Counterparty({ loaderData }: Route.ComponentProps) {
         <h3 id="exchanged" className="font-medium">
           Everything exchanged
         </h3>
-        {exchanged.found === 0 ? (
-          <NothingYet
-            icon={DocumentIcon}
-            noun={entryNoun}
-            line="They appear here once someone sends files or asks for them."
+        <ListLoading label="Everything exchanged" params={[exchangedParam]}>
+          <EntriesTable
+            label="Everything exchanged"
+            entries={exchanged.entries}
+            who={false}
           />
-        ) : (
-          <ListLoading label="Everything exchanged" params={[exchangedParam]}>
-            <EntriesTable
-              label="Everything exchanged"
-              entries={exchanged.entries}
-              who={false}
-            />
-            <Pager
-              page={exchanged.page}
-              pages={exchanged.pages}
-              size={pageSize}
-              total={exchanged.found}
-              href={(to) =>
-                listPageHref(
-                  pathname,
-                  new URLSearchParams(search),
-                  exchangedParam,
-                  to,
-                )
-              }
-              renderLink={({ href, ...props }) => <Link to={href} {...props} />}
-            />
-          </ListLoading>
-        )}
+          <Pager
+            page={exchanged.page}
+            pages={exchanged.pages}
+            size={pageSize}
+            total={exchanged.found}
+            href={(to) =>
+              listPageHref(
+                pathname,
+                new URLSearchParams(search),
+                exchangedParam,
+                to,
+              )
+            }
+            renderLink={({ href, ...props }) => <Link to={href} {...props} />}
+          />
+        </ListLoading>
       </section>
     </article>
   );
