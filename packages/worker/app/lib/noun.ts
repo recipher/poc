@@ -6,5 +6,3 @@ export const workerNoun: Noun = {
   a: "a",
   it: "they",
 };
-
-export const noteNoun: Noun = { one: "Note", many: "Notes", a: "a", it: "it" };

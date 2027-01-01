@@ -23,7 +23,7 @@ import {
 import { workerSelf } from "../test/fga";
 import { networkFailure, serverError, withServer } from "../test/server-action";
 import { TestRoot } from "../test/test-root";
-import { expectNoToast } from "../test/toasts";
+import { expectNoToast, findToast } from "../test/toasts";
 import Worker, {
   action as workerAction,
   loader as workerLoader,
@@ -258,8 +258,10 @@ describe("adding a Note", () => {
     const [added] = await notes();
     expect(added).toHaveTextContent("Alice");
     await waitFor(() => expect(noteBox()).toHaveValue(""));
-    // The Note at the top says it was kept: no toast.
-    await expectNoToast();
+    expect(await findToast("status")).toHaveTextContent(
+      "Added the Note to Ada Okafor",
+    );
+    dismissToasts();
   });
 
   it.each([
@@ -285,6 +287,19 @@ describe("adding a Note", () => {
       await expectNoToast();
     },
   );
+
+  it("doesn't carry what was typed about one Worker over to the next", async () => {
+    const id = await addWorker("Zofia Lis");
+    await addWorker("Zofia Nowak");
+    renderAt(`/workers/${id}?q=zofia`);
+    await screen.findByRole("heading", { name: "Zofia Lis" });
+    fireEvent.change(noteBox(), { target: { value: "Zofia Lis is away." } });
+
+    fireEvent.click(screen.getByRole("link", { name: /Zofia Nowak/ }));
+
+    await screen.findByRole("heading", { name: "Zofia Nowak" });
+    expect(noteBox()).toHaveValue("");
+  });
 
   it("takes a Note of exactly 2,000 characters, once trimmed", async () => {
     const id = await addWorker("Yara Haddad");

@@ -1,6 +1,7 @@
 import { askFga } from "@poc/fga/react-router.server";
 import type { ComboboxOption } from "@poc/ui/components/combobox";
 import type { FieldErrors } from "@poc/ui/hooks/use-inline-checks";
+import { noteFields } from "@poc/ui/lib/note";
 import { data, redirect, type RouterContextProvider } from "react-router";
 import type { z } from "zod";
 
@@ -19,7 +20,6 @@ import { unknownCopy } from "./copies";
 import { isAdministrator, mayAddWorkerTo } from "./worker-actions.server";
 import {
   datesMessages,
-  noteFields,
   workerFields,
   workerMessages,
   type DatesOutOfOrder,

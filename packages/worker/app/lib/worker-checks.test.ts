@@ -1,3 +1,4 @@
+import { checkNote, noteFields } from "@poc/ui/lib/note";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -5,12 +6,7 @@ import {
   noteInput,
   workerInput,
 } from "../data/worker-input.server";
-import {
-  checkNote,
-  checkWorker,
-  noteFields,
-  workerFields,
-} from "./worker-checks";
+import { checkWorker, workerFields } from "./worker-checks";
 import { accountRequired } from "./worker-form.server";
 
 const valid = {
