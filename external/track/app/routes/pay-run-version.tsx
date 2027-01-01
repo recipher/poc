@@ -7,7 +7,8 @@ import {
   TableRow,
 } from "@poc/ui/components/table";
 import { formatDate } from "@poc/ui/lib/date";
-import { data, isRouteErrorResponse, Link, useLocation } from "react-router";
+import { useAddressSearch } from "@poc/ui/react-router";
+import { data, isRouteErrorResponse, Link } from "react-router";
 
 import { Parties } from "../components/parties";
 import { milestoneStateLabels } from "../lib/pay-runs";
@@ -37,7 +38,7 @@ function completion(milestone: {
 }
 
 function AllVersions({ payRunId }: { payRunId: string }) {
-  const { search } = useLocation();
+  const search = useAddressSearch();
   return (
     <Link
       to={`/pay-runs/${payRunId}/versions${search}`}

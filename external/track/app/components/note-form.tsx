@@ -2,6 +2,7 @@ import { Button } from "@poc/ui/components/button";
 import { FormField } from "@poc/ui/components/form-field";
 import { Textarea } from "@poc/ui/components/textarea";
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
+import { useOwnFormAction } from "@poc/ui/react-router";
 import { Form, useNavigation } from "react-router";
 
 import {
@@ -28,7 +29,12 @@ export function NoteForm({ invalid }: { invalid?: NoteFormErrors }) {
   });
 
   return (
-    <Form method="post" className="flex flex-col gap-2" {...checks.form}>
+    <Form
+      method="post"
+      action={useOwnFormAction()}
+      className="flex flex-col gap-2"
+      {...checks.form}
+    >
       <FormField
         {...checks.field("text")}
         label="Add a Note"

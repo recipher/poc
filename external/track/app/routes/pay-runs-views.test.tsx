@@ -24,6 +24,7 @@ import {
   scheduleRecord,
 } from "../test/events.ts";
 import { memberOf, viewerOf } from "../test/payroll-teams.ts";
+import { removeFilter, titlesIn } from "../test/list.ts";
 import { location, renderAt } from "../test/render";
 
 const db = await testDb<DB>();
@@ -162,11 +163,12 @@ describe("staying on a view of Pay runs", () => {
   it("keeps the List when its last filter of its own is taken off", async () => {
     renderAt("/pay-runs?overdue=yes", { db });
 
-    fireEvent.click(
-      await screen.findByRole("checkbox", { name: "Overdue only" }),
-    );
+    await screen.findByText("No Pay runs match");
+    removeFilter("Overdue");
 
-    expect(await screen.findByText(/^Acme staff/)).toBeVisible();
+    await waitFor(async () =>
+      expect(await titlesIn("Pay runs")).toContain("Acme staff"),
+    );
     expect(await layout()).toBe("List");
     expect(location()).toBe("/pay-runs?view=active");
   });
@@ -174,9 +176,14 @@ describe("staying on a view of Pay runs", () => {
   it("keeps the List when its filters are cleared", async () => {
     renderAt("/pay-runs?status=blocked", { db });
 
-    fireEvent.click(await screen.findByRole("link", { name: "Clear filters" }));
+    await screen.findByText("No Pay runs match");
+    fireEvent.click(
+      screen.getAllByRole("button", { name: "Clear filters" })[0]!,
+    );
 
-    expect(await screen.findByText(/^Acme staff/)).toBeVisible();
+    await waitFor(async () =>
+      expect(await titlesIn("Pay runs")).toContain("Acme staff"),
+    );
     expect(await layout()).toBe("List");
   });
 
@@ -195,7 +202,7 @@ describe("staying on a view of Pay runs", () => {
       renderAt(`/pay-runs/${acme.payRunId}?${query}`, { db });
 
       fireEvent.click(
-        await screen.findByRole("link", { name: "All Pay runs" }),
+        await screen.findByRole("link", { name: "Back to Pay runs" }),
       );
 
       await waitFor(() => expect(location()).toBe(`/pay-runs?${query}`));
@@ -211,21 +218,22 @@ describe("a User whose Pay runs are all historical", () => {
     vi.setSystemTime(new Date("2027-06-01T09:00:00.000Z"));
     renderAt("/pay-runs", { db, grants });
 
-    expect(await screen.findByText(/No current Pay runs/)).toBeVisible();
+    expect(await screen.findByText("No Pay runs to track now")).toBeVisible();
     await switchTo("Show Pay runs as", "List");
-    expect(await screen.findByText("No Pay runs to track yet.")).toBeVisible();
+    expect(await listView()).toBe("Active");
+    expect(await screen.findByText("No Pay runs to track now")).toBeVisible();
     await switchTo("Show Pay runs as", "Progress");
-    expect(await screen.findByText(/No current Pay runs/)).toBeVisible();
+    expect(await screen.findByText("No Pay runs to track now")).toBeVisible();
     await switchTo("Show Pay runs as", "List");
     await switchTo("Pay runs view", "Historical");
-    expect(await screen.findByText(/^Past staff/)).toBeVisible();
+    expect(await titlesIn("Pay runs")).toEqual(["Past staff"]);
   });
 });
 
 it("shows a User with no Pay runs only that, on the List too", async () => {
   renderAt("/pay-runs?view=active", { db, grants: {} });
 
-  expect(await screen.findByText("No Pay runs to track yet.")).toBeVisible();
+  expect(await screen.findByText("No Pay runs yet")).toBeVisible();
   expect(screen.queryByRole("group")).toBeNull();
   expect(screen.queryByRole("searchbox")).toBeNull();
 });

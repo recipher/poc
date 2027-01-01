@@ -18,7 +18,7 @@ test("an Administrator's progress shows to a Payroll manager and an Account team
   // alice, an Administrator, opens the announced Pay run from the list.
   await open(page, `${trackUrl}/pay-runs?view=active`);
   await page
-    .getByRole("list", { name: "Pay runs" })
+    .getByRole("region", { name: "Pay runs", exact: true })
     .getByRole("link")
     .filter({ hasText: announced.payGroup.name })
     .click();
@@ -58,7 +58,7 @@ test("an Administrator's progress shows to a Payroll manager and an Account team
     // Another Account's, which alice lists too.
     await expect(theirs.getByText(seededPayRun.payGroupName)).toHaveCount(0);
     const row = theirs
-      .getByRole("list", { name: "Pay runs" })
+      .getByRole("region", { name: "Pay runs", exact: true })
       .getByRole("link")
       .filter({ hasText: announced.payGroup.name });
     await expect(row).toContainText("Blocked");

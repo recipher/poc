@@ -149,20 +149,35 @@ describe("Pay groups", () => {
     );
   });
 
-  it("hides Archived Pay groups unless asked for them", async () => {
-    const { payGroup } = await payGroupOf({ archived: true });
+  it("lists either the Archived Pay groups or the rest, never both, offering the same filters", async () => {
+    const { payGroup, legalEntity } = await payGroupOf({ archived: true });
     const current = await payGroupOf();
-    await payRunOf(payGroup.id, "2027-01-29");
-    await payRunOf(current.payGroup.id, "2027-01-29");
+    const uncopied = testId("P");
+    for (const id of [payGroup.id, current.payGroup.id, uncopied]) {
+      await payRunOf(id, "2027-01-29");
+    }
 
-    expect(await listedIds()).not.toContain(payGroup.id);
-    const shown = await administrator.listPayGroups({ archived: true });
-    expect(shown.payGroups.map(({ id }) => id)).toEqual(
-      expect.arrayContaining([payGroup.id, current.payGroup.id]),
+    const rest = await administrator.listPayGroups();
+    const archived = await administrator.listPayGroups({ archived: true });
+
+    const restIds = rest.payGroups.map(({ id }) => id);
+    expect(restIds).toEqual(
+      expect.arrayContaining([current.payGroup.id, uncopied]),
     );
-    expect(shown.payGroups.find(({ id }) => id === payGroup.id)?.archived).toBe(
-      true,
-    );
+    expect(restIds).not.toContain(payGroup.id);
+    const archivedIds = archived.payGroups.map(({ id }) => id);
+    expect(archivedIds).toContain(payGroup.id);
+    expect(archivedIds).not.toContain(current.payGroup.id);
+    expect(archivedIds).not.toContain(uncopied);
+    expect(archived.payGroups.every(({ archived }) => archived)).toBe(true);
+
+    // So a filter in use keeps its name as Show Archived goes on and off.
+    for (const { legalEntities } of [rest, archived]) {
+      expect(legalEntities.map(({ id }) => id)).toEqual(
+        expect.arrayContaining([legalEntity.id, current.legalEntity.id]),
+      );
+    }
+    expect([rest.held, archived.held]).toEqual([true, true]);
   });
 
   it("searches by Pay group or Legal Entity name, ignoring case", async () => {
@@ -215,6 +230,7 @@ describe("Pay groups", () => {
     const owner = trackDataOf(db, { grants: {} });
 
     expect(await owner.listPayGroups()).toEqual({
+      held: false,
       payGroups: [],
       accounts: [],
       legalEntities: [],

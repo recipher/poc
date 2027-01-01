@@ -14,6 +14,7 @@ import {
   scheduleRecord,
   testId,
 } from "../test/events.ts";
+import { fieldsOf, rowsIn } from "../test/list.ts";
 import { contextOf, location, renderAt } from "../test/render";
 import { action as milestonesAction } from "./pay-run-milestones";
 
@@ -271,20 +272,17 @@ describe("a Pay run's progress", () => {
     expect(
       within(view).getByRole("link", { current: "page" }),
     ).toHaveTextContent("Active");
-    const item = (
-      await screen.findByText("Listed staff · Listed staff Ltd")
-    ).closest("li")!;
-    expect(
-      [...item.querySelectorAll("[data-field]")].map(
-        (field) => field.textContent,
-      ),
-    ).toEqual([
-      "Listed staff · Listed staff Ltd",
-      "Regular",
-      "30 Jun 2027",
+    const listed = async () =>
+      (await rowsIn("Pay runs"))
+        .map(fieldsOf)
+        .find(([title]) => title === "Listed staff");
+    expect(await listed()).toEqual([
+      "Listed staff",
+      "Listed staff Ltd",
+      "Regular · 30 Jun 2027",
+      "Next: Payroll approved, 25 Jan",
       "In progress",
       "Overdue",
-      "Next: Payroll approved, 25 Jan 2027",
     ]);
 
     for (const milestone of payRun.milestones.slice(1)) {
@@ -294,18 +292,11 @@ describe("a Pay run's progress", () => {
     }
     fireEvent.click(within(view).getByRole("link", { name: "Historical" }));
     await waitFor(() => expect(location()).toBe("/pay-runs?view=historical"));
-    const historical = await screen.findByText(
-      "Listed staff · Listed staff Ltd",
-    );
-    await waitFor(() =>
-      expect(
-        [...historical.closest("li")!.querySelectorAll("[data-field]")].map(
-          (field) => field.textContent,
-        ),
-      ).toEqual([
-        "Listed staff · Listed staff Ltd",
-        "Regular",
-        "30 Jun 2027",
+    await waitFor(async () =>
+      expect(await listed()).toEqual([
+        "Listed staff",
+        "Listed staff Ltd",
+        "Regular · 30 Jun 2027",
         "Completed",
       ]),
     );

@@ -1,32 +1,29 @@
+import { UserGroupIcon } from "@heroicons/react/20/solid";
 import { useNudges } from "@poc/nudge/react-router";
+import { searchOf } from "@poc/ui/lib/search-string";
 import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
-import { SearchInput } from "@poc/ui/components/search-input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@poc/ui/components/select";
-import { Switch } from "@poc/ui/components/switch";
-import { cn } from "@poc/ui/lib/utils";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import { NoMatch, NothingYet } from "@poc/ui/patterns/empty-state";
+import { cleared, inUse, showArchived } from "@poc/ui/patterns/filters";
+import { ListAndDetail } from "@poc/ui/patterns/list-and-detail";
+import { useAddressFilters } from "@poc/ui/react-router";
+import { Link, Outlet, useLocation, useParams } from "react-router";
 
-import { ListPager } from "../components/list-pager";
-import { NoPayRuns } from "../components/no-pay-runs";
+import { NoPayGroupsHeld } from "../components/nothing-held";
 import { PayRunStatusBadge } from "../components/pay-run-badges";
 import {
-  type PayGroupListSearch,
+  accountFilters,
+  legalEntityFilter,
+} from "../components/pay-run-filters";
+import { askedPageOf, pageOfList, searchForPage } from "../lib/list-page";
+import { payGroupNoun } from "../lib/nouns";
+import {
   payFrequencyName,
-  payGroupSearchFor,
+  payGroupFilterValues,
   payGroupSearchOf,
 } from "../lib/pay-groups";
-import { askedPageOf, pageOfList } from "../lib/list-page";
 import { readTrack } from "../lib/track-data.server";
 
 import type { Route } from "./+types/pay-groups";
-
-const all = "all";
 
 export async function loader({ url, context }: Route.LoaderArgs) {
   // `url`, not `request.url`, which ends `.data` on a client-side navigation.
@@ -38,16 +35,21 @@ export async function loader({ url, context }: Route.LoaderArgs) {
     found,
     askedPageOf(url.search),
   );
-  return { search, payGroups, ...paged, ...options };
+  return { list: search, payGroups, ...paged, ...options };
 }
 
 export function meta() {
   return [{ title: "Pay groups" }];
 }
 
+/** What an address asks the list for, to tell one list from another. */
+const listed = (search: string) =>
+  JSON.stringify([payGroupSearchOf(search), askedPageOf(search)]);
+
 export default function PayGroups({ loaderData }: Route.ComponentProps) {
   const {
-    search,
+    list,
+    held,
     payGroups,
     total,
     page,
@@ -58,148 +60,93 @@ export default function PayGroups({ loaderData }: Route.ComponentProps) {
   } = loaderData;
   // Any Pay run's change may move a Pay group's latest status.
   useNudges({ kinds: ["pay-run"] });
-  const { pathname, search: query } = useLocation();
-  const navigate = useNavigate();
-  const selected = pathname.replace(/\/$/, "") !== "/pay-groups";
-  const filtered =
-    search.query.trim() !== "" ||
-    search.accountId !== undefined ||
-    search.legalEntityId !== undefined;
-  const searchWith = (changes: Partial<PayGroupListSearch>) =>
-    navigate({
-      pathname,
-      search: payGroupSearchFor({ ...search, ...changes }),
-    });
+  const { pathname, search: current } = useLocation();
+  const { payGroupId } = useParams();
+  const address = useAddressFilters();
+  // As the server writes it too: `?archived`, not `?archived=`.
+  const search = searchOf(new URLSearchParams(address.search));
+  // Ahead of the rows while they load, which `list` says.
+  const asked = payGroupSearchOf(search);
+  const loading = listed(search) !== listed(current);
+  const selected = payGroupId !== undefined;
+  const offered = [
+    ...accountFilters(accounts, asked.accountId ?? list.accountId),
+    legalEntityFilter(legalEntities),
+    showArchived,
+  ];
+  const used = inUse(offered, payGroupFilterValues(list));
 
   // A Pay group's address still gets its page, which says it's not found.
-  if (total === 0 && !selected && !filtered && !search.archived) {
+  if (!selected && !held) {
     return (
-      <main className="flex flex-1 flex-col px-6">
-        <NoPayRuns />
+      <main className="flex flex-1 flex-col p-6">
+        <NoPayGroupsHeld />
       </main>
     );
   }
 
   return (
-    <main className="flex flex-1 flex-col gap-6 px-6 md:flex-row">
-      <section
-        aria-label="Pay groups"
-        className={cn(
-          "flex flex-col gap-4 py-6 md:flex md:w-list-column md:shrink-0 md:border-r md:pr-6",
-          selected && "hidden",
-        )}
-      >
-        <SearchInput
-          label="Search Pay groups"
-          placeholder="Pay group or Legal Entity name"
-          value={search.query}
-          onSearch={(changed) => searchWith({ query: changed })}
-        />
-        {accounts.length > 1 && (
-          <Select
-            value={search.accountId ?? all}
-            onValueChange={(picked) =>
-              searchWith({ accountId: picked === all ? undefined : picked })
-            }
-          >
-            <SelectTrigger aria-label="Account" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={all}>All Accounts</SelectItem>
-              {accounts.map((account) => (
-                <SelectItem key={account.id} value={account.id}>
-                  {account.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
-        <Select
-          value={search.legalEntityId ?? all}
-          onValueChange={(picked) =>
-            searchWith({ legalEntityId: picked === all ? undefined : picked })
-          }
-        >
-          <SelectTrigger aria-label="Legal Entity" className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={all}>All Legal Entities</SelectItem>
-            {legalEntities.map((legalEntity) => (
-              <SelectItem key={legalEntity.id} value={legalEntity.id}>
-                {legalEntity.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <label className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
-          <Switch
-            checked={search.archived}
-            onCheckedChange={(archived) => searchWith({ archived })}
+    <ListAndDetail
+      noun={payGroupNoun}
+      shows={selected ? "record" : "list"}
+      selected={payGroupId}
+      backHref={`/pay-groups${search}`}
+      // With none to see, filtered or not, it says nothing of others'.
+      {...(held && {
+        search: {
+          query: asked.query,
+          onSearch: (typed: string) => address.change({ q: typed.trim() }),
+          placeholder: "Pay group or Legal Entity",
+        },
+        filters: {
+          offered,
+          values: payGroupFilterValues(asked),
+          onChange: address.change,
+        },
+      })}
+      rows={payGroups.map((payGroup) => ({
+        id: payGroup.id,
+        href: `/pay-groups/${payGroup.id}${search}`,
+        title: payGroup.name,
+        details: [
+          `${payGroup.legalEntity?.name ?? "Unknown Legal Entity"} · ${payFrequencyName(payGroup.frequency)}`,
+        ],
+        badges: (
+          <>
+            <PayRunStatusBadge status={payGroup.latestStatus} />
+            {payGroup.archived && <ArchivedBadge />}
+          </>
+        ),
+      }))}
+      loading={loading}
+      empty={
+        !held ? (
+          <NoPayGroupsHeld />
+        ) : list.query.trim() || used.length > 0 ? (
+          <NoMatch
+            noun={payGroupNoun}
+            query={list.query}
+            filters={used}
+            onClear={() => address.change({ q: "", ...cleared(offered) })}
           />
-          Show Archived
-        </label>
-        {total === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {search.query.trim() ? (
-              <>
-                No Pay groups match{" "}
-                <strong className="font-semibold text-foreground">
-                  {search.query.trim()}
-                </strong>
-                .
-              </>
-            ) : (
-              "No Pay groups."
-            )}
-          </p>
         ) : (
-          <ul aria-label="Pay groups" className="flex flex-col gap-1">
-            {payGroups.map((payGroup) => (
-              <li key={payGroup.id}>
-                <NavLink
-                  to={{ pathname: `/pay-groups/${payGroup.id}`, search: query }}
-                  className={({ isActive }) =>
-                    cn(
-                      "flex flex-col rounded-md px-3 py-2 hover:bg-muted",
-                      isActive && "bg-muted",
-                    )
-                  }
-                >
-                  <span data-field className="truncate font-medium">
-                    {payGroup.name}
-                  </span>
-                  <span className="flex gap-3 text-sm text-muted-foreground">
-                    <span data-field className="truncate">
-                      {payGroup.legalEntity?.name ?? "Unknown Legal Entity"}
-                    </span>
-                    <span data-field>
-                      {payFrequencyName(payGroup.frequency)}
-                    </span>
-                  </span>
-                  <span className="flex flex-wrap items-center gap-2">
-                    <PayRunStatusBadge
-                      data-field
-                      status={payGroup.latestStatus}
-                    />
-                    {payGroup.archived && <ArchivedBadge data-field />}
-                  </span>
-                </NavLink>
-              </li>
-            ))}
-          </ul>
-        )}
-        {total > 0 && (
-          <ListPager page={page} pages={pages} size={size} total={total} />
-        )}
-      </section>
-      <section
-        aria-label="Selected Pay group"
-        className={cn("min-w-0 flex-1 py-6 md:block", !selected && "hidden")}
-      >
-        <Outlet />
-      </section>
-    </main>
+          <NothingYet icon={UserGroupIcon} noun={payGroupNoun} />
+        )
+      }
+      paging={{
+        page,
+        // Only while it loads: an address past the last page shows the last.
+        asked: loading ? askedPageOf(search) : page,
+        pages,
+        size,
+        total,
+        href: (to) => pathname + searchForPage(search, to),
+      }}
+      renderLink={({ href, ...props }, { keepScroll }) => (
+        <Link to={href} preventScrollReset={keepScroll} {...props} />
+      )}
+    >
+      {(selected || payGroups.length > 0) && <Outlet />}
+    </ListAndDetail>
   );
 }

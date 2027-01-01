@@ -88,8 +88,7 @@ export default defineConfig([
     rules: { "poc/typographic-quotes": "error" },
   },
   {
-    // The design system's. Two are off while Track has uses of its own left:
-    // `no-list-column` and `no-match-text`.
+    // The design system's.
     files: ["**/*.{ts,tsx}"],
     ignores: ["**/*.test.{ts,tsx}"],
     plugins: { poc },
@@ -103,6 +102,8 @@ export default defineConfig([
       "poc/no-raw-radio": "error",
       "poc/no-date-format": "error",
       "poc/name-icon-button": "error",
+      "poc/no-list-column": "error",
+      "poc/no-match-text": "error",
     },
   },
   {

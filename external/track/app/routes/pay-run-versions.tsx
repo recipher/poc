@@ -8,7 +8,8 @@ import {
 } from "@poc/ui/components/table";
 import { formatDate } from "@poc/ui/lib/date";
 import { exactTime } from "@poc/ui/lib/relative-time";
-import { data, Link, useLocation } from "react-router";
+import { useAddressSearch } from "@poc/ui/react-router";
+import { data, Link } from "react-router";
 
 import { readTrack } from "../lib/track-data.server";
 
@@ -27,7 +28,7 @@ export default function PayRunVersions({
   params,
 }: Route.ComponentProps) {
   const { versions } = loaderData;
-  const { search } = useLocation();
+  const search = useAddressSearch();
   if (versions.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">No earlier versions.</p>

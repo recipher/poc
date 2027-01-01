@@ -17,6 +17,14 @@ import {
   scheduleRecord,
   testId,
 } from "../test/events.ts";
+import {
+  chips,
+  fieldsOf,
+  linksIn,
+  openFilters,
+  removeFilter,
+  rowsIn,
+} from "../test/list.ts";
 import { location, renderAt } from "../test/render";
 
 const db = await testDb<DB>();
@@ -99,51 +107,65 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-async function listedRows() {
-  const list = await screen.findByRole("list", { name: "Pay groups" });
-  return within(list)
-    .getAllByRole("listitem")
-    .map((item) =>
-      [...item.querySelectorAll("[data-field]")].map(
-        (field) => field.textContent,
-      ),
-    );
-}
+const listedRows = async () => (await rowsIn("Pay groups")).map(fieldsOf);
 
 describe("the Pay groups list", () => {
   it("lists the Pay groups with a Pay run, by name, with their Legal Entity, frequency and latest Pay run's status", async () => {
     renderAt("/pay-groups", { db });
 
     expect(await listedRows()).toEqual([
-      ["Monthly staff", "Acme Payroll Ltd", "Monthly", "Blocked"],
-      ["Weekly crew", "Globex UK Ltd", "Weekly", "Not started"],
+      ["Monthly staff", "Acme Payroll Ltd · Monthly", "Blocked"],
+      ["Weekly crew", "Globex UK Ltd · Weekly", "Not started"],
     ]);
   });
 
-  it("shows Archived Pay groups too once Show Archived is on", async () => {
-    renderAt("/pay-groups?archived", { db });
+  it("shows only the Archived once Show Archived is on, in place of the history entry", async () => {
+    renderAt("/pay-groups", { db });
+    await listedRows();
 
-    expect(await listedRows()).toEqual([
-      ["Monthly staff", "Acme Payroll Ltd", "Monthly", "Blocked"],
-      [
-        "Old contractors",
-        "Acme Payroll Ltd",
-        "Monthly",
-        "Not started",
-        "Archived",
-      ],
-      ["Weekly crew", "Globex UK Ltd", "Weekly", "Not started"],
-    ]);
+    await openFilters();
     fireEvent.click(screen.getByRole("switch", { name: "Show Archived" }));
+
+    await waitFor(async () =>
+      expect(await listedRows()).toEqual([
+        [
+          "Old contractors",
+          "Acme Payroll Ltd · Monthly",
+          "Not started",
+          "Archived",
+        ],
+      ]),
+    );
+    expect(location()).toBe("/pay-groups?archived");
+    expect(chips()).toEqual(["Archived"]);
+
+    removeFilter("Archived");
     await waitFor(() => expect(location()).toBe("/pay-groups"));
     expect(screen.queryByText("Old contractors")).toBeNull();
+  });
+
+  it("names a filter in use that holds no Archived Pay group", async () => {
+    renderAt(`/pay-groups?archived&legal-entity=${globexLtd.id}`, { db });
+
+    expect(await screen.findByText("No Pay groups match")).toBeVisible();
+    expect(
+      screen.getByText("Filters in use: Globex UK Ltd, Archived."),
+    ).toBeVisible();
+    fireEvent.click(
+      within(screen.getByText("No Pay groups match").parentElement!).getByRole(
+        "button",
+        { name: "Clear filters" },
+      ),
+    );
+    await waitFor(() => expect(location()).toBe("/pay-groups"));
+    expect(await listedRows()).toHaveLength(2);
   });
 
   it("searches by name, as the search says", async () => {
     renderAt("/pay-groups?q=globex", { db });
 
     expect(await listedRows()).toEqual([
-      ["Weekly crew", "Globex UK Ltd", "Weekly", "Not started"],
+      ["Weekly crew", "Globex UK Ltd · Weekly", "Not started"],
     ]);
     expect(
       screen.getByRole("searchbox", { name: "Search Pay groups" }),
@@ -155,9 +177,7 @@ describe("the Pay groups list", () => {
     expect((await listedRows()).map(([name]) => name)).toEqual([
       "Monthly staff",
     ]);
-    expect(screen.getByRole("combobox", { name: "Account" })).toHaveTextContent(
-      "Acme Construction",
-    );
+    expect(chips()).toEqual(["Acme Construction"]);
   });
 
   it("offers no Account filter to a User who sees only one Account", async () => {
@@ -169,6 +189,7 @@ describe("the Pay groups list", () => {
     expect((await listedRows()).map(([name]) => name)).toEqual([
       "Monthly staff",
     ]);
+    await openFilters();
     expect(
       screen.getByRole("combobox", { name: "Legal Entity" }),
     ).toBeVisible();
@@ -178,24 +199,22 @@ describe("the Pay groups list", () => {
   it("filters by Legal Entity", async () => {
     renderAt(`/pay-groups?legal-entity=${globexLtd.id}`, { db });
     expect((await listedRows()).map(([name]) => name)).toEqual(["Weekly crew"]);
-    expect(
-      screen.getByRole("combobox", { name: "Legal Entity" }),
-    ).toHaveTextContent("Globex UK Ltd");
+    expect(chips()).toEqual(["Globex UK Ltd"]);
   });
 
   it("says when nothing matches", async () => {
     renderAt("/pay-groups?q=nothing", { db });
 
-    expect(await screen.findByText(/No Pay groups match/)).toHaveTextContent(
-      "No Pay groups match nothing.",
-    );
+    expect(await screen.findByText("No Pay groups match")).toBeVisible();
+    expect(screen.getByText("You searched for “nothing”.")).toBeVisible();
   });
 
-  it("shows anyone but an Administrator no Pay runs to track yet", async () => {
+  it("shows anyone but an Administrator no Pay groups yet, and no filters", async () => {
     renderAt("/pay-groups", { db, grants: ownerGrants });
 
-    expect(await screen.findByText("No Pay runs to track yet.")).toBeVisible();
-    expect(screen.queryByRole("list", { name: "Pay groups" })).toBeNull();
+    expect(await screen.findByText("No Pay groups yet")).toBeVisible();
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(screen.queryByRole("region", { name: "Pay groups" })).toBeNull();
   });
 });
 
@@ -254,15 +273,11 @@ describe("a Pay group's page", () => {
     });
     fireEvent.click(within(list).getAllByRole("link")[2]!);
 
-    const payRuns = await screen.findByRole("list", { name: "Pay runs" });
+    const payRuns = await linksIn("Pay runs");
     expect(location()).toBe(
       `/pay-runs/${january}?pay-group=${monthly.id}&view=all`,
     );
-    expect(
-      within(payRuns)
-        .getAllByRole("link")
-        .map((link) => link.getAttribute("href")),
-    ).toEqual(
+    expect(payRuns.map((link) => link.getAttribute("href"))).toEqual(
       [february, march, january].map(
         (id) => `/pay-runs/${id}?pay-group=${monthly.id}&view=all`,
       ),

@@ -1,6 +1,6 @@
 import { data, redirect } from "react-router";
 
-import { ScheduledPayRunNotFound } from "../components/pay-run-not-found";
+import { ScheduledPayRunNotFound } from "../components/not-found";
 import { readTrack } from "../lib/track-data.server";
 
 import type { Route } from "./+types/scheduled-pay-run";

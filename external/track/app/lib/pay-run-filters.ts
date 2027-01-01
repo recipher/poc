@@ -1,10 +1,11 @@
+import type { FilterValues } from "@poc/ui/patterns/filters";
+
 import {
   type CycleKind,
   cycleKindLabels,
   type PayRunStatus,
   payRunStatusLabels,
 } from "./pay-runs.ts";
-import { firstPage } from "./list-page.ts";
 
 export interface PayRunFilters {
   search?: string;
@@ -34,8 +35,12 @@ const parameters = {
   payDateTo: "to",
 } as const satisfies Partial<Record<keyof PayRunFilters, string>>;
 
-/** What the address gives a filter that's only on or off, while on. */
-export const switchedOn = "yes";
+/**
+ * Whether the filter `parameter`, only on or off, is on: `?overdue=yes`, as
+ * Home links it, or `?overdue`, as the shared filters write it.
+ */
+export const isOn = (params: URLSearchParams, parameter: string) =>
+  ["", "yes"].includes(params.get(parameter) ?? "no");
 
 export type ListFilters = Pick<PayRunFilters, keyof typeof parameters>;
 
@@ -65,7 +70,7 @@ export function filtersOf(search: string): ListFilters {
     payrollProviderId: value("payrollProviderId"),
     cycleKind: isIn(cycleKindLabels, value("cycleKind")),
     status: isIn(payRunStatusLabels, value("status")),
-    overdue: params.get(parameters.overdue) === switchedOn || undefined,
+    overdue: isOn(params, parameters.overdue) || undefined,
     payDateFrom: day("payDateFrom"),
     payDateTo: day("payDateTo"),
   };
@@ -82,14 +87,10 @@ export function filtersOf(search: string): ListFilters {
 export const isFiltered = (filters: ListFilters) =>
   Object.keys(filters).some((key) => key !== "payGroupId");
 
-export function searchWith(search: string, filters: ListFilters) {
-  const params = firstPage(new URLSearchParams(search));
-  for (const parameter of Object.values(parameters)) params.delete(parameter);
-  for (const [key, parameter] of Object.entries(parameters)) {
-    const value = filters[key as keyof ListFilters];
-    if (value === undefined || value === false || value === "") continue;
-    params.set(parameter, value === true ? switchedOn : value);
-  }
-  const query = params.toString();
-  return query ? `?${query}` : "";
-}
+/** `filters` by their parameters in the address, as the shared filters take them. */
+export const filterValuesOf = (filters: ListFilters): FilterValues =>
+  Object.fromEntries(
+    Object.entries(filters)
+      .filter(([key]) => key in parameters)
+      .map(([key, value]) => [parameters[key as keyof ListFilters], value]),
+  );

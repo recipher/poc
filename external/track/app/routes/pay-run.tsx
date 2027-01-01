@@ -2,11 +2,12 @@ import { useNudges } from "@poc/nudge/react-router";
 import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
 import { RecordHeader } from "@poc/ui/patterns/record-header";
 import { TabBar } from "@poc/ui/components/tab-bar";
+import { useAddressSearch } from "@poc/ui/react-router";
 import { formatDate } from "@poc/ui/lib/date";
 import { data, Link, Outlet, useLocation } from "react-router";
 
 import { OverdueBadge, PayRunStatusBadge } from "../components/pay-run-badges";
-import { BackToList, PayRunNotFound } from "../components/pay-run-not-found";
+import { PayRunNotFound } from "../components/not-found";
 import {
   AccountLink,
   LegalEntityLink,
@@ -39,14 +40,14 @@ const tabs = [
 export default function PayRun({ loaderData }: Route.ComponentProps) {
   const { payRun, manages } = loaderData;
   useNudges({ kinds: ["pay-run"], id: payRun.id });
-  const { pathname, search } = useLocation();
+  const { pathname } = useLocation();
+  const search = useAddressSearch();
   const path = pathname.replace(/\/+$/, "");
   const base = `/pay-runs/${payRun.id}`;
 
   return (
     <article className="flex flex-col gap-4">
       <RecordHeader
-        back={<BackToList />}
         title={payRun.payGroup.name}
         badges={
           <>

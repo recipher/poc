@@ -14,6 +14,7 @@ import {
   scheduleEvent,
   scheduleRecord,
 } from "../test/events.ts";
+import { linksIn, titlesIn } from "../test/list.ts";
 import { renderAt } from "../test/render";
 
 const db = await testDb<DB>();
@@ -46,19 +47,12 @@ for (const { name, month } of twelve) {
   );
 }
 
-async function namesIn(label: string) {
-  const list = await screen.findByRole("list", { name: label });
-  return within(list)
-    .getAllByRole("listitem")
-    .map((item) => item.querySelector("[data-field]")?.textContent ?? "");
-}
-
 const pager = () => screen.getByRole("navigation", { name: "Pages" });
 
 describe("the Pay runs list, a page at a time", () => {
   it("shows the first 10 Pay runs, with a Pager to the next page", async () => {
     renderAt("/pay-runs?view=active", { db });
-    const names = await namesIn("Pay runs");
+    const names = await titlesIn("Pay runs");
     expect(names).toHaveLength(10);
     expect(names[0]).toContain("Group 01");
     expect(names[9]).toContain("Group 10");
@@ -72,7 +66,7 @@ describe("the Pay runs list, a page at a time", () => {
 
   it("shows the page its search asks for", async () => {
     renderAt("/pay-runs?view=active&page=2", { db });
-    const names = await namesIn("Pay runs");
+    const names = await titlesIn("Pay runs");
     expect(names).toHaveLength(2);
     expect(names[0]).toContain("Group 11");
     expect(within(pager()).getByText("11 to 12 of 12")).toBeTruthy();
@@ -80,13 +74,13 @@ describe("the Pay runs list, a page at a time", () => {
 
   it("shows the last page for one past the end", async () => {
     renderAt("/pay-runs?view=active&page=9", { db });
-    expect(await namesIn("Pay runs")).toHaveLength(2);
+    expect(await titlesIn("Pay runs")).toHaveLength(2);
     expect(within(pager()).getByText("11 to 12 of 12")).toBeTruthy();
   });
 
   it("goes back to the first page when the view changes", async () => {
     renderAt("/pay-runs?view=active&page=2", { db });
-    await namesIn("Pay runs");
+    await titlesIn("Pay runs");
     const views = screen.getByRole("group", { name: "Pay runs view" });
     expect(
       within(views)
@@ -97,8 +91,7 @@ describe("the Pay runs list, a page at a time", () => {
 
   it("keeps the page in each Pay run's link, so the list beside it stays put", async () => {
     renderAt("/pay-runs?view=active&page=2", { db });
-    const list = await screen.findByRole("list", { name: "Pay runs" });
-    const [first] = within(list).getAllByRole("link");
+    const [first] = await linksIn("Pay runs");
     expect(first?.getAttribute("href")).toMatch(/\?view=active&page=2$/);
   });
 });
@@ -106,7 +99,7 @@ describe("the Pay runs list, a page at a time", () => {
 describe("the Pay groups list, a page at a time", () => {
   it("shows the first 10 Pay groups, by name, with a Pager to the next page", async () => {
     renderAt("/pay-groups", { db });
-    const names = await namesIn("Pay groups");
+    const names = await titlesIn("Pay groups");
     expect(names).toEqual(twelve.slice(0, 10).map(({ name }) => name));
     expect(within(pager()).getByText("1 to 10 of 12")).toBeTruthy();
     expect(
@@ -118,7 +111,7 @@ describe("the Pay groups list, a page at a time", () => {
 
   it("shows the page its search asks for, keeping the rest of the search", async () => {
     renderAt("/pay-groups?q=group&page=2", { db });
-    expect(await namesIn("Pay groups")).toEqual(["Group 11", "Group 12"]);
+    expect(await titlesIn("Pay groups")).toEqual(["Group 11", "Group 12"]);
     expect(
       within(pager())
         .getByRole("link", { name: "Previous page" })
@@ -128,6 +121,6 @@ describe("the Pay groups list, a page at a time", () => {
 
   it("shows the last page for one past the end", async () => {
     renderAt("/pay-groups?page=9", { db });
-    expect(await namesIn("Pay groups")).toEqual(["Group 11", "Group 12"]);
+    expect(await titlesIn("Pay groups")).toEqual(["Group 11", "Group 12"]);
   });
 });
