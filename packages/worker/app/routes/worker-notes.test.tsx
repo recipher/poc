@@ -11,7 +11,7 @@ import {
   within,
 } from "@testing-library/react";
 import { createRoutesStub, RouterContextProvider } from "react-router";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import type { WorkerInput } from "../data/worker-input.server";
@@ -299,6 +299,23 @@ describe("adding a Note", () => {
 
     await screen.findByRole("heading", { name: "Zofia Nowak" });
     expect(noteBox()).toHaveValue("");
+  });
+
+  it("goes back to the box once it's added, ready for another", async () => {
+    // False in jsdom while nothing on the page has focus.
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    const id = await addWorker("Hana Sato");
+    renderAt(`/workers/${id}`);
+    await screen.findByRole("heading", { name: "Hana Sato" });
+
+    pane().getByRole("button", { name: "Add Note" }).focus();
+    submitNote("Rang them.");
+
+    await notes();
+    await waitFor(() => expect(noteBox()).toHaveValue(""));
+    expect(noteBox()).toHaveFocus();
+    vi.restoreAllMocks();
+    dismissToasts();
   });
 
   it("takes a Note of exactly 2,000 characters, once trimmed", async () => {

@@ -142,22 +142,26 @@ describe("the form", () => {
     expect(box()).toHaveAccessibleDescription("Enter a Note");
   });
 
-  it("can't be sent twice, and keeps its label while it adds", () => {
+  it("can't be sent twice, and keeps its button's label while it adds", () => {
     render(<Page form={{ ...form, adding: true }} />);
 
     expect(add()).toBeDisabled();
   });
 
   it("starts again once a Note is added, with focus back in the box", () => {
+    // False in jsdom while nothing on the page has focus.
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
     const { rerender } = render(<Page form={form} />);
     type("Call back on Monday.");
     add().focus();
 
     rerender(<Page form={{ ...form, adding: true }} />);
+    expect(box()).toHaveFocus();
     rerender(<Page form={{ ...form, added: 1 }} />);
 
     expect(box()).toHaveValue("");
     expect(box()).toHaveFocus();
+    vi.restoreAllMocks();
   });
 
   it("leaves focus where the User has moved it", () => {

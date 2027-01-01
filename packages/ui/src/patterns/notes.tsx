@@ -65,8 +65,8 @@ const noun: Noun = { one: "Note", many: "Notes", a: "a", it: "it" };
  * Where the next record opens in the same place, as in a `ListAndDetail`, `key` it by
  * the record, or a Note half written moves on to the next one.
  *
- * Once one is added, or couldn't be, focus goes back to the box, unless the User
- * has moved it. The App says so in a toast.
+ * As one is sent, focus goes back to the box, and stays there once it's added,
+ * unless the User has moved it. The App says how it went in a toast.
  */
 export function Notes({
   notes,
@@ -117,12 +117,15 @@ function NoteForm({ adding, added, invalid, renderForm }: NoteFormState) {
   const box = React.useRef<HTMLTextAreaElement>(null);
   const wasAdding = React.useRef(adding);
   React.useEffect(() => {
-    // The button loses focus as it's disabled.
-    const lost =
-      document.activeElement === null ||
-      document.activeElement === document.body;
-    if (wasAdding.current && !adding && lost) box.current?.focus();
+    if (wasAdding.current === adding) return;
     wasAdding.current = adding;
+    // The button is disabled as a Note is sent, and the box is a new one once
+    // it's added: either would leave focus nowhere.
+    const active = document.activeElement;
+    const lost =
+      !active || active === document.body || active.matches(":disabled");
+    // Focus that's in the Shell, around the App, stays there.
+    if (lost && document.hasFocus()) box.current?.focus();
   }, [adding]);
 
   return (
