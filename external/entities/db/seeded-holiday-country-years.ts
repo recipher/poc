@@ -11,18 +11,18 @@ export type SeededCountryYear = Pick<
 
 /**
  * Real Holidays for the 11 seeded Countries (AU, BR, DE, GB, IE, IN, JP,
- * NL, PT, US, ZA), for 2026, 2027 and 2028, for Entities' seeded Copy of
- * Holidays: exported once, on 2026-12-11, from a local Holidays database
- * after a Sync from HolidayAPI, as Holidays' snapshot mapping carries them
+ * NL, PT, US, ZA), for the years below, for Entities' seeded Copy of
+ * Holidays: exported from a local Holidays database after a Sync of each
+ * year from HolidayAPI, as Holidays' snapshot mapping carries them
  * (ADR 0055): only the Holidays that count, not Removed or Dropped ones,
  * each with its name, date, Observed date when it has one, and Regions
  * (none meaning the whole Country), by date. Every Region code HolidayAPI
  * gave for these Countries was already `@poc/ui`'s.
  *
- * Generated, not hand-kept: re-export it, rather than edit it, once
- * `seeded-holiday-country-years.test.ts` says it no longer covers next
- * year. Real Holidays aren't shifted a year, since that gives moveable ones
- * the wrong dates.
+ * Generated, not hand-kept: once `seeded-holiday-country-years.test.ts`
+ * says it no longer covers the next two years, export it again, as the
+ * Holidays README's "Exporting the seeds' Holidays" says. Real Holidays
+ * aren't shifted a year, since that gives moveable ones the wrong dates.
  */
 export const seededCountryYears: SeededCountryYear[] = [
   {

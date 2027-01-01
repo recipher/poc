@@ -62,7 +62,7 @@ Entities also needs a second hand-made FGA client, `entities-writer` (write/dele
 Laid out as [every External App’s](../../docs/external-apps.md#the-database) (see `db/types.ts` and `db/migrations/`).
 
 - **Role & triggers**: `entities_app` deletes only from `outbox`, `tuple_outbox`, and Draft `schedules`/`schedule_dates`. Triggers enforce immutability on Milestone set versions/Milestones/Generations (`never_change`) and Schedule state transitions (`schedules_guard`).
-- **Seed (`db/seed.ts`)**: runs on non-production stages (production starts empty except migration-seeded default Milestone sets). Keeps hand-synced Copies of platform Accounts (`db/seeded-accounts.ts`) and exported HolidayAPI fixtures (`db/seeded-holiday-country-years.ts`, intentionally omitting Portugal next year so a Schedule skips periods; `seeded-holiday-country-years.test.ts` fails when it no longer covers next year). Nobody seeded may cover 1,000 records or more, where the local FGA’s lists stop.
+- **Seed (`db/seed.ts`)**: runs on non-production stages (production starts empty except migration-seeded default Milestone sets). Keeps hand-synced Copies of platform Accounts (`db/seeded-accounts.ts`) and exported HolidayAPI fixtures (`db/seeded-holiday-country-years.ts`, intentionally omitting Portugal next year so a Schedule skips periods; `seeded-holiday-country-years.test.ts` fails when it no longer covers the next two years: [export it again](../holidays/README.md#exporting-the-seeds-holidays)). Nobody seeded may cover 1,000 records or more, where the local FGA’s lists stop.
 
 ## Events
 

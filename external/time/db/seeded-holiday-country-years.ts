@@ -13,14 +13,14 @@ export type SeededCountryYear = Pick<
  * Time's Copy of Entities' seeded Country-years
  * (`external/entities/db/seeded-holiday-country-years.ts`): real Holidays
  * for the 11 seeded Countries (AU, BR, DE, GB, IE, IN, JP, NL, PT, US, ZA),
- * for 2026, 2027 and 2028, exported once, on 2026-12-11, from a local
- * Holidays database after a Sync from HolidayAPI, as Holidays' snapshot
+ * for the years below, exported from a local Holidays database after a Sync
+ * of each year from HolidayAPI, as Holidays' snapshot
  * mapping carries them (ADR 0055): only the Holidays that count, each with
  * its name, date, Observed date when it has one, and Regions (none meaning
  * the whole Country), by date.
  *
- * Copied whole, not hand-kept: when Entities' is exported again, copy it
- * again. Time never imports it, and drift is harmless, since the seed
+ * Generated, not hand-kept: Holidays' `npm run export:country-years` writes
+ * it and Entities' together. Time never imports it, and drift is harmless, since the seed
  * writes it at version 0 and any real snapshot, or Holidays' announce,
  * replaces a Country-year.
  */

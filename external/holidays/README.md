@@ -93,6 +93,13 @@ Holidays announces each Country-year whole as one snapshot ([ADR 0055](../../doc
 - **Drains**: site writes (`writeThenDrain`, 2 s cap), `HolidaysSync`, migrator, and `HolidaysOutboxSweep` (daily while cluster can pause, every minute once it can’t).
 - **Stage deploy order**: deploy receivers first (platform’s `AccountSubscriber`, Entities, Time), then Holidays, then `npm run announce`. Any snapshot published before a rule exists is lost.
 
+### Exporting the seeds’ Holidays
+
+Entities’ and Time’s seeds hold real Holidays for 11 Countries in their `db/seeded-holiday-country-years.ts`. When Entities’ `seeded-holiday-country-years.test.ts` says they no longer cover the next two years, export them again:
+
+1. In [Shell mode](../../docs/external-apps.md#shell-mode), Sync each year to export on `/holidays/sync`, which offers up to two years ahead. Isolation’s Holidays are invented.
+2. Run `npm run export:country-years -- 2026 2029` with the first and last year. It reads the local database, writes both files, and writes neither if a Country-year isn’t Synced. Keep 2026, which tests use.
+
 ### Announcing Working weeks
 
 Each Working week write outboxes `Working week added` or `Working week changed` ([`@poc/events`](../../packages/events/README.md#working-week-events)). Migration-seeded Working weeks are announced only by `npm run announce`. Deploy Holidays after the Apps that hold Copies: see [Time’s deploy order](../time/README.md#the-deploy-order) and [Moving the Working weeks to Holidays](../time/README.md#moving-the-working-weeks-to-holidays).
