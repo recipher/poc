@@ -324,6 +324,40 @@ Time off is a strip under the date, half of it for a Half day. Weekends, Holiday
 
 These are 16 of the 120 pictures after, each with one before. The rest: [before](1685/before) and [after](1685/after). Who’s off is redrawn for phones in #1686.
 
+## #1686: Time’s Team and Approvals
+
+Team’s Workers and requests, and Approvals’ Accounts, are on the shared list, with its filters in a panel and its empty states. On a phone, who’s off was folded above the list; now it’s a third choice beside Workers and Requests, a week at a time. Everywhere it names each Type beside its colour, says Half day and Requested in words, and marks today as every calendar does.
+
+| | Before | After |
+| --- | --- | --- |
+| Team, with who’s off beside it | <img src="1686/before/team-desktop-light.png" width="360"> | <img src="1686/after/team-desktop-light.png" width="360"> |
+| The same, in dark | <img src="1686/before/team-desktop-dark.png" width="360"> | <img src="1686/after/team-desktop-dark.png" width="360"> |
+| Team, on a phone | <img src="1686/before/team-phone-light.png" width="180"> | <img src="1686/after/team-phone-light.png" width="180"> |
+| Requests to decide | <img src="1686/before/team-requests-yours-desktop-light.png" width="360"> | <img src="1686/after/team-requests-yours-desktop-light.png" width="360"> |
+| Some couldn’t be decided | <img src="1686/before/team-requests-undecided-desktop-light.png" width="360"> | <img src="1686/after/team-requests-undecided-desktop-light.png" width="360"> |
+| Every request, on a phone in dark | <img src="1686/before/team-requests-phone-dark.png" width="180"> | <img src="1686/after/team-requests-phone-dark.png" width="180"> |
+| Workers with Missing days | <img src="1686/before/team-missing-desktop-light.png" width="360"> | <img src="1686/after/team-missing-desktop-light.png" width="360"> |
+| The Archived | <img src="1686/before/team-archived-desktop-light.png" width="360"> | <img src="1686/after/team-archived-desktop-light.png" width="360"> |
+| Nobody matches | <img src="1686/before/team-no-match-desktop-light.png" width="360"> | <img src="1686/after/team-no-match-desktop-light.png" width="360"> |
+| A Worker beside the list, in dark | <img src="1686/before/worker-desktop-dark.png" width="360"> | <img src="1686/after/worker-desktop-dark.png" width="360"> |
+| Approvals | <img src="1686/before/approvals-desktop-light.png" width="360"> | <img src="1686/after/approvals-desktop-light.png" width="360"> |
+| An Account’s own steps, in dark | <img src="1686/before/approvals-own-steps-desktop-dark.png" width="360"> | <img src="1686/after/approvals-own-steps-desktop-dark.png" width="360"> |
+| Approvals, on a phone | <img src="1686/before/approvals-phone-light.png" width="180"> | <img src="1686/after/approvals-phone-light.png" width="180"> |
+
+With no “before”:
+
+| | In light | In dark |
+| --- | --- | --- |
+| A busy week | <img src="1686/after/team-off-phone-light.png" width="180"> | <img src="1686/after/team-off-phone-dark.png" width="180"> |
+| Next week | <img src="1686/after/team-off-next-week-phone-light.png" width="180"> | <img src="1686/after/team-off-next-week-phone-dark.png" width="180"> |
+| A week with nobody off | <img src="1686/after/team-off-nobody-phone-light.png" width="180"> | <img src="1686/after/team-off-nobody-phone-dark.png" width="180"> |
+| The switch with its counts, 360px wide | <img src="1686/after/team-off-narrow-phone-light.png" width="180"> | <img src="1686/after/team-off-narrow-phone-dark.png" width="180"> |
+| The filters | <img src="1686/after/team-filters-phone-light.png" width="180"> | <img src="1686/after/team-filters-phone-dark.png" width="180"> |
+| One Account alone, with its Export | <img src="1686/after/team-account-phone-light.png" width="180"> | <img src="1686/after/team-account-phone-dark.png" width="180"> |
+| Approvals, whose “before” in dark wasn’t kept | <img src="1686/after/approvals-desktop-light.png" width="360"> | <img src="1686/after/approvals-desktop-dark.png" width="360"> |
+
+These are 13 of the 42 pairs, and the new views. The rest: [before](1686/before) and [after](1686/after). The gallery’s ten new pictures are in `packages/gallery/pictures` on the ticket’s branch: `count`, `tab-bar/Counts`, `view-switch/CountsOnAPhone`, and `list-and-detail/TickedTogether` and `PhoneViewOnAPhone`.
+
 ## #1692 and #1693: Account
 
 In their own pull request. Each “before” is `main`. Account moves onto the shared list, filter, dialogs and Notes, and its Closures and holidays onto a new shared editor.
