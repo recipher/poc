@@ -7,7 +7,7 @@ export default defineConfig({
     // shadcn's components, as `npx shadcn add` wrote them, are left out:
     // they're shadcn's code, not ours. Those we've added behaviour to and
     // test (button, sonner, spinner, tooltip) still count.
-    coverage: coverage(["src/**/*.{ts,tsx}"], {
+    coverage: coverage(["src/**/*.{js,ts,tsx}"], {
       exclude: [
         ...[
           "alert",
