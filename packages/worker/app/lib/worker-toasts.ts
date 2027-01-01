@@ -25,6 +25,7 @@ export function workerToasts(submitted: FormData): SubmissionMessages {
   return {
     saved: `${done} ${name}${ownerChangeToast(submitted, "email")}`,
     failed: `Couldn’t ${failed} ${name}: something went wrong. Try again.`,
+    refused: `You no longer have permission to ${failed} ${name}.`,
     failedIn: submitted.get("intent") === "archive" ? "dialog" : "toast",
   };
 }

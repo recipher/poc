@@ -1,5 +1,11 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { createRoutesStub, Form, redirect } from "react-router";
+import {
+  createRoutesStub,
+  Form,
+  redirect,
+  UNSAFE_ErrorResponseImpl,
+  useRouteError,
+} from "react-router";
 import { afterEach, expect, it } from "vitest";
 
 import { dismissToasts, Toaster } from "../components/sonner";
@@ -33,16 +39,32 @@ function Page() {
   );
 }
 
+function ErrorPage() {
+  return <h1>Error {(useRouteError() as { status: number }).status}</h1>;
+}
+
 /** Removes Ana, whose server action answers when the test says. */
-async function remove(failedIn: "toast" | "dialog") {
-  let settle!: { works: (value: unknown) => void; fails: () => void };
+async function remove(failedIn: "toast" | "dialog", refused?: string) {
+  let settle!: {
+    works: (value: unknown) => void;
+    fails: (status?: number) => void;
+  };
   const answered = new Promise((resolve, reject) => {
-    settle = { works: resolve, fails: () => reject(new TypeError("Failed")) };
+    settle = {
+      works: resolve,
+      fails: (status) =>
+        reject(
+          status
+            ? new UNSAFE_ErrorResponseImpl(status, "", null)
+            : new TypeError("Failed"),
+        ),
+    };
   });
   const Stub = createRoutesStub([
     {
       path: "/",
       Component: Page,
+      ErrorBoundary: ErrorPage,
       action: ({ request }) =>
         toastSubmission(
           () => answered,
@@ -50,6 +72,7 @@ async function remove(failedIn: "toast" | "dialog") {
           () => ({
             saved: "Removed Ana",
             failed: "Couldn’t remove Ana.",
+            refused,
             failedIn,
           }),
         ),
@@ -94,4 +117,23 @@ it("has no error where a toast says it", async () => {
     "Couldn’t remove Ana.",
   );
   expect(screen.getByText("ana: idle")).toBeInTheDocument();
+});
+
+it.each([
+  ["what the App says of it", "You can’t remove Ana."],
+  ["the failure, where the App says nothing of it", undefined],
+])("leaves a refusal to the dialog too, as %s", async (_, refused) => {
+  const { fails } = await remove("dialog", refused);
+  act(() => fails(403));
+
+  expect(
+    await screen.findByText(`ana: idle, ${refused ?? "Couldn’t remove Ana."}`),
+  ).toBeInTheDocument();
+});
+
+it("lets a 404 go on to the error boundary from a dialog, as the record has gone", async () => {
+  const { fails } = await remove("dialog");
+  act(() => fails(404));
+
+  expect(await screen.findByText("Error 404")).toBeInTheDocument();
 });
