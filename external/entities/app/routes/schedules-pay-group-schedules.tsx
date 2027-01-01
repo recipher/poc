@@ -1,4 +1,3 @@
-import { NoMatch } from "@poc/ui/patterns/empty-state";
 import { Switch } from "@poc/ui/components/switch";
 import { ViewSwitch } from "@poc/ui/components/view-switch";
 import { cn } from "@poc/ui/lib/utils";
@@ -70,7 +69,6 @@ import {
   regularChip,
   rowOf,
 } from "../lib/schedules/timeline-entries";
-import { cycleNoun } from "../lib/nouns";
 import { recordToasts } from "../lib/record-toasts";
 
 import type { Route } from "./+types/schedules-pay-group-schedules";
@@ -418,16 +416,15 @@ export default function SchedulesPayGroupSchedules({
       key={drafts.map(({ draft }) => draft.id).join()}
       {...loaderData}
       addsOffCycles={approves}
-      // Show Archived shows only the Archived Cycles, as it does in the lists.
-      cycles={loaderData.cycles.filter((cycle) => cycle.archived === archived)}
+      // Beside the others, unlike in the lists, so that their clashes show.
+      cycles={loaderData.cycles.filter((cycle) => archived || !cycle.archived)}
       entries={loaderData.entries.filter(
-        ({ cycle }) => (cycle.archived ?? false) === archived,
+        ({ cycle }) => archived || !cycle.archived,
       )}
       options={options}
       onOptions={setOptions}
       cycleIds={loaderData.cycles.map(({ id }) => id)}
-      // An Archived Cycle has no Drafts.
-      drafts={approves && !archived ? drafts : []}
+      drafts={approves ? drafts : []}
       refusal={refusal}
     />
   );
@@ -560,13 +557,7 @@ function SchedulesTab({
       </div>
       {refusal && <Refusal payGroupId={payGroupId} {...refusal} />}
       {clashes.length > 0 && <Clashes clashes={clashes} />}
-      {cycles.length === 0 ? (
-        <NoMatch
-          noun={cycleNoun}
-          filters={["Archived"]}
-          onClear={() => onOptions({ archivedCycles: false })}
-        />
-      ) : view === "list" ? (
+      {view === "list" ? (
         <SchedulesTimeline
           key={focus}
           entries={shown}

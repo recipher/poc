@@ -19,6 +19,7 @@ import {
   monthOf,
   monthsOn,
   partiesInWords,
+  cycleNameOf,
   periodNameOf,
   shortPeriodLabel,
   type CalendarParty,
@@ -215,7 +216,7 @@ function PeriodFlag({
         <button
           type="button"
           onClick={() => onPeriod(period.key)}
-          aria-label={`Starts ${shortPeriodLabel(period.label)}, ${period.cycle.name}, ${statusInWords(period.status)}`}
+          aria-label={`Starts ${shortPeriodLabel(period.label)}, ${cycleNameOf(period.cycle)}, ${statusInWords(period.status)}`}
           className="flex max-w-full min-w-0 cursor-pointer items-center gap-1 rounded text-2xs text-muted-foreground hover:bg-muted sm:px-1"
         >
           <CycleSwatch cycle={period.cycle} />

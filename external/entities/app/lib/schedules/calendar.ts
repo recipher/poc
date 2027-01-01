@@ -28,7 +28,15 @@ export interface CalendarCycle {
   name: string;
   /** Its swatch's classes (`cycleSwatchesOf`). */
   swatch: string;
+  archived?: boolean;
 }
+
+/** A Cycle's name where there's no room for an Archived badge. */
+export const cycleNameOf = ({
+  name,
+  archived,
+}: Pick<CalendarCycle, "name" | "archived">) =>
+  archived ? `${name} (Archived)` : name;
 
 /**
  * A Pay period as the calendars show it: its key, which choosing it
@@ -227,4 +235,4 @@ export const shortPeriodLabel = (label: string) =>
 
 /** A period named by its Cycle, `Quarterly bonus Oct – Dec 2026`. */
 export const periodNameOf = ({ cycle, label }: CalendarPeriod) =>
-  `${cycle.name} ${label}`;
+  `${cycleNameOf(cycle)} ${label}`;

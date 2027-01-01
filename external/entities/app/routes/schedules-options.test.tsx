@@ -85,7 +85,7 @@ describe("the Schedules tab's options in the address", () => {
   it("opens as a link says", async () => {
     const { page } = await scheduled("LV");
     renderAt(
-      `${page}?view=month&month=2027-01&hide=regular&hide-holidays=legalEntity`,
+      `${page}?view=month&month=2027-01&hide=regular&hide-holidays=legalEntity&archived-cycles`,
       data,
     );
 
@@ -98,7 +98,7 @@ describe("the Schedules tab's options in the address", () => {
       "aria-pressed",
       "false",
     );
-    expect(await toggle("Show Archived")).not.toBeChecked();
+    expect(await toggle("Show Archived")).toBeChecked();
   });
 
   it("shows today's month for one the calendar doesn't reach", async () => {
