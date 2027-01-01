@@ -10,7 +10,7 @@ Examples of the shared parts in `@poc/ui`, each drawn in its states with made-up
 
 ## Writing an example
 
-An example is a component exported from `examples/<part>.tsx`, where `<part>` is the part’s file name in `packages/ui`, or from `examples/chrome/<part>.tsx` for one in `packages/chrome`. Every export is an example, so leave helpers unexported. It’s found by its file and export, `button/Variants`, with nothing else to register.
+An example is a component exported from `examples/<part>.tsx`, where `<part>` is the part’s file name in `packages/ui`, from `examples/chrome/<part>.tsx` for one in `packages/chrome`, and `globals` for what `globals.css` adds that no part shows. Every export is an example, so leave helpers unexported. It’s found by its file and export, `button/Variants`, with nothing else to register.
 
 - **Everything is fixed**: made-up names, dates written out. The checks stop the page’s clock at 15 March 2027, 10:00 UTC, and run it for one second, so a part that reads the time or waits before it shows is safe to draw.
 - **It shows its state by itself**: a dialog is open from the start, a toast is asked for in an effect. Nothing clicks.
