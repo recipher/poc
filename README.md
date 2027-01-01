@@ -212,6 +212,22 @@ These are 4 of the 16 pairs. The rest: [before](paging/before) and [after](pagin
 
 14 gallery pictures changed too: [see them in the diff](https://github.com/recipher/poc/compare/bec163988...b454b8a61).
 
+## #1681: Track takes the new snapshot
+
+Only what the shared parts bring: paging says which rows it shows, Changes show exact times, details stack on a phone, and the reds, the focus mark and today in the calendar are easier to see. Track’s own pages move in #1682 and #1683.
+
+| | Before | After |
+| --- | --- | --- |
+| The list and its paging | <img src="1681/before/list-page-2-desktop-light.png" width="360"> | <img src="1681/after/list-page-2-desktop-light.png" width="360"> |
+| A Pay run’s Changes | <img src="1681/before/changes-desktop-light.png" width="360"> | <img src="1681/after/changes-desktop-light.png" width="360"> |
+| Progress, in dark | <img src="1681/before/progress-desktop-dark.png" width="360"> | <img src="1681/after/progress-desktop-dark.png" width="360"> |
+| The reason dialog’s focus mark, in dark | <img src="1681/before/pay-run-reason-desktop-dark.png" width="360"> | <img src="1681/after/pay-run-reason-desktop-dark.png" width="360"> |
+| Today in the date picker | <img src="1681/before/list-date-open-desktop-light.png" width="360"> | <img src="1681/after/list-date-open-desktop-light.png" width="360"> |
+| A Pay run, on a phone in dark | <img src="1681/before/pay-run-phone-dark.png" width="180"> | <img src="1681/after/pay-run-phone-dark.png" width="180"> |
+| No Notes yet, on a phone | <img src="1681/before/notes-none-phone-light.png" width="180"> | <img src="1681/after/notes-none-phone-light.png" width="180"> |
+
+These are 7 of the 128 pairs. The rest: [before](1681/before) and [after](1681/after).
+
 ## No pictures
 
 #1662, #1668, #1670, #1671 and #1672 change nothing that shows.
