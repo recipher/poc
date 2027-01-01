@@ -11,6 +11,7 @@ import { createTimeOffData } from "../data/time-off.server";
 import { createTimesheetData } from "../data/timesheet.server";
 import { createTimeData } from "../data/workers.server";
 import { location, renderAt as renderPage } from "../test/render";
+import { chips, filterSwitch } from "../test/list";
 import { worker } from "../test/worker.ts";
 
 // Team's list says who's behind with their Timesheet (ADR 0076): each Worker's
@@ -91,46 +92,30 @@ describe("Missing days on Team's list", () => {
     expect(
       within(await row(sanne.name)).queryByText(/Missing/),
     ).not.toBeInTheDocument();
-    expect(
-      (await shown()).getByRole("checkbox", {
-        name: "Only with Missing days (10)",
-      }),
-    ).not.toBeChecked();
+    expect(await filterSwitch("Only with Missing days (10)")).not.toBeChecked();
   });
 
   it("counts across every Worker, whatever the search", async () => {
     renderAt(`/team?q=${encodeURIComponent(sanne.name)}`, data, approver);
 
     expect(await names()).toEqual([sanne.name]);
-    expect(
-      (await shown()).getByRole("checkbox", {
-        name: "Only with Missing days (10)",
-      }),
-    ).toBeVisible();
+    expect(await filterSwitch("Only with Missing days (10)")).toBeVisible();
   });
 
-  it("narrows to Workers with Missing days with missing=1, kept on a Worker's link", async () => {
+  it("narrows to Workers with Missing days, kept on a Worker's link", async () => {
     renderAt("/team", data, approver);
 
-    fireEvent.click(
-      (await shown()).getByRole("checkbox", {
-        name: /Only with Missing days/,
-      }),
-    );
+    fireEvent.click(await filterSwitch(/Only with Missing days/));
 
-    await waitFor(() => expect(location()).toBe("/team?missing=1"));
+    await waitFor(() => expect(location()).toBe("/team?missing"));
     await waitFor(async () =>
       expect((await names()).sort()).toEqual([inigo.name, kenji.name].sort()),
     );
     expect(await row(kenji.name)).toHaveAttribute(
       "href",
-      `/team/${kenji.id}?missing=1`,
+      `/team/${kenji.id}?missing`,
     );
-    expect(
-      (await shown()).getByRole("checkbox", {
-        name: /Only with Missing days/,
-      }),
-    ).toBeChecked();
+    expect(await filterSwitch(/Only with Missing days/)).toBeChecked();
   });
 
   it("says when no Worker has Missing days", async () => {
@@ -140,20 +125,15 @@ describe("Missing days on Team's list", () => {
       approver,
     );
 
-    expect(
-      await (await shown()).findByText(/No Workers with Missing days match/),
-    ).toBeVisible();
+    expect(await (await shown()).findByText("No Workers match")).toBeVisible();
+    expect(chips()).toEqual(["Missing days"]);
   });
 
   it("never counts nor filters to the User's own Worker", async () => {
     renderAt("/team?missing=1", data, kenjiApprover);
 
     expect(await names()).toEqual([inigo.name]);
-    expect(
-      (await shown()).getByRole("checkbox", {
-        name: "Only with Missing days (5)",
-      }),
-    ).toBeChecked();
+    expect(await filterSwitch("Only with Missing days (5)")).toBeChecked();
   });
 
   it("shows no count on the User's own Worker's row", async () => {
@@ -177,10 +157,6 @@ describe("Missing days on Team's list", () => {
     renderAt("/team", data, approver);
 
     expect(within(await row(inigo.name)).getByText("4 Missing")).toBeVisible();
-    expect(
-      (await shown()).getByRole("checkbox", {
-        name: "Only with Missing days (9)",
-      }),
-    ).toBeVisible();
+    expect(await filterSwitch("Only with Missing days (9)")).toBeVisible();
   });
 });

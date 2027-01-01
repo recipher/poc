@@ -1,26 +1,41 @@
-import { Pager } from "@poc/ui/components/pager";
-import { SearchInput } from "@poc/ui/components/search-input";
-import { cn } from "@poc/ui/lib/utils";
-import { useState } from "react";
-import { NavLink, Outlet, useParams } from "react-router";
+import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
+import { NoMatch, NothingYet } from "@poc/ui/patterns/empty-state";
+import { inUse, showArchived } from "@poc/ui/patterns/filters";
+import { ListAndDetail } from "@poc/ui/patterns/list-and-detail";
+import { useAddressFilters } from "@poc/ui/react-router";
+import { BuildingOffice2Icon } from "@heroicons/react/20/solid";
+import { Link, Outlet, useLocation, useParams } from "react-router";
 
-import { TimePage } from "../components/time-header";
+import { TimeHeader, TimePage } from "../components/time-header";
 import { approvalsDataContext } from "../data/approvals.server";
 import {
   approvalAccountsOf,
   hasApprovals,
 } from "../lib/approval-access.server";
+import {
+  accountsPage,
+  type ApprovalsSearch,
+  approvalsSearchFor,
+  approvalsSearchOf,
+} from "../lib/approvals-search";
+import { accountNoun } from "../lib/nouns";
 import { sectionPaths } from "../lib/sections";
 import { notPermitted } from "../lib/sections.server";
 
 import type { Route } from "./+types/approvals";
 
-export async function loader({ context }: Route.LoaderArgs) {
+export async function loader({ request, params, context }: Route.LoaderArgs) {
   if (!(await hasApprovals(context))) notPermitted();
+  const accounts = await context
+    .get(approvalsDataContext)
+    .listAccounts(await approvalAccountsOf(context));
+  const search = approvalsSearchOf(new URL(request.url).search);
   return {
-    accounts: await context
-      .get(approvalsDataContext)
-      .listAccounts(await approvalAccountsOf(context)),
+    /** With one Account there's nothing to choose, so no list. */
+    several: accounts.length > 1,
+    anyArchived: accounts.some(({ archived }) => archived),
+    search,
+    ...accountsPage(accounts, search, params.accountId),
   };
 }
 
@@ -30,114 +45,97 @@ export function meta() {
 
 type ListedAccount = Route.ComponentProps["loaderData"]["accounts"][number];
 
-const perPage = 10;
-
 function followsText({ archived, ownSteps }: ListedAccount) {
-  if (archived) return "Archived, so on the default";
+  if (archived) return "Follows the default while it’s Archived";
   if (ownSteps === null) return "Default";
   return `Its own, ${ownSteps} ${ownSteps === 1 ? "step" : "steps"}`;
 }
 
-/** Below `md` it shows the list or the Account chosen, as Policies does. */
+const valuesOf = ({ archived }: ApprovalsSearch) => ({ archived });
+
 export default function Approvals({ loaderData }: Route.ComponentProps) {
-  const { accounts } = loaderData;
+  const {
+    several,
+    anyArchived,
+    search: list,
+    accounts,
+    page,
+    pages,
+    size,
+    total,
+  } = loaderData;
+  const { pathname, search: current } = useLocation();
   const { accountId } = useParams();
-  const [query, setQuery] = useState("");
-  const [page, setPage] = useState(() =>
-    Math.max(
-      1,
-      Math.ceil(
-        (accounts.findIndex(({ id }) => id === accountId) + 1) / perPage,
-      ),
-    ),
-  );
-  const wanted = query.trim().toLowerCase();
-  const shown = accounts.filter(({ name }) =>
-    name.toLowerCase().includes(wanted),
-  );
-  const pages = Math.max(1, Math.ceil(shown.length / perPage));
-  const current = Math.min(page, pages);
+  const address = useAddressFilters();
+  // Ahead of the rows while they load, which `list` says.
+  const asked = approvalsSearchOf(address.search);
+  const kept = approvalsSearchFor(asked);
+  const loading = kept !== approvalsSearchFor(approvalsSearchOf(current));
+  const offered = anyArchived || asked.archived ? [showArchived] : [];
 
+  if (!several) {
+    return (
+      <TimePage className="flex flex-1 flex-col p-6">
+        <Outlet />
+      </TimePage>
+    );
+  }
   return (
-    <TimePage className="flex flex-1 flex-col gap-6 p-6 md:flex-row md:py-0">
-      {accounts.length > 1 && (
-        <nav
-          aria-label="Accounts"
-          className={cn(
-            "flex flex-col gap-3 md:flex md:w-list-column md:shrink-0 md:border-r md:py-6 md:pr-6",
-            accountId && "hidden",
-          )}
-        >
-          <SearchInput
-            label="Search Accounts"
-            placeholder="Account"
-            value={query}
-            onSearch={(typed) => {
-              setQuery(typed);
-              setPage(1);
-            }}
-          />
-          {shown.length === 0 ? (
-            <p className="px-3 text-sm text-muted-foreground">
-              No Accounts match{" "}
-              <strong className="font-semibold text-foreground">{query}</strong>
-              .
-            </p>
-          ) : (
-            <ul className="flex flex-col gap-1">
-              {shown
-                .slice((current - 1) * perPage, current * perPage)
-                .map((account) => (
-                  <li key={account.id}>
-                    <NavLink
-                      to={`${sectionPaths.approvals}/${account.id}`}
-                      className={({ isActive }) =>
-                        cn(
-                          "flex flex-col rounded-md px-3 py-2 text-sm hover:bg-muted/60",
-                          isActive && "bg-muted",
-                        )
-                      }
-                    >
-                      <span className="truncate font-medium">
-                        {account.name}
-                      </span>
-                      <span className="text-muted-foreground">
-                        {followsText(account)}
-                      </span>
-                    </NavLink>
-                  </li>
-                ))}
-            </ul>
-          )}
-          {pages > 1 && (
-            <Pager
-              label="Pages of Accounts"
-              page={current}
-              pages={pages}
-              size={perPage}
-              total={shown.length}
-              href={String}
-              renderLink={({ href, ...props }) => (
-                <button
-                  type="button"
-                  {...props}
-                  onClick={() => setPage(Number(href))}
-                />
-              )}
+    <>
+      <TimeHeader />
+      <ListAndDetail
+        noun={accountNoun}
+        shows={accountId ? "record" : "list"}
+        selected={accountId}
+        backHref={sectionPaths.approvals + kept}
+        search={{
+          query: asked.query,
+          onSearch: (typed) => address.change({ q: typed.trim() }),
+          placeholder: "Account",
+        }}
+        {...(offered.length > 0 && {
+          filters: {
+            offered,
+            values: valuesOf(asked),
+            onChange: address.change,
+          },
+        })}
+        rows={accounts.map((account) => ({
+          id: account.id,
+          href: `${sectionPaths.approvals}/${account.id}${kept}`,
+          title: account.name,
+          details: [followsText(account)],
+          badges: account.archived && <ArchivedBadge />,
+        }))}
+        loading={loading}
+        empty={
+          list.query.trim() || list.archived ? (
+            <NoMatch
+              noun={accountNoun}
+              query={list.query}
+              filters={inUse(offered, valuesOf(list))}
+              onClear={() => address.change({ q: "", archived: undefined })}
             />
-          )}
-        </nav>
-      )}
-      <div className="min-w-0 flex-1 md:py-6">
-        <Outlet
-          context={{ several: accounts.length > 1 } satisfies ApprovalsOutlet}
-        />
-      </div>
-    </TimePage>
+          ) : (
+            <NothingYet icon={BuildingOffice2Icon} noun={accountNoun} />
+          )
+        }
+        paging={{
+          page,
+          // Only while it loads: an address past the last page shows the last.
+          asked: loading ? (asked.page ?? page) : page,
+          pages,
+          size,
+          total,
+          // Names the first page too: with none, it's the open Account's.
+          href: (to) => pathname + approvalsSearchFor({ ...asked, page: to }),
+        }}
+        renderLink={({ href, ...props }, { keepScroll }) => (
+          <Link to={href} preventScrollReset={keepScroll} {...props} />
+        )}
+      >
+        <Outlet />
+      </ListAndDetail>
+    </>
   );
-}
-
-export interface ApprovalsOutlet {
-  /** Whether the User has a list of Accounts to go back to. */
-  several: boolean;
 }

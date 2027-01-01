@@ -1,13 +1,14 @@
-import { UsersIcon } from "@heroicons/react/20/solid";
-import { EmptyState } from "@poc/ui/patterns/empty-state";
-import { redirect, useOutletContext } from "react-router";
+import { BuildingOffice2Icon } from "@heroicons/react/20/solid";
+import { useBesideList } from "@poc/ui/lib/beside-list";
+import { NothingChosen, NothingYet } from "@poc/ui/patterns/empty-state";
+import { redirect } from "react-router";
 
 import { approvalsDataContext } from "../data/approvals.server";
 import { approvalAccountsOf } from "../lib/approval-access.server";
+import { accountNoun } from "../lib/nouns";
 import { sectionPaths } from "../lib/sections";
 
 import type { Route } from "./+types/approvals-index";
-import type { ApprovalsOutlet } from "./approvals";
 
 /** With one Account there's nothing to choose. */
 export async function loader({ context }: Route.LoaderArgs) {
@@ -19,12 +20,9 @@ export async function loader({ context }: Route.LoaderArgs) {
 }
 
 export default function ApprovalsIndex() {
-  const { several } = useOutletContext<ApprovalsOutlet>();
-  return (
-    <EmptyState icon={UsersIcon} className={several ? "max-md:hidden" : ""}>
-      {several
-        ? "Choose an Account to see who approves its Workers’ requests."
-        : "No Accounts yet."}
-    </EmptyState>
+  return useBesideList() ? (
+    <NothingChosen icon={BuildingOffice2Icon} noun={accountNoun} />
+  ) : (
+    <NothingYet icon={BuildingOffice2Icon} noun={accountNoun} />
   );
 }

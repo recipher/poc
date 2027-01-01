@@ -48,7 +48,7 @@ describe("whosOffOf", () => {
       { t1: 0, t2: 3 },
     );
 
-    expect(whosOff.workers).toBe(2);
+    expect(whosOff.offToday).toBe(0);
     expect(whosOff.weeks[1]![0]).toEqual({ date: "2026-06-15", off: [] });
     expect(whosOff.weeks[1]![1]!.off).toEqual([
       {
@@ -66,7 +66,7 @@ describe("whosOffOf", () => {
   });
 
   it("marks off today Approved or Recorded Time off, not Requested", () => {
-    const { offToday } = whosOffOf(
+    const { offToday, whosOff } = whosOffOf(
       [
         day({ workerId: "w1", state: "approved" }),
         day({ workerId: "w2", state: "recorded", typeId: "t2" }),
@@ -77,6 +77,7 @@ describe("whosOffOf", () => {
       { t1: 0, t2: 1 },
     );
 
+    expect(whosOff.offToday).toBe(2);
     expect(offToday).toEqual({
       w1: { typeName: "Annual leave", colour: 0 },
       w2: { typeName: "Annual leave", colour: 1 },

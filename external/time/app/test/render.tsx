@@ -56,6 +56,8 @@ import YearlyAdditionHistory, {
 import Approvals, { loader as approvalsLoader } from "../routes/approvals";
 import ApprovalsAccount, {
   action as approvalsAccountAction,
+  clientAction as approvalsAccountClientAction,
+  ErrorBoundary as ApprovalsAccountError,
   loader as approvalsAccountLoader,
 } from "../routes/approvals-account";
 import ApprovalsIndex, {
@@ -85,10 +87,14 @@ import Templates, {
 } from "../routes/templates";
 import Team, {
   action as teamAction,
+  clientAction as teamClientAction,
   loader as teamLoader,
 } from "../routes/team";
 import TeamIndex from "../routes/team-index";
-import TeamWorker, { loader as teamWorkerLoader } from "../routes/team-worker";
+import TeamWorker, {
+  ErrorBoundary as TeamWorkerError,
+  loader as teamWorkerLoader,
+} from "../routes/team-worker";
 import TeamWorkerTimeOff, {
   action as teamWorkerTimeOffAction,
   loader as teamWorkerTimeOffLoader,
@@ -221,12 +227,13 @@ export function renderAt(
                 path: "team",
                 Component: Team,
                 loader: teamLoader,
-                action: teamAction,
+                action: withServer(teamClientAction, teamAction),
                 children: [
                   { index: true, Component: TeamIndex },
                   {
                     path: ":workerId",
                     Component: TeamWorker,
+                    ErrorBoundary: TeamWorkerError,
                     loader: teamWorkerLoader,
                     children: [
                       {
@@ -271,7 +278,11 @@ export function renderAt(
                     path: ":accountId",
                     Component: ApprovalsAccount,
                     loader: approvalsAccountLoader,
-                    action: approvalsAccountAction,
+                    action: withServer(
+                      approvalsAccountClientAction,
+                      approvalsAccountAction,
+                    ),
+                    ErrorBoundary: ApprovalsAccountError,
                   },
                 ],
               },

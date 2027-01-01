@@ -4,7 +4,7 @@ import { memoryPublisher } from "@poc/events/server";
 import type { UserLister } from "@poc/fga";
 import { administratorGrants, type Grants } from "@poc/fga/testing";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { seededAccount } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
@@ -13,6 +13,7 @@ import { createPoliciesData } from "../data/policies.server";
 import { createTimeData } from "../data/workers.server";
 import type { ApprovalStep } from "../lib/approval-steps";
 import { renderAt } from "../test/render";
+import { findToast, expectNoToast } from "../test/toasts";
 
 const db = await testDb<DB>();
 const data = createTimeData(db);
@@ -254,6 +255,8 @@ describe("steps that can’t be saved", () => {
   });
 
   it("are any by someone who has lost the role since", async () => {
+    // React logs an error that a page passes on.
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     const grants = { ...changer };
     await open(grants);
     click("Set up your own steps");
@@ -264,6 +267,7 @@ describe("steps that can’t be saved", () => {
     expect(
       await screen.findByRole("heading", { name: /permitted/i }),
     ).toBeVisible();
+    expect(logged).toHaveBeenCalled();
     expect(await kept()).toBeNull();
   });
 
@@ -274,7 +278,10 @@ describe("steps that can’t be saved", () => {
     await setArchived(true);
     save();
 
-    expect(await screen.findByText(/is Archived, so/)).toBeVisible();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /is Archived, so nobody can change its steps/,
+    );
+    await expectNoToast();
     expect(await kept()).toBeNull();
   });
 });
@@ -285,6 +292,9 @@ describe("going back to the default", () => {
     await open();
     click("Go back to the default");
 
+    expect(await findToast("status")).toHaveTextContent(
+      "Went back to the default",
+    );
     expect(await screen.findByText(/follows the default/)).toBeVisible();
     expect(await kept()).toBeNull();
     expect(

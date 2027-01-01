@@ -40,8 +40,8 @@ export interface OffToday {
 export interface WhosOff {
   today: string;
   weeks: { date: string; off: ShownDayOff[] }[][];
-  /** How many Workers are off on any of the days. */
-  workers: number;
+  /** How many Workers are off today, as `offToday` marks them. */
+  offToday: number;
 }
 
 /**
@@ -79,11 +79,6 @@ export function whosOffOf(
       off: off.filter((day) => day.date === date).map(shown),
     })),
   );
-  const workers = new Set(
-    weeks.flatMap((week) =>
-      week.flatMap((day) => day.off.map(({ workerId }) => workerId)),
-    ),
-  );
   const offToday: Record<string, OffToday> = {};
   for (const day of off) {
     if (day.date !== today || day.state === "requested") continue;
@@ -92,5 +87,8 @@ export function whosOffOf(
       colour: colours[day.typeId] ?? 0,
     };
   }
-  return { whosOff: { today, weeks, workers: workers.size }, offToday };
+  return {
+    whosOff: { today, weeks, offToday: Object.keys(offToday).length },
+    offToday,
+  };
 }

@@ -1,4 +1,5 @@
 import { CalendarIcon, ListBulletIcon } from "@heroicons/react/16/solid";
+import { Count } from "@poc/ui/components/count";
 import { ViewSwitch } from "@poc/ui/components/view-switch";
 import type { ViewLinkProps } from "@poc/ui/components/view-switch";
 
@@ -54,6 +55,43 @@ export function LinksAndButtons() {
           { value: "month", label: "Month" },
         ]}
         onChoose={nothing}
+      />
+    </div>
+  );
+}
+
+/** Three with counts, as wide as a 360px phone leaves them. */
+export function CountsOnAPhone() {
+  return (
+    <div className="w-78">
+      <ViewSwitch
+        fill
+        label="Team’s lists"
+        current="off"
+        views={[
+          { value: "workers", label: "Workers", href: "#workers" },
+          {
+            value: "requests",
+            label: (
+              <>
+                Requests
+                <Count of={12} />
+              </>
+            ),
+            href: "#requests",
+          },
+          {
+            value: "off",
+            label: (
+              <>
+                Who’s off
+                <Count of={15} />
+              </>
+            ),
+            href: "#off",
+          },
+        ]}
+        renderLink={link}
       />
     </div>
   );

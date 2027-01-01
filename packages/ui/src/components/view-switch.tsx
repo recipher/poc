@@ -45,8 +45,9 @@ export function ViewSwitch<Value extends string>(
   const { label, current, fill = false } = props;
   const className = (value: Value) =>
     cn(
-      "flex cursor-pointer items-center justify-center gap-1.5 rounded-sm px-3 py-1",
-      fill && "flex-1",
+      "flex cursor-pointer items-center justify-center gap-1.5 rounded-sm py-1 whitespace-nowrap",
+      // Three with their counts fit a narrow phone.
+      fill ? "flex-1 px-2" : "px-3",
       value === current
         ? "bg-background font-medium text-foreground"
         : "text-muted-foreground hover:text-foreground",

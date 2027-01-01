@@ -19,7 +19,9 @@ import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
 import { doesNotCount } from "../lib/policies";
 import { setApprovalWorkflow } from "../test/approval-workflow.ts";
+import { filterSwitch, openFilters } from "../test/list";
 import { contextOf, location, renderAt } from "../test/render";
+import { findToast } from "../test/toasts";
 import { setUpDay } from "../test/set-up-day.ts";
 import { worker } from "../test/worker.ts";
 import { action as teamAction } from "./team";
@@ -163,13 +165,17 @@ const team = async () =>
 /** Each group's heading, and its requests' Workers. */
 const groups = async () => {
   const shown = await team();
-  await shown.findAllByRole("list");
-  return shown.getAllByRole("list").map((group) => [
-    group.getAttribute("aria-label"),
-    within(group)
-      .getAllByRole("link")
-      .map((row) => row.querySelector(".font-medium")!.textContent),
-  ]);
+  await shown.findAllByRole("list", { name: /^(Waiting|Nobody)/ });
+  return shown
+    .getAllByRole("list", { name: /^(Waiting|Nobody)/ })
+    .map((group) => [
+      shown.getByRole("heading", {
+        name: new RegExp(`^${group.getAttribute("aria-label")} \\d+$`),
+      }).textContent,
+      within(group)
+        .getAllByRole("link")
+        .map((row) => row.querySelector(".font-medium")!.textContent),
+    ]);
 };
 
 describe("Team's Requests", () => {
@@ -177,8 +183,8 @@ describe("Team's Requests", () => {
     renderAt("/team?list=requests", data, asManager);
 
     expect(await groups()).toEqual([
-      ["Waiting for you (2)", [oliver.name, callum.name]],
-      ["Waiting for others (1)", [sanne.name]],
+      ["Waiting for you 2", [oliver.name, callum.name]],
+      ["Waiting for others 1", [sanne.name]],
     ]);
     const others = screen.getByRole("list", { name: /Waiting for others/ });
     expect(others).toHaveTextContent("Annual leave, 5 Aug 2026");
@@ -189,8 +195,8 @@ describe("Team's Requests", () => {
     renderAt("/team?list=requests", data, asHrTeam);
 
     expect(await groups()).toEqual([
-      ["Waiting for you (3)", [lotte.name, callum.name, hannah.name]],
-      ["Waiting for others (2)", [oliver.name, sanne.name]],
+      ["Waiting for you 3", [lotte.name, callum.name, hannah.name]],
+      ["Waiting for others 2", [oliver.name, sanne.name]],
     ]);
   });
 
@@ -198,16 +204,14 @@ describe("Team's Requests", () => {
     renderAt("/team?list=requests", data, asHrTeam);
 
     fireEvent.click(
-      await (
-        await team()
-      ).findByRole("checkbox", {
-        name: "Only Unallocated Workers’, and those only the HR team can decide (2)",
-      }),
+      await filterSwitch(
+        "Only Unallocated Workers’, and those only the HR team can decide (2)",
+      ),
     );
 
-    await waitFor(() => expect(location()).toBe("/team?list=requests&hr=1"));
+    await waitFor(() => expect(location()).toBe("/team?list=requests&hr"));
     expect(await groups()).toEqual([
-      ["Waiting for you (2)", [lotte.name, hannah.name]],
+      ["Waiting for you 2", [lotte.name, hannah.name]],
     ]);
   });
 
@@ -216,14 +220,14 @@ describe("Team's Requests", () => {
 
     await groups();
     expect(
-      (await team()).queryByRole("checkbox", { name: /HR team/ }),
+      (await openFilters()).queryByRole("switch", { name: /HR team/ }),
     ).toBeNull();
   });
 
   it("narrows to an Account and to what's searched for", async () => {
     renderAt(`/team?list=requests&account=${acme}&q=oli`, data, asHrTeam);
 
-    expect(await groups()).toEqual([["Waiting for others (1)", [oliver.name]]]);
+    expect(await groups()).toEqual([["Waiting for others 1", [oliver.name]]]);
     expect((await team()).getByText("Nothing waits for you.")).toBeVisible();
   });
 
@@ -245,8 +249,8 @@ describe("Team's Requests", () => {
     });
 
     expect(await groups()).toEqual([
-      ["Nobody else can decide (2)", [sanne.name, hannah.name]],
-      ["Waiting for others (3)", [lotte.name, oliver.name, callum.name]],
+      ["Nobody else can decide 2", [sanne.name, hannah.name]],
+      ["Waiting for others 3", [lotte.name, oliver.name, callum.name]],
     ]);
     expect(
       (await team()).getByRole("link", { name: "Requests" }),
@@ -266,7 +270,7 @@ describe("Team's Requests", () => {
     });
 
     expect((await groups()).map(([name]) => name)).toEqual([
-      "Waiting for others (5)",
+      "Waiting for others 5",
     ]);
     expect(
       (await team()).getByText(/couldn’t check whether anyone else/),
@@ -278,11 +282,9 @@ describe("Team's Requests", () => {
     const shown = await team();
 
     expect(
-      await shown.findByRole("checkbox", {
-        name: "Only with something to decide (2)",
-      }),
+      await filterSwitch("Only with something to decide (2)"),
     ).toBeVisible();
-    expect(shown.getByRole("link", { name: "Requests (2)" })).toBeVisible();
+    expect(shown.getByRole("link", { name: "Requests 2" })).toBeVisible();
     expect(
       shown.getByRole("link", { name: /Sanne Visser/ }),
     ).not.toHaveTextContent(/to decide/);
@@ -294,7 +296,7 @@ describe("Team's Requests", () => {
 
     cleanup();
     renderAt("/team?decide=1", data, asAdministrator);
-    expect(await (await team()).findByText(/^No Workers with/)).toBeVisible();
+    expect(await (await team()).findByText("No Workers match")).toBeVisible();
   });
 
   it("opens a request on its Worker's page, saying who approved it, who it waits for and why it isn't theirs", async () => {
@@ -404,10 +406,11 @@ describe("approving several", () => {
     );
     fireEvent.click(shown.getByRole("button", { name: "Approve 2" }));
 
+    expect(await findToast("status")).toHaveTextContent("Approved 2 requests");
     await waitFor(async () =>
       expect(await groups()).toEqual([
-        ["Waiting for you (2)", [oliver.name, callum.name]],
-        ["Waiting for others (2)", [sanne.name, oliver.name]],
+        ["Waiting for you 2", [oliver.name, callum.name]],
+        ["Waiting for others 2", [sanne.name, oliver.name]],
       ]),
     );
     expect(await stateOf(oliver, olivers.id)).toBe("requested");

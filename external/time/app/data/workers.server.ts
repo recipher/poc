@@ -310,6 +310,46 @@ export function createTimeData(db: Kysely<DB>) {
     },
 
     /**
+     * What Team's Account filter offers: the Accounts of the Workers `managed`,
+     * and the one `inUse`, by name, as far as the Copy holds them, and whether
+     * any is Unallocated.
+     */
+    async teamAccounts(
+      managed: Viewable,
+      inUse: string,
+    ): Promise<{ accounts: NamedAccount[]; unallocated: boolean }> {
+      const among = db
+        .selectFrom("workerCopies")
+        .$if(managed !== "all", (qb) =>
+          qb.where(
+            "workerCopies.id",
+            "=",
+            sql<string>`any(${managed}::text[])`,
+          ),
+        );
+      const [accounts, unallocated] = await Promise.all([
+        db
+          .selectFrom("accountCopies")
+          .select(["id", "name"])
+          .where((eb) =>
+            eb.or([
+              eb("id", "in", among.select("workerCopies.accountId")),
+              eb("id", "=", inUse),
+            ]),
+          )
+          .orderBy("name")
+          .orderBy("id")
+          .execute(),
+        among
+          .select("workerCopies.id")
+          .where("workerCopies.accountId", "is", null)
+          .limit(1)
+          .executeTakeFirst(),
+      ]);
+      return { accounts, unallocated: unallocated !== undefined };
+    },
+
+    /**
      * The Accounts whose Approval workflow FGA says the User `asker` asks
      * for may see: their Owner's, HR managers' and Workforce managers',
      * Archived ones too, cached as `managedWorkers` is. Every one for an

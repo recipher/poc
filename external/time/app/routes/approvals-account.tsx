@@ -1,8 +1,9 @@
-import { ArrowLeftIcon } from "@heroicons/react/20/solid";
 import { askFga } from "@poc/fga/react-router.server";
+import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
+import { toastSubmission } from "@poc/ui/react-router";
 import { useCallback, useState } from "react";
-import { data, Link, useFetcher, useOutletContext } from "react-router";
+import { data, useFetcher } from "react-router";
 import { z } from "zod";
 
 import {
@@ -10,6 +11,7 @@ import {
   TooFewPeople,
 } from "../components/approval-step-card";
 import { ApprovalWorkflowEditor } from "../components/approval-workflow-editor";
+import { AccountNotFound } from "../components/not-found";
 import { approvalsDataContext } from "../data/approvals.server";
 import { policiesDataContext } from "../data/policies.server";
 import { accountApproversOf } from "../lib/approval-access.server";
@@ -18,13 +20,12 @@ import {
   type SaveWorkflowFormResult,
   stepsText,
   type ApprovalWorkflowChange,
+  workflowToasts,
 } from "../lib/approval-workflow";
 import { shortDayText } from "../lib/days";
-import { sectionPaths } from "../lib/sections";
 import { notPermitted } from "../lib/sections.server";
 
 import type { Route } from "./+types/approvals-account";
-import type { ApprovalsOutlet } from "./approvals";
 
 const relations = [
   "can_view_approval_workflow",
@@ -134,6 +135,18 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   );
 }
 
+export async function clientAction({
+  request,
+  serverAction,
+}: Route.ClientActionArgs) {
+  return toastSubmission(
+    serverAction,
+    request,
+    workflowToasts,
+    (answer) => "ok" in answer,
+  );
+}
+
 export function meta({ loaderData }: Route.MetaArgs) {
   return [
     {
@@ -189,12 +202,9 @@ function GoBackToDefault({ version }: { version: number }) {
         Go back to the default
       </Button>
       {result && "error" in result && (
-        <p
-          role="alert"
-          className="basis-full text-sm font-medium text-destructive"
-        >
-          {result.error}
-        </p>
+        <Alert tone="critical" className="basis-full">
+          <AlertTitle>{result.error}</AlertTitle>
+        </Alert>
       )}
     </fetcher.Form>
   );
@@ -215,32 +225,20 @@ function ApprovalWorkflow({
   typeNames,
   types,
 }: Route.ComponentProps["loaderData"]) {
-  const { several } = useOutletContext<ApprovalsOutlet>();
   const [editing, setEditing] = useState(false);
   const stopEditing = useCallback(() => setEditing(false), []);
   return (
     <article className="flex max-w-4xl flex-col gap-6 lg:flex-row">
       <div className="flex min-w-0 flex-1 flex-col gap-4">
-        <div className="flex items-start gap-1">
-          {several && (
-            <Link
-              to={sectionPaths.approvals}
-              aria-label="Back to Approvals"
-              className="-ml-2 inline-flex size-9 shrink-0 items-center justify-center rounded-md hover:bg-muted md:hidden"
-            >
-              <ArrowLeftIcon aria-hidden className="size-5" />
-            </Link>
-          )}
-          <div>
-            <h2 className="text-lg font-semibold">Who approves requests</h2>
-            <p className="text-sm text-muted-foreground">
-              {account.archived
-                ? `${account.name} is Archived, so its Workers follow the default: one approval, from any of these.${own ? " Its own steps apply again if it’s restored." : ""}`
-                : own
-                  ? `${account.name} has its own steps. Each request passes them in order.`
-                  : `${account.name} follows the default: one approval, from any of these.`}
-            </p>
-          </div>
+        <div>
+          <h2 className="text-lg font-semibold">Who approves requests</h2>
+          <p className="text-sm text-muted-foreground">
+            {account.archived
+              ? `${account.name} is Archived, so its Workers follow the default: one approval, from any of these.${own ? " Its own steps apply again if it’s restored." : ""}`
+              : own
+                ? `${account.name} has its own steps. Each request passes them in order.`
+                : `${account.name} follows the default: one approval, from any of these.`}
+          </p>
         </div>
         {editing ? (
           <ApprovalWorkflowEditor
@@ -290,4 +288,8 @@ function ApprovalWorkflow({
       <History changes={changes} typeNames={typeNames} />
     </article>
   );
+}
+
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  return <AccountNotFound error={error} />;
 }
