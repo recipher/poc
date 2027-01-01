@@ -307,7 +307,7 @@ export function SettleCopies({
       }
       verb="Mark"
       record={`${person.name}’s copies settled`}
-      text={`It’s for what was settled outside Files, which stops waiting for ${person.name}. You can’t undo this.`}
+      text={`For copies dealt with outside Files, which stops waiting for ${person.name}. You can’t undo this.`}
       irreversible
       running={save.running}
       error={save.error}

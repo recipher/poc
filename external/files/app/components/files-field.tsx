@@ -162,7 +162,11 @@ function FileRow({
               aria-label={`What ${file.name} is`}
               aria-required
               {...(unsaid &&
-                !kind && { "aria-invalid": true, "aria-describedby": unsaid })}
+                !kind &&
+                !problem && {
+                  "aria-invalid": true,
+                  "aria-describedby": unsaid,
+                })}
             >
               <SelectValue placeholder="What is it?" />
             </SelectTrigger>

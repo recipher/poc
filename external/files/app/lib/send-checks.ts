@@ -16,9 +16,12 @@ export function tooManyFiles(files: readonly ChosenFile[]) {
 
 function filesError(files: readonly ChosenFile[]): string | undefined {
   if (files.length === 0) return "Choose at least one file";
-  if (files.some(({ problem }) => problem))
-    return "Remove each file that can’t be sent";
-  if (files.some(({ kind }) => !kind)) return "Choose what each file is";
+  const unsaid = files.some(({ kind, problem }) => !kind && !problem);
+  if (files.some(({ problem }) => problem)) {
+    const remove = "Remove each file that can’t be sent";
+    return unsaid ? `${remove}, and choose what the others are` : remove;
+  }
+  if (unsaid) return "Choose what each file is";
   return tooManyFiles(files);
 }
 

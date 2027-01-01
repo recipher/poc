@@ -34,7 +34,7 @@ export function FileDownload({
         className={
           !outcome
             ? "sr-only"
-            : `basis-full ${outcome === "started" ? "text-muted-foreground" : "text-destructive"}`
+            : `basis-full ${outcome === "started" ? "text-muted-foreground" : "text-critical-text"}`
         }
       >
         {outcome && downloadMessages[outcome]}

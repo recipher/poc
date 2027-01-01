@@ -324,6 +324,17 @@ describe("the files step", () => {
   it("says at once which files can't be sent, until they're removed", async () => {
     await choosingFiles();
     add(file("payslip.pdf"), file("macro.xlsm"));
+    await press("Next");
+    await waitFor(() =>
+      expect(
+        screen.getByRole("combobox", { name: "What payslip.pdf is" }),
+      ).toHaveAccessibleDescription(
+        "Remove each file that can’t be sent, and choose what the others are",
+      ),
+    );
+    expect(
+      screen.getByRole("combobox", { name: "What macro.xlsm is" }),
+    ).not.toBeInvalid();
     await kind("payslip.pdf", "Payslip");
 
     const row = screen.getByText("macro.xlsm").closest("li")!;
