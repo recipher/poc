@@ -67,7 +67,12 @@ export default async function setup() {
   const root = fileURLToPath(new URL(".", import.meta.url));
   // Built, as the dev server can reload a page when it finds a dependency.
   await build({ root, logLevel: "error" });
-  const server = await preview({ root, preview: { host: "127.0.0.1" } });
+  const server = await preview({
+    root,
+    // Any free port: without one, preview takes 4173 or, as `strictPort` is
+    // set for the dev server, fails.
+    preview: { host: "127.0.0.1", port: 0 },
+  });
   const browser = await startBrowser();
 
   process.env.GALLERY_URL = new URL(
