@@ -425,6 +425,20 @@ In their own pull request. Each “before” is `main`. Account moves onto the s
 
 These are 10 of the 32 pairs; the open Filter panel has no “before”. The rest: [before](1692/before) and [after](1692/after).
 
+## #1703: Service and Access
+
+Trails are a list and a Trail, in the reader’s zone. Access’s Users have the same list, and its dialogs and messages are the shared ones.
+
+| | Before | After |
+| --- | --- | --- |
+| A Trail | <img src="1703/before/trail-desktop-light.png" width="360"> | <img src="1703/after/trail-desktop-light.png" width="360"> |
+| The same, on a phone | <img src="1703/before/trail-phone-light.png" width="180"> | <img src="1703/after/trail-phone-light.png" width="180"> |
+| A User in Access | <img src="1703/before/user-desktop-light.png" width="360"> | <img src="1703/after/user-desktop-light.png" width="360"> |
+| Blocking a User | <img src="1703/before/block-desktop-light.png" width="360"> | <img src="1703/after/block-desktop-light.png" width="360"> |
+| Connections that haven’t ended, in dark | <img src="1703/before/connections-left-desktop-dark.png" width="360"> | <img src="1703/after/connections-left-desktop-dark.png" width="360"> |
+
+These are 5 of the 46 pairs. The rest: [before](1703/before) and [after](1703/after).
+
 ## No pictures
 
 #1662, #1668, #1670, #1671 and #1672 change nothing that shows.
