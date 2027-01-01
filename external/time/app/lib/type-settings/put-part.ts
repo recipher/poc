@@ -1,20 +1,22 @@
-import { newId } from "@poc/db";
-
 import {
   losesLeaveToTake,
   perYearOf,
   policyMessages,
   type TypeSettings,
-} from "../lib/policies.ts";
-import { takingIn } from "../lib/taken-effect.ts";
-import { readSettings } from "../lib/type-settings/index.ts";
-import {
-  type Part,
-  type Standing,
-  withPart,
-} from "../lib/type-settings/parts.ts";
-import type { Fields } from "../lib/type-settings/setting.ts";
-import type { PartRefused } from "./policies-data.ts";
+} from "../policies.ts";
+import { takingIn } from "../taken-effect.ts";
+import { readSettings } from "./index.ts";
+import { type Part, type Standing, withPart } from "./parts.ts";
+import type { Fields } from "./setting.ts";
+
+/**
+ * Why a part of a Type's settings can't be put into those that stand:
+ * `changed` where it no longer fits them, `malformed` where no dialog sends
+ * it, and `invalid` with what's wrong with each field.
+ */
+export type PartRefused =
+  | { ok: false; failure: "changed" | "malformed" }
+  | { ok: false; failure: "invalid"; errors: Partial<Record<string, string>> };
 
 export function protectsItself(settings: TypeSettings, typeId: string) {
   const perYear = perYearOf(settings);
@@ -39,11 +41,17 @@ function losesLeave(settings: TypeSettings, above: TypeSettings | undefined) {
   );
 }
 
-export function settingsWithPart(
+/**
+ * All of a Type's settings with what a dialog `sent` for `part` put into
+ * those that stand, or why not. The server saves by it, and the browser
+ * checks the dialog by it, so the two agree. Client-safe.
+ */
+export function putPart(
   typeId: string,
   part: Part,
   sent: Fields,
   standing: Standing,
+  newId: () => string,
 ): { ok: true; settings: TypeSettings } | PartRefused {
   const fields = withPart(part, sent, standing);
   if (fields === "changed") return { ok: false, failure: "changed" };

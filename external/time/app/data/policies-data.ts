@@ -22,6 +22,7 @@ import type { LayerAddress } from "../lib/effective-policy.ts";
 import type { EntitlementEffects } from "../lib/entitlement-effects.ts";
 import type { LeaveYear } from "../lib/leave-year-setting.ts";
 import type { Part } from "../lib/type-settings/parts.ts";
+import type { PartRefused } from "../lib/type-settings/put-part.ts";
 import type { Fields } from "../lib/type-settings/setting.ts";
 
 export interface NameTaken {
@@ -41,10 +42,6 @@ export interface HolidaysFloatInto {
 }
 
 export type ArchiveTypeResult = Result<Type, "notFound"> | HolidaysFloatInto;
-
-export type PartRefused =
-  | { ok: false; failure: "changed" | "malformed" }
-  | { ok: false; failure: "invalid"; errors: Partial<Record<string, string>> };
 
 export type SetPolicyTypeResult =
   | Result<
