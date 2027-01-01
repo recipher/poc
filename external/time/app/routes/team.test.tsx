@@ -297,7 +297,7 @@ describe("Team's list, for an Administrator", () => {
       ["Acme Construction", namesOf(acme)],
       ["Brightside Homes", namesOf(brightside).slice(0, 3)],
     ]);
-    expect((await shown()).getByText("Page 1 of 8")).toBeInTheDocument();
+    expect((await shown()).getByText(/^1 to 10 of 7\d$/)).toBeInTheDocument();
   });
 
   it("repeats an Account's heading where a page continues it", async () => {
@@ -348,7 +348,7 @@ describe("searching and paging Team's list", () => {
     fireEvent.click((await shown()).getByRole("link", { name: "Next page" }));
 
     await waitFor(() => expect(location()).toBe("/team?q=a&page=2"));
-    expect((await shown()).getByText(/Page 2 of/)).toBeInTheDocument();
+    expect((await shown()).getByText(/^11 to 20 of/)).toBeInTheDocument();
   });
 });
 
@@ -831,7 +831,7 @@ describe("a Worker's year in Team", () => {
     expect(strip.getByText("Carried from 2025")).toBeVisible();
     expect(strip.getByText("4 of 5 left")).toBeVisible();
     expect(strip.getByText("use by 31 Mar, 8 days to go")).toHaveClass(
-      "text-amber-700",
+      "text-warning-text",
     );
     expect(strip.getByText("This year’s")).toBeVisible();
     expect(strip.getByText("25 of 25 left")).toBeVisible();
@@ -1371,7 +1371,7 @@ describe("deciding requests", () => {
       "With this, 7 of Cobalt Facilities’s 14 are off on Wed 26 Aug.",
     );
     expect(clash).toBeVisible();
-    expect(clash).toHaveClass("text-amber-700");
+    expect(clash).toHaveClass("text-warning-text");
     expect(
       within(first!).getByText(
         `${sofia.name}: Annual leave (Approved), 2 days in common`,
@@ -1387,7 +1387,7 @@ describe("deciding requests", () => {
     const shortClash = within(short!).getByText(
       "With this, 2 of Cobalt Facilities’s 14 are off on Mon 5 Oct.",
     );
-    expect(shortClash).not.toHaveClass("text-amber-700");
+    expect(shortClash).not.toHaveClass("text-warning-text");
     expect(
       within(short!).getByText(
         `${anna.name}: Annual leave (Requested), 1 day in common`,
@@ -1813,7 +1813,7 @@ describe("deciding requests", () => {
       );
       fireEvent.click(correcting.getByLabelText("Last day"));
       const grid = await screen.findByRole("grid");
-      fireEvent.click(within(grid).getByRole("button", { name: / 27th, / }));
+      fireEvent.click(within(grid).getByRole("button", { name: / 27 / }));
 
       expect(await correcting.findByRole("alert")).toHaveTextContent(
         /^These days are already Approved, and more need every step again\./,
@@ -2373,7 +2373,7 @@ describe("recording, correcting, cancelling and ending", () => {
       ),
     ).toBeVisible();
     expect(shown.getByText("Approved")).toBeVisible();
-    expect(shown.getByText("Approved")).toHaveClass("bg-green-100");
+    expect(shown.getByText("Approved")).toHaveAttribute("data-tone", "success");
   });
 
   it("cancels Approved Leave with a reason, shown in its History", async () => {
@@ -2822,7 +2822,9 @@ describe("deciding a request for an Arrival", () => {
     );
     await cardGone(cards[0]!);
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    const undecided = await screen.findByRole("alert");
+    expect(undecided).toHaveAttribute("data-tone", "critical");
+    expect(undecided).toHaveTextContent(
       "Paternity leave, 12 Oct 2026 – 13 Oct 2026 wasn’t decided: it was Cancelled meanwhile.",
     );
     expect(
@@ -2876,7 +2878,7 @@ describe("deciding a request for an Arrival", () => {
     if (!edited.ok) throw new Error(edited.failure);
     fireEvent.click(button);
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await screen.findByRole("alert")).toHaveTextContent(
       "Paternity leave, now 21 Oct 2026 – 22 Oct 2026, wasn’t decided: its dates or days changed since you opened it. Check it and decide again.",
     );
     expect(

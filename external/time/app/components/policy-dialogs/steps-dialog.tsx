@@ -403,7 +403,7 @@ function StepsForm({
             </label>
           ))}
           {countFrom === "next" && above?.steps?.countFrom === "reachedIn" && (
-            <p className="text-xs font-medium text-amber-700">
+            <p className="text-xs font-medium text-warning-text">
               Later than {inText(above.name)}, where a Step counts for the whole
               of the Leave year it’s reached in. Allowed, but is it meant?
             </p>
@@ -420,12 +420,12 @@ function StepsForm({
         />
       )}
       {afresh && (
-        <p className="text-xs font-medium text-amber-700">
+        <p className="text-xs font-medium text-warning-text">
           Counted in {unitNames[unit].toLowerCase()} here, each amount is said
           afresh.
         </p>
       )}
-      {note && <p className="text-xs font-medium text-amber-700">{note}</p>}
+      {note && <p className="text-xs font-medium text-warning-text">{note}</p>}
       {[...new Set(elsewhere)].map((message) => (
         <FormError key={message}>{message}</FormError>
       ))}

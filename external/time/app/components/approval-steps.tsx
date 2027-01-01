@@ -47,11 +47,11 @@ export function ApprovalSteps({
               className={cn(
                 "flex size-5 shrink-0 items-center justify-center rounded-full border text-xs",
                 step.standing === "passed" &&
-                  "border-transparent bg-green-600 text-white",
+                  "border-transparent bg-success-fill text-success-text",
                 step.standing === "waiting" &&
-                  "border-2 border-amber-500 font-medium",
+                  "border-2 border-progress-mark font-medium",
                 step.standing === "declined" &&
-                  "border-transparent bg-red-600 text-white",
+                  "border-transparent bg-critical-fill text-critical-text",
               )}
             >
               {step.standing === "passed" ? (

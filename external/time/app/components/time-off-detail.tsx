@@ -1,4 +1,5 @@
 import { Button } from "@poc/ui/components/button";
+import { TimeOffStateBadge } from "@poc/ui/patterns/time-off-state-badge";
 import { DatePicker } from "@poc/ui/components/date-picker";
 import { cn } from "@poc/ui/lib/utils";
 import { useEffect, useId, useState } from "react";
@@ -58,7 +59,6 @@ import { requirementChangesOf } from "../lib/requirements";
 import { ApprovalSteps } from "./approval-steps";
 import { BrokenLimits } from "./broken-limits";
 import { CancelButton, CancelWithReason } from "./cancel-time-off";
-import { StateBadge } from "./state-badge";
 import { type OpenedWhatFor, WhatForDetail } from "./what-for-detail";
 import { Choice, Field, ReasonField } from "./field";
 import { CorrectOpenStart, EndAbsence } from "./open-absence-forms";
@@ -127,10 +127,7 @@ const unbooksOf = (
 
 function Warnings({ lines }: { lines: readonly string[] }) {
   return lines.map((line) => (
-    <p
-      key={line}
-      className="text-xs font-medium text-amber-700 dark:text-amber-400"
-    >
+    <p key={line} className="text-xs font-medium text-warning-text">
       {line}
     </p>
   ));
@@ -220,7 +217,7 @@ export function TimeOffDetail({
           />
           {timeOff.typeName}
         </h2>
-        <StateBadge state={timeOff.state} />
+        <TimeOffStateBadge state={timeOff.state} />
       </div>
       <p>
         {datesText(timeOff)}
@@ -662,10 +659,7 @@ function ChangeDates({
       )}
       {daysOffBeside && <p>{daysOffBeside}</p>}
       {brokenLimits.map((warning) => (
-        <p
-          key={warning}
-          className="text-sm font-medium text-amber-700 dark:text-amber-400"
-        >
+        <p key={warning} className="text-sm font-medium text-warning-text">
           {warning}
         </p>
       ))}

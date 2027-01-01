@@ -441,7 +441,8 @@ export function createTimeData(db: Kysely<DB>) {
       const { count } = await matching
         .select((eb) => eb.fn.countAll<string>().as("count"))
         .executeTakeFirstOrThrow();
-      const pages = pagesOf(Number(count), size);
+      const total = Number(count);
+      const pages = pagesOf(total, size);
       const shown = shownPage(page, pages);
       const workers = await matching
         .select(columns)
@@ -454,7 +455,7 @@ export function createTimeData(db: Kysely<DB>) {
         .limit(size)
         .offset(offsetOf(shown, size))
         .execute();
-      return { workers, page: shown, pages };
+      return { workers, page: shown, pages, size, total };
     },
 
     /**

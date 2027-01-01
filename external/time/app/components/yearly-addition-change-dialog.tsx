@@ -17,7 +17,7 @@ import {
   yearsFrom,
 } from "../lib/yearly-addition-form";
 import {
-  AmberNote,
+  WarningNote,
   Buttons,
   FormDialog,
   FormError,
@@ -177,7 +177,9 @@ function ChangeForm({ addition, today, close }: ChangingProps) {
       className="flex flex-col gap-4"
     >
       {stopped && (
-        <AmberNote>It was stopped: saving it makes it count again.</AmberNote>
+        <WarningNote>
+          It was stopped: saving it makes it count again.
+        </WarningNote>
       )}
       <HiddenFields fields={{ intent: "change-yearly-addition", ...about }} />
       <YearlyFields

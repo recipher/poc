@@ -218,9 +218,9 @@ export function CasesForm({
         );
       }}
     >
-      {note && <p className="text-xs font-medium text-amber-700">{note}</p>}
+      {note && <p className="text-xs font-medium text-warning-text">{note}</p>}
       {afresh && (
-        <p className="text-xs font-medium text-amber-700">
+        <p className="text-xs font-medium text-warning-text">
           Counted in {unitNames[unit].toLowerCase()} now, each amount is said
           afresh.
         </p>

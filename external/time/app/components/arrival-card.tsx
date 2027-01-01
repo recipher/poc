@@ -35,7 +35,7 @@ export function ArrivalCard({
           <strong
             className={cn(
               "font-semibold",
-              negative && "text-destructive",
+              negative && "text-warning-text",
               card.left === null && "font-normal",
             )}
           >
@@ -53,7 +53,7 @@ export function ArrivalCard({
         </span>
       ))}
       {card.warning && (
-        <span className="text-xs font-medium text-amber-700 dark:text-amber-400">
+        <span className="text-xs font-medium text-warning-text">
           {card.warning}
         </span>
       )}

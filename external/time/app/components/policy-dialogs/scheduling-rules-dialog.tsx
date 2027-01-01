@@ -374,7 +374,7 @@ function SchedulingRulesForm({
                   />
                 )}
                 {tiedNotice(rule.id) && (
-                  <p className="text-xs font-medium text-amber-700">
+                  <p className="text-xs font-medium text-warning-text">
                     Removing this Requirement removes {tiedNotice(rule.id)} too.
                   </p>
                 )}
@@ -438,14 +438,14 @@ function SchedulingRulesForm({
         </p>
       )}
       {notes.map((line) => (
-        <p key={line} className="text-xs font-medium text-amber-700">
+        <p key={line} className="text-xs font-medium text-warning-text">
           {line}
         </p>
       ))}
       {errors.schedulingRules && (
         <FieldError>{errors.schedulingRules}</FieldError>
       )}
-      {note && <p className="text-xs font-medium text-amber-700">{note}</p>}
+      {note && <p className="text-xs font-medium text-warning-text">{note}</p>}
       <FormError>{errors.form}</FormError>
       <Buttons saving={saving} onCancel={close} />
     </fetcher.Form>

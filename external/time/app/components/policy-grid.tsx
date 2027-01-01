@@ -4,7 +4,7 @@ import {
   PencilIcon,
   PlusIcon,
 } from "@heroicons/react/16/solid";
-import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
 import { Button } from "@poc/ui/components/button";
 import {
   Tooltip,
@@ -212,10 +212,7 @@ function EntryCell({
               <ProRateLine proRate={proRate} setHere={setHere} />
             )}
             {changes.map((change) => (
-              <span
-                key={change}
-                className="block text-xs text-amber-700 dark:text-amber-400"
-              >
+              <span key={change} className="block text-xs text-warning-text">
                 {change}
               </span>
             ))}

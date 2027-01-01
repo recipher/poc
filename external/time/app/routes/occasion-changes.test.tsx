@@ -149,7 +149,7 @@ describe("the dialog", () => {
     );
     fireEvent.click(dialog.getByLabelText("The day it happens or began"));
     const grid = await screen.findByRole("grid");
-    fireEvent.click(within(grid).getByRole("button", { name: / 8th, / }));
+    fireEvent.click(within(grid).getByRole("button", { name: / 8 / }));
 
     expect(does(dialog)).toHaveTextContent("Start it by 5 Jul 2026.");
     expect(does(dialog)).toHaveTextContent(

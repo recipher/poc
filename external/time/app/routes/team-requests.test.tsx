@@ -287,8 +287,10 @@ describe("Team's Requests", () => {
       shown.getByRole("link", { name: /Sanne Visser/ }),
     ).not.toHaveTextContent(/to decide/);
     expect(
-      shown.getByRole("link", { name: /Oliver Bennett/ }),
-    ).toHaveTextContent("1 to decide");
+      within(shown.getByRole("link", { name: /Oliver Bennett/ })).getByText(
+        "1 to decide",
+      ),
+    ).toHaveAttribute("data-tone", "warning");
 
     cleanup();
     renderAt("/team?decide=1", data, asAdministrator);

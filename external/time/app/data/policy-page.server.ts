@@ -1,5 +1,5 @@
 import { pageOf } from "@poc/db/paging";
-import type { ChangeEntry } from "@poc/ui/components/changes-tab";
+import type { ChangeEntry } from "@poc/ui/patterns/changes-tab";
 
 import type { GridLayer } from "../components/policy-grid";
 import type { Entitlement } from "../lib/balances";
@@ -63,7 +63,12 @@ export interface PolicyPageData {
       noneYet?: NoneYet;
     }[];
   })[];
-  workersPaging: { page: number; pages: number; total: number };
+  workersPaging: {
+    page: number;
+    pages: number;
+    size: number;
+    total: number;
+  };
   accounts: { id: string; name: string; href: string }[];
   notReached: ListedPolicy[];
   hidden: { id: string; name: string; href: string; types: string[] }[];
@@ -81,6 +86,8 @@ export interface PolicyPageData {
     changes: ChangeEntry[];
     page: number;
     pages: number;
+    size: number;
+    total: number;
     typeNames: Record<string, string>;
     accountNames: Record<string, string>;
   };
@@ -246,6 +253,8 @@ export async function policyPageData(
       changes: read.changes.map((change) => shownChange(change, typeNames)),
       page: read.page,
       pages: read.pages,
+      size: read.size,
+      total: read.total,
       typeNames,
       accountNames,
     };

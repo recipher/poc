@@ -43,10 +43,7 @@ function WhatItDoes({
         </p>
       ))}
       {warnings.map((line) => (
-        <p
-          key={line}
-          className="font-medium text-amber-700 dark:text-amber-400"
-        >
+        <p key={line} className="font-medium text-warning-text">
           {line}
         </p>
       ))}

@@ -34,7 +34,7 @@ test.describe(`${users.tom.name}, an Account Owner`, () => {
       accountOwnerOf.workers - 1,
     );
     await expect(list.getByRole("list")).toHaveCount(1);
-    await expect(list.getByText("Page 1 of 1")).toBeVisible();
+    await expect(list.getByText(/^1 to (\d+) of \1$/)).toBeVisible();
     // Sanne Visser is on Acme Construction, which isn't his.
     await expect(list.getByText(ownWorker.name)).toHaveCount(0);
   });

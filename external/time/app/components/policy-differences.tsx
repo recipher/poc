@@ -26,9 +26,7 @@ function Sides({
       <td
         className={cn(
           cell,
-          kind === "added"
-            ? "text-muted-foreground"
-            : "text-amber-700 dark:text-amber-400",
+          kind === "added" ? "text-muted-foreground" : "text-warning-text",
         )}
       >
         {other ?? <span aria-hidden>–</span>}

@@ -6,7 +6,7 @@ import {
   rawValue,
   yesNo,
   type ChangeField,
-} from "@poc/ui/components/changes-tab";
+} from "@poc/ui/patterns/changes-tab";
 import { Pager } from "@poc/ui/components/pager";
 import { TabBar } from "@poc/ui/components/tab-bar";
 import { type Country, countryName, isCountry } from "@poc/ui/lib/countries";
@@ -40,7 +40,7 @@ import { NotReachedNote } from "./not-reached";
 import { SetUpPolicy } from "./set-up-policy";
 import { templateHref } from "../lib/template-table";
 import { BackLink } from "./back-link";
-import { AmberNote } from "./policy-dialogs/dialog-parts";
+import { WarningNote } from "./policy-dialogs/dialog-parts";
 import { PolicyGrid } from "./policy-grid";
 import { TemplateComparison } from "./template-comparison";
 import { atStart, inText, possessive } from "../lib/place-names";
@@ -260,7 +260,7 @@ function HiddenNote({
 }) {
   if (hidden.length === 0) return null;
   return (
-    <AmberNote label="Hidden Types" className="my-3 max-w-4xl">
+    <WarningNote label="Hidden Types" className="my-3 max-w-4xl">
       <p>
         {policy.accountId === null
           ? `These Accounts’ Policies set Types this one sets too, so what it says of them doesn’t reach their Workers in ${inText(policy.name)}:`
@@ -276,7 +276,7 @@ function HiddenNote({
           </li>
         ))}
       </ul>
-    </AmberNote>
+    </WarningNote>
   );
 }
 
@@ -397,6 +397,8 @@ export function PolicyPage({
           changes={changes.changes}
           page={changes.page}
           pages={changes.pages}
+          size={changes.size}
+          total={changes.total}
           fields={fieldsOf({ country: policy.country, ...changes })}
           showArchiveFields
           href={(to) => `${pathname}?view=changes&changes-page=${to}`}
@@ -490,6 +492,8 @@ export function PolicyPage({
                   label="Pages of Workers"
                   page={workersPaging.page}
                   pages={workersPaging.pages}
+                  size={workersPaging.size}
+                  total={workersPaging.total}
                   href={(to) => `${pathname}?workers-page=${to}`}
                   renderLink={({ href, ...props }) => (
                     <Link to={href} preventScrollReset {...props} />

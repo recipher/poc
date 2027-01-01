@@ -1,5 +1,5 @@
 import { UsersIcon } from "@heroicons/react/20/solid";
-import { EmptyState } from "@poc/ui/components/empty-state";
+import { EmptyState } from "@poc/ui/patterns/empty-state";
 import { redirect, useOutletContext } from "react-router";
 
 import { approvalsDataContext } from "../data/approvals.server";

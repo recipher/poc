@@ -52,7 +52,7 @@ export function YearlyAdditionsMade({
                   {shortDayText(addition.madeAt.slice(0, 10))}
                 </span>
                 {addition.notCounting && (
-                  <span className="block text-xs text-amber-700 dark:text-amber-400">
+                  <span className="block text-xs text-warning-text">
                     {notCountingText(addition.notCounting)}
                   </span>
                 )}

@@ -45,7 +45,7 @@ export function RollingCard({ card }: { card: ShownRollingCard }) {
         <strong
           className={cn(
             "text-2xl font-semibold",
-            left < 0 && "text-destructive",
+            left < 0 && "text-warning-text",
           )}
         >
           {rollingLeftText(left, unit)}
@@ -147,7 +147,7 @@ function Dates({
             <th scope="row" className="py-0.5 pr-3 text-left font-normal">
               {shortDayText(on)}
             </th>
-            <td className={cn("text-right", left < 0 && "text-destructive")}>
+            <td className={cn("text-right", left < 0 && "text-warning-text")}>
               {rollingLeftText(left, unit)}
             </td>
             <td className="pl-3 text-muted-foreground">{why}</td>

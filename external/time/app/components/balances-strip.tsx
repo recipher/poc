@@ -193,7 +193,7 @@ function BalanceCard({
               <strong
                 className={cn(
                   "text-2xl font-semibold",
-                  left < 0 && !notKnownUntil && "text-destructive",
+                  left < 0 && !notKnownUntil && "text-warning-text",
                 )}
               >
                 {noneYet && left === 0
@@ -320,8 +320,7 @@ function BalanceCard({
             <li
               key={line}
               className={cn(
-                state === "unmet" &&
-                  "font-medium text-amber-700 dark:text-amber-400",
+                state === "unmet" && "font-medium text-warning-text",
               )}
             >
               {line}
@@ -336,7 +335,7 @@ function BalanceCard({
               ? "Beyond what can be taken"
               : "Beyond what will have been earned"
           }
-          className="mt-1 flex flex-col gap-0.5 px-1 text-xs font-medium text-amber-700 dark:text-amber-400"
+          className="mt-1 flex flex-col gap-0.5 px-1 text-xs font-medium text-warning-text"
         >
           {rows.beyondEarned.map(({ line, awaiting }) => (
             <li key={line}>
@@ -547,7 +546,7 @@ function Row({
               <span
                 className={
                   warn
-                    ? "font-medium text-amber-700 dark:text-amber-400"
+                    ? "font-medium text-warning-text"
                     : "text-muted-foreground"
                 }
               >

@@ -151,7 +151,7 @@ describe("the form for such a Type", () => {
       within(countsIn(form)).getByText(
         "2 days over the 5 days given in any 12 months: 7–8 Jul 2027.",
       ),
-    ).toHaveClass("text-amber-700");
+    ).toHaveClass("text-warning-text");
     expect(form.getByRole("button", { name: "Request Leave" })).toBeEnabled();
 
     // Two of the three back by 4 Aug.

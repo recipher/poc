@@ -1,5 +1,6 @@
 import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/20/solid";
 import { DocumentDuplicateIcon, XMarkIcon } from "@heroicons/react/16/solid";
+import { Badge } from "@poc/ui/components/badge";
 import { Button } from "@poc/ui/components/button";
 import {
   TimePicker,
@@ -269,15 +270,13 @@ function ChangedMarker({ corrections }: { corrections: CorrectionOfDay[] }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <button
-          type="button"
-          onClick={(event) => event.stopPropagation()}
-          className="rounded-sm border border-amber-400 bg-amber-50 px-1.5 py-0.5 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200"
-        >
-          Changed
-        </button>
+        <Badge variant="outline" asChild>
+          <button type="button" onClick={(event) => event.stopPropagation()}>
+            Changed
+          </button>
+        </Badge>
       </TooltipTrigger>
-      <TooltipContent colour="plain">
+      <TooltipContent tone="neutral">
         <ul className="flex flex-col gap-1.5">
           {corrections.map((correction) => (
             <li key={correction.at} className="flex flex-col">

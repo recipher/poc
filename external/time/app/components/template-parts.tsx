@@ -5,15 +5,15 @@ import type {
   TemplateSource,
 } from "../lib/country-templates/template";
 import { shortDayText } from "../lib/days";
-import { AmberNote } from "./policy-dialogs/dialog-parts";
+import { WarningNote } from "./policy-dialogs/dialog-parts";
 
 export function NotReviewed({ children }: { children?: ReactNode }) {
   return (
-    <AmberNote>
+    <WarningNote>
       Nobody has reviewed this legally. It’s our own reading of the sources
       given, and leaves out collective agreements and pay.
       {children && <> {children}</>}
-    </AmberNote>
+    </WarningNote>
   );
 }
 

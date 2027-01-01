@@ -1,4 +1,5 @@
 import { approversText } from "@poc/fga/approvers";
+import { Alert, AlertDescription, AlertTitle } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
 import { cn } from "@poc/ui/lib/utils";
 import { type ReactNode, useId, useState } from "react";
@@ -17,6 +18,7 @@ import { whatForHeading, whatForText } from "../lib/occasions";
 import { spanText } from "../lib/time-off";
 import { DayColumns } from "./day-columns";
 import { ReasonField } from "./field";
+import { Undecided } from "./undecided";
 import {
   overrideReasonHint,
   type TimeOffFormResult,
@@ -69,43 +71,36 @@ function AgreesTo({ approving }: { approving: Approving }) {
   const { agrees, left, notes, notKnown } = approving;
   const some = agrees.length > 0;
   return (
-    <div
+    <Alert
+      tone={some ? "warning" : "neutral"}
       role="group"
       aria-labelledby={id}
-      className={cn(
-        "flex flex-col gap-1 rounded-md border p-3",
-        some ? "border-amber-500/50 bg-amber-500/5" : "bg-muted/40",
-      )}
     >
-      <p
-        id={id}
-        className={cn(
-          "font-medium",
-          some && "text-amber-700 dark:text-amber-400",
-        )}
-      >
+      <AlertTitle id={id}>
         {some
           ? `${agrees.length} ${agrees.length === 1 ? "thing" : "things"} approving it agrees to`
           : notKnown
             ? "Not known yet"
             : "Within what they have"}
-      </p>
-      {some && (
-        <ul className="list-disc pl-4">
-          {agrees.map(({ line, means }) => (
-            <li key={line}>
-              {line}
-              {means && <strong className="font-bold"> · {means}</strong>}
-            </li>
+      </AlertTitle>
+      {(some || left.length + notes.length > 0) && (
+        <AlertDescription className="flex flex-col gap-1">
+          {some && (
+            <ul className="list-disc pl-4 text-foreground">
+              {agrees.map(({ line, means }) => (
+                <li key={line}>
+                  {line}
+                  {means && <strong className="font-bold"> · {means}</strong>}
+                </li>
+              ))}
+            </ul>
+          )}
+          {[...left, ...notes].map((line) => (
+            <span key={line}>{line}</span>
           ))}
-        </ul>
+        </AlertDescription>
       )}
-      {[...left, ...notes].map((line) => (
-        <p key={line} className="text-muted-foreground">
-          {line}
-        </p>
-      ))}
-    </div>
+    </Alert>
   );
 }
 
@@ -164,7 +159,7 @@ function WhoElse({ clash }: { clash: RequestToDecideView["clash"] }) {
       <p
         className={cn(
           clash.tinted
-            ? "font-medium text-amber-700 dark:text-amber-400"
+            ? "font-medium text-warning-text"
             : "text-muted-foreground",
         )}
       >
@@ -310,17 +305,7 @@ export function UndecidedNotice() {
   const fetcher = useFetcher<TimeOffFormResult>({ key: decideAllKey });
   const result = fetcher.state === "idle" ? fetcher.data : undefined;
   const undecided = result && "ok" in result ? result.undecided : undefined;
-  if (!undecided?.length) return null;
-  return (
-    <div
-      role="status"
-      className="rounded-md border border-amber-500/50 bg-amber-500/5 p-3 text-sm font-medium text-amber-700 dark:text-amber-400"
-    >
-      {undecided.map((line) => (
-        <p key={line}>{line}</p>
-      ))}
-    </div>
-  );
+  return undecided && <Undecided lines={undecided} />;
 }
 
 /**

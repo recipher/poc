@@ -140,7 +140,7 @@ export function WhatItsFor({
             occasions.some((one) => isSameAgain(whatForOf(one), what)) && (
               <p
                 role="status"
-                className="text-sm font-medium text-amber-700 dark:text-amber-400"
+                className="text-sm font-medium text-warning-text"
               >
                 {sameDateText}
               </p>

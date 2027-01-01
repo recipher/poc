@@ -1,4 +1,5 @@
 import { useNudges } from "@poc/nudge/react-router";
+import { Badge } from "@poc/ui/components/badge";
 import { Flag } from "@poc/ui/components/flag";
 import { Pager } from "@poc/ui/components/pager";
 import { SearchInput } from "@poc/ui/components/search-input";
@@ -135,6 +136,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     return {
       page: found.page,
       pages: found.pages,
+      size: found.size,
+      total: found.total,
       missingDays: Object.values(missingCounts).reduce((a, b) => a + b, 0),
       workers: found.workers.map((worker) => {
         const balance = figures.get(worker.id)?.years[0]?.balances[0];
@@ -185,6 +188,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   return {
     search: { ...search, page: listed.page },
     pages: listed.pages,
+    size: listed.size,
+    total: listed.total,
     filtered,
     today,
     waiting: requests.filter(waitsForUser).length,
@@ -310,6 +315,8 @@ export default function Team({ loaderData }: Route.ComponentProps) {
     today,
     waiting,
     pages,
+    size,
+    total,
     whosOff,
     requests,
     workers,
@@ -512,14 +519,14 @@ export default function Team({ loaderData }: Route.ComponentProps) {
                                 <OffTodayMark off={worker.offToday} />
                               )}
                               {worker.toDecide > 0 && (
-                                <span className="shrink-0 rounded-full bg-amber-500 px-1.5 text-xs text-white">
+                                <Badge tone="warning">
                                   {worker.toDecide} to decide
-                                </span>
+                                </Badge>
                               )}
                               {worker.missing > 0 && (
-                                <span className="shrink-0 rounded-full bg-rose-600 px-1.5 text-xs text-white">
+                                <Badge tone="warning">
                                   {worker.missing} Missing
-                                </span>
+                                </Badge>
                               )}
                             </span>
                             {/* Under the marks, so none cuts its date off. */}
@@ -545,6 +552,8 @@ export default function Team({ loaderData }: Route.ComponentProps) {
           <Pager
             page={page}
             pages={pages}
+            size={size}
+            total={total}
             href={(to) => pathname + searchFor({ ...list, page: to })}
             renderLink={({ href, ...props }) => (
               <Link to={href} preventScrollReset {...props} />

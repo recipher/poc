@@ -102,7 +102,7 @@ type Form = Awaited<ReturnType<typeof formFor>>;
 async function dated(form: Form) {
   fireEvent.click(form.getByLabelText("The day it happens or began"));
   const grid = await screen.findByRole("grid");
-  fireEvent.click(within(grid).getByRole("button", { name: / 15th, / }));
+  fireEvent.click(within(grid).getByRole("button", { name: / 15 / }));
 }
 const request = (form: Form) =>
   fireEvent.click(form.getByRole("button", { name: "Request Leave" }));

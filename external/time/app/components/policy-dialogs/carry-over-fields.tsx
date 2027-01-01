@@ -275,7 +275,7 @@ export function CarryOverFields({
         </Button>
       )}
       {carries && !noLimit && capShown && capDays > allowance && (
-        <p className="text-xs font-medium text-amber-700">
+        <p className="text-xs font-medium text-warning-text">
           More than the Allowance of {amountText(allowance, unit)}: allowed, but
           is it meant?
         </p>

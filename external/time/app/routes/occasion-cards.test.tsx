@@ -255,7 +255,7 @@ describe("the form", () => {
     fireEvent.click(form.getByLabelText("The day it happens or began"));
     fireEvent.click(
       within(await screen.findByRole("grid")).getByRole("button", {
-        name: / 15th, /,
+        name: / 15 /,
       }),
     );
 

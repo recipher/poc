@@ -25,7 +25,7 @@ export function DroppedNote({
   takesFrom: string | undefined;
 }) {
   const { steps, schedulingRules = [] } = perYear;
-  const className = "text-xs font-medium text-amber-700";
+  const className = "text-xs font-medium text-warning-text";
   if (counts === "leaveYear") {
     if (takesFrom) {
       return (

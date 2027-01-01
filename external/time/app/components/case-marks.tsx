@@ -1,3 +1,5 @@
+import { Badge } from "@poc/ui/components/badge";
+
 import type { DifferenceKind } from "../lib/policy-differences";
 
 const tagTexts = {
@@ -9,9 +11,7 @@ const tagTexts = {
 export const DifferenceTag = ({ kind }: { kind: DifferenceKind }) => (
   <>
     {" "}
-    <span className="rounded bg-amber-100 px-1 text-[11px] font-medium whitespace-nowrap text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-      {tagTexts[kind]}
-    </span>
+    <Badge variant="outline">{tagTexts[kind]}</Badge>
   </>
 );
 
@@ -25,7 +25,7 @@ export const AboveGives = ({
   was: readonly string[] | undefined;
 }) =>
   was.length > 0 && (
-    <span className="block text-xs font-normal text-amber-700">
+    <span className="block text-xs font-normal text-warning-text">
       {name}: {was.join(" · ")}
     </span>
   );
