@@ -14,7 +14,7 @@ npm run e2e -- tests/trail.spec.ts -g "search"   # Playwright's own arguments go
 
 It needs Docker (Postgres, local Novu, local OpenFGA) and ports 3000, 3002 and 8025 for Novu and Mailpit, and no AWS or Auth0. `playwright.config.ts` starts every server (Shell, Apps, five in Isolation, MCP gateway and stub); ports and URLs live in `stub/config.ts`. It reuses servers already up, so it runs beside `npm run dev`.
 
-**CI runs it nightly** (`.github/workflows/e2e.yml`, and on demand via “Run workflow”) as `npm run e2e -- --workers=2` on `ubuntu-latest` with no secrets. With `CI` set, all timeouts double (`tests/timeouts.ts`). Failed runs upload `playwright-report` (HTML report + traces). Pull requests don’t wait for it.
+**CI runs it nightly** (`.github/workflows/e2e.yml`, and on demand via “Run workflow”) as `npm run e2e -- --workers=2` on `ubuntu-latest` with no secrets. With `CI` set, all timeouts double (`tests/timeouts.ts`). Every run uploads `playwright-report` (HTML report + every failed attempt’s trace), as a run with a flake passes. Pull requests don’t wait for it.
 
 **`npm run e2e` runs setup before Playwright reads its config**: it generates the stub’s self-signed certificate (trusted via `NODE_EXTRA_CA_CERTS`), sets up local Novu (writing `.novu-keys.json`; ~1 minute from cold) and local OpenFGA (writing `.fga-keys.json`). Servers read those keys on startup, so bare `npx playwright test` after `novu:down -- -v` fails on the missing file.
 

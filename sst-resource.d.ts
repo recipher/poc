@@ -194,6 +194,12 @@ declare module "sst" {
       name: string;
       type: "sst.sst.Linkable";
     };
+    GatewayFga: {
+      apiUrl: string;
+      modelId: string;
+      storeId: string;
+      type: "sst.sst.Linkable";
+    };
     ImpersonationRecordWriter: {
       type: "sst.sst.Linkable";
     };

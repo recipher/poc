@@ -38,14 +38,19 @@ describe("the seeded Copy of Holidays' fixture", () => {
     }
   });
 
-  it("covers next year for every seeded Party's Country: if not, export it again", () => {
-    const nextYear = new Date().getUTCFullYear() + 1;
+  // The seed makes Schedules to the end of next year, and the last periods'
+  // dates fall in the year after.
+  it.each([1, 2])(
+    "covers the year %i ahead for every seeded Party's Country: if not, export it again",
+    (ahead) => {
+      const wanted = new Date().getUTCFullYear() + ahead;
 
-    const covered = seededCountryYears
-      .filter(({ year }) => year === nextYear)
-      .map(({ country }) => country)
-      .sort();
+      const covered = seededCountryYears
+        .filter(({ year }) => year === wanted)
+        .map(({ country }) => country)
+        .sort();
 
-    expect(covered).toEqual(partyCountries);
-  });
+      expect(covered).toEqual(partyCountries);
+    },
+  );
 });

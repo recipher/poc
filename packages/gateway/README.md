@@ -65,7 +65,9 @@ npm run fga:external-agents -- --local add sannevisser@recipher.co.uk
 npm run dev -w @poc/gateway
 ```
 
-It lists no Tools locally because Apps under `sst dev` accept only the dev tenant’s tokens; the [e2e suite](../e2e/README.md#the-mcp-gateway) exercises the gateway, Apps and stub together.
+It offers the Tools of a stand-in App in the gateway’s own process (`src/stand-in.ts`), because Apps under `sst dev` accept only the dev tenant’s tokens. Its records are made up and their links open no page. Its Tools show the main kinds of answer: records with full links, a record not found, and an App that fails. A fourth acts, so the gateway leaves it out and refuses it by name.
+
+Sign-in, the swap, the FGA check, the limits and Maintenance work as on a stage, but the stand-in skips an App’s own checks of the gateway’s credential and of who may use its Tools. The [e2e suite](../e2e/README.md#the-mcp-gateway) covers those, with the gateway, Apps and stub together.
 
 This serves the gateway at `http://localhost:5184/mcp` and the stub at `https://localhost:5185` with two seeded Owners. The stub’s certificate is generated in `packages/gateway/.certificate/`. To connect Claude Code from the repo root:
 
@@ -80,4 +82,4 @@ Then run `/mcp`, choose `poc-local` and sign in (the browser warns once about th
 
 ## Tests
 
-`frontDoor()` (`src/testing.ts`) exercises the HTTP front door with real MCP clients (both protocol versions), real Auth0-signed tokens, and faked backends — prefer testing there over internal units. `src/call-limit.test.ts` uses DynamoDB Local (needs Docker); `src/local-stub.test.ts` tests the full HTTP sign-in and swap flow against the stub.
+`frontDoor()` (`src/testing.ts`) exercises the HTTP front door with real MCP clients (both protocol versions), real Auth0-signed tokens, and faked backends — prefer testing there over internal units. `src/call-limit.test.ts` uses DynamoDB Local (needs Docker); `src/local-stub.test.ts` tests the full HTTP sign-in and swap flow against the stub, and the stand-in App’s answers.

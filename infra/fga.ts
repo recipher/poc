@@ -1,12 +1,14 @@
 // FGA, which decides what a User may see and do (ADRs 0033, 0036, 0039).
-// Two links in the shape of `FgaLink`: `Fga`, with the `reader` client's
-// credentials, for every server that asks; and `FgaWriter`, with the
+// Four links in the shape of `FgaLink`: `Fga`, with the `reader` client's
+// credentials, for the Shell and every Platform App; `FgaWriter`, with the
 // `writer` client's, for Worker, Account and Access, which write tuples;
-// and `InboxFga`, with the `inbox` client's, for `InboxSubscriber`'s
-// ListUsers alone (ADR 0072). `FgaDeploy`, the `deploy` client's, is linked to nothing: the deploy and
-// the hand-run scripts (through `sst shell`) use it.
+// `InboxFga`, with the `inbox` client's, for `InboxSubscriber`'s ListUsers
+// alone (ADR 0072); and `GatewayFga`, with the `gateway` client's, for the
+// MCP gateway alone (ADR 0101), only on a stage with one. `FgaDeploy`, the
+// `deploy` client's, is linked to nothing: the deploy and the hand-run
+// scripts (through `sst shell`) use it.
 //
-// Under `sst dev`, and so in Isolation, all three are a store of the local
+// Under `sst dev`, and so in Isolation, all four are a store of the local
 // OpenFGA, which needs no credentials. `qa` gets its own Auth0 FGA store,
 // and production one once it has a Shell; other deployed stages get none.
 
@@ -16,8 +18,9 @@ import path from "node:path";
 import { platformFgaParameters, type PlatformFga } from "@poc/auth/infra";
 import type { FgaLink } from "@poc/fga";
 import { type FgaDeployLink, fgaLinkNames, setUpFga } from "@poc/fga/deploy";
+import { fgaLinkName as gatewayFgaLinkName } from "@poc/gateway/contract";
 
-import { shellUrl } from "./domain";
+import { gatewayUrl, shellUrl } from "./domain";
 import { localFga } from "./local-fga";
 
 const auth0Fga = {
@@ -30,7 +33,9 @@ const cloudStages = ["qa", "production"];
 
 const writerApps = ["worker", "account", "access"];
 
-function credentials(client: "Deploy" | "Writer" | "Reader" | "Inbox") {
+function credentials(
+  client: "Deploy" | "Writer" | "Reader" | "Inbox" | "Gateway",
+) {
   const id = new sst.Secret(`Fga${client}ClientId`);
   const secret = new sst.Secret(`Fga${client}ClientSecret`);
   return $util
@@ -77,6 +82,7 @@ function declare() {
       reader: new sst.Linkable(fgaLinkNames.reader, { properties }),
       writer: new sst.Linkable(fgaLinkNames.writer, { properties }),
       inbox: new sst.Linkable(inboxLinkName, { properties }),
+      gateway: new sst.Linkable(gatewayFgaLinkName, { properties }),
       published: undefined,
     };
   }
@@ -113,6 +119,13 @@ function declare() {
     inbox: new sst.Linkable(inboxLinkName, {
       properties: link(credentials("Inbox")),
     }),
+    // The gateway's own likewise, as callers outside the product reach it
+    // directly. Only where there is one, so no other stage needs its secrets.
+    gateway: gatewayUrl()
+      ? new sst.Linkable(gatewayFgaLinkName, {
+          properties: link(credentials("Gateway")),
+        })
+      : undefined,
     published: {
       apiUrl: auth0Fga.apiUrl,
       issuer: auth0Fga.issuer,
@@ -131,6 +144,10 @@ export function fgaLinks(app: string) {
 
 export function inboxFgaLinks() {
   return fga ? [fga.inbox] : [];
+}
+
+export function gatewayFgaLinks() {
+  return fga?.gateway ? [fga.gateway] : [];
 }
 
 export const fgaPublished = fga?.published;

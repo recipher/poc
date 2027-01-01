@@ -89,7 +89,7 @@ The Assistant’s live checks hand the real models each App’s Tools without ru
 - **The sentences for what gave no answer** live here too, so the Assistant and the gateway say the same.
 - **It never follows a redirect**, so an App that doesn’t serve the endpoints, and answers with its sign-in, reads as not answering.
 - **An App at a hostname under `localhost`** (`sst dev`, e2e) is asked at `localhost` itself, on its port: a browser resolves `worker.poc.localhost`, but Node may not.
-- **`fakeAppTools`**, from `@poc/tools/testing`, is the same interface in memory for the Shell’s tests: no HTTP, credential check or tool gate, but the input’s check, output stripping and `do`’s key and fingerprint, with hooks to simulate unanswered Apps or malformed listings.
+- **`fakeAppTools`**, from `@poc/tools/testing`, is the same interface in memory, for the Shell’s and the gateway’s tests and the [gateway run locally](../gateway/README.md#running-it-locally): no HTTP, credential check or tool gate, but the input’s check, output stripping and `do`’s key and fingerprint, with hooks to simulate unanswered Apps or malformed listings.
 
 ### Gathering the lists
 

@@ -6,6 +6,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
+import { seededCountryYears } from "../../db/seeded-holiday-country-years.ts";
 import { seededLegalEntities } from "../../db/seeded-legal-entities.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
 import { ukPayrollTeam } from "../test/operations-teams.ts";
@@ -135,11 +136,11 @@ describe("/entities/:id/holidays, the Holidays tab", () => {
     fireEvent.click(year);
     fireEvent.keyDown(year, { key: "Enter" });
     const offered = await screen.findAllByRole("option");
-    expect(offered.map((option) => option.textContent)).toEqual([
-      "2026",
-      "2027",
-      "2028",
-    ]);
+    expect(offered.map((option) => option.textContent)).toEqual(
+      seededCountryYears
+        .filter(({ country }) => country === "GB")
+        .map(({ year }) => String(year)),
+    );
     fireEvent.click(screen.getByRole("option", { name: "2028" }));
 
     await waitFor(() =>

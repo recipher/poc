@@ -3,6 +3,7 @@ import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import { describe, expect, it } from "vitest";
 
+import { seededCountryYears } from "../../db/seeded-holiday-country-years.ts";
 import type { DB } from "../../db/types.ts";
 import { ukPayrollTeam } from "../test/operations-teams.ts";
 import { monthlyPayGroup } from "../test/pay-groups.ts";
@@ -42,6 +43,11 @@ async function daysOf(
         : `${day.date} Worked, no Holiday`,
   );
 }
+
+/** The years the seeded Copy holds of GB. */
+const seededYears = seededCountryYears
+  .filter(({ country }) => country === "GB")
+  .map(({ year }) => year);
 
 /** The seeded GB 2026 Holidays the whole Country keeps. */
 const wholeGb2026 = [
@@ -97,7 +103,7 @@ describe("findPartyHolidays", () => {
     await data.addClosure(recipher, { date: "2020-12-24", name: null });
 
     const found = await data.findPartyHolidays(recipher, 2026);
-    expect(found?.years).toEqual([2020, 2026, 2027, 2028]);
+    expect(found?.years).toEqual([2020, ...seededYears]);
   });
 
   it("is undefined for an unknown or malformed id", async () => {
@@ -316,7 +322,7 @@ describe("addWorkedHoliday", () => {
     expect(await data.findPartyHolidays(recipher, 2031)).toMatchObject({
       held: false,
       days: [{ kind: "worked-holiday", date: "2031-01-01" }],
-      years: [2026, 2027, 2028, 2031],
+      years: [...seededYears, 2031],
     });
   });
 

@@ -31,6 +31,7 @@
     "db:types": "tsx db/scripts.ts types",
     "purge": "tsx db/purge-script.ts",
     "announce": "tsx db/announce-script.ts",
+    "export:country-years": "tsx db/export-country-years-script.ts",
     "tool": "tsx db/tool-script.ts"
   },
   "dependencies": {
