@@ -411,11 +411,7 @@ describe("Home, while FGA is unavailable", () => {
   it("shows only a notice and a retry when it can't tell who the User is", async () => {
     const { fga } = await renderHome(both, { silent: ["batchCheck"] });
 
-    expect(
-      screen.getByText(
-        "Home couldn’t check which Apps you can use. Try again in a moment.",
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Couldn’t load your overview")).toBeInTheDocument();
     expect(screen.queryByRole("region")).not.toBeInTheDocument();
     expect(screen.queryByText(nothing)).not.toBeInTheDocument();
 
@@ -426,6 +422,7 @@ describe("Home, while FGA is unavailable", () => {
       await screen.findByRole("region", { name: "My work" }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("main")).toHaveFocus();
   });
 
   it("fails the Accounts alone when it can't list them, until a retry", async () => {
@@ -433,9 +430,7 @@ describe("Home, while FGA is unavailable", () => {
 
     const accounts = section("Accounts");
     expect(
-      within(accounts).getByText(
-        "Home couldn’t check which Accounts you can use. Try again in a moment.",
-      ),
+      within(accounts).getByText("Couldn’t load your Accounts."),
     ).toBeInTheDocument();
     expect(
       within(section("My work")).getByText("Sanne Visser"),
@@ -450,6 +445,7 @@ describe("Home, while FGA is unavailable", () => {
       await screen.findByRole("region", { name: "Acme Construction" }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(section("Acme Construction")).toHaveFocus();
   });
 
   it("fails the User's own work alone when it can't tell if they're a Worker", async () => {
@@ -457,9 +453,7 @@ describe("Home, while FGA is unavailable", () => {
 
     expect(ownLinks(section("Acme Construction"))).toHaveLength(1);
     expect(
-      within(section("My work")).getByText(
-        "Home couldn’t check your Worker record. Try again in a moment.",
-      ),
+      within(section("My work")).getByText("Couldn’t load your Worker record."),
     ).toBeInTheDocument();
   });
 
@@ -471,9 +465,7 @@ describe("Home, while FGA is unavailable", () => {
 
     const covered = section("Workers you cover");
     expect(
-      within(covered).getByText(
-        "Home couldn’t check which Workers you cover. Try again in a moment.",
-      ),
+      within(covered).getByText("Couldn’t load the Workers you cover."),
     ).toBeInTheDocument();
     expect(screen.getAllByRole("alert")).toHaveLength(1);
     expect(sections()).toEqual([
@@ -745,7 +737,7 @@ describe("a Payroll manager's panels", () => {
     await renderHome(payrollManagerOf(acme));
 
     const panel = section("Active Pay runs");
-    expect(panel).toHaveTextContent("No active pay runs.");
+    expect(panel).toHaveTextContent("No active Pay runs.");
     expect(
       within(panel).getByRole("link", { name: "View Schedules" }),
     ).toHaveAttribute("href", shell("/entities/schedules"));
@@ -927,7 +919,7 @@ describe("the Workers an HR team member covers", () => {
 
     const covered = section("Workers you cover");
     expect(covered).toHaveTextContent(
-      "Your teams don’t cover any Workers yet. Those in your teams’ Countries and Regions will appear here.",
+      "No Workers yetWorkers in your teams’ Countries and Regions appear here.",
     );
     expect(panels()).toEqual([]);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
@@ -950,7 +942,7 @@ describe("the Accounts of an Account team that covers none", () => {
     await renderHome(accountTeamMemberOf());
 
     expect(section("Accounts")).toHaveTextContent(
-      "Your teams don’t cover any Accounts yet. Those in your teams’ Countries and Regions will appear here.",
+      "No Accounts yetAccounts in your teams’ Countries and Regions appear here.",
     );
     expect(panels()).toEqual([]);
     expect(screen.queryByText(/You don’t have access/)).not.toBeInTheDocument();

@@ -35,7 +35,7 @@ export function ActivePayRuns({
     >
       {payRuns.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          No active pay runs.{" "}
+          No active Pay runs.{" "}
           <ShellLink
             app="entities"
             to="/schedules"

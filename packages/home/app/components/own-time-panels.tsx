@@ -2,6 +2,7 @@ import { approversText } from "@poc/fga/approvers";
 import type { ApproverKind, WorkerSummary } from "@poc/tools/time-home";
 import { Badge } from "@poc/ui/components/badge";
 import { formatDate } from "@poc/ui/lib/date";
+import { cn } from "@poc/ui/lib/utils";
 import { TimeOffStateBadge } from "@poc/ui/patterns/time-off-state-badge";
 
 import type { TimePart } from "../lib/time-part";
@@ -180,7 +181,12 @@ function Balances({ balances }: Pick<WorkerSummary, "balances">) {
                   </span>
                 )}
               </span>
-              <span className="shrink-0 text-sm font-semibold tabular-nums">
+              <span
+                className={cn(
+                  "shrink-0 text-sm font-semibold tabular-nums",
+                  remaining < 0 && "text-warning-text",
+                )}
+              >
                 {amountText(remaining, unit)} {remaining < 0 ? "over" : "left"}
               </span>
             </li>
@@ -213,7 +219,7 @@ function Timesheet({
         {missingDays > 0 && (
           <>
             {" · "}
-            <span className="font-medium text-amber-700 dark:text-amber-400">
+            <span className="font-medium text-warning-text">
               {missingDays} Missing
             </span>
           </>
