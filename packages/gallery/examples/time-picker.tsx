@@ -50,6 +50,11 @@ export function Open() {
   return <TimePicker aria-label="Start" defaultOpen defaultValue="09:30" />;
 }
 
+/** The keys start on the first hour, which isn’t chosen until they move. */
+export function OpenWithNoTime() {
+  return <TimePicker aria-label="Start" defaultOpen />;
+}
+
 export function OpenFromAnInput() {
   return (
     <TimePicker aria-label="Start" defaultOpen defaultValue="09:30">

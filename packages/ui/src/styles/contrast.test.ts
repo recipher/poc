@@ -67,14 +67,15 @@ describe.each(["light", "dark"] as const)("the %s theme", (theme) => {
     if (!parts) throw new Error(`Can’t read ${value}`);
     return rgb(Number(parts[1]), Number(parts[2]), Number(parts[3]));
   };
-  /** How `name`, at `opacity`, stands out from the `surface` under it. */
-  const contrast = (name: string, surface: string, opacity = 1) => {
+  const blend = (name: string, surface: string, opacity: number): Rgb => {
     const under = colour(surface);
-    const [r, g, b] = colour(name).map(
+    return colour(name).map(
       (value, at) => value * opacity + under[at]! * (1 - opacity),
     ) as [number, number, number];
-    return ratio([r, g, b], under);
   };
+  /** How `name`, at `opacity`, stands out from the `surface` under it. */
+  const contrast = (name: string, surface: string, opacity = 1) =>
+    ratio(blend(name, surface, opacity), colour(surface));
 
   const surfaces = ["background", "card", "popover", "muted", "sidebar"];
 
@@ -102,6 +103,23 @@ describe.each(["light", "dark"] as const)("the %s theme", (theme) => {
   it("shows the mark on the row that's open in a list", () => {
     for (const surface of ["background", "muted"])
       expect(contrast("primary", surface)).toBeGreaterThanOrEqual(3);
+  });
+
+  // `highlight-mark`: it's the colour of the item's text, on each fill.
+  it.each([
+    ["accent-foreground", "accent"],
+    ["foreground", "muted"],
+    ["critical-text", "critical-fill"],
+  ])("shows the mark on a highlighted item, %s on %s", (mark, fill) => {
+    for (const surface of ["popover", fill])
+      expect(contrast(mark, surface)).toBeGreaterThanOrEqual(3);
+  });
+
+  it("shows the focus ring of the chosen time against its own fill", () => {
+    // Drawn on the popover, which it's measured against above.
+    expect(
+      ratio(blend("ring", "popover", 0.5), colour("primary")),
+    ).toBeGreaterThanOrEqual(3);
   });
 
   // Axe can't measure text on a Closure's stripes.
