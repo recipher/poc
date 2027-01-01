@@ -139,7 +139,7 @@ const requestWords = (request: RequestToDecide) => {
 export async function ownOpenRequestsOf(
   context: Readonly<RouterContextProvider>,
   workerId: string,
-  /** Each Type's place in the palette. */
+  /** Each Type's Category colour. */
   colours: Record<string, number>,
 ) {
   const requests = await context
@@ -174,7 +174,7 @@ export async function requestGroupsOf(
   }: {
     nobodyElse: ReadonlySet<string>;
     page: number;
-    /** Each Type's place in the palette. */
+    /** Each Type's Category colour. */
     colours: Record<string, number>;
   },
 ) {

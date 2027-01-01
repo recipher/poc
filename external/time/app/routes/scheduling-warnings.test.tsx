@@ -154,7 +154,7 @@ describe("booking", () => {
     fireEvent.click(form.getByRole("button", { name: "Request Leave" }));
     expect(
       await screen.findByLabelText(
-        "Monday 24 August 2026: Working day, Annual leave (Requested)",
+        "Monday 24 August 2026: Working day, 8 hours, Annual leave (Requested)",
       ),
     ).toBeInTheDocument();
   });
@@ -185,7 +185,7 @@ describe("recording", () => {
     fireEvent.click(form.getByRole("button", { name: "Record Leave" }));
     expect(
       await screen.findByLabelText(
-        "Monday 24 August 2026: Working day, Annual leave (Approved)",
+        "Monday 24 August 2026: Working day, 8 hours, Annual leave (Approved)",
       ),
     ).toBeInTheDocument();
   });
@@ -224,7 +224,7 @@ describe("deciding", () => {
     );
     expect(
       await screen.findByLabelText(
-        "Monday 24 August 2026: Working day, Annual leave (Approved)",
+        "Monday 24 August 2026: Working day, 8 hours, Annual leave (Approved)",
       ),
     ).toBeInTheDocument();
   });

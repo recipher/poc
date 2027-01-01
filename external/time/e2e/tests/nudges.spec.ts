@@ -45,7 +45,7 @@ test("tom's Team shows Kenji's request to decide as soon as he asks, without a r
     await asking.getByRole("button", { name: "Request Leave" }).click();
     await expect(
       kenji.page.getByRole("button", {
-        name: "Monday 7 September 2026: Working day, Annual leave (Requested)",
+        name: "Monday 7 September 2026: Working day, 8 hours, Annual leave (Requested)",
       }),
     ).toBeVisible();
   } finally {

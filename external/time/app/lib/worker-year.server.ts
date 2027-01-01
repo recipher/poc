@@ -54,7 +54,6 @@ import {
   type TypeRequirement,
 } from "./requirements";
 import { todayContext } from "./today.server";
-import { colourIndexes } from "./type-colours";
 import { uncountedOf, uncountedSince } from "./uncounted";
 import { countsEveryDay, type Unit } from "./unit-facts";
 import { dayInUnit } from "./units";
@@ -353,6 +352,7 @@ export async function readWorkerYear(
     rollingAdjustments,
     recentDays,
     countedRuns,
+    colours,
   ] = await Promise.all([
     time.workingCalendarInput(workerId, years),
     policies.listTypes(),
@@ -402,6 +402,7 @@ export async function readWorkerYear(
         )
       : [],
     timeOffData.countedRuns(workerId),
+    policies.typeColours(),
   ]);
   const [ruledPieces, countedDates] = await Promise.all([
     withDaysGiven(timeOffData, ruledTimeOff),
@@ -413,7 +414,6 @@ export async function readWorkerYear(
   ]);
   const figures = figuresOf.get(workerId);
   if (!input || !figures) return undefined;
-  const colours = colourIndexes(types.map(({ id }) => id));
   const typeNames = new Map(types.map(({ id, name }) => [id, name]));
   const named = (
     pieces: readonly (StandingDay & Pick<NamedDay, "unit">)[],

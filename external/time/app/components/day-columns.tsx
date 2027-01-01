@@ -3,7 +3,7 @@ import { cn } from "@poc/ui/lib/utils";
 import { dayCostText, type SpanDay } from "../lib/day-lengths";
 import { weekdayShortText } from "../lib/days";
 import { hoursText } from "../lib/policies";
-import { typeColour } from "../lib/type-colours";
+import { categoryColour } from "../lib/type-colours";
 import type { Unit } from "../lib/unit-facts";
 
 const columnLabel = (day: SpanDay, unit: Unit) =>
@@ -25,12 +25,12 @@ export function DayColumns({
 }: {
   days: readonly SpanDay[];
   unit: Unit;
-  /** The Type's place in the palette (`colourIndexes`). */
+  /** The Type's Category colour (`categoryColour`). */
   colour: number;
 }) {
   if (days.length === 0) return null;
   const longest = Math.max(1, ...days.map(({ length }) => length));
-  const solid = typeColour(colour).solid;
+  const solid = categoryColour(colour).solid;
   return (
     <div className="overflow-x-auto">
       <ul aria-label="Each day" className="flex items-end gap-1 pb-1">
@@ -42,7 +42,7 @@ export function DayColumns({
               aria-label={columnLabel(day, unit)}
               className="flex w-11 shrink-0 flex-col items-center gap-1"
             >
-              <span className="text-[11px] text-muted-foreground tabular-nums">
+              <span className="text-2xs text-muted-foreground tabular-nums">
                 {day.notCounted ? "–" : dayCostText(day, unit)}
               </span>
               <span className="relative flex h-16 w-full flex-col justify-end rounded-sm bg-muted/40">
@@ -81,12 +81,12 @@ export function DayColumns({
                   </span>
                 )}
               </span>
-              <span aria-hidden className="text-[11px] leading-tight">
+              <span aria-hidden className="text-2xs leading-tight">
                 {weekday}
               </span>
               <span
                 aria-hidden
-                className="text-[11px] leading-tight text-muted-foreground"
+                className="text-2xs leading-tight text-muted-foreground"
               >
                 {date.join(" ")}
               </span>

@@ -127,7 +127,7 @@ test.describe(`${users.tom.name}, an Account Owner`, () => {
 
     await expect(
       selected.getByRole("button", {
-        name: "Monday 29 June 2026: Working day, Annual leave (Approved)",
+        name: "Monday 29 June 2026: Working day, 8 hours, Annual leave (Approved)",
       }),
     ).toBeVisible();
     await expect(toDecide).toHaveCount(0);
@@ -153,7 +153,7 @@ test.describe(`${users.tom.name}, an Account Owner`, () => {
 
     await expect(
       selected.getByRole("button", {
-        name: "Tuesday 4 August 2026: Working day, Annual leave (Approved)",
+        name: "Tuesday 4 August 2026: Working day, 8 hours, Annual leave (Approved)",
       }),
     ).toBeVisible();
   });

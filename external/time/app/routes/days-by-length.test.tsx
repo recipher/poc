@@ -165,9 +165,9 @@ describe("the year calendar", () => {
     expect(friday).toHaveAccessibleName(
       "Friday 3 July 2026: Not a Working day",
     );
-    expect(friday.closest("li")).toHaveClass("text-muted-foreground/50");
+    expect(friday.closest("li")).toHaveClass("day-non-working");
     expect(dayCell("Friday 26 June 2026")).toHaveAccessibleName(
-      "Friday 26 June 2026: Working day",
+      "Friday 26 June 2026: Working day, 7 hours 30 minutes",
     );
     expect(dayCell("Saturday 4 July 2026")).toHaveAccessibleName(
       "Saturday 4 July 2026: Weekend",
@@ -180,27 +180,50 @@ describe("each day's cell", () => {
   const partOf = (day: string, part: string) =>
     dayCell(day).querySelector(`[data-part="${part}"]`);
 
-  it("is filled to the day's length, the longest whole, and Time off fills it the same way, a Half day half its width", async () => {
-    // Tuesday 14 July from the afternoon to Monday 20 July: Friday, the
-    // weekend and nothing else left unfilled.
+  it("says a Working day's length, and draws each the same whatever it is", async () => {
+    renderAt("/my-time-off/2026", data, asOliver);
+    await screen.findByRole("region", { name: "July 2026" });
+
+    for (const [day, length] of [
+      ["Monday 6 July 2026", "8 hours"],
+      ["Wednesday 8 July 2026", "4 hours"],
+      ["Monday 22 June 2026", "7 hours 30 minutes"],
+    ] as const) {
+      const cell = dayCell(day);
+      expect(cell).toHaveAccessibleName(`${day}: Working day, ${length}`);
+      expect(cell.closest("li")).toHaveAttribute(
+        "title",
+        `${day}: Working day, ${length}`,
+      );
+      expect(cell.querySelector("[data-part]")).toBeNull();
+    }
+  });
+
+  it("has Time off as a strip on the days it counts, half of it for a Half day", async () => {
+    // Tuesday 14 July from the afternoon to Monday 20 July at midday: Friday
+    // and the weekend count for nothing.
     await add(annual, "2026-07-14", "2026-07-20", {
       startsAfternoon: true,
+      endsMorning: true,
       state: "approved",
     });
     renderAt("/my-time-off/2026", data, asOliver);
     await screen.findByRole("region", { name: "July 2026" });
 
-    expect(heightOf(partOf("Monday 6 July 2026", "length"))).toBe("100%");
-    expect(heightOf(partOf("Wednesday 8 July 2026", "length"))).toBe("50%");
-    expect(heightOf(partOf("Monday 22 June 2026", "length"))).toBe("93.75%");
-    expect(partOf("Friday 10 July 2026", "length")).toBeNull();
-
     expect(partOf("Tuesday 14 July 2026", "morning")).toBeNull();
-    const afternoon = partOf("Tuesday 14 July 2026", "afternoon");
-    expect(afternoon).toHaveClass("w-1/2");
-    expect(heightOf(afternoon)).toBe("100%");
-    expect(heightOf(partOf("Wednesday 15 July 2026", "day"))).toBe("50%");
-    expect(heightOf(partOf("Thursday 16 July 2026", "day"))).toBe("100%");
+    expect(partOf("Tuesday 14 July 2026", "afternoon")).toHaveClass(
+      "right-0",
+      "w-1/2",
+    );
+    // A short day's strip is as tall as a long one's.
+    for (const day of ["Wednesday 15 July 2026", "Thursday 16 July 2026"]) {
+      expect(partOf(day, "day")).toHaveClass("inset-x-0", "h-2");
+    }
+    expect(partOf("Monday 20 July 2026", "morning")).toHaveClass(
+      "left-0",
+      "w-1/2",
+    );
+    expect(partOf("Monday 20 July 2026", "afternoon")).toBeNull();
     for (const day of [
       "Friday 17 July 2026",
       "Saturday 18 July 2026",
@@ -210,23 +233,39 @@ describe("each day's cell", () => {
       // Still the Time off's to open.
       expect(dayCell(day)).toHaveAccessibleName(/Annual leave \(Approved\)$/);
     }
-    expect(heightOf(partOf("Monday 20 July 2026", "day"))).toBe("100%");
+  });
+
+  it("has a dashed strip only while the Time off is Requested", async () => {
+    await add(volunteering, "2026-07-27", "2026-07-27");
+    await add(volunteering, "2026-07-28", "2026-07-28", { state: "approved" });
+    renderAt("/my-time-off/2026", data, asOliver);
+    await screen.findByRole("region", { name: "July 2026" });
+
+    expect(
+      partOf("Monday 27 July 2026", "day")?.querySelector(".border-dashed"),
+    ).not.toBeNull();
+    expect(
+      partOf("Tuesday 28 July 2026", "day")?.querySelector(".border-dashed"),
+    ).toBeNull();
   });
 
   it("is explained in the key", async () => {
+    await add(volunteering, "2026-07-30", "2026-07-30");
     renderAt("/my-time-off/2026", data, asOliver);
 
     const key = await screen.findByRole("region", { name: "Key" });
-    expect(
-      within(key).getByText(
-        "A Working day fills its cell to its length, the longest whole, and Time off fills it the same way.",
-      ),
-    ).toBeVisible();
-    expect(
-      within(key).getByText(
-        "Weekend, or a day the Working pattern doesn’t work",
-      ),
-    ).toBeVisible();
+    for (const line of [
+      "Volunteering",
+      "Requested: waiting for a decision",
+      "Half day: the left half for the morning, the right for the afternoon",
+      "Weekend, or a day the Working pattern doesn’t work",
+      "Holiday",
+      "Closure",
+      "Today",
+      "Hover a day to see what it is, and how long a Working day is. A Worked Holiday is a Working day.",
+    ]) {
+      expect(within(key).getByText(line)).toBeVisible();
+    }
   });
 });
 

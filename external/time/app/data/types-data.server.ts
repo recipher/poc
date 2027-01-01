@@ -15,6 +15,7 @@ import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import type { Type } from "../lib/policies.ts";
+import { typeColours } from "../lib/type-colours.ts";
 import { ulid } from "../lib/ulid.ts";
 import { violates } from "./constraints.server.ts";
 import { readPoliciesInUse } from "./policies-in-use.server.ts";
@@ -147,7 +148,7 @@ export function createTypesData(
   publisher: Publisher<TimeEvent>,
 ): Pick<
   PoliciesData,
-  "listTypes" | "addType" | "renameType" | "setTypeArchived"
+  "listTypes" | "typeColours" | "addType" | "renameType" | "setTypeArchived"
 > {
   const updatedBy = updatedByOf(author);
   const { recordType } = createTypeWrites(author);
@@ -212,6 +213,24 @@ export function createTypesData(
   return {
     async listTypes() {
       return readTypes(db);
+    },
+
+    async typeColours() {
+      const [types, offered] = await Promise.all([
+        db.selectFrom("types").select("id").execute(),
+        db
+          .selectFrom("policyTypes")
+          .innerJoin("policies", "policies.id", "policyTypes.policyId")
+          .select(["policies.country", "policyTypes.typeId"])
+          .distinct()
+          .where("policies.removed", "=", false)
+          .where("policyTypes.withdrawn", "=", false)
+          .execute(),
+      ]);
+      return typeColours(
+        types.map(({ id }) => id),
+        offered,
+      );
     },
 
     addType({ name, family }) {

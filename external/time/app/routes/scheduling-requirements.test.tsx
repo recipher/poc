@@ -283,7 +283,7 @@ describe("booking against a Requirement", () => {
     fireEvent.click(form.getByRole("button", { name: "Request Leave" }));
     expect(
       await screen.findByLabelText(
-        "Monday 3 August 2026: Working day, Annual leave (Requested)",
+        "Monday 3 August 2026: Working day, 8 hours, Annual leave (Requested)",
       ),
     ).toBeInTheDocument();
   });
@@ -296,7 +296,9 @@ describe("booking against a Requirement", () => {
     expect(dialog.getByText(unbooked)).toHaveClass("text-warning-text");
     fireEvent.click(dialog.getByRole("button", { name: "Cancel Time off" }));
     expect(
-      await screen.findByLabelText("Monday 3 August 2026: Working day"),
+      await screen.findByLabelText(
+        "Monday 3 August 2026: Working day, 8 hours",
+      ),
     ).toBeInTheDocument();
   });
 
@@ -445,7 +447,7 @@ describe("booking against a total", () => {
     fireEvent.click(form.getByRole("button", { name: "Request Leave" }));
     expect(
       await screen.findByLabelText(
-        "Monday 3 August 2026: Working day, Annual leave (Requested)",
+        "Monday 3 August 2026: Working day, 8 hours, Annual leave (Requested)",
       ),
     ).toBeInTheDocument();
   });

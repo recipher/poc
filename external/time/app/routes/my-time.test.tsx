@@ -328,14 +328,14 @@ describe("the calendar", () => {
     await months();
 
     for (const label of [
-      "Tuesday 5 May 2026: Working day: Liberation Day is a Worked Holiday",
-      "Wednesday 23 December 2026: Working day, today",
+      "Tuesday 5 May 2026: Working day, 8 hours: Liberation Day is a Worked Holiday",
+      "Wednesday 23 December 2026: Working day, 8 hours, today",
       "Thursday 24 December 2026: Christmas shutdown (Closure)",
       "Friday 25 December 2026: Christmas Day (Holiday)",
       "Saturday 26 December 2026: Weekend",
-      "Monday 28 December 2026: Working day",
+      "Monday 28 December 2026: Working day, 8 hours",
       // Her Account's Closure isn't hers.
-      "Tuesday 29 December 2026: Working day",
+      "Tuesday 29 December 2026: Working day, 8 hours",
     ]) {
       expect(screen.getByLabelText(label)).toBeInTheDocument();
     }
@@ -369,7 +369,7 @@ describe("the calendar", () => {
 
       for (const label of [
         "Thursday 24 December 2026: Christmas shutdown (Closure)",
-        "Friday 25 December 2026: Working day: Christmas Day is a Floating Holiday",
+        "Friday 25 December 2026: Working day, 8 hours: Christmas Day is a Floating Holiday",
       ]) {
         expect(screen.getByLabelText(label)).toBeInTheDocument();
       }
@@ -384,7 +384,7 @@ describe("the calendar", () => {
     await months();
 
     expect(
-      screen.getByLabelText("Wednesday 25 December 2030: Working day"),
+      screen.getByLabelText("Wednesday 25 December 2030: Working day, 8 hours"),
     ).toBeInTheDocument();
     expect(
       screen.getByLabelText("Saturday 28 December 2030: Weekend"),
@@ -446,11 +446,13 @@ describe("asking for time off", () => {
     fireEvent.click(asking.getByRole("button", { name: "Request Leave" }));
 
     const day = await screen.findByLabelText(
-      "Monday 7 September 2026: Working day, Annual leave (Requested)",
+      "Monday 7 September 2026: Working day, 8 hours, Annual leave (Requested)",
     );
     // One edge round the whole day, not one round each half.
     expect(day.querySelectorAll(".border-dashed")).toHaveLength(1);
-    expect(day.querySelector(".border-dashed")).toHaveClass("inset-x-0");
+    expect(
+      day.querySelector('[data-part="day"] .border-dashed'),
+    ).not.toBeNull();
     await waitFor(() =>
       expect(
         screen.queryByRole("form", { name: "Time off" }),
@@ -493,12 +495,11 @@ describe("asking for time off", () => {
     fireEvent.click(asking.getByRole("button", { name: "Request Leave" }));
 
     const halfDay = await screen.findByLabelText(
-      "Monday 21 September 2026: Working day, Annual leave (Requested) in the afternoon",
+      "Monday 21 September 2026: Working day, 8 hours, Annual leave (Requested) in the afternoon",
     );
-    expect(halfDay.querySelector(".border-dashed")).toHaveClass(
-      "right-0",
-      "w-1/2",
-    );
+    expect(
+      halfDay.querySelector(".border-dashed")?.closest("[data-part]"),
+    ).toHaveClass("right-0", "w-1/2");
   });
 
   it("defaults days gone to an Absence Type, recorded straight away", async () => {
@@ -522,7 +523,7 @@ describe("asking for time off", () => {
 
     expect(
       await screen.findByLabelText(
-        "Wednesday 10 June 2026: Working day, Sickness (Recorded)",
+        "Wednesday 10 June 2026: Working day, 8 hours, Sickness (Recorded)",
       ),
     ).toBeInTheDocument();
   });
@@ -566,7 +567,7 @@ describe("refusing time off", () => {
     let asking = await pick("Monday 5 October 2026", "Tuesday 6 October 2026");
     fireEvent.click(asking.getByRole("button", { name: "Request Leave" }));
     await screen.findByLabelText(
-      "Monday 5 October 2026: Working day, Annual leave (Requested)",
+      "Monday 5 October 2026: Working day, 8 hours, Annual leave (Requested)",
     );
     // From a free day back to a held one: a held day clicked first opens it.
     asking = await pick("Wednesday 7 October 2026", "Tuesday 6 October 2026");
@@ -702,7 +703,7 @@ describe("?timeoff", () => {
 
     fireEvent.click(
       screen.getByLabelText(
-        "Monday 16 November 2026: Working day, Annual leave (Requested)",
+        "Monday 16 November 2026: Working day, 8 hours, Annual leave (Requested)",
       ),
     );
 
@@ -1755,11 +1756,11 @@ describe("Open Absence", () => {
 
     expect(
       await screen.findByLabelText(
-        "Monday 15 June 2026: Working day, Sickness (Recorded), today",
+        "Monday 15 June 2026: Working day, 8 hours, Sickness (Recorded), today",
       ),
     ).toBeInTheDocument();
     expect(dayButton("Tuesday 16 June 2026")).toHaveAccessibleName(
-      "Tuesday 16 June 2026: Working day",
+      "Tuesday 16 June 2026: Working day, 8 hours",
     );
   });
 
@@ -1810,7 +1811,7 @@ describe("Open Absence", () => {
     fireEvent.click(shown.getByRole("button", { name: "Close" }));
     expect(
       await screen.findByLabelText(
-        "Thursday 11 June 2026: Working day, Annual leave (Approved)",
+        "Thursday 11 June 2026: Working day, 8 hours, Annual leave (Approved)",
       ),
     ).toBeInTheDocument();
   });
@@ -1911,7 +1912,7 @@ describe("the Start date and the Leaving date", () => {
     ).toBeVisible();
     expect(
       screen.getByLabelText(
-        "Thursday 1 April 2027: Working day, after the Leaving date",
+        "Thursday 1 April 2027: Working day, 8 hours, after the Leaving date",
       ),
     ).toBeDisabled();
     // Time off held whole still opens.
@@ -2003,7 +2004,7 @@ describe("the Start date and the Leaving date", () => {
 
     expect(
       screen.getByLabelText(
-        "Friday 10 April 2026: Working day, before the Start date",
+        "Friday 10 April 2026: Working day, 8 hours, before the Start date",
       ),
     ).toBeDisabled();
     expect(dayButton("Monday 13 April 2026")).toBeEnabled();

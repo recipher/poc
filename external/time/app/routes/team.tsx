@@ -40,7 +40,6 @@ import {
   waitingRequestsOf,
 } from "../lib/open-requests.server";
 import { waitsForUser } from "../lib/waiting-requests";
-import { colourIndexes } from "../lib/type-colours";
 import { fourWeeksOf, type WhosOff, whosOffOf } from "../lib/whos-off";
 
 import type { Route } from "./+types/team";
@@ -96,10 +95,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const timeOff = context.get(timeOffDataContext);
   const filtering = accountFilterOf(account, context);
   const waiting = waitingRequestsOf(context, sections);
-  const listingTypes = context
-    .get(policiesDataContext)
-    .listTypes()
-    .then((types) => colourIndexes(types.map(({ id }) => id)));
+  const readingColours = context.get(policiesDataContext).typeColours();
   // The requests don't show them.
   const counting = search.requests
     ? Promise.resolve<Record<string, number>>({})
@@ -154,7 +150,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     const [{ accounts }, { requests, onHrTeam }, colours] = await Promise.all([
       filtering,
       waiting,
-      listingTypes,
+      readingColours,
     ]);
     const found = requests.filter(
       ({ worker, forHrTeam }) =>
@@ -180,7 +176,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     search.requests ? listRequests() : listWorkers(),
     waiting,
     timeOff.offAmong(managed, weeks[0]![0]!, weeks.at(-1)!.at(-1)!, today),
-    listingTypes,
+    readingColours,
     filtering,
     counting,
   ]);

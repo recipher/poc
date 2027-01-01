@@ -8,7 +8,7 @@ import {
   type OccasionRow,
 } from "../lib/occasion-figures";
 import { occasionTotalsText, whatForText } from "../lib/occasions";
-import { typeColour } from "../lib/type-colours";
+import { categoryColour } from "../lib/type-colours";
 import { FiguresBar } from "./figures-bar";
 
 export type ShownOccasionCard = OccasionCardFigures & {
@@ -33,7 +33,7 @@ export function OccasionCard({
           aria-hidden
           className={cn(
             "size-2.5 shrink-0 rounded-full",
-            typeColour(card.colour).solid,
+            categoryColour(card.colour).solid,
           )}
         />
         <span>{card.typeName}</span>

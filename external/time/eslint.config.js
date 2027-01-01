@@ -97,8 +97,8 @@ export default defineConfig([
     rules: { "poc/typographic-quotes": "error" },
   },
   {
-    // The design system's. Off until their last use goes: `no-palette`,
-    // `no-type-size`, `no-raw-table`, `no-raw-checkbox`, `no-raw-radio`,
+    // The design system's. Off until their last use goes: `no-type-size`,
+    // `no-raw-table`, `no-raw-checkbox`, `no-raw-radio`,
     // `no-raw-date-input`, `no-date-format`, `no-list-column` and
     // `no-match-text`.
     files: ["**/*.{ts,tsx}"],
@@ -107,7 +107,16 @@ export default defineConfig([
     rules: {
       "poc/no-wrapped-import": "error",
       "poc/name-icon-button": "error",
+      "poc/no-palette": "error",
     },
+  },
+  {
+    // The last raw colours, until Policy setup moves onto the Tones.
+    files: [
+      "app/components/policy-setup/setting-list.tsx",
+      "app/components/policy-setup/setup-bar.tsx",
+    ],
+    rules: { "poc/no-palette": "off" },
   },
   {
     // Applied migrations, never edited (ADR 0012), that name their release.

@@ -228,6 +228,8 @@ export interface PolicyAccount {
 
 export interface PoliciesData {
   listTypes(): Promise<Type[]>;
+  /** Each Type's Category colour, by its id, kept apart as `typeColours` says. */
+  typeColours(): Promise<Record<string, number>>;
   defaultPolicy(): Promise<Policy>;
   policiesInUse(): Promise<Policy[]>;
   policyAt(layer: LayerAddress<Country>): Promise<Policy | undefined>;

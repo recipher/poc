@@ -157,7 +157,7 @@ export interface OfferedType {
    * a closed Leave year counted otherwise than it does now.
    */
   countedRuns?: readonly CountedInRun[];
-  /** Its place in the palette (`colourIndexes`), as its days are drawn. */
+  /** Its Type's Category colour (`categoryColour`), as its days are drawn. */
   colour?: number;
   /** How its Effective Policy counts it per Arrival, when it does. */
   arrival?: ArrivalSetting;

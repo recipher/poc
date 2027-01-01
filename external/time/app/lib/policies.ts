@@ -758,6 +758,15 @@ export function hoursText(minutes: number) {
   return rest === 0 ? `${sign}${hours}h` : `${sign}${hours}h ${rest}m`;
 }
 
+/** A day's length in words, for a label: "7 hours 30 minutes", "1 hour". */
+export function lengthInWords(minutes: number) {
+  const some = (count: number, noun: string) =>
+    count > 0 && `${count} ${noun}${count === 1 ? "" : "s"}`;
+  return [some(Math.floor(minutes / 60), "hour"), some(minutes % 60, "minute")]
+    .filter(Boolean)
+    .join(" ");
+}
+
 /**
  * An amount in `unit` as the pages say it: "2.5 days", "187h 30m", "52
  * weeks", "15 calendar days".

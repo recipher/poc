@@ -960,9 +960,9 @@ describe("a Worker's year in Team", () => {
     await months();
 
     for (const label of [
-      "Tuesday 5 May 2026: Working day: Liberation Day is a Worked Holiday",
+      "Tuesday 5 May 2026: Working day, 8 hours: Liberation Day is a Worked Holiday",
       "Thursday 24 December 2026: Closure",
-      "Tuesday 29 December 2026: Working day",
+      "Tuesday 29 December 2026: Working day, 8 hours",
     ]) {
       expect(screen.getByLabelText(label)).toBeInTheDocument();
     }
@@ -977,12 +977,12 @@ describe("a Worker's year in Team", () => {
 
     expect(
       screen.getByLabelText(
-        "Monday 2 November 2026: Working day, Annual leave (Requested)",
+        "Monday 2 November 2026: Working day, 8 hours, Annual leave (Requested)",
       ),
     ).toBeInTheDocument();
     expect(
       screen.getByLabelText(
-        "Monday 8 June 2026: Working day, Sickness (Recorded)",
+        "Monday 8 June 2026: Working day, 8 hours, Sickness (Recorded)",
       ),
     ).toBeInTheDocument();
     const key = screen.getByRole("region", { name: "Key" });
@@ -996,7 +996,7 @@ describe("a Worker's year in Team", () => {
 
     fireEvent.click(
       screen.getByLabelText(
-        "Wednesday 10 June 2026: Working day, Sickness (Recorded)",
+        "Wednesday 10 June 2026: Working day, 8 hours, Sickness (Recorded)",
       ),
     );
 
@@ -1091,7 +1091,7 @@ describe("a Worker's year in Team", () => {
 
     expect(
       screen.getByLabelText(
-        "Monday 2 March 2026: Working day, Annual leave (Approved)",
+        "Monday 2 March 2026: Working day, 8 hours, Annual leave (Approved)",
       ),
     ).toBeInTheDocument();
   });
@@ -1405,7 +1405,7 @@ describe("deciding requests", () => {
 
     expect(
       await screen.findByLabelText(
-        "Monday 6 July 2026: Working day, Annual leave (Approved)",
+        "Monday 6 July 2026: Working day, 8 hours, Annual leave (Approved)",
       ),
     ).toBeInTheDocument();
     expect(
@@ -1532,7 +1532,7 @@ describe("deciding requests", () => {
 
     expect(
       await screen.findByLabelText(
-        "Monday 22 June 2026: Working day, Annual leave (Approved)",
+        "Monday 22 June 2026: Working day, 8 hours, Annual leave (Approved)",
       ),
     ).toBeInTheDocument();
   });
@@ -1741,7 +1741,7 @@ describe("deciding requests", () => {
       await dialogClosed();
       expect(
         await screen.findByLabelText(
-          "Tuesday 18 August 2026: Working day, Annual leave (Requested)",
+          "Tuesday 18 August 2026: Working day, 8 hours, Annual leave (Requested)",
         ),
       ).toBeInTheDocument();
     });
@@ -1775,7 +1775,7 @@ describe("deciding requests", () => {
       await dialogClosed();
       expect(
         await screen.findByLabelText(
-          "Thursday 20 August 2026: Working day, Annual leave (Requested)",
+          "Thursday 20 August 2026: Working day, 8 hours, Annual leave (Requested)",
         ),
       ).toBeInTheDocument();
     });
@@ -2290,7 +2290,7 @@ describe("recording, correcting, cancelling and ending", () => {
 
     expect(
       await screen.findByLabelText(
-        "Monday 1 June 2026: Working day, Annual leave (Approved)",
+        "Monday 1 June 2026: Working day, 8 hours, Annual leave (Approved)",
       ),
     ).toBeInTheDocument();
   });
@@ -2337,7 +2337,7 @@ describe("recording, correcting, cancelling and ending", () => {
 
     expect(
       await screen.findByLabelText(
-        "Monday 15 June 2026: Working day, Sickness (Recorded), today",
+        "Monday 15 June 2026: Working day, 8 hours, Sickness (Recorded), today",
       ),
     ).toBeInTheDocument();
   });
@@ -2829,7 +2829,7 @@ describe("deciding a request for an Arrival", () => {
     );
     expect(
       await screen.findByLabelText(
-        "Monday 28 September 2026: Working day, Paternity leave (Approved)",
+        "Monday 28 September 2026: Working day, 8 hours, Paternity leave (Approved)",
       ),
     ).toBeInTheDocument();
     await waitFor(() =>

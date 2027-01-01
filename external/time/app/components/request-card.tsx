@@ -23,7 +23,7 @@ import {
   overrideReasonHint,
   type TimeOffFormResult,
 } from "../lib/time-off-forms";
-import { typeColour } from "../lib/type-colours";
+import { categoryColour } from "../lib/type-colours";
 
 function Asked({ request }: { request: RequestToDecideView }) {
   const { itsFor } = request;
@@ -43,7 +43,7 @@ function Asked({ request }: { request: RequestToDecideView }) {
             aria-hidden
             className={cn(
               "size-2.5 rounded-full",
-              typeColour(request.colour).solid,
+              categoryColour(request.colour).solid,
             )}
           />
           {request.typeName}

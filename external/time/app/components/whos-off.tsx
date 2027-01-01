@@ -4,7 +4,7 @@ import { Link } from "react-router";
 
 import { weekdayShortText } from "../lib/days";
 import { stateNames } from "../lib/time-off";
-import { typeColour } from "../lib/type-colours";
+import { categoryColour } from "../lib/type-colours";
 import type { OffToday, ShownDayOff, WhosOff } from "../lib/whos-off";
 
 export function OffTodayMark({ off }: { off: OffToday }) {
@@ -15,7 +15,7 @@ export function OffTodayMark({ off }: { off: OffToday }) {
     >
       <span
         aria-hidden
-        className={cn("size-2 rounded-full", typeColour(off.colour).solid)}
+        className={cn("size-2 rounded-full", categoryColour(off.colour).solid)}
       />
       Off today
     </span>
@@ -24,7 +24,7 @@ export function OffTodayMark({ off }: { off: OffToday }) {
 
 function OffLine({ off, search }: { off: ShownDayOff; search: string }) {
   const requested = off.state === "requested";
-  const colour = typeColour(off.colour);
+  const colour = categoryColour(off.colour);
   const half =
     off.half === "morning" ? " am" : off.half === "afternoon" ? " pm" : "";
   const label = `${off.workerName}: ${off.typeName} (${stateNames[off.state]})${

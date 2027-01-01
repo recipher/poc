@@ -58,7 +58,7 @@ test.describe(`${users.lea.name}, after a death`, () => {
       await toDecide.getByRole("button", { name: "Approve" }).click();
       await expect(
         selected.getByRole("button", {
-          name: "Monday 22 June 2026: Working day, Family-event leave (Approved)",
+          name: "Monday 22 June 2026: Working day, 8 hours, Family-event leave (Approved)",
         }),
       ).toBeVisible();
       await expect(toDecide).toHaveCount(0);
