@@ -52,7 +52,7 @@ import {
   type TimeOffFormResult,
 } from "../lib/time-off-forms";
 import { countsAgainstNothingText } from "../lib/uncounted";
-import { typeColour } from "../lib/type-colours";
+import { categoryColour } from "../lib/type-colours";
 import type { WorkingCalendar } from "../lib/working-days";
 import { proposedLimitsOf } from "../lib/limits";
 import { requirementChangesOf } from "../lib/requirements";
@@ -212,7 +212,7 @@ export function TimeOffDetail({
             aria-hidden
             className={cn(
               "size-2.5 rounded-full",
-              typeColour(timeOff.colour).solid,
+              categoryColour(timeOff.colour).solid,
             )}
           />
           {timeOff.typeName}

@@ -77,12 +77,17 @@ async function everyRead() {
   }));
   const annual = types.find(({ name }) => name === "Annual leave")!;
 
+  // The Types' colours go by every Policy, whoever it reaches.
+  const uncoloured = {
+    ...policies,
+    typeColours: () => Promise.resolve({}),
+  };
   const pages: Record<string, unknown> = {};
   const timesheets: Record<string, unknown> = {};
   const counted: Record<string, unknown> = {};
   for (const { id } of workers) {
     pages[id] = await workerYearOf(
-      contextOf(time, { policies, timeOff, today }),
+      contextOf(time, { policies: uncoloured, timeOff, today }),
       new Request("http://time.test/my-time-off"),
       { workerId: id, year: undefined, path: "/my-time-off" },
     );

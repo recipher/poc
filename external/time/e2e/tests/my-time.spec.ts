@@ -33,7 +33,9 @@ test("shows the Leave year today falls in, with today and Holidays marked", asyn
     page.getByText("Leave year 1 Jan 2026 – 31 Dec 2026"),
   ).toBeVisible();
   await expect(
-    page.getByLabel("Monday 15 June 2026: Working day, today"),
+    page.getByLabel(
+      "Monday 15 June 2026: Working day, 7 hours 30 minutes, today",
+    ),
   ).toHaveAttribute("aria-current", "date");
   await expect(
     page.getByLabel("Friday 25 December 2026: Christmas Day (Holiday)"),
@@ -89,7 +91,7 @@ test("requests Annual leave, Requested with her Balance reduced, then reports Si
 
   await expect(
     page.getByRole("button", {
-      name: "Monday 7 September 2026: Working day, Annual leave (Requested)",
+      name: "Monday 7 September 2026: Working day, 7 hours 30 minutes, Annual leave (Requested)",
     }),
   ).toBeVisible();
   await expect(annual.getByText("25.5 days left")).toBeVisible();
@@ -114,7 +116,7 @@ test("requests Annual leave, Requested with her Balance reduced, then reports Si
 
   // Drawn to today, and open, with no last day.
   const sick = page.getByRole("button", {
-    name: "Monday 15 June 2026: Working day, Sickness (Recorded), today",
+    name: "Monday 15 June 2026: Working day, 7 hours 30 minutes, Sickness (Recorded), today",
   });
   await sick.click();
   const shown = page.getByRole("region", { name: "Opened Time off" });

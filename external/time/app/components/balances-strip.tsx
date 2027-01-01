@@ -37,7 +37,7 @@ import {
 } from "../lib/policies";
 import type { TypeBrokenLimit } from "../lib/limits";
 import type { TypeRequirement } from "../lib/requirements";
-import { typeColour } from "../lib/type-colours";
+import { categoryColour } from "../lib/type-colours";
 import { ArrivalCard, type ShownArrivalCard } from "./arrival-card";
 import { BrokenLimits } from "./broken-limits";
 import { FiguresBar } from "./figures-bar";
@@ -159,7 +159,7 @@ function BalanceCard({
   const expected = expectedIn(entitlement) !== undefined;
   /** A figure as the card says it: a number of days, or hours and minutes. */
   const figure = (amount: number) => figureText(amount, unit);
-  const colour = typeColour(balance.colour);
+  const colour = categoryColour(balance.colour);
   const { allowance, service } = entitlement;
   const line = service && serviceLineOf(service, allowance, unit);
   const countsFrom = service && serviceDateText(service);
@@ -397,7 +397,7 @@ function AllowanceStrip({ parts }: { parts: readonly StripPart[] }) {
                 style={{ height: `${part.height * 100}%` }}
               />
             </span>
-            <span className="text-[11px] leading-tight text-muted-foreground">
+            <span className="text-2xs leading-tight text-muted-foreground">
               {part.label}
             </span>
           </li>
@@ -442,7 +442,7 @@ function SplitRows({
   balance: ShownBalance;
   rows: BalanceRows;
 }) {
-  const colour = typeColour(balance.colour);
+  const colour = categoryColour(balance.colour);
   const { thisYears } = rows;
   return (
     <>

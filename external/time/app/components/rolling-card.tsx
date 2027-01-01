@@ -11,7 +11,7 @@ import {
 } from "../lib/rolling-periods";
 import { type LeaveYearUnit, unitWord } from "../lib/policies";
 import { rollingLengthText } from "../lib/rolling-setting";
-import { typeColour } from "../lib/type-colours";
+import { categoryColour } from "../lib/type-colours";
 import { countedText } from "../lib/units";
 import { FiguresBar } from "./figures-bar";
 
@@ -21,7 +21,7 @@ const mostShown = 3;
 
 export function RollingCard({ card }: { card: ShownRollingCard }) {
   const { unit, left } = card;
-  const colour = typeColour(card.colour);
+  const colour = categoryColour(card.colour);
   const { caption, dates } = datesOf(card);
   const rest = dates.slice(mostShown);
   return (

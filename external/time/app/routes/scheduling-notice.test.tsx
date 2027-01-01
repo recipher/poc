@@ -212,7 +212,7 @@ describe("notice in the warnings", () => {
     fireEvent.click(form.getByRole("button", { name: "Request Leave" }));
     expect(
       await screen.findByLabelText(
-        "Monday 6 July 2026: Working day, Annual leave (Requested)",
+        "Monday 6 July 2026: Working day, 8 hours, Annual leave (Requested)",
       ),
     ).toBeInTheDocument();
   });

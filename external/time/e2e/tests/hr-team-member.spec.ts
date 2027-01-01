@@ -34,7 +34,7 @@ async function requestLeave(page: Page, on: string) {
   await page.getByRole("button", { name: "Request Leave" }).click();
   await expect(
     page.getByRole("button", {
-      name: `${on}: Working day, Annual leave (Requested)`,
+      name: `${on}: Working day, 8 hours, Annual leave (Requested)`,
     }),
   ).toBeVisible();
 }
@@ -115,7 +115,7 @@ test("decides, records and corrects for a Worker they cover, but never decides t
   await toDecide.getByRole("button", { name: "Approve" }).click();
   await expect(
     selected.getByRole("button", {
-      name: "Monday 6 July 2026: Working day, Annual leave (Approved)",
+      name: "Monday 6 July 2026: Working day, 8 hours, Annual leave (Approved)",
     }),
   ).toBeVisible();
 
@@ -124,7 +124,7 @@ test("decides, records and corrects for a Worker they cover, but never decides t
   await page.getByRole("button", { name: "Record Leave" }).click();
   await expect(
     selected.getByRole("button", {
-      name: "Monday 13 July 2026: Working day, Annual leave (Approved)",
+      name: "Monday 13 July 2026: Working day, 8 hours, Annual leave (Approved)",
     }),
   ).toBeVisible();
   await chooseDay(selected, "Wednesday 3 June 2026");
@@ -132,7 +132,7 @@ test("decides, records and corrects for a Worker they cover, but never decides t
   await page.getByRole("button", { name: "Record Absence" }).click();
   await expect(
     selected.getByRole("button", {
-      name: /^Wednesday 3 June 2026: Working day, Sickness/,
+      name: /^Wednesday 3 June 2026: Working day, 8 hours, Sickness/,
     }),
   ).toBeVisible();
 
@@ -161,7 +161,7 @@ test("decides, records and corrects for a Worker they cover, but never decides t
   await open(page, `${timeUrl}/team/${coveringWorker.id}`);
   await expect(
     selected.getByRole("button", {
-      name: "Tuesday 7 July 2026: Working day, Annual leave (Requested)",
+      name: "Tuesday 7 July 2026: Working day, 8 hours, Annual leave (Requested)",
     }),
   ).toBeVisible();
   await expect(selected.getByRole("button", { name: "Approve" })).toHaveCount(
@@ -183,7 +183,7 @@ test("decides, records and corrects for a Worker they cover, but never decides t
   await request.getByRole("button", { name: "Approve it" }).click();
   await expect(
     alice.page.getByRole("button", {
-      name: "Tuesday 7 July 2026: Working day, Annual leave (Approved)",
+      name: "Tuesday 7 July 2026: Working day, 8 hours, Annual leave (Approved)",
     }),
   ).toBeVisible();
   await alice.context.close();
@@ -191,7 +191,7 @@ test("decides, records and corrects for a Worker they cover, but never decides t
   await open(page, `${timeUrl}/my-time-off`);
   await page
     .getByRole("button", {
-      name: "Tuesday 7 July 2026: Working day, Annual leave (Approved)",
+      name: "Tuesday 7 July 2026: Working day, 8 hours, Annual leave (Approved)",
     })
     .click();
   const history = page.getByRole("region", { name: "History" });

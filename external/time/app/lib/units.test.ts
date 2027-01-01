@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { hoursText } from "./policies.ts";
+import { hoursText, lengthInWords } from "./policies.ts";
 import { countedText, hoursAndMinutesOf, weeksAndDaysOf } from "./units.ts";
 
 describe("an amount counted for an Arrival", () => {
@@ -81,5 +81,16 @@ describe("hours and minutes as typed", () => {
     expect(hoursAndMinutesOf("1.5", "")).toBeUndefined();
     expect(hoursAndMinutesOf("1", "60")).toBeUndefined();
     expect(hoursAndMinutesOf("1", "-30")).toBeUndefined();
+  });
+});
+
+describe("a day's length in words", () => {
+  it.each([
+    [480, "8 hours"],
+    [450, "7 hours 30 minutes"],
+    [61, "1 hour 1 minute"],
+    [45, "45 minutes"],
+  ])("writes %d minutes as %s", (minutes, words) => {
+    expect(lengthInWords(minutes)).toBe(words);
   });
 });

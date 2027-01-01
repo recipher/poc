@@ -2,7 +2,7 @@ import { cn } from "@poc/ui/lib/utils";
 import { searchOf } from "@poc/ui/lib/search-string";
 import { Link, useLocation } from "react-router";
 
-import { typeColour } from "../lib/type-colours";
+import { categoryColour } from "../lib/type-colours";
 
 /** A Requested request of the Worker's, in words, with who it waits for. */
 export interface RequestWaiting {
@@ -48,7 +48,7 @@ export function OpenRequests({
                 aria-hidden
                 className={cn(
                   "size-2.5 shrink-0 rounded-full",
-                  typeColour(request.colour).solid,
+                  categoryColour(request.colour).solid,
                 )}
               />
               <span className="flex min-w-0 flex-col">

@@ -6,7 +6,7 @@ import { Link, useFetcher, useSearchParams } from "react-router";
 import type { RequestGroup } from "../lib/open-requests.server";
 import { requestAddress } from "../lib/search";
 import type { TimeOffFormResult } from "../lib/time-off-forms";
-import { typeColour } from "../lib/type-colours";
+import { categoryColour } from "../lib/type-colours";
 import { Undecided } from "./undecided";
 
 type Row = RequestGroup["rows"][number];
@@ -91,7 +91,7 @@ export function TeamRequests({
                       aria-hidden
                       className={cn(
                         "size-2.5 shrink-0 rounded-full",
-                        typeColour(row.colour).solid,
+                        categoryColour(row.colour).solid,
                       )}
                     />
                     <span className="min-w-0">

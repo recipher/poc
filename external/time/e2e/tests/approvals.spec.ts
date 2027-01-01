@@ -87,7 +87,7 @@ test("takes a request through an Account’s own two steps, with two people", as
   await grace.page.getByRole("button", { name: "Request Leave" }).click();
   await expect(
     grace.page.getByRole("button", {
-      name: "Monday 6 July 2026: Working day, Annual leave (Requested)",
+      name: "Monday 6 July 2026: Working day, 8 hours, Annual leave (Requested)",
     }),
   ).toBeVisible();
 
@@ -124,7 +124,7 @@ test("takes a request through an Account’s own two steps, with two people", as
   await open(grace.page, `${timeUrl}/my-time-off`);
   await grace.page
     .getByRole("button", {
-      name: "Monday 6 July 2026: Working day, Annual leave (Requested)",
+      name: "Monday 6 July 2026: Working day, 8 hours, Annual leave (Requested)",
     })
     .click();
   await expect(needs.getByRole("listitem")).toHaveText([
@@ -143,7 +143,7 @@ test("takes a request through an Account’s own two steps, with two people", as
   await open(grace.page, `${timeUrl}/my-time-off`);
   await grace.page
     .getByRole("button", {
-      name: "Monday 6 July 2026: Working day, Annual leave (Approved)",
+      name: "Monday 6 July 2026: Working day, 8 hours, Annual leave (Approved)",
     })
     .click();
   await expect(needs.getByRole("listitem")).toHaveText([

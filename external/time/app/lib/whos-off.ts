@@ -17,7 +17,7 @@ export interface DayOffInput {
   half: "morning" | "afternoon" | null;
 }
 
-/** A Worker off on a day, with their Type's place in the palette. */
+/** A Worker off on a day, with their Type's Category colour. */
 export interface ShownDayOff {
   workerId: string;
   workerName: string;
