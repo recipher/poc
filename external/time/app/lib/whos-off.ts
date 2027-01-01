@@ -92,3 +92,27 @@ export function whosOffOf(
     offToday,
   };
 }
+
+/**
+ * A week's `days` with those off all week taken out of them: each Worker off
+ * the whole of every day, for one Type in one state. A day they don't work or
+ * a Holiday isn't a day off, so a week with one keeps them under its days.
+ */
+export function allWeekApart(days: WhosOff["weeks"][number]) {
+  const sameOn = (one: ShownDayOff) => (other: ShownDayOff) =>
+    other.workerId === one.workerId &&
+    other.typeName === one.typeName &&
+    other.state === one.state &&
+    other.half === null;
+  const allWeek = (days[0]?.off ?? []).filter((one) =>
+    days.every(({ off }) => off.some(sameOn(one))),
+  );
+  const apart = new Set(allWeek.map(({ workerId }) => workerId));
+  return {
+    allWeek,
+    days: days.map(({ date, off }) => ({
+      date,
+      off: off.filter(({ workerId }) => !apart.has(workerId)),
+    })),
+  };
+}

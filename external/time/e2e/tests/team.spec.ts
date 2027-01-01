@@ -297,4 +297,25 @@ test.describe(`${users.alice.name}, an Administrator`, () => {
       `/team/${inigo.id}?q=Fern%C3%A1ndez&missing`,
     );
   });
+
+  test("sees who's off all week once, above the days, on a phone", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page, `${timeUrl}/team?list=off`);
+
+    const off = page.getByRole("region", { name: /^Who’s off: This week/ });
+    const headings = off.getByRole("heading", { level: 3 });
+    await expect(headings.first()).toHaveText("All week");
+    await expect(headings.nth(1)).toContainText("Mon 15 Jun");
+    // The seed's Emily Carter is on Maternity leave throughout.
+    const emily = off.getByRole("link", { name: /^Emily Carter:/ });
+    await expect(emily).toHaveCount(1);
+    await expect(
+      off.getByRole("list", { name: "All week" }).getByRole("link", {
+        name: "Emily Carter: Maternity leave (Approved)",
+      }),
+    ).toBeVisible();
+    await expect(emily).toHaveAttribute("href", /^\/team\/\w+\?list=off$/);
+  });
 });

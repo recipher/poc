@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { fourWeeksOf, whosOffOf, type DayOffInput } from "./whos-off";
+import {
+  allWeekApart,
+  fourWeeksOf,
+  whosOffOf,
+  type DayOffInput,
+} from "./whos-off";
 
 const day = (overrides: Partial<DayOffInput>): DayOffInput => ({
   date: "2026-06-15",
@@ -82,5 +87,65 @@ describe("whosOffOf", () => {
       w1: { typeName: "Annual leave", colour: 0 },
       w2: { typeName: "Annual leave", colour: 1 },
     });
+  });
+});
+
+describe("allWeekApart", () => {
+  const dates = [15, 16, 17, 18, 19].map((date) => `2026-06-${date}`);
+  /** This week, with those off on each of its days as `off` says. */
+  const week = (off: DayOffInput[]) =>
+    whosOffOf(off, "2026-06-17", { t1: 0, t2: 3 }).whosOff.weeks[1]!;
+  const allFive = (overrides: Partial<DayOffInput> = {}) =>
+    dates.map((date) => day({ date, ...overrides }));
+  const kenji = { workerId: "w2", workerName: "Kenji Watanabe" };
+  const namesOf = (off: readonly { workerName: string }[]) =>
+    off.map(({ workerName }) => workerName);
+
+  it("takes a Worker off from Monday to Friday out of the days, once, and leaves the rest", () => {
+    const { allWeek, days } = allWeekApart(
+      week([...allFive(), day({ ...kenji, date: "2026-06-16" })]),
+    );
+
+    expect(allWeek).toEqual([
+      {
+        workerId: "w1",
+        workerName: "Sanne Visser",
+        typeName: "Annual leave",
+        colour: 0,
+        state: "approved",
+        half: null,
+      },
+    ]);
+    expect(days.map(({ date }) => date)).toEqual(dates);
+    expect(days.map(({ off }) => namesOf(off))).toEqual([
+      [],
+      ["Kenji Watanabe"],
+      [],
+      [],
+      [],
+    ]);
+  });
+
+  it.each<[string, DayOffInput[]]>([
+    ["a day they're in", allFive().slice(0, 4)],
+    [
+      "a Half day",
+      [...allFive().slice(0, 4), day({ date: dates[4], half: "morning" })],
+    ],
+    [
+      "another Type",
+      [
+        ...allFive().slice(0, 4),
+        day({ date: dates[4], typeId: "t2", typeName: "Sickness" }),
+      ],
+    ],
+    [
+      "another state",
+      [...allFive().slice(0, 4), day({ date: dates[4], state: "requested" })],
+    ],
+  ])("leaves a Worker under the days for %s", (_, off) => {
+    const shown = week(off);
+
+    expect(allWeekApart(shown)).toEqual({ allWeek: [], days: shown });
   });
 });

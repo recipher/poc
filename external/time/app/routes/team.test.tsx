@@ -2282,6 +2282,48 @@ describe("who's off", () => {
       expect(previous).toBeDisabled();
     });
 
+    it("lists a Worker off all week once, above the days, which say who else is off", async () => {
+      const { id } = await held(
+        nimal,
+        annual,
+        "2026-06-22",
+        "2026-06-26",
+        "approved",
+      );
+      renderAt("/team?list=off", data, tom);
+      const shown = await view();
+      expect(shown.queryByText("All week")).toBeNull();
+
+      fireEvent.click(shown.getByRole("button", { name: "Next week" }));
+      expect(headings(shown)).toEqual([
+        "All week",
+        "Mon 22 Jun Nobody else off",
+        "Tue 23 Jun",
+        "Wed 24 Jun Nobody else off",
+        "Thu 25 Jun Nobody else off",
+        "Fri 26 Jun Nobody else off",
+      ]);
+      const linksIn = (list: string) =>
+        within(shown.getByRole("list", { name: list })).getAllByRole("link");
+      expect(linksIn("All week")).toHaveLength(1);
+      expect(linksIn("All week")[0]).toHaveAccessibleName(
+        `${nimal.name}: Annual leave (Approved)`,
+      );
+      expect(linksIn("All week")[0]).toHaveAttribute(
+        "href",
+        `/team/${nimal.id}?list=off`,
+      );
+      expect(linksIn("Tue 23 Jun")).toHaveLength(1);
+      expect(linksIn("Tue 23 Jun")[0]).toHaveAccessibleName(
+        `${esther.name}: Annual leave (Requested)`,
+      );
+      await owner
+        .updateTable("timeOff")
+        .set({ state: "cancelled" })
+        .where("id", "=", id)
+        .execute();
+    });
+
     it("comes back from a Worker to where it was", async () => {
       renderAt("/team?list=off", data, tom);
 
