@@ -142,11 +142,9 @@ function ListAndDetail({
   const open = shows !== "list";
   const first = paging ? (paging.page - 1) * paging.size + 1 : 1;
   const result = (drawn: HTMLElement) =>
-    rows.length === 0
-      ? messageIn(drawn)
-      : paging
-        ? `${rangeOf(paging)} ${noun.many}`
-        : `${rows.length} ${rows.length === 1 ? noun.one : noun.many}`;
+    paging && rows.length > 0
+      ? `${rangeOf(paging)} ${noun.many}`
+      : allOf(noun, rows, drawn);
   return (
     <main
       {...watched}
@@ -250,8 +248,10 @@ interface InnerListAndDetailProps extends Pick<
 > {
   /** What of this list is open, as for `ListAndDetail`. */
   shows: ListAndDetailProps["shows"];
-  /** Above the rows: the outer record's name and actions, and what narrows them. */
+  /** The outer record's name and actions, above the view switch. */
   header: React.ReactNode;
+  /** Under the view switch, for both views: what narrows them, such as a `YearSelect`. */
+  controls?: React.ReactNode;
   /**
    * Below `lg`, which of the two has the list's column. The overview's `label` names
    * it at every width.
@@ -265,6 +265,11 @@ interface InnerListAndDetailProps extends Pick<
   overview: React.ReactNode;
   /** All there are, as it has no pages. */
   rows: readonly ListRow[];
+  /**
+   * Whether other rows are on their way, such as another year's: these, and the
+   * overview of them, dim. Not for a record opening or a refresh in the background.
+   */
+  loading?: boolean;
   /** The record or form. Drawn in the overview's place, unless it `shows` the list. */
   children?: React.ReactNode;
 }
@@ -291,16 +296,27 @@ function InnerListAndDetail({
   selected,
   backHref,
   header,
+  controls,
   views,
-  overview,
+  overview: given,
   rows,
+  loading = false,
   empty,
   renderLink,
   children,
 }: InnerListAndDetailProps) {
+  const dimmed = isNoticed(useLoadingStage(loading));
   const { list, detail, ...watched } = useFocusKept(shows, selected);
   const open = shows !== "list";
   const overviewChosen = views.current === "overview";
+  const overview = (
+    <div
+      data-dimmed={dimmed || undefined}
+      className="transition-opacity duration-150 data-dimmed:opacity-45"
+    >
+      {given}
+    </div>
+  );
   return (
     <div
       {...watched}
@@ -336,14 +352,20 @@ function InnerListAndDetail({
               renderLink={(props) => renderLink(props, { keepScroll: true })}
             />
           </div>
+          {controls}
         </div>
-        <div className={cn(overviewChosen && "max-lg:hidden")}>
+        <WhileLoading
+          loading={loading}
+          label={noun.many}
+          result={(drawn) => allOf(noun, rows, drawn)}
+          className={cn(overviewChosen && "max-lg:hidden")}
+        >
           {rows.length > 0 ? (
             <Rows rows={rows} selected={selected} renderLink={renderLink} />
           ) : (
             empty
           )}
-        </div>
+        </WhileLoading>
         {open && overviewChosen && (
           <div className="p-6 lg:hidden">{overview}</div>
         )}
@@ -373,6 +395,16 @@ function InnerListAndDetail({
     </div>
   );
 }
+
+/** What a list with no pages holds, in words, once it's `drawn`. */
+const allOf = (
+  noun: ListAndDetailProps["noun"],
+  rows: readonly ListRow[],
+  drawn: HTMLElement,
+) =>
+  rows.length === 0
+    ? messageIn(drawn)
+    : `${rows.length} ${rows.length === 1 ? noun.one : noun.many}`;
 
 /** The title of the message in place of rows. An alert says itself. */
 const messageIn = (list: HTMLElement) =>

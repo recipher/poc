@@ -8,6 +8,7 @@ import {
   LoadingStageProvider,
 } from "@poc/ui/lib/loading-stage";
 import type { Noun } from "@poc/ui/lib/noun";
+import { cn } from "@poc/ui/lib/utils";
 import {
   CouldntLoad,
   NoMatch,
@@ -459,13 +460,26 @@ const months = [
 ];
 const dateOf = ({ month, day }: ExampleHoliday) => `${day} ${months[month]}`;
 
+/** One Holiday for each day of a month, a Removed one only where there's no other. */
+function daysOf(listed: readonly ExampleHoliday[], month: number) {
+  const days = new Map<number, ExampleHoliday>();
+  for (const each of listed) {
+    if (each.month !== month) continue;
+    if (!days.has(each.day) || !each.removed) days.set(each.day, each);
+  }
+  return [...days.values()];
+}
+
 type Link = (props: {
   href: string;
   className?: string;
   children: React.ReactNode;
 }) => React.ReactElement;
 
-/** Stands in for a calendar: each month, with only the days that have a Holiday. */
+/**
+ * Stands in for Holidays' year calendar, and draws its days as it does: each month,
+ * with only the days that have a Holiday.
+ */
 function Year({
   listed,
   lit,
@@ -485,34 +499,37 @@ function Year({
         <li key={name} className="min-h-16 rounded-md border p-2 text-xs">
           {name}
           <span className="mt-1 flex gap-1">
-            {listed
-              .filter(
-                (each, at) =>
-                  each.month === month &&
-                  listed.findIndex(
-                    (other) => dateOf(other) === dateOf(each),
-                  ) === at,
-              )
-              .map((each) => (
+            {daysOf(listed, month).map((each) => {
+              const date = dateOf(each);
+              return (
                 <span
-                  key={each.id}
-                  onPointerEnter={() => onLight(dateOf(each))}
+                  key={date}
+                  onPointerEnter={() => onLight(date)}
                   onPointerLeave={() => onLight(undefined)}
-                  onFocus={() => onLight(dateOf(each))}
+                  onFocus={() => onLight(date)}
                   onBlur={() => onLight(undefined)}
                 >
                   {link({
                     href: hrefOf(each),
-                    className: `flex size-6 items-center justify-center rounded-sm border ${dateOf(each) === lit ? "bg-primary text-primary-foreground" : "bg-muted"}`,
+                    className: cn(
+                      "flex size-6 items-center justify-center rounded-sm",
+                      each.removed
+                        ? "border border-dashed border-muted-foreground text-muted-foreground line-through"
+                        : "day-holiday",
+                      date === lit && "outline-2 outline-ring",
+                    ),
                     children: (
                       <>
                         {each.day}
-                        <span className="sr-only"> {name}</span>
+                        <span className="sr-only">
+                          {` ${name}${each.removed ? " (Removed)" : ""}`}
+                        </span>
                       </>
                     ),
                   })}
                 </span>
-              ))}
+              );
+            })}
           </span>
         </li>
       ))}
@@ -568,17 +585,17 @@ function Countries({
           <InnerListAndDetail
             noun={holiday}
             header={
-              <>
-                <div className="flex items-center justify-between gap-3">
-                  <h2 className="text-xl font-semibold">{shown.title}</h2>
-                  <Button size="sm">Add</Button>
-                </div>
-                <YearSelect
-                  year={year}
-                  years={[2026, 2027, 2028]}
-                  onChoose={setYear}
-                />
-              </>
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-xl font-semibold">{shown.title}</h2>
+                <Button size="sm">Add</Button>
+              </div>
+            }
+            controls={
+              <YearSelect
+                year={year}
+                years={[2026, 2027, 2028]}
+                onChoose={setYear}
+              />
             }
             shows={open ? "record" : "list"}
             selected={selected}

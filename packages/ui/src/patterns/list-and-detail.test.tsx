@@ -508,6 +508,7 @@ function TasksPage({
         <InnerListAndDetail
           noun={task}
           header={<h2>Ben Okafor</h2>}
+          controls={<button>2027</button>}
           shows={selected ? "record" : "list"}
           selected={selected}
           backHref={base}
@@ -572,6 +573,22 @@ describe("InnerListAndDetail", () => {
     );
   });
 
+  it("puts the view switch under the heading, and the controls under that", () => {
+    render(<TasksPage />);
+
+    const tasks = region("Tasks");
+    const inOrder = [
+      tasks.getByRole("heading", { name: "Ben Okafor" }),
+      tasks.getByRole("group", { name: "View" }),
+      tasks.getByRole("button", { name: "2027" }),
+      tasks.getByRole("list"),
+    ];
+    for (const [at, each] of inOrder.slice(1).entries())
+      expect(inOrder[at]!.compareDocumentPosition(each)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+  });
+
   it("keeps the chosen overview in its column beside a record, once", () => {
     render(
       <TasksPage
@@ -621,5 +638,48 @@ describe("InnerListAndDetail", () => {
     render(<TasksPage rows={[]} />);
 
     expect(region("Tasks").getByText("No Tasks yet")).toBeInTheDocument();
+  });
+});
+
+describe("an InnerListAndDetail that's loading", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const after = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+  const dimmed = (element: HTMLElement) =>
+    element.closest("[data-dimmed]") !== null;
+  const heard = () => region("Tasks").getByRole("status").textContent;
+
+  it("dims its rows and its overview after 0.2 seconds, and nothing else", () => {
+    render(<TasksPage loading />);
+    const paint = region("Tasks").getByRole("link", { name: "Paint" });
+
+    after(199);
+    expect(dimmed(paint)).toBe(false);
+    after(1);
+    expect(dimmed(paint)).toBe(true);
+    expect(dimmed(screen.getByText("1 June"))).toBe(true);
+    expect(dimmed(region("Tasks").getByText("Ben Okafor"))).toBe(false);
+    expect(dimmed(screen.getByRole("group", { name: "View" }))).toBe(false);
+    expect(dimmed(row("Ben Okafor"))).toBe(false);
+  });
+
+  it("leaves the record that's open as it is", () => {
+    render(<TasksPage at="/workers/1/tasks/1" loading />);
+    after(1000);
+
+    expect(dimmed(screen.getByRole("heading", { name: "Paint" }))).toBe(false);
+  });
+
+  it("says that it's loading after 1 second, then how many rows came", () => {
+    const { rerender } = render(<TasksPage loading />);
+    after(1000);
+    expect(heard()).toBe("Loading Tasks…");
+
+    rerender(<TasksPage rows={tasks.slice(0, 1)} />);
+    expect(heard()).toBe("1 Task");
   });
 });
