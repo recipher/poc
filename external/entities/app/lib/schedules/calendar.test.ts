@@ -47,6 +47,7 @@ describe("a calendar day", () => {
     expect(calendarDayOf(calendar, parties, "2027-03-26").holidays).toEqual([
       {
         name: "Good Friday",
+        kind: "holiday",
         parties: ["legalEntity", "account", "payrollProvider"],
       },
     ]);
@@ -54,7 +55,9 @@ describe("a calendar day", () => {
 
   it("shows a Region's Holiday for the Parties in that Region alone", () => {
     expect(calendarDayOf(calendar, parties, "2027-11-30")).toEqual({
-      holidays: [{ name: "St Andrew’s Day", parties: ["legalEntity"] }],
+      holidays: [
+        { name: "St Andrew’s Day", kind: "holiday", parties: ["legalEntity"] },
+      ],
       off: ["legalEntity"],
     });
   });
@@ -62,7 +65,11 @@ describe("a calendar day", () => {
   it("shows a Holiday on its Observed date", () => {
     expect(calendarDayOf(calendar, parties, "2027-12-26").holidays).toEqual([]);
     expect(calendarDayOf(calendar, parties, "2027-12-28").holidays).toEqual([
-      { name: "Boxing Day", parties: ["legalEntity", "account"] },
+      {
+        name: "Boxing Day",
+        kind: "holiday",
+        parties: ["legalEntity", "account"],
+      },
     ]);
   });
 
@@ -106,13 +113,19 @@ describe("a calendar day, with the Parties' Closures and Worked Holidays", () =>
   it("shows each Party's Closures beside the Holidays, by name should they have one", () => {
     expect(calendarDayOf(calendar, own, "2027-03-25")).toEqual({
       holidays: [
-        { name: "Closure, Founders’ Day", parties: ["legalEntity"] },
-        { name: "Closure", parties: ["account"] },
+        {
+          name: "Closure, Founders’ Day",
+          kind: "closure",
+          parties: ["legalEntity"],
+        },
+        { name: "Closure", kind: "closure", parties: ["account"] },
       ],
       off: ["legalEntity", "account"],
     });
     expect(calendarDayOf(calendar, own, "2027-03-29")).toEqual({
-      holidays: [{ name: "Closure", parties: ["legalEntity"] }],
+      holidays: [
+        { name: "Closure", kind: "closure", parties: ["legalEntity"] },
+      ],
       off: ["legalEntity"],
     });
   });
@@ -120,7 +133,11 @@ describe("a calendar day, with the Parties' Closures and Worked Holidays", () =>
   it("doesn't show a Holiday as a day off for a Party that works it", () => {
     expect(calendarDayOf(calendar, own, "2027-03-26")).toEqual({
       holidays: [
-        { name: "Good Friday", parties: ["account", "payrollProvider"] },
+        {
+          name: "Good Friday",
+          kind: "holiday",
+          parties: ["account", "payrollProvider"],
+        },
       ],
       off: ["account", "payrollProvider"],
     });
@@ -147,10 +164,20 @@ describe("an Operations team's calendar day", () => {
 
   it("shows the team's Holidays among the other Parties', its Region's too", () => {
     expect(calendarDayOf(calendar, operated, "2027-03-26").holidays).toEqual([
-      { name: "Good Friday", parties: ["legalEntity", "operationsTeam"] },
+      {
+        name: "Good Friday",
+        kind: "holiday",
+        parties: ["legalEntity", "operationsTeam"],
+      },
     ]);
     expect(calendarDayOf(calendar, operated, "2027-11-30")).toEqual({
-      holidays: [{ name: "St Andrew’s Day", parties: ["operationsTeam"] }],
+      holidays: [
+        {
+          name: "St Andrew’s Day",
+          kind: "holiday",
+          parties: ["operationsTeam"],
+        },
+      ],
       off: ["operationsTeam"],
     });
   });
@@ -206,40 +233,14 @@ describe("a period's short label", () => {
 });
 
 describe("the Parties' colours", () => {
-  // The status colours (green, amber, red), the hues near enough to be
-  // taken for them, the moved-date blue, and the greys, which would read
-  // as a non-working day.
-  const taken = [
-    "slate",
-    "gray",
-    "zinc",
-    "neutral",
-    "stone",
-    "emerald",
-    "green",
-    "lime",
-    "amber",
-    "yellow",
-    "orange",
-    "red",
-    "rose",
-    "sky",
-    "blue",
-  ];
-  const huesOf = (classes: string) =>
-    classes.split(" ").map((each) => each.split("-").at(-2));
-
-  it.each(Object.entries(partyColours))(
-    "keeps the %s's off the status colours",
-    (_, { dot, soft }) => {
-      for (const hue of huesOf(`${dot} ${soft}`)) {
-        expect(taken).not.toContain(hue);
-      }
-    },
-  );
-
-  it("gives each Party its own", () => {
-    const dots = Object.values(partyColours).map(({ dot }) => dot);
-    expect(new Set(dots).size).toBe(dots.length);
+  it("gives each Party its own Category colour, from the last down, so they meet the Cycles' as late as possible", () => {
+    expect(
+      Object.values(partyColours).map(({ ring, line }) => [ring, line]),
+    ).toEqual([
+      ["border-category-6", "bg-category-6"],
+      ["border-category-5", "bg-category-5"],
+      ["border-category-4", "bg-category-4"],
+      ["border-category-3", "bg-category-3"],
+    ]);
   });
 });

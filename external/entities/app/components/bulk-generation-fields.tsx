@@ -6,8 +6,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@poc/ui/components/select";
+import { useSubmission } from "@poc/ui/react-router";
 import { useState } from "react";
-import { type To, useLocation, useNavigation } from "react-router";
+import { type To, useLocation } from "react-router";
 
 import { useGenerateFormNavigate } from "../lib/generate-form-navigation";
 import { all, type BulkForm } from "../lib/schedules/bulk-generation-form";
@@ -32,7 +33,7 @@ export function BulkGenerationFields({
 }) {
   const location = useLocation();
   const navigateForm = useGenerateFormNavigate();
-  const starting = useNavigation().state === "submitting";
+  const { running: starting } = useSubmission({});
   const [{ from, to }, setMonths] = useState(range);
   // The size is of the months last loaded, so not yet of ones just chosen.
   const counted = from === range.from && to === range.to;

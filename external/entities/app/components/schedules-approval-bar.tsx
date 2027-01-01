@@ -10,8 +10,9 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@poc/ui/components/dialog";
+import { useSubmission } from "@poc/ui/react-router";
 import { useState } from "react";
-import { Form, useNavigation } from "react-router";
+import { Form } from "react-router";
 
 import { ApproveSchedules, type DraftToApprove } from "./approve-schedules";
 
@@ -22,7 +23,7 @@ export function SchedulesApprovalBar({
   chosen: readonly DraftToApprove[];
   payGroupName: string;
 }) {
-  const approving = useNavigation().state === "submitting";
+  const { running: approving } = useSubmission({});
   return (
     <div className="flex items-center gap-3">
       <ApproveSchedules chosen={chosen} payGroupName={payGroupName} />

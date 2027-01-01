@@ -339,6 +339,30 @@ describe("an Off-cycle's panel", () => {
     expect((await data.listOffCycleSchedules(key)).draft?.outOfDate).toBe(true);
   });
 
+  it("stays open with what was typed when it couldn't be saved", async () => {
+    const { payGroupId } = await withOffCycle("LI");
+    vi.spyOn(data, "editOffCycle").mockRejectedValueOnce(new Error("down"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    renderAt(`/schedules/${payGroupId}`, data);
+
+    fireEvent.click((await openPanel()).getByRole("button", { name: "Edit" }));
+    const dialog = within(
+      await screen.findByRole("dialog", { name: "Edit Retention payment" }),
+    );
+    const save = dialog.getByRole("button", { name: "Save" });
+    await waitFor(() => expect(save).toBeEnabled());
+    fireEvent.change(dialog.getByLabelText("Name"), {
+      target: { value: "Retention bonus" },
+    });
+    fireEvent.click(save);
+
+    expect(
+      await screen.findByText(/^Couldn’t save Retention bonus: something/),
+    ).toBeVisible();
+    await waitFor(() => expect(save).toBeEnabled());
+    expect(dialog.getByLabelText("Name")).toHaveValue("Retention bonus");
+  });
+
   it("renames one whose picked Pay date has passed, keeping that date", async () => {
     const { payGroupId } = await withOffCycle("SK");
     vi.setSystemTime(new Date("2027-01-17T12:00:00Z"));

@@ -1,15 +1,15 @@
 /**
- * The swatches, in the order they're given out. None is a status colour
- * (green, amber, red), the moved-date blue, a Party's colour (violet,
- * teal, pink, fuchsia: `partyColours`) or a grey, which would read as a
- * non-working day. Past the last, they start again.
+ * The Cycles' Category colours, in the order they're given out. Past the
+ * last, they start again. The Parties have the same ones from the other end
+ * (`partyColours`): a Cycle is a bar and a Party a ring, each with its name.
  */
 export const cycleSwatches = [
-  "bg-indigo-600",
-  "bg-orange-500",
-  "bg-lime-600",
-  "bg-yellow-800",
-  "bg-cyan-800",
+  "bg-category-1",
+  "bg-category-2",
+  "bg-category-3",
+  "bg-category-4",
+  "bg-category-5",
+  "bg-category-6",
 ] as const;
 
 export interface SwatchedCycle {

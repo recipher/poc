@@ -297,12 +297,11 @@ describe("/schedules/:payGroupId", () => {
       if (!approved.ok) throw new Error(approved.failure);
     }
 
-    it("has a column each for the status, choosing, Pay date, Cycle, Schedule and Milestones", async () => {
+    it("has a column each for choosing, Pay date, Cycle, Schedule and Milestones", async () => {
       const busy = await addBusyMonthly();
       renderAt(`/schedules/${busy}`, data);
 
       expect(await columns()).toEqual([
-        "Status",
         "Chosen",
         "Pay date",
         "Cycle",
@@ -321,11 +320,11 @@ describe("/schedules/:payGroupId", () => {
       const chips = within(strip).getAllByRole("listitem");
       expect(chips.map((chip) => chip.textContent)).toEqual(["Regular"]);
       expect(chips[0]!.querySelector("[aria-hidden]")).toHaveClass(
-        "bg-indigo-600",
+        "bg-category-1",
       );
     });
 
-    it("lists each Schedule by its Pay date, grouped by the Pay date's month, its Milestones a chain", async () => {
+    it("lists each Schedule by its Pay date, grouped by the Pay date's month, its Milestones in order", async () => {
       const { payGroupId } = await addSchedulablePayGroup(owner, data, "EE");
       await owner
         .updateTable("payGroups")
@@ -347,9 +346,9 @@ describe("/schedules/:payGroupId", () => {
 
       expect(await timelineText()).toEqual([
         "January 2027",
-        "Tue 5 Jan | Regular | Dec 2026 | Funding Fri 1 Jan→Pay date Tue 5 Jan",
+        "Tue 5 Jan | Regular | Dec 2026 | Funding Fri 1 JanPay date Tue 5 Jan",
         "February 2027",
-        "Fri 5 Feb | Regular | Jan 2027 | Funding Wed 3 Feb→Pay date Fri 5 Feb",
+        "Fri 5 Feb | Regular | Jan 2027 | Funding Wed 3 FebPay date Fri 5 Feb",
       ]);
       const [december, january] = await rows();
       expect(december).toHaveAttribute("data-status", "live");
@@ -392,7 +391,7 @@ describe("/schedules/:payGroupId", () => {
       ]);
       expect((await timelineText()).slice(0, 6)).toEqual([
         "December 2026",
-        "Thu 31 Dec | Regular | Dec 2026 | Funding Tue 29 Dec→Pay date Thu 31 Dec",
+        "Thu 31 Dec | Regular | Dec 2026 | Funding Tue 29 DecPay date Thu 31 Dec",
         "January 2027",
         " | Regular | Jan 2027 | ",
         "February 2027",
@@ -400,9 +399,7 @@ describe("/schedules/:payGroupId", () => {
       ]);
       const [, january] = await rows();
       expect(january).toHaveAttribute("data-status", "none");
-      expect(within(january!).getAllByRole("cell")[0]).toHaveTextContent(
-        "No Schedule",
-      );
+      expect(within(january!).getByText("No Schedule")).toBeVisible();
     });
 
     async function addWithQuarterlyBonus(country: Country) {
@@ -436,17 +433,17 @@ describe("/schedules/:payGroupId", () => {
 
       expect(await timelineText()).toEqual([
         "December 2026",
-        "Thu 31 Dec | Regular | Dec 2026 | Funding Tue 29 Dec→Pay date Thu 31 Dec",
-        "Thu 31 Dec | Quarterly bonus | Oct – Dec 2026 | Funding Tue 29 Dec→Pay date Thu 31 Dec",
+        "Thu 31 Dec | Regular | Dec 2026 | Funding Tue 29 DecPay date Thu 31 Dec",
+        "Thu 31 Dec | Quarterly bonus | Oct – Dec 2026 | Funding Tue 29 DecPay date Thu 31 Dec",
       ]);
       const [, bonus] = await rows();
       expect(bonus!.querySelector("[data-swatch]")).toHaveClass(
-        "bg-orange-500",
+        "bg-category-2",
       );
       expect(bonus).toHaveAttribute("data-status", "draft");
       expect(
         (await chip("Quarterly bonus")).querySelector("[aria-hidden]"),
-      ).toHaveClass("bg-orange-500");
+      ).toHaveClass("bg-category-2");
     });
 
     it("shows and hides a Cycle's Schedules with its chip", async () => {
@@ -467,7 +464,7 @@ describe("/schedules/:payGroupId", () => {
     });
 
     const clashList = async () =>
-      within(await pane()).queryByRole("region", {
+      within(await pane()).queryByRole("note", {
         name: /from more than one Cycle/,
       });
 
@@ -529,12 +526,12 @@ describe("/schedules/:payGroupId", () => {
         chips.map((each) => [
           each
             .querySelector("[data-swatch]")!
-            .className.match(/bg-\w+-\d+/)![0],
+            .className.match(/bg-category-\d/)![0],
           each.hasAttribute("data-clash"),
         ]),
       ).toEqual([
-        ["bg-indigo-600", true],
-        ["bg-orange-500", true],
+        ["bg-category-1", true],
+        ["bg-category-2", true],
       ]);
       expect(await clashList()).not.toBeNull();
 
@@ -612,7 +609,7 @@ describe("/schedules/:payGroupId", () => {
       expect(within(panel).queryByRole("button")).not.toBeInTheDocument();
     });
 
-    it("leaves out an Archived Supplementary cycle and its Schedules until Show Archived, then shows them read-only, marked Archived", async () => {
+    it("leaves out an Archived Supplementary cycle and its Schedules until Show Archived, which shows only them, read-only and marked Archived", async () => {
       const { legalEntityId, payGroupId, cycleId } =
         await addWithQuarterlyBonus("MT");
       await owner
@@ -642,8 +639,8 @@ describe("/schedules/:payGroupId", () => {
         within(await pane()).getByRole("switch", { name: "Show Archived" }),
       );
 
-      expect(await periods()).toEqual(["Dec 2026", "Oct – Dec 2026"]);
-      const [, bonus] = await rows();
+      expect(await periods()).toEqual(["Oct – Dec 2026"]);
+      const [bonus] = await rows();
       expect(bonus).toHaveAttribute("data-status", "live");
       expect(
         within(bonus!.querySelector<HTMLElement>("[data-cycle]")!).getByText(
@@ -655,7 +652,7 @@ describe("/schedules/:payGroupId", () => {
         within(strip)
           .getAllByRole("listitem")
           .map((item) => item.textContent),
-      ).toEqual(["Regular", "Quarterly bonusArchived"]);
+      ).toEqual(["Quarterly bonusArchived"]);
       await showPeriodsWithoutASchedule();
       expect(
         (await rows()).filter((row) =>
@@ -664,6 +661,22 @@ describe("/schedules/:payGroupId", () => {
             .textContent!.startsWith("Quarterly"),
         ),
       ).toHaveLength(1);
+    });
+
+    it("says there are no Archived Cycles under Show Archived, and offers the others again", async () => {
+      const { payGroupId } = await addWithQuarterlyBonus("MT");
+      renderAt(`/schedules/${payGroupId}?archived-cycles`, data);
+
+      expect(
+        await within(await pane()).findByText("No Archived Cycles"),
+      ).toBeVisible();
+      expect(
+        within(await pane()).queryByRole("button", { name: /^Approve/ }),
+      ).toBeNull();
+      fireEvent.click(
+        within(await pane()).getByRole("button", { name: "Clear filters" }),
+      );
+      expect(await periods()).toEqual(["Dec 2026", "Oct – Dec 2026"]);
     });
 
     it("lists a Weekly Pay group's periods, counted from its Period start, from this week's to the last starting next year", async () => {

@@ -108,39 +108,17 @@ export default defineConfig([
     },
   },
   {
-    // The Schedules calendars, the Off-cycle form and generation.
+    // The Off-cycle form and generation.
     files: [
       "app/components/add-off-cycle.tsx",
       "app/components/bulk-generation-progress.tsx",
-      "app/components/schedules-calendar.tsx",
-      "app/components/schedules-clashes.tsx",
-      "app/components/schedules-month.tsx",
-      "app/components/schedules-timeline.tsx",
-      "app/components/schedules-year.tsx",
-      "app/lib/schedules/calendar.ts",
-      "app/lib/schedules/cycle-colours.ts",
       "app/routes/schedules-generate.tsx",
     ],
     rules: { "poc/no-palette": "off" },
   },
   {
-    // The Schedules calendars.
-    files: [
-      "app/components/schedules-month.tsx",
-      "app/components/schedules-year.tsx",
-    ],
-    rules: { "poc/no-type-size": "off" },
-  },
-  {
     // Dates and moments of the App's own.
-    files: [
-      "app/components/schedules-month.tsx",
-      "app/components/schedules-timeline.tsx",
-      "app/components/schedules-year.tsx",
-      "app/lib/schedules/pay-periods.ts",
-      "app/lib/uk-days.ts",
-      "app/lib/when-format.ts",
-    ],
+    files: ["app/lib/uk-days.ts", "app/lib/when-format.ts"],
     rules: { "poc/no-date-format": "off" },
   },
   {
