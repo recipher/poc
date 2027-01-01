@@ -78,10 +78,11 @@ jobs:
         run: npm run e2e -- --workers=2 --reporter=list,html
         env:
           PLAYWRIGHT_HTML_OPEN: never
-      # On a failure or a timeout: the HTML report (written at the end, so
+      # On every run, as one with a flake passes, and its failed attempt's
+      # trace is what explains it: the HTML report (written at the end, so
       # missing after a timeout) and each failed attempt's trace, opened with
       # `npx playwright show-report` or `npx playwright show-trace`.
-      - if: failure() || cancelled()
+      - if: always()
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report
