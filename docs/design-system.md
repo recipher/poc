@@ -15,6 +15,7 @@ Import each from `@poc/ui/patterns/<name>`.
 - **`archived-badge`**: marks an Archived record
 - **`changes-tab`**: a record’s History, paged
 - **`empty-state`**: the messages where there’s nothing to show: no match, nothing yet, nothing chosen, couldn’t load and not found
+- **`list-and-detail`**: a list with its search, rows and paging, and the record chosen beside it, or in its place on a phone
 - **`owner-change-dialog`**: asks whether a new Owner email is a New Owner or the Same person
 - **`pay-run-status-badge`**: a Pay run’s status
 - **`record-header`**: a record’s name, badges, actions and details, across the top
@@ -55,7 +56,7 @@ Ask “are you sure?” when an action can’t easily be undone, or when it affe
 - **One empty value or cell** says “None yet”.
 - **A raw error** goes to the logs, never the page.
 - **A record the User may not see** is answered exactly as one that doesn’t exist, so that it isn’t revealed.
-- **A link back names where it goes**: “Back to Workers”.
+- **A link back names where it goes**: “Back to Workers”. [The `list-and-detail` Pattern](#patterns) has its own, on a phone, and needs none beside the list.
 
 ## Dates and moments
 

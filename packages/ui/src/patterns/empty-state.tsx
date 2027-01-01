@@ -6,6 +6,7 @@ import { cn } from "cn";
 import * as React from "react";
 
 import { Button } from "../components/button";
+import { useBesideList } from "../lib/beside-list";
 import type { Noun } from "../lib/noun";
 
 type Icon = React.ComponentType<React.ComponentProps<"svg">>;
@@ -231,18 +232,17 @@ function CouldntLoad({
 /**
  * In place of a record whose link finds nothing the User may see. It gives both
  * possible causes without saying which, so that a hidden record isn't revealed:
- * draw it alike for both. `besideList` points at the list beside it. For an
+ * draw it alike for both. In a `ListAndDetail` it points at the list too. For an
  * address that's no record's, use `@poc/chrome`'s `StatusPage`.
  */
 function RecordNotFound({
   icon,
   noun,
-  besideList = false,
 }: {
   icon: Icon;
   noun: Pick<Noun, "one">;
-  besideList?: boolean;
 }) {
+  const besideList = useBesideList();
   const causes = "The link may be wrong, or you may not have access.";
   return (
     <Message

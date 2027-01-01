@@ -11,7 +11,7 @@ import {
 import { testDb } from "@poc/db/testing";
 import { countryName } from "@poc/ui/lib/countries";
 import { createRoutesStub, RouterContextProvider } from "react-router";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { workers } from "../../db/seed.ts";
 import type { DB } from "../../db/types.ts";
@@ -133,15 +133,33 @@ describe("Workers", () => {
     expect(links).toHaveLength(1);
     expect(links[0]).toHaveAttribute("href", `/workers/${sanne.id}?q=visser`);
     expect(links[0]).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("link", { name: "All Workers" })).toHaveAttribute(
-      "href",
-      "/?q=visser",
-    ); // On the name's line, as one row, not above the header.
     expect(
-      screen.getByRole("link", { name: "All Workers" }).parentElement,
-    ).toBe(
-      screen.getByRole("heading", { name: "Sanne Visser" }).parentElement
-        ?.parentElement,
+      screen.getByRole("link", { name: "Back to Workers" }),
+    ).toHaveAttribute("href", "/?q=visser");
+  });
+
+  it("steps from a Worker to those either side in the list, keeping the search", async () => {
+    const [first, second] = [...workers].sort((a, b) =>
+      a.name.localeCompare(b.name),
+    );
+    renderAt(`/workers/${first!.id}?size=5`);
+    const pane = within(
+      await screen.findByRole("region", { name: "Selected Worker" }),
+    );
+
+    expect(await pane.findByText("1 of 72")).toBeInTheDocument();
+    expect(
+      pane.getByRole("button", { name: "Previous Worker" }),
+    ).toBeDisabled();
+    fireEvent.click(pane.getByRole("link", { name: "Next Worker" }));
+
+    expect(
+      await pane.findByRole("heading", { name: second!.name }),
+    ).toBeInTheDocument();
+    expect(pane.getByText("2 of 72")).toBeInTheDocument();
+    expect(pane.getByRole("link", { name: "Previous Worker" })).toHaveAttribute(
+      "href",
+      `/workers/${first!.id}?size=5`,
     );
   });
 
@@ -154,6 +172,8 @@ describe("Workers", () => {
   });
 
   it("clears the search and filters, keeping the open Worker and the focus in the list", async () => {
+    // jsdom takes a document whose focus is on its body for one not in use.
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
     renderAt(`/workers/${sanne.id}?q=zzz&eor&misassigned&size=5`);
 
     expect(

@@ -9,7 +9,7 @@ const details = [
 
 export function Full() {
   return (
-    <div className="w-list-column">
+    <div className="w-80">
       <RecordProfile
         title="Kenji Tanaka"
         badges={<WorkerStatusBadge status="On leave" />}
@@ -28,7 +28,7 @@ export function Full() {
 
 export function TitleAndDetails() {
   return (
-    <div className="w-list-column">
+    <div className="w-80">
       <RecordProfile title="Kenji Tanaka" details={details} />
     </div>
   );

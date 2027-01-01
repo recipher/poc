@@ -2,7 +2,7 @@
 // an External App's config loads them from a vendored package, and Node
 // doesn't strip types under node_modules. Each is off until a config names it,
 // so re-vendoring never brings an External App a failing check.
-import { noPalette, noTypeSize } from "./classes.js";
+import { noListColumn, noPalette, noTypeSize } from "./classes.js";
 import { citeTheAdr, describeWhatsThere } from "./comments.js";
 import { noDateFormat } from "./dates.js";
 import {
@@ -22,6 +22,7 @@ import { noMatchText } from "./wording.js";
 const designSystem = {
   "no-palette": noPalette,
   "no-type-size": noTypeSize,
+  "no-list-column": noListColumn,
   "no-wrapped-import": noWrappedImport,
   "no-raw-table": noRawTable,
   "no-raw-checkbox": noRawCheckbox,

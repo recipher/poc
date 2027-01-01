@@ -20,7 +20,7 @@ import {
   within,
 } from "@testing-library/react";
 import { createRoutesStub, RouterContextProvider } from "react-router";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { workers } from "../../db/seed.ts";
 import type { DB } from "../../db/types.ts";
@@ -121,7 +121,11 @@ describe("the Workers list, for an Account Owner", () => {
     renderAt("/", ownerOf(brightside.id));
 
     expect(await names()).toEqual(workersOf(brightside.id));
-    expect(list().getByText("Page 1 of 1")).toBeInTheDocument();
+    expect(
+      list().getByText(
+        `1 to ${workersOf(brightside.id).length} of ${workersOf(brightside.id).length}`,
+      ),
+    ).toBeInTheDocument();
   });
 
   it("pages and searches only theirs", async () => {
@@ -129,7 +133,7 @@ describe("the Workers list, for an Account Owner", () => {
 
     expect(await names()).toEqual([workersOf(brightside.id)[1]]);
     expect(
-      list().getByText(`Page 2 of ${workersOf(brightside.id).length}`),
+      list().getByText(`2 to 2 of ${workersOf(brightside.id).length}`),
     ).toBeInTheDocument();
 
     fireEvent.change(list().getByRole("searchbox"), {
@@ -393,6 +397,8 @@ describe("the Workers list, after an Account Owner adds a Worker", () => {
 
 describe("the Workers list, when FGA doesn’t answer", () => {
   it("lists nothing and offers a retry", async () => {
+    // jsdom takes a document whose focus is on its body for one not in use.
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
     const asker: FakeAsker = ownerOf(brightside.id);
     asker.unavailable = true;
     renderAt("/", asker);

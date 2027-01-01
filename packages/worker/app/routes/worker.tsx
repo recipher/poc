@@ -10,7 +10,6 @@ import { toastSubmission, useOneRecord } from "@poc/ui/react-router";
 import { data, Form, Link, Outlet, useLocation } from "react-router";
 
 import { ArchiveWorker } from "../components/archive-worker";
-import { BackToWorkers } from "../components/back-to-workers";
 import { workerIdentity } from "../components/worker-identity";
 import { WorkerNotFound } from "../components/worker-not-found";
 import { workerDataContext } from "../data/workers.server";
@@ -161,7 +160,7 @@ export default function Worker({ loaderData }: Route.ComponentProps) {
           legalEntityId={worker.payGroup?.legalEntityId}
         />
       )}
-      <RecordHeader {...identity} back={<BackToWorkers />} />
+      <RecordHeader {...identity} />
       {tabBar}
       <Outlet />
     </article>

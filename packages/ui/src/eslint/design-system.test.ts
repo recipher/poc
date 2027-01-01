@@ -341,6 +341,23 @@ new RuleTester({ languageOptions, plugins: { poc } }).run(
   },
 );
 
+const listColumn = (name: string) =>
+  `\`${name}\` lays out a list's column by hand. Use \`ListAndDetail\` from \`@poc/ui/patterns/list-and-detail\`, or \`ProfileSplit\` from \`@poc/ui/components/profile-split\` for a record with no list.`;
+
+tester.run("no-list-column", poc.rules["no-list-column"], {
+  valid: [
+    "const a = <ListAndDetail noun={worker} />;",
+    'const a = "w-80 w-list-columns";',
+    "// Was md:w-list-column.",
+  ],
+  invalid: ["w-list-column", "md:w-list-column", "max-md:!w-list-column"].map(
+    (name) => ({
+      code: `const a = cn("flex ${name}", b);`,
+      errors: [{ message: listColumn(name), line: 1, column: 20 }],
+    }),
+  ),
+});
+
 const noMatchText =
   "The empty state Pattern holds this wording. Use `NoMatch` from `@poc/ui/patterns/empty-state`, which names the search and filters and offers to clear them.";
 

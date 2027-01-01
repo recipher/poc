@@ -16,7 +16,7 @@ test.describe("the Workers list in the Shell", () => {
 
     // Other specs add Workers while this one runs, so it doesn't count the
     // pages, and it knows page 1 by the first seeded Worker by name.
-    await expect(pages).toContainText(/Page 1 of \d+/);
+    await expect(pages).toContainText(/^1 to 10 of \d+/);
     await expect(rows).toHaveCount(10);
     await expect(rows.first()).toContainText(seededWorker.name);
     // Title set once the App has hydrated and reported its Location.
@@ -24,14 +24,14 @@ test.describe("the Workers list in the Shell", () => {
 
     await pages.getByRole("link", { name: "Next page" }).click();
 
-    await expect(pages).toContainText(/Page 2 of \d+/);
+    await expect(pages).toContainText(/^11 to 20 of \d+/);
     await expect(page).toHaveURL(`${urls.shell}/worker?page=2`);
     await expect(rows).toHaveCount(10);
     await expect(rows.first()).not.toContainText(seededWorker.name);
 
     await pages.getByRole("link", { name: "Previous page" }).click();
 
-    await expect(pages).toContainText(/Page 1 of \d+/);
+    await expect(pages).toContainText(/^1 to 10 of \d+/);
     await expect(page).toHaveURL(`${urls.shell}/worker`);
     await expect(rows.first()).toContainText(seededWorker.name);
   });

@@ -71,6 +71,7 @@ const designSystemOff = {
     ...emails,
   ],
   "name-icon-button": ["packages/ui/**"],
+  "no-list-column": ["packages/{access,account,ui}/**"],
   "no-match-text": ["packages/{access,account,gallery,service,ui}/**"],
 };
 

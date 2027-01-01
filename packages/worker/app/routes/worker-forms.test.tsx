@@ -567,7 +567,7 @@ describe("editing a Worker", () => {
     expect(within(pane()).getByText("Site manager")).toBeInTheDocument();
     expect(within(pane()).getByText("Inactive")).toBeInTheDocument();
     expect(
-      within(pane()).getByRole("link", { name: "All Workers" }),
+      within(pane()).getByRole("link", { name: "Back to Workers" }),
     ).toHaveAttribute("href", "/?q=sanne");
     expect(
       await owner
