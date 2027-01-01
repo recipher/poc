@@ -71,6 +71,15 @@ function renderAt(url: string) {
   render(<Stub initialEntries={[url]} />);
 }
 
+/** As the server sees `?misassigned`, whose HTML must match the browser's. */
+it("writes the address's filters in Add Worker's link as the browser does", async () => {
+  renderAt("/?misassigned=&account=a");
+
+  expect(
+    await screen.findByRole("link", { name: "Add Worker" }),
+  ).toHaveAttribute("href", "/workers/new?misassigned&account=a");
+});
+
 describe("Workers", () => {
   it("lists the first page of workers with nothing selected", async () => {
     renderAt("/");

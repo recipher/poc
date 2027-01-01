@@ -11,6 +11,7 @@ import { askFga, recordActions } from "@poc/fga/react-router.server";
 import {
   toastSubmission,
   useOneRecord,
+  useOwnFormAction,
   useSubmission,
 } from "@poc/ui/react-router";
 import { data, Form, Link, Outlet, useLocation } from "react-router";
@@ -89,6 +90,7 @@ export default function Worker({ loaderData }: Route.ComponentProps) {
   // A trailing slash reaches the same tab, so it's the same page.
   const path = useLocation().pathname.replace(/\/+$/, "");
   const search = useListSearch();
+  const action = useOwnFormAction();
   const oneWorker = useOneRecord();
   const archiving = useSubmission({ intent: "archive" });
   const restoring = useSubmission({ intent: "restore" });
@@ -104,7 +106,7 @@ export default function Worker({ loaderData }: Route.ComponentProps) {
     actions: worker.archived
       ? // Restoring is quick to undo, so it doesn't ask.
         may.can_archive && (
-          <Form method="post">
+          <Form method="post" action={action}>
             <input type="hidden" name="name" value={worker.name} />
             <RestoreButton saving={restoring.running} />
           </Form>
@@ -125,7 +127,7 @@ export default function Worker({ loaderData }: Route.ComponentProps) {
                 name={worker.name}
                 {...archiving}
                 renderForm={({ children, ...props }) => (
-                  <Form method="post" {...props}>
+                  <Form method="post" action={action} {...props}>
                     <input type="hidden" name="intent" value="archive" />
                     <input type="hidden" name="name" value={worker.name} />
                     {children}

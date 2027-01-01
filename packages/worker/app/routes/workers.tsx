@@ -5,7 +5,11 @@ import { fgaContext, mayCreate } from "@poc/fga/react-router.server";
 import { Button } from "@poc/ui/components/button";
 import { AppHeader } from "@poc/chrome/components/app-header";
 import { NotPermitted } from "@poc/chrome/components/not-permitted";
-import { oneRecordOutlet, useAddressFilters } from "@poc/ui/react-router";
+import {
+  oneRecordOutlet,
+  useAddressFilters,
+  useAddressSearch,
+} from "@poc/ui/react-router";
 import { CouldntLoad, NoMatch, NothingYet } from "@poc/ui/patterns/empty-state";
 import {
   cleared,
@@ -152,7 +156,7 @@ export default function Workers({ loaderData }: Route.ComponentProps) {
 }
 
 function AddWorkerLink(props: Omit<ComponentProps<typeof Link>, "to">) {
-  const { search } = useLocation();
+  const search = useAddressSearch();
   return <Link {...props} to={{ pathname: "/workers/new", search }} />;
 }
 
