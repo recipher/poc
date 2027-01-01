@@ -62,7 +62,7 @@ export type PartyDay =
       worked: boolean;
     }
   | ({ kind: "closure" } & Closure)
-  | { kind: "worked-holiday"; date: string };
+  | { kind: "workedHoliday"; date: string };
 
 export interface PartyHolidays {
   country: Country;
@@ -272,7 +272,7 @@ export function createPartyHolidaysData(
         })),
         ...[...worked]
           .filter((date) => date.startsWith(`${year}-`) && !offDays.has(date))
-          .map((date): PartyDay => ({ kind: "worked-holiday", date })),
+          .map((date): PartyDay => ({ kind: "workedHoliday", date })),
       ];
       return {
         country,
