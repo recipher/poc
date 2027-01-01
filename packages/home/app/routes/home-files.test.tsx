@@ -300,7 +300,7 @@ describe("the Home of someone with only Files", () => {
     await renderHome(filesUser);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Home couldn’t check what’s waiting for you in Files.",
+      "Couldn’t load what’s waiting for you in Files.",
     );
     expect(screen.queryByText(/Nothing is waiting/)).toBeNull();
     expect(screen.queryByText(noAccess)).toBeNull();

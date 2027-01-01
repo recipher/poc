@@ -1,8 +1,10 @@
+import { ClipboardDocumentCheckIcon } from "@heroicons/react/20/solid";
 import type { AppSlug } from "@poc/chrome/apps";
 import { ShellLink } from "@poc/frame/react-router";
 import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
 import { Badge } from "@poc/ui/components/badge";
 import { formatDate } from "@poc/ui/lib/date";
+import { NothingYet } from "@poc/ui/patterns/empty-state";
 import { PayRunStatusBadge } from "@poc/ui/patterns/pay-run-status-badge";
 
 import type { ActivePayRun } from "../data/pay-runs.server";
@@ -11,6 +13,14 @@ import { cycleKindLabels } from "../lib/pay-runs";
 import { BelongsToTag } from "./belongs-to-tag";
 import { BriefingPanel } from "./briefing";
 import { MaintenanceBadge } from "./maintenance-badge";
+import { QuickLink } from "./section";
+
+const noun = {
+  one: "active Pay run",
+  many: "active Pay runs",
+  a: "an",
+  it: "it",
+} as const;
 
 export function ActivePayRuns({
   payRuns,
@@ -34,16 +44,16 @@ export function ActivePayRuns({
       }}
     >
       {payRuns.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          No active pay runs.{" "}
-          <ShellLink
-            app="entities"
-            to="/schedules"
-            className="font-medium text-foreground underline underline-offset-4"
-          >
+        <div className="flex flex-col items-center">
+          <NothingYet
+            icon={ClipboardDocumentCheckIcon}
+            noun={noun}
+            line="Pay runs appear here once a Schedule is Live."
+          />
+          <QuickLink app="entities" to="/schedules">
             View Schedules
-          </ShellLink>
-        </p>
+          </QuickLink>
+        </div>
       ) : (
         <ul className="divide-y divide-border/80">
           {payRuns.map((payRun) => (

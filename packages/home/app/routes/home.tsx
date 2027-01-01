@@ -52,7 +52,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 function View({ data }: { data: Route.ComponentProps["loaderData"] }) {
   const { draftSchedules, files, time } = useOutletContext<Answers>();
   if (data.view === "unavailable") {
-    return <Unavailable what="which Apps you can use" />;
+    return <Unavailable what="your overview" part={false} />;
   }
   if (data.view === "administrator") {
     return (

@@ -268,7 +268,7 @@ describe("Home, for an Administrator", () => {
   it("notes that it couldn't count the Draft Schedules, and counts them on a retry", async () => {
     apps.askApp.mockResolvedValue({ kind: "failed" });
     await renderHome();
-    const note = "Home couldn’t count the Draft Schedules.";
+    const note = "Couldn’t load Draft Schedules.";
     expect(await screen.findByText(note)).toBeInTheDocument();
     expect(rows(region("Needs attention (3)"))).toHaveLength(3);
     const retried = deferred<Answer>();
@@ -402,7 +402,7 @@ describe("Home, for an Administrator", () => {
       /Active Pay runs\s+0All on track/,
     );
     const payRuns = region("Active Pay runs");
-    expect(payRuns).toHaveTextContent("No active pay runs.");
+    expect(payRuns).toHaveTextContent("No active Pay runs yet");
     expect(
       within(payRuns).getByRole("link", { name: "View Schedules" }),
     ).toHaveAttribute("href", shell("/entities/schedules"));

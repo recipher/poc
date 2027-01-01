@@ -1,4 +1,5 @@
-import { WrenchScrewdriverIcon } from "@heroicons/react/16/solid";
+import { Alert, AlertDescription, AlertTitle } from "@poc/ui/components/alert";
+import { Moment } from "@poc/ui/components/moment";
 import { Skeleton } from "@poc/ui/components/skeleton";
 
 export function MaintenanceNotice({
@@ -10,37 +11,21 @@ export function MaintenanceNotice({
   message?: string;
   until?: string;
 }) {
+  const back = until && !Number.isNaN(Date.parse(until)) && until;
   return (
-    <div className="flex items-start gap-2.5 self-start text-sm">
-      <WrenchScrewdriverIcon
-        aria-hidden
-        className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400"
-      />
-      <div className="flex min-w-0 flex-col gap-1">
-        <p className="font-medium">{app} is under Maintenance</p>
-        {message && <p className="text-muted-foreground">{message}</p>}
-        {until && <Until time={until} />}
-      </div>
-    </div>
-  );
-}
-
-function Until({ time }: { time: string }) {
-  const date = new Date(time);
-  if (Number.isNaN(date.getTime())) return null;
-  return (
-    <p className="text-xs text-muted-foreground">
-      Expected back{" "}
-      <time dateTime={time}>
-        {date.toLocaleString(undefined, {
-          weekday: "short",
-          day: "numeric",
-          month: "short",
-          hour: "2-digit",
-          minute: "2-digit",
-        })}
-      </time>
-    </p>
+    <Alert role="note" tone="warning">
+      <AlertTitle>{app} is under Maintenance</AlertTitle>
+      {(message || back) && (
+        <AlertDescription>
+          {message && <div>{message}</div>}
+          {back && (
+            <div>
+              Expected back <Moment at={back} />
+            </div>
+          )}
+        </AlertDescription>
+      )}
+    </Alert>
   );
 }
 

@@ -316,7 +316,7 @@ test.describe("the Home of an Account Owner who's a Worker too", () => {
     await home.getByRole("tab", { name: other }).click();
     await expect(page).toHaveURL(`${urls.shell}/home?account=${otherId}`);
     await expect(attentionIn(home)).toHaveText(ownItems);
-    await expect(payRuns).toContainText("No active pay runs.");
+    await expect(payRuns).toContainText("No active Pay runs yet");
     await expect(leave).toHaveCount(0);
     await expect(partOf(home, "Who’s off")).toContainText(
       "No one is off over the next 14 days.",
@@ -388,7 +388,7 @@ test.describe("a Worker's Home while Time fails", () => {
     const home = await openHome(page);
 
     const alert = home.getByRole("alert");
-    await expect(alert).toContainText("Couldn’t load Time summary right now.");
+    await expect(alert).toContainText("Couldn’t load Time’s summary.");
     const work = partOf(home, "My work");
     await expect(work.getByText("Callum Reid")).toBeVisible();
     await expect(attentionIn(home)).toHaveCount(0);
@@ -451,7 +451,7 @@ test.describe("the Home of a User with only Files", () => {
 
     await expect(home.getByText("Hello, Nora Lind.")).toBeVisible();
     await expect(home.getByRole("alert")).toContainText(
-      "Home couldn’t check what’s waiting for you in Files.",
+      "Couldn’t load what’s waiting for you in Files.",
     );
     await expect(home.getByText(/You don’t have access/)).toHaveCount(0);
 

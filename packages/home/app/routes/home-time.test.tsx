@@ -281,7 +281,7 @@ describe("the Workers an HR team member covers, from Time", () => {
 
   it.each<[string, Reply, string]>([
     ["is shut", { kind: "maintenance" }, "Time is under Maintenance"],
-    ["fails", { kind: "failed" }, "Couldn’t load Time summary right now."],
+    ["fails", { kind: "failed" }, "Couldn’t load Time’s summary."],
   ])("lose only Time's panels when it %s", async (_, reply, notice) => {
     time.reply = () => reply;
     await renderHome(hr);
@@ -754,9 +754,13 @@ describe("without Time's answer", () => {
     expect(shownTimePanels()).toEqual([]);
     expect(screen.getAllByText("Time is under Maintenance")).toHaveLength(2);
     expect(screen.getAllByText("Moving to a bigger database.")).toHaveLength(2);
-    expect(
-      screen.getAllByText(/^Expected back/)[0].querySelector("time"),
-    ).toHaveAttribute("datetime", "2027-06-10T15:00:00Z");
+    const back = screen
+      .getAllByText(/^Expected back/)[0]
+      .querySelector("time")!;
+    expect(back.dateTime).toBe("2027-06-10T15:00:00.000Z");
+    // British and 24-hour, in whichever zone runs this.
+    expect(back).toHaveTextContent(/^1[01] Jun 2027, \d\d:00$/);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     expect(rows(strip())).toHaveLength(2);
     expect(region("Active Pay runs")).toBeInTheDocument();
@@ -787,7 +791,7 @@ describe("without Time's answer", () => {
     time.reply = () => ({ kind: "failed" });
     await renderHome(sanne);
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Couldn’t load Time summary right now.",
+      "Couldn’t load Time’s summary.",
     );
     const again = deferred<Reply>();
     time.reply = () => again.promise;
@@ -896,7 +900,9 @@ describe("when Time is asked again", () => {
 
     await act(() => router.revalidate());
 
-    expect(region("Active Pay runs")).toHaveTextContent("No active pay runs.");
+    expect(region("Active Pay runs")).toHaveTextContent(
+      "No active Pay runs yet",
+    );
     expect(time.asked).toHaveLength(1);
     expect(region("Leave to decide")).toHaveTextContent("Kenji Watanabe");
     expect(region("Balances")).toHaveTextContent("15 days left");

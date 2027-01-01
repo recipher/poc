@@ -1,5 +1,7 @@
+import { IdentificationIcon } from "@heroicons/react/20/solid";
 import type { AppSlug } from "@poc/chrome/apps";
 import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
+import { NothingYet } from "@poc/ui/patterns/empty-state";
 import { useId } from "react";
 
 import type { ManagedAccounts, Section } from "../data/sections.server";
@@ -10,6 +12,13 @@ import { HomeSection, QuickLink } from "./section";
 import { Unavailable } from "./unavailable";
 
 const linked = 4;
+
+const accountNoun = {
+  one: "Account",
+  many: "Accounts",
+  a: "an",
+  it: "it",
+} as const;
 
 export function AccountsSection({
   accounts,
@@ -26,7 +35,7 @@ export function AccountsSection({
   if (accounts === "unavailable") {
     return (
       <HomeSection title="Accounts" headed={headed}>
-        <Unavailable what="which Accounts you can use" />
+        <Unavailable what="your Accounts" />
       </HomeSection>
     );
   }
@@ -34,10 +43,11 @@ export function AccountsSection({
   if (active.length + archived.length === 0) {
     return (
       <HomeSection title="Accounts" headed={headed}>
-        <p className="text-sm text-muted-foreground">
-          Your teams don’t cover any Accounts yet. Those in your teams’
-          Countries and Regions will appear here.
-        </p>
+        <NothingYet
+          icon={IdentificationIcon}
+          noun={accountNoun}
+          line="Accounts in your teams’ Countries and Regions appear here."
+        />
       </HomeSection>
     );
   }

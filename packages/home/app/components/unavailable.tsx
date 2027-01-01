@@ -1,12 +1,26 @@
-import { TryAgain } from "./try-again";
+import { CouldntLoad } from "@poc/ui/patterns/empty-state";
+import { useRevalidator } from "react-router";
 
-export function Unavailable({ what }: { what: string }) {
+/**
+ * What Home couldn't load, and a retry, which loads the whole page again.
+ * `waiting` is for an answer that comes after the page, still on its way.
+ */
+export function Unavailable({
+  what,
+  part = true,
+  waiting = false,
+}: {
+  what: string;
+  part?: boolean;
+  waiting?: boolean;
+}) {
+  const revalidator = useRevalidator();
   return (
-    <div role="alert" className="flex items-center gap-4">
-      <p className="text-sm text-muted-foreground">
-        Home couldn’t check {what}. Try again in a moment.
-      </p>
-      <TryAgain />
-    </div>
+    <CouldntLoad
+      noun={{ many: what }}
+      part={part}
+      retrying={waiting || revalidator.state === "loading"}
+      onRetry={() => void revalidator.revalidate()}
+    />
   );
 }

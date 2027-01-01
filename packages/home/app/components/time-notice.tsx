@@ -1,6 +1,6 @@
 import type { TimePart } from "../lib/time-part";
 import { MaintenanceNotice, WakingUp } from "./app-notice";
-import { TryAgain } from "./try-again";
+import { Unavailable } from "./unavailable";
 
 export function TimeNotice({
   part,
@@ -12,12 +12,7 @@ export function TimeNotice({
   }
   return (
     <div className="flex flex-col gap-2">
-      <div role="alert" className="flex items-center gap-4">
-        <p className="text-sm text-muted-foreground">
-          Couldn’t load Time summary right now.
-        </p>
-        <TryAgain waiting={part.waiting} />
-      </div>
+      <Unavailable what="Time’s summary" waiting={part.waiting} />
       {part.slow && <WakingUp app="Time" />}
     </div>
   );

@@ -19,11 +19,7 @@ export function HomeSection({
     <section aria-label={title} className="flex flex-col gap-6">
       {(headed || bar) && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-border pb-3">
-          {headed && (
-            <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-              {title}
-            </h2>
-          )}
+          {headed && <h2 className="text-lg font-semibold">{title}</h2>}
           {bar}
         </div>
       )}
