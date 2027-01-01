@@ -20,7 +20,7 @@ export function SchedulesApprovalBar({
   const discarding = useSubmission({ intent: "discard" });
   const count = chosen.length;
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex flex-wrap items-center gap-3">
       <ApproveSchedules chosen={chosen} payGroupName={payGroupName} />
       <ConfirmDialog
         trigger={

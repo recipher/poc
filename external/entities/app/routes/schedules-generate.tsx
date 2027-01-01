@@ -357,7 +357,7 @@ function GenerateForm({ loaderData, actionData }: Route.ComponentProps) {
     <Form
       method="post"
       state={{ form: generateFormOf(location) } satisfies GenerateFormState}
-      className="flex max-w-xl flex-col gap-6"
+      className="flex max-w-xl flex-col gap-4"
     >
       <h2 className="text-xl font-semibold">Generate Schedules</h2>
       <div className="grid grid-cols-2 gap-4">

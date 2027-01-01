@@ -1,4 +1,4 @@
-import { Alert, AlertDescription, AlertTitle } from "@poc/ui/components/alert";
+import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
 import { Link, useFetcher, useLocation } from "react-router";
 
@@ -22,7 +22,8 @@ export function Refusal({
   return (
     <Alert tone="critical">
       <AlertTitle>{refusal}</AlertTitle>
-      <AlertDescription className="mt-2 flex flex-wrap gap-2">
+      {/* Not a description, which would underline a button that's a link. */}
+      <div className="col-start-2 mt-2 flex flex-wrap gap-2">
         {generateAgain?.map(({ cycle, name, from, to }) => {
           return (
             <Button
@@ -70,7 +71,7 @@ export function Refusal({
             </Link>
           </Button>
         )}
-      </AlertDescription>
+      </div>
     </Alert>
   );
 }
