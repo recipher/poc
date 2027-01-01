@@ -8,6 +8,7 @@ import {
   TableHeader,
   TableRow,
 } from "@poc/ui/components/table";
+import { BesideListProvider } from "@poc/ui/lib/beside-list";
 import { formatDate } from "@poc/ui/lib/date";
 import { BackLink } from "@poc/ui/patterns/back-link";
 import { RecordNotFound } from "@poc/ui/patterns/empty-state";
@@ -108,7 +109,7 @@ export default function PayRunVersion({
                 </TableCell>
               )}
               {progress && (
-                <TableCell>
+                <TableCell className="whitespace-normal">
                   <Completion milestone={milestone} />
                 </TableCell>
               )}
@@ -130,7 +131,10 @@ export function ErrorBoundary({ error, params }: Route.ErrorBoundaryProps) {
   return (
     <section className="flex flex-col">
       <BackToVersions payRunId={params.payRunId!} />
-      <RecordNotFound icon={DocumentDuplicateIcon} noun={versionNoun} />
+      {/* The list beside it is of Pay runs, so none to choose a Version from. */}
+      <BesideListProvider value={false}>
+        <RecordNotFound icon={DocumentDuplicateIcon} noun={versionNoun} />
+      </BesideListProvider>
     </section>
   );
 }

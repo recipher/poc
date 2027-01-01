@@ -304,6 +304,7 @@ For an App whose snapshot has no `@poc/ui/patterns/…`. Re-vendor and fix only 
 **Nothing finds these, so look for them:**
 
 - **Delete the icon inside each `Alert`**: it draws its own, so two would show.
+- **Set `optimizeDeps: { exclude: ["@poc/ui"] }`** in `vite.config.ts`. Without it, in development alone, a toast shown by `toastSubmission` never appears, as the page has two copies of the toasts.
 - **Compare each page before and after**, in light and dark. Colours, dates, the focus mark, pickers and paging all change with the snapshot.
 
 **Then take the lint rules** from `@poc/ui/eslint`, and delete `eslint-rules.js`. Track’s `eslint.config.js` is the one to copy:

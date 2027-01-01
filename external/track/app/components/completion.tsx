@@ -12,7 +12,7 @@ export function Completion({
   if (!completedAt) return null;
   return (
     <>
-      <Moment at={completedAt} />
+      <Moment at={completedAt} className="whitespace-nowrap" />
       {completedBy && `, by ${completedBy.name}`}
     </>
   );

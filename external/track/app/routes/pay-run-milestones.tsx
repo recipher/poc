@@ -132,7 +132,7 @@ export default function PayRunMilestones({ loaderData }: Route.ComponentProps) {
                 milestoneStateLabels[milestone.state]
               )}
             </TableCell>
-            <TableCell>
+            <TableCell className="whitespace-normal">
               <Completion milestone={milestone} />
             </TableCell>
             {manages && (

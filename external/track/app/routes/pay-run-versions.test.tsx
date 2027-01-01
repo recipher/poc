@@ -224,6 +224,8 @@ describe("a version's page", () => {
       await screen.findByRole("heading", { name: "Version not found" }),
     ).toBeVisible();
     expect(location()).toBe(`/pay-runs/${payRunId}/versions/1`);
+    // The list beside it is of Pay runs.
+    expect(screen.queryByText(/Choose another/)).toBeNull();
     expect(
       screen.getByRole("link", { name: "Back to Versions" }),
     ).toHaveAttribute("href", `/pay-runs/${payRunId}/versions`);
