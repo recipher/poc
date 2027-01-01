@@ -402,6 +402,7 @@ describe("the Workers list, when FGA doesn’t answer", () => {
     ).toBeInTheDocument();
     expect(list().queryByRole("list")).not.toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/FGA/);
+    expect(screen.queryByText("Choose a Worker")).not.toBeInTheDocument();
 
     asker.unavailable = false;
     fireEvent.click(list().getByRole("button", { name: "Try again" }));

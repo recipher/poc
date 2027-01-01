@@ -253,6 +253,8 @@ function WorkersList({
   const filtersInUse = (["misassigned", "eor"] as const).filter(
     (filter) => list[filter],
   );
+  // Nothing to choose while there are none, or the list couldn't load.
+  const choosable = !unavailable && (workers.length > 0 || narrowed(list));
   const toggled = (filter: "archived" | keyof typeof filterNames) => ({
     pathname: "/",
     search: searchFor({ ...list, [filter]: !list[filter], page: 1 }),
@@ -363,7 +365,7 @@ function WorkersList({
           aria-label="Selected Worker"
           className={cn("min-w-0 flex-1 py-6 md:block", !selected && "hidden")}
         >
-          <Outlet context={besideList} />
+          {(selected || choosable) && <Outlet context={besideList} />}
         </section>
       </main>
     </WorkerPage>
