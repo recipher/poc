@@ -3,6 +3,7 @@ import { testDb } from "@poc/db/testing";
 import { describe, expect, it, vi } from "vitest";
 
 import { localSeed, seed } from "./seed.ts";
+import { seededCountryYears } from "./seeded-holiday-country-years.ts";
 import type { DB } from "./types.ts";
 
 // One Country's template stands for them all: adopting every one is slow,
@@ -332,10 +333,10 @@ describe("Time's seed", () => {
     }
   });
 
-  it("holds Entities' 33 seeded Country-years, 11 Countries from 2026 to 2028, at version 0, for any real snapshot to replace", async () => {
+  it("holds every one of Entities' seeded Country-years, for 11 Countries, at version 0, for any real snapshot to replace", async () => {
     const held = await countryYears();
 
-    expect(held).toHaveLength(33);
+    expect(held).toHaveLength(seededCountryYears.length);
     expect(new Set(held.map(({ country }) => country))).toEqual(
       new Set([
         "AU",
