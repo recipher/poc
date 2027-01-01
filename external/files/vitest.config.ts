@@ -23,6 +23,9 @@ export default defineConfig({
     // away, and only a crash of Postgres could tell. `pg` gives every
     // connection these.
     env: { PGOPTIONS: "-c synchronous_commit=off" },
+    // Restored before the file's next test, after Testing Library has unmounted
+    // the last one, so no effect still to run calls the real `fetch`.
+    unstubGlobals: true,
     // A migrated, seeded copy of Files' database for each test file.
     globalSetup: ["./vitest.global-setup.ts"],
     projects: [

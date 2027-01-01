@@ -1,6 +1,6 @@
 import { testDb } from "@poc/db/testing";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import type { AskRequest } from "../lib/file-requests";
@@ -46,10 +46,6 @@ function openAt(url: string, ...names: string[]): RenderOptions {
   renderAt(url, options);
   return options;
 }
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 const send = () => screen.getByRole("button", { name: "Send" });
 

@@ -6,7 +6,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import {
@@ -58,8 +58,6 @@ const search = (words: string) =>
   fireEvent.change(screen.getByRole("searchbox", { name: "Search" }), {
     target: { value: words },
   });
-
-afterEach(() => vi.unstubAllGlobals());
 
 describe("everything", () => {
   it("is titled by nothing in it", () => {
