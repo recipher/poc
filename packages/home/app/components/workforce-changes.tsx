@@ -69,12 +69,7 @@ function Changes({
   if (changes.length === 0) return null;
   return (
     <div className="flex flex-col gap-1.5">
-      <PanelHeading
-        sub
-        className="text-xs font-medium tracking-wider text-muted-foreground uppercase"
-      >
-        {title}
-      </PanelHeading>
+      <PanelHeading sub>{title}</PanelHeading>
       <ul aria-label={title} className="divide-y divide-border/70">
         {changes.map(({ id, name, date, accountName, country }) => (
           <li key={id}>

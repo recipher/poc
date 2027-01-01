@@ -1,3 +1,4 @@
+import { checkNote, noteFields } from "@poc/ui/lib/note";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -5,12 +6,7 @@ import {
   fieldErrors,
   noteInput,
 } from "../data/account-input.server";
-import {
-  accountFields,
-  checkAccount,
-  checkNote,
-  noteFields,
-} from "./account-checks";
+import { accountFields, checkAccount } from "./account-checks";
 
 const valid = {
   name: "Ada Builders",

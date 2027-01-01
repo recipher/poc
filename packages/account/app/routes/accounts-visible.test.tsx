@@ -79,9 +79,9 @@ const shown = async () =>
   within(await screen.findByRole("region", { name: "Accounts" }));
 /** The listed Accounts' names, once they show. */
 const names = async () => {
-  const rows = within(await (await shown()).findByRole("list")).getAllByRole(
-    "link",
-  );
+  // The rows, after the chips of any filter in use.
+  const lists = await (await shown()).findAllByRole("list");
+  const rows = within(lists.at(-1)!).getAllByRole("link");
   return rows.map((row) => row.querySelector(".font-medium")!.textContent);
 };
 
@@ -89,7 +89,7 @@ describe("the Accounts list, for an Administrator", () => {
   it("lists every Account", async () => {
     renderAt("/", fakeAsker(administratorGrants()));
 
-    expect(await screen.findByText("Select an Account")).toBeInTheDocument();
+    expect(await screen.findByText("Choose an Account")).toBeInTheDocument();
     expect(await names()).toHaveLength(accounts.length);
   });
 });
@@ -113,10 +113,11 @@ describe("the Accounts list, for an Account Owner of two Accounts", () => {
     renderAt("/?q=brightside", asOwnerOf(acme.id, granite.id));
 
     expect(
-      (
-        await (await shown()).findByText("brightside", { selector: "strong" })
-      ).closest("p"),
-    ).toHaveTextContent(/^No Accounts match brightside\.$/);
+      await (await shown()).findByText("No Accounts match"),
+    ).toBeInTheDocument();
+    expect(
+      list().getByText("You searched for “brightside”."),
+    ).toBeInTheDocument();
 
     fireEvent.change(list().getByRole("searchbox"), {
       target: { value: "granite" },
@@ -193,11 +194,7 @@ describe("the Accounts list, when FGA doesn’t answer", () => {
     renderAt("/", asker);
 
     expect(
-      await (
-        await shown()
-      ).findByText(
-        "Account couldn’t check which Accounts you can see. Try again in a moment.",
-      ),
+      await (await shown()).findByText("Couldn’t load Accounts"),
     ).toBeInTheDocument();
     expect(list().queryByRole("list")).not.toBeInTheDocument();
 

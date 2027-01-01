@@ -1,8 +1,13 @@
+import { BuildingOfficeIcon } from "@heroicons/react/20/solid";
+import { NothingChosen } from "@poc/ui/patterns/empty-state";
+
+import { accountNoun } from "../lib/noun";
+
 export function meta() {
   return [{ title: "Accounts" }];
 }
 
-/** Beside the list when no account is selected. */
+/** Beside the list when no Account is chosen. */
 export default function AccountsIndex() {
-  return <div className="text-sm text-muted-foreground">Select an Account</div>;
+  return <NothingChosen icon={BuildingOfficeIcon} noun={accountNoun} />;
 }

@@ -216,9 +216,9 @@ test.describe("an Account Owner", () => {
     ).toBeVisible();
     await expect(app.getByRole("region", { name: "Accounts" })).toHaveCount(0);
     await expect(app.getByRole("searchbox")).toHaveCount(0);
-    await expect(app.getByRole("link", { name: "All Accounts" })).toHaveCount(
-      0,
-    );
+    await expect(
+      app.getByRole("link", { name: "Back to Accounts" }),
+    ).toHaveCount(0);
 
     await profileOf(page).getByRole("link", { name: "Edit" }).click();
     await expect(
@@ -276,7 +276,7 @@ test.describe("an Account Owner", () => {
     await page.goto(`${urls.shell}/account/accounts/${acmeId}`);
 
     await expect(
-      appIn(page).getByText("Not found", { exact: true }),
+      appIn(page).getByRole("heading", { name: "Account not found" }),
     ).toBeVisible();
   });
 
@@ -570,7 +570,7 @@ test.describe("an Account team member", () => {
     await page.goto(`${urls.shell}/account/accounts/${brightsideId}`);
 
     await expect(
-      appIn(page).getByText("Not found", { exact: true }),
+      appIn(page).getByRole("heading", { name: "Account not found" }),
     ).toBeVisible();
   });
 

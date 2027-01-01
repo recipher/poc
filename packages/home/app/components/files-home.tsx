@@ -8,7 +8,7 @@ import { AttentionStrip } from "./attention-strip";
 import { Greeting } from "./greeting";
 import { QuickLink } from "./section";
 import { Streamed, type StreamedState } from "./streamed";
-import { TryAgain } from "./try-again";
+import { Unavailable } from "./unavailable";
 
 const label = appLabel("files");
 
@@ -40,12 +40,10 @@ function Waiting({ answer, waiting, slow }: StreamedState<FilesAnswer>) {
     case "failed":
       return (
         <>
-          <div role="alert" className="flex items-center gap-4">
-            <p className="text-muted-foreground">
-              Home couldn’t check what’s waiting for you in Files.
-            </p>
-            <TryAgain waiting={waiting} />
-          </div>
+          <Unavailable
+            what="what’s waiting for you in Files"
+            waiting={waiting}
+          />
           {slow && <WakingUp app={label} />}
         </>
       );

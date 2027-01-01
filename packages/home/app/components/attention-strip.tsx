@@ -10,10 +10,10 @@ import { cn } from "@poc/ui/lib/utils";
 import { type AttentionItem, inOrder } from "../lib/attention";
 
 const icons = {
-  critical: { Icon: ExclamationCircleIcon, className: "text-destructive" },
+  critical: { Icon: ExclamationCircleIcon, className: "text-critical-mark" },
   warning: {
     Icon: ExclamationTriangleIcon,
-    className: "text-amber-600 dark:text-amber-400",
+    className: "text-warning-mark",
   },
   info: { Icon: InformationCircleIcon, className: "text-muted-foreground" },
 } as const;
@@ -29,11 +29,11 @@ export function AttentionStrip({
   return (
     <section
       aria-labelledby="needs-attention"
-      className="flex flex-col gap-2 border-l-2 border-amber-500 pl-4"
+      className="flex flex-col gap-2 border-l-2 border-warning-mark pl-4"
     >
       <h2
         id="needs-attention"
-        className="text-xs font-semibold tracking-wider text-amber-700 uppercase dark:text-amber-400"
+        className="text-sm font-semibold text-warning-text"
       >
         Needs attention ({items.length})
       </h2>

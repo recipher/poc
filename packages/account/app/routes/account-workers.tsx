@@ -1,11 +1,12 @@
 import { PlusIcon } from "@heroicons/react/16/solid";
+import { UsersIcon } from "@heroicons/react/20/solid";
 import { newWorkerPage, workerPage } from "@poc/chrome/record-pages";
 import { ShellLink } from "@poc/frame/react-router";
 import { useNudges } from "@poc/nudge/react-router";
-import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
 import { Flag } from "@poc/ui/components/flag";
 import { Pager } from "@poc/ui/components/pager";
+import { NothingYet } from "@poc/ui/patterns/empty-state";
 import { WorkerStatusBadge } from "@poc/ui/patterns/worker-status-badge";
 import { isCountry } from "@poc/ui/lib/countries";
 import { recordActions } from "@poc/fga/react-router.server";
@@ -13,6 +14,7 @@ import { Link, redirect, useLocation, useParams } from "react-router";
 
 import { accountDataContext } from "../data/accounts.server";
 import { accountPath } from "../lib/account-path";
+import { workerNoun } from "../lib/noun";
 import { listSearchOf, tabPageOf, tabSearchFor } from "../lib/search";
 
 import type { Route } from "./+types/account-workers";
@@ -44,8 +46,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
  * Shell. Its page is `workers-page`, which only its own Pager sets.
  *
  * It refetches on any `worker` Nudge, not just its own Workers': a change to
- * any Worker can move them into or out of this Account's list. With no
- * Workers it says so in a `note` Alert, as the Notes tab does when empty.
+ * any Worker can move them into or out of this Account's list.
  *
  * Under its paging, for a User with `can_add_worker` on the Account, Add
  * opens Worker's new Worker form through the Shell with the Account filled
@@ -57,16 +58,19 @@ export default function AccountWorkers({ loaderData }: Route.ComponentProps) {
   const { id } = useParams();
   useNudges({ kinds: ["worker"] });
 
-  const add = canAddWorker && id && <AddWorker accountId={id} />;
-
   if (workers.length === 0) {
     return (
-      <div className="flex flex-col gap-4">
-        <Alert role="note" className="border-0 bg-transparent px-0">
-          <AlertTitle>No Workers for this Account.</AlertTitle>
-        </Alert>
-        {add}
-      </div>
+      <NothingYet
+        icon={UsersIcon}
+        noun={workerNoun}
+        renderAdd={
+          canAddWorker && id
+            ? (props) => (
+                <ShellLink {...newWorkerPage({ account: id })} {...props} />
+              )
+            : undefined
+        }
+      />
     );
   }
 
@@ -112,7 +116,7 @@ export default function AccountWorkers({ loaderData }: Route.ComponentProps) {
           <Link to={href} preventScrollReset {...props} />
         )}
       />
-      {add}
+      {canAddWorker && id && <AddWorker accountId={id} />}
     </div>
   );
 }

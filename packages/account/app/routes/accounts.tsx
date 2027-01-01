@@ -1,31 +1,34 @@
 import { PlusIcon } from "@heroicons/react/16/solid";
-import { oneRecordOutlet } from "@poc/ui/react-router";
+import { BuildingOfficeIcon } from "@heroicons/react/20/solid";
 import { FgaUnavailable } from "@poc/fga";
 import { askFga, fgaContext, mayCreate } from "@poc/fga/react-router.server";
 import { AppHeader } from "@poc/chrome/components/app-header";
 import { Button } from "@poc/ui/components/button";
-import { cn } from "@poc/ui/lib/utils";
-import { Flag } from "@poc/ui/components/flag";
-import { Pager } from "@poc/ui/components/pager";
-import { SearchInput } from "@poc/ui/components/search-input";
+import { CouldntLoad, NoMatch, NothingYet } from "@poc/ui/patterns/empty-state";
+import { cleared, inUse, showArchived } from "@poc/ui/patterns/filters";
+import { ListAndDetail } from "@poc/ui/patterns/list-and-detail";
+import { oneRecordOutlet, useAddressFilters } from "@poc/ui/react-router";
 import { useNudges } from "@poc/nudge/react-router";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import {
   Link,
-  NavLink,
   Outlet,
   redirect,
   useLocation,
+  useParams,
   useRevalidator,
 } from "react-router";
 
 import { PlanBadge } from "../components/badges";
 import { accountDataContext } from "../data/accounts.server";
+import { accountNoun } from "../lib/noun";
 import {
+  type ListSearch,
+  listSearchOf,
   listSearchOfRequest,
+  narrowed,
   searchFor,
   useListSearch,
-  useSearch,
 } from "../lib/search";
 
 import type { Route } from "./+types/accounts";
@@ -92,48 +95,24 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   };
 }
 
-/** What the list says when it lists nothing. */
-function emptyMessage(query: string, archived: boolean) {
-  const accounts = archived ? "Archived Accounts" : "Accounts";
-  return query.trim() ? (
-    <>
-      No {accounts} match{" "}
-      <strong className="font-semibold text-foreground">{query}</strong>.
-    </>
-  ) : (
-    `No ${accounts}.`
-  );
-}
-
 export function meta() {
   return [{ title: "Accounts" }];
 }
 
-/** In place of the list while FGA doesn’t answer: no rows, and a retry. */
 function Unavailable() {
   const revalidator = useRevalidator();
   return (
-    <div role="alert" className="flex items-center gap-4">
-      <p className="text-sm text-muted-foreground">
-        Account couldn’t check which Accounts you can see. Try again in a
-        moment.
-      </p>
-      <Button
-        size="sm"
-        variant="outline"
-        disabled={revalidator.state === "loading"}
-        onClick={() => void revalidator.revalidate()}
-      >
-        Try again
-      </Button>
-    </div>
+    <CouldntLoad
+      noun={accountNoun}
+      retrying={revalidator.state === "loading"}
+      onRetry={() => void revalidator.revalidate()}
+    />
   );
 }
 
 /**
- * The list of accounts beside the one selected or the form open, if any.
- * Narrow, it shows only one of them: the list at `/`, the rest at
- * `/accounts/…`.
+ * The list of Accounts, beside the one chosen or the form open, if any. A User
+ * who sees one Account gets it alone.
  */
 export default function Accounts({ loaderData }: Route.ComponentProps) {
   // Added, changed, Archived and restored Accounts show without a reload.
@@ -148,6 +127,11 @@ export default function Accounts({ loaderData }: Route.ComponentProps) {
   return <AccountsList {...loaderData} />;
 }
 
+function AddAccountLink(props: Omit<ComponentProps<typeof Link>, "to">) {
+  const search = useListSearch();
+  return <Link {...props} to={{ pathname: "/accounts/new", search }} />;
+}
+
 /**
  * Account's page: its App header, "Account", with Add Account as its
  * action when `canCreate`, then `children` below the line, filling the
@@ -160,7 +144,6 @@ function AccountPage({
   canCreate?: boolean;
   children: ReactNode;
 }) {
-  const search = useListSearch();
   return (
     <div className="flex min-h-svh flex-col">
       <AppHeader
@@ -168,10 +151,10 @@ function AccountPage({
         action={
           canCreate && (
             <Button size="sm" asChild>
-              <Link to={{ pathname: "/accounts/new", search }}>
+              <AddAccountLink>
                 <PlusIcon aria-hidden className="size-4" />
                 Add Account
-              </Link>
+              </AddAccountLink>
             </Button>
           )
         }
@@ -181,7 +164,8 @@ function AccountPage({
   );
 }
 
-/** The list, beside the Account selected or the form open, if any. */
+const offered = [showArchived];
+
 function AccountsList({
   query,
   archived,
@@ -195,96 +179,90 @@ function AccountsList({
   total,
 }: Extract<Route.ComponentProps["loaderData"], { view: "list" }>) {
   const { pathname } = useLocation();
-  const search = useListSearch();
-  const selected = pathname !== "/";
-  const onSearch = useSearch();
+  const current = useListSearch();
+  const { id } = useParams();
+  const shows =
+    pathname === "/"
+      ? "list"
+      : /\/(new|edit)\/?$/.test(pathname)
+        ? "form"
+        : "record";
+  const address = useAddressFilters();
+  // Ahead of the rows while they load, which `list` says.
+  const asked = listSearchOf(address.search);
+  const search = searchFor(asked);
+  const loading = search !== current;
+  const list: ListSearch = { query, archived, page, size };
+  // With no Accounts to see, a search or filter isn't why there are none.
+  const noMatch = narrowed(list) && !coversNone;
+  // Nothing to choose while there are none, or the list couldn't load.
+  const choosable = !unavailable && (accounts.length > 0 || noMatch);
 
   return (
     <AccountPage canCreate={canCreate}>
-      {/* The column starts at the line, its divider running from it down. */}
-      <main className="flex flex-1 flex-col gap-6 px-6 md:flex-row">
-        <section
-          aria-label="Accounts"
-          className={cn(
-            "flex flex-col gap-4 py-6 md:flex md:w-list-column md:shrink-0 md:border-r md:pr-6",
-            selected && "hidden",
-          )}
-        >
-          <SearchInput
-            label="Search Accounts"
-            placeholder="Name or Owner email"
-            value={query}
-            onSearch={onSearch}
-          />
-          {unavailable ? (
+      <ListAndDetail
+        noun={accountNoun}
+        shows={shows}
+        selected={id}
+        backHref={`/${search}`}
+        search={{
+          query: asked.query,
+          onSearch: (typed) => address.change({ q: typed.trim() }),
+          placeholder: "Name or Owner email",
+        }}
+        filters={{
+          offered,
+          values: { archived: asked.archived },
+          onChange: address.change,
+        }}
+        rows={accounts.map((account) => ({
+          id: account.id,
+          href: `/accounts/${account.id}${search}`,
+          title: account.name,
+          country: account.country,
+          details: [account.status],
+          badges: <PlanBadge plan={account.plan} />,
+        }))}
+        loading={loading}
+        empty={
+          unavailable ? (
             <Unavailable />
-          ) : accounts.length > 0 ? (
-            <ul className="flex flex-col gap-1">
-              {accounts.map((account) => (
-                <li key={account.id}>
-                  <NavLink
-                    to={{ pathname: `/accounts/${account.id}`, search }}
-                    className={({ isActive }) =>
-                      cn(
-                        "flex items-center justify-between gap-3 rounded-md px-3 py-2 hover:bg-muted",
-                        isActive && "bg-muted",
-                      )
-                    }
-                  >
-                    <span className="flex min-w-0 items-center gap-3">
-                      <Flag
-                        country={account.country}
-                        className="h-4 w-auto shrink-0"
-                      />
-                      <span className="flex flex-col">
-                        <span className="font-medium">{account.name}</span>
-                        <span className="text-sm text-muted-foreground">
-                          {account.status}
-                        </span>
-                      </span>
-                    </span>
-                    <PlanBadge plan={account.plan} />
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
+          ) : noMatch ? (
+            <NoMatch
+              noun={accountNoun}
+              query={query}
+              filters={inUse(offered, { archived })}
+              onClear={() => address.change({ q: "", ...cleared(offered) })}
+            />
           ) : (
-            <p className="text-sm text-muted-foreground">
-              {coversNone
-                ? "Your Account teams cover no Accounts yet."
-                : emptyMessage(query, archived)}
-            </p>
-          )}
-          {/* Previous and Next keep the path, so the selection stays open. */}
-          <Pager
-            page={page}
-            pages={pages}
-            size={size}
-            total={total}
-            href={(to) =>
-              pathname + searchFor({ query, archived, page: to, size })
-            }
-            renderLink={({ href, ...props }) => (
-              <Link to={href} preventScrollReset {...props} />
-            )}
-          />
-          <Link
-            to={{
-              pathname: "/",
-              search: searchFor({ query, archived: !archived, page: 1, size }),
-            }}
-            className="self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-          >
-            {archived ? "Hide Archived" : "Show Archived"}
-          </Link>
-        </section>
-        <section
-          aria-label="Selected Account"
-          className={cn("min-w-0 flex-1 py-6 md:block", !selected && "hidden")}
-        >
-          <Outlet />
-        </section>
-      </main>
+            <NothingYet
+              icon={BuildingOfficeIcon}
+              noun={accountNoun}
+              {...(canCreate
+                ? { renderAdd: (props) => <AddAccountLink {...props} /> }
+                : coversNone && {
+                    line: "Accounts appear here once your Account teams cover them.",
+                  })}
+            />
+          )
+        }
+        paging={{
+          page,
+          // Only while it loads: an address past the last page shows the last.
+          asked: loading ? asked.page : page,
+          pages,
+          size,
+          total,
+          // Previous and Next keep the path, so the Account stays open.
+          href: (to) =>
+            pathname + searchFor({ ...(loading ? asked : list), page: to }),
+        }}
+        renderLink={({ href, ...props }, { keepScroll }) => (
+          <Link to={href} preventScrollReset={keepScroll} {...props} />
+        )}
+      >
+        {(shows !== "list" || choosable) && <Outlet />}
+      </ListAndDetail>
     </AccountPage>
   );
 }

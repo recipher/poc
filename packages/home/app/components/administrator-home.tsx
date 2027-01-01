@@ -18,7 +18,7 @@ import { ActivePayRuns } from "./active-pay-runs";
 import { AttentionStrip } from "./attention-strip";
 import { Briefing, BriefingColumns } from "./briefing";
 import { type KeyFigure, KeyFigures } from "./key-figures";
-import { RetryNote } from "./retry-note";
+import { Unavailable } from "./unavailable";
 import { Streamed } from "./streamed";
 import { WorkforceChanges } from "./workforce-changes";
 
@@ -54,9 +54,7 @@ export function AdministratorHome({
                 ]}
                 note={
                   answer?.kind === "failed" && (
-                    <RetryNote waiting={waiting}>
-                      Home couldn’t count the Draft Schedules.
-                    </RetryNote>
+                    <Unavailable what="Draft Schedules" waiting={waiting} />
                   )
                 }
               />
@@ -120,7 +118,7 @@ function figuresOf({
       label: "Active Pay runs",
       value: payRuns.active,
       detail: troubles.join(" · ") || "All on track",
-      warning: troubles.length > 0,
+      critical: troubles.length > 0,
       app: "track",
       to: "/pay-runs",
     },

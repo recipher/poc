@@ -1,5 +1,8 @@
+import { UsersIcon } from "@heroicons/react/20/solid";
 import type { AppSlug } from "@poc/chrome/apps";
 import type { CoveredSummary } from "@poc/tools/time-home";
+import type { Noun } from "@poc/ui/lib/noun";
+import { NothingYet } from "@poc/ui/patterns/empty-state";
 
 import type { CoveredPulse } from "../data/dashboard.server";
 import type { Section } from "../data/sections.server";
@@ -10,6 +13,13 @@ import { HomeSection } from "./section";
 import { LeaveToDecide, WhosOff } from "./team-time-panels";
 import { Unavailable } from "./unavailable";
 import { WorkforceSnapshot } from "./workforce-snapshot";
+
+const workerNoun: Noun = {
+  one: "Worker",
+  many: "Workers",
+  a: "a",
+  it: "they",
+};
 
 export function CoveredWorkersSection({
   covered,
@@ -27,12 +37,13 @@ export function CoveredWorkersSection({
   return (
     <HomeSection title="Workers you cover" headed={headed}>
       {covered === "unavailable" ? (
-        <Unavailable what="which Workers you cover" />
+        <Unavailable what="the Workers you cover" />
       ) : covered.workers.total === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          Your teams don’t cover any Workers yet. Those in your teams’ Countries
-          and Regions will appear here.
-        </p>
+        <NothingYet
+          icon={UsersIcon}
+          noun={workerNoun}
+          line="Workers in your teams’ Countries and Regions appear here."
+        />
       ) : (
         <BriefingColumns
           rail={

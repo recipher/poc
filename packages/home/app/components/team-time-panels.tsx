@@ -84,11 +84,7 @@ export function LeaveToDecide({
                   </span>
                   <Whose item={request} {...says} />
                   {request.warnings.map((warning) => (
-                    <Badge
-                      key={warning}
-                      variant="outline"
-                      className="border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300"
-                    >
+                    <Badge key={warning} tone="warning">
                       <ExclamationTriangleIcon
                         aria-hidden
                         data-icon="inline-start"
@@ -190,12 +186,7 @@ function OffList({
   if (items.length === 0) return null;
   return (
     <div className="flex flex-col gap-1.5">
-      <PanelHeading
-        sub
-        className="text-xs font-medium tracking-wider text-muted-foreground uppercase"
-      >
-        {title}
-      </PanelHeading>
+      <PanelHeading sub>{title}</PanelHeading>
       <ul aria-label={title} className="divide-y divide-border/70">
         {items.map((item) => (
           <li key={item.id}>

@@ -9,7 +9,7 @@ export interface KeyFigure {
   label: string;
   value: number;
   detail: string;
-  warning?: boolean;
+  critical?: boolean;
   app: AppSlug;
   to: string;
 }
@@ -26,7 +26,7 @@ export function KeyFigures({
       aria-label="Key figures"
       className="grid grid-cols-2 gap-6 border-y border-border py-5 xl:grid-cols-4"
     >
-      {figures.map(({ label, value, detail, warning, app, to }) => (
+      {figures.map(({ label, value, detail, critical, app, to }) => (
         <ShellLink
           key={label}
           app={app}
@@ -36,14 +36,14 @@ export function KeyFigures({
           <span className="flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-muted-foreground">
             {label} <MaintenanceBadge app={app} apps={maintenance} />
           </span>
-          <span className="text-3xl font-semibold tracking-tight tabular-nums">
+          <span className="text-2xl font-semibold tracking-tight tabular-nums">
             {formatCount(value)}
           </span>
           <span
             className={cn(
               "text-xs",
-              warning
-                ? "font-medium text-amber-700 dark:text-amber-400"
+              critical
+                ? "font-medium text-critical-text"
                 : "text-muted-foreground",
             )}
           >

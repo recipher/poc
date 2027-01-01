@@ -47,16 +47,24 @@ export function UnderHeading({ children }: { children: React.ReactNode }) {
 
 export function PanelHeading({
   sub = false,
-  className,
   children,
 }: {
   sub?: boolean;
-  className: string;
   children: React.ReactNode;
 }) {
   const level = use(PanelLevel);
   const Heading = `h${sub ? ((level + 1) as 3 | 4) : level}` as const;
-  return <Heading className={className}>{children}</Heading>;
+  return (
+    <Heading
+      className={
+        sub
+          ? "text-sm font-medium text-muted-foreground"
+          : "text-sm font-semibold"
+      }
+    >
+      {children}
+    </Heading>
+  );
 }
 
 export function BriefingPanel({
@@ -76,7 +84,7 @@ export function BriefingPanel({
     <section aria-label={title} className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between gap-4">
         <div className="flex flex-wrap items-baseline gap-2">
-          <PanelHeading className="text-sm font-semibold">{title}</PanelHeading>
+          <PanelHeading>{title}</PanelHeading>
           {detail && (
             <span className="text-xs text-muted-foreground">{detail}</span>
           )}
