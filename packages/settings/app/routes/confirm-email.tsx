@@ -1,7 +1,9 @@
 import { endSession, getSid } from "@poc/auth/react-router.server";
 import { signOutRequired } from "@poc/frame/message";
+import { Alert, AlertDescription } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
 import { toastError } from "@poc/ui/components/sonner";
+import { BackLink } from "@poc/ui/patterns/back-link";
 import { useEffect, useState } from "react";
 import { data, Link, useFetcher, useRouteLoaderData } from "react-router";
 
@@ -234,15 +236,11 @@ export default function ConfirmEmail({ loaderData }: Route.ComponentProps) {
         aria-labelledby="change-heading"
         className="flex max-w-xl flex-col gap-3 text-sm"
       >
+        <BackToMyInformation />
         <h2 id="change-heading" className="text-xl font-semibold">
           Email change
         </h2>
         <p>{refusals[change.failure]}</p>
-        <p>
-          <Link to="/info" className="underline">
-            Back to My Information
-          </Link>
-        </p>
       </section>
     );
   }
@@ -253,19 +251,20 @@ export default function ConfirmEmail({ loaderData }: Route.ComponentProps) {
       aria-labelledby="confirm-heading"
       className="flex max-w-xl flex-col gap-3 text-sm"
     >
+      <BackToMyInformation />
       <h2 id="confirm-heading" className="text-xl font-semibold">
         Confirm your new email
       </h2>
       <p>
         Change the email you sign in with from {oldEmail} to {newEmail}?
       </p>
-      <div role="note" className="rounded-md border p-3 text-xs">
-        <p>
+      <Alert role="note">
+        <AlertDescription>
           Your Notifications so far stay with {oldEmail}: you won’t see them
           once you’ve changed it. New ones come to {newEmail}, and your Workers,
           Accounts and Notification preferences move to it.
-        </p>
-      </div>
+        </AlertDescription>
+      </Alert>
       <p className="text-muted-foreground">
         You’ll be signed out everywhere, to sign in again with {newEmail}.
       </p>
@@ -285,12 +284,23 @@ export default function ConfirmEmail({ loaderData }: Route.ComponentProps) {
   );
 }
 
+function BackToMyInformation() {
+  return (
+    <BackLink
+      place="My Information"
+      renderLink={(props) => <Link to="/info" {...props} />}
+    />
+  );
+}
+
 function ConnectionsLeft() {
   return (
-    <p role="alert" className="text-destructive">
-      We couldn’t end your Connections, so External agents may still be able to
-      read as you. Once you’ve signed in again, disconnect them in Settings,
-      under Connections.
-    </p>
+    <Alert tone="critical">
+      <AlertDescription>
+        We couldn’t end your Connections, so External agents may still be able
+        to read as you. Once you’ve signed in again, disconnect them in
+        Settings, under Connections.
+      </AlertDescription>
+    </Alert>
   );
 }

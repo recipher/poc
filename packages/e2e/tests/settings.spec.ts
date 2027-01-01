@@ -340,7 +340,8 @@ test.describe("Email Notifications", () => {
     const name = unique("Ezra Email");
     const app = appIn(page);
     const worker = app.getByRole("switch", { name: "Worker: Email" });
-    const saved = app.getByRole("status");
+    // The page has a status too, which says when it's slow to load.
+    const saved = app.getByRole("status").filter({ hasText: /./ });
     const emails = async () =>
       (await emailsTo(erin.email)).filter(({ subject }) => subject === name);
     const steps = async () =>
@@ -419,7 +420,8 @@ test.describe("Notification preferences", () => {
     const name = unique("Petra Prefs");
     const app = appIn(page);
     const worker = app.getByRole("switch", { name: "Worker: In-app" });
-    const saved = app.getByRole("status");
+    // The page has a status too, which says when it's slow to load.
+    const saved = app.getByRole("status").filter({ hasText: /./ });
 
     // Alice makes Dana an Account's Owner, so FGA lets her see Worker and
     // Account, Legal Entities (ADR 0062), and Time, which whoever views
@@ -531,8 +533,8 @@ test.describe("the Email change", () => {
     );
     await form.getByRole("button", { name: "Send link" }).click();
 
-    await expect(app.getByRole("status")).toHaveText(
-      `We've sent a link to ${newEmail}. Follow it within 24 hours to change your email.`,
+    await expect(app.getByRole("status").filter({ hasText: /./ })).toHaveText(
+      `We’ve sent a link to ${newEmail}. Follow it within 24 hours to change your email.`,
     );
     await expect(
       info.getByRole("group", { name: "Pending email change" }),
@@ -579,7 +581,9 @@ async function startEmailChange(page: Page, who: UserName, newEmail: string) {
     newEmail,
   );
   await form.getByRole("button", { name: "Send link" }).click();
-  await expect(app.getByRole("status")).toHaveText(/^We've sent a link to /);
+  await expect(app.getByRole("status").filter({ hasText: /./ })).toHaveText(
+    /^We’ve sent a link to /,
+  );
 }
 
 async function confirmationLink(newEmail: string) {

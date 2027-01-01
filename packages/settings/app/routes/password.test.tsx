@@ -87,7 +87,7 @@ describe("the Password tab", () => {
     await user.click(await screen.findByRole("button", { name: "Send link" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn't send the link: something went wrong. Try again.",
+      "Couldn’t send the link: something went wrong. Try again.",
     );
     expect(sendLink()).toBeEnabled();
     expect(

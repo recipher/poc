@@ -84,9 +84,7 @@ describe("the Connections Section", () => {
     });
     renderPage("/connections", withGateway());
 
-    expect(await screen.findByRole("note")).toHaveTextContent(
-      "You have no Connections.",
-    );
+    expect(await screen.findByText("No Connections yet")).toBeVisible();
     expect(screen.queryByRole("list", { name: "Your Connections" })).toBeNull();
   });
 
@@ -132,9 +130,11 @@ describe("the Connections Section", () => {
 
     await disconnect("Claude");
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Disconnected Claude. It can take up to 10 minutes to stop.",
-    );
+    expect(
+      await screen.findByText(
+        "Disconnected Claude. It can take up to 10 minutes to stop.",
+      ),
+    ).toHaveRole("status");
     await waitFor(async () =>
       expect(await listed()).toEqual(["Unknown External agent"]),
     );
@@ -152,9 +152,9 @@ describe("the Connections Section", () => {
     renderPage("/connections", withGateway());
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn’t load your Connections",
+      "Couldn’t load Connections",
     );
-    expect(screen.queryByText("You have no Connections.")).toBeNull();
+    expect(screen.queryByText("No Connections yet")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Try again" }));
 
     expect(await listed()).toEqual(["Claude"]);
@@ -174,7 +174,12 @@ describe("the Connections Section", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Couldn’t disconnect Claude, so it can still read as you. Try again.",
     );
-    expect(await listed()).toEqual(["Claude"]);
+    const dialog = screen.getByRole("dialog", { name: "Disconnect Claude?" });
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Disconnect" }),
+    );
+    await waitFor(() => expect(tenant.grants).toEqual([]));
+    expect(await screen.findByText("No Connections yet")).toBeVisible();
   });
 
   it("shows nothing of the Impersonated User's, asking Auth0 nothing", async () => {
@@ -190,7 +195,7 @@ describe("the Connections Section", () => {
       ),
     ).toBeVisible();
     expect(screen.queryByText(/Claude/)).toBeNull();
-    expect(screen.queryByText("You have no Connections.")).toBeNull();
+    expect(screen.queryByText("No Connections yet")).toBeNull();
     expect(tenant.requests).toEqual([]);
   });
 
@@ -200,7 +205,7 @@ describe("the Connections Section", () => {
     expect(
       await screen.findByText("Connections aren’t available on this stage."),
     ).toBeVisible();
-    expect(screen.queryByText("You have no Connections.")).toBeNull();
+    expect(screen.queryByText("No Connections yet")).toBeNull();
   });
 });
 

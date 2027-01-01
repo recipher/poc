@@ -1,16 +1,10 @@
 import { Button } from "@poc/ui/components/button";
+import { Moment } from "@poc/ui/components/moment";
 
 import type { DailyLimit } from "../index.ts";
 import { limitReached } from "./use-conversation-list.ts";
 
 const nearFrom = 80;
-
-const localTime = (at: string) =>
-  new Date(at).toLocaleTimeString("en-GB", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  });
 
 export function LimitNotice({
   dailyLimit,
@@ -24,8 +18,8 @@ export function LimitNotice({
   if (dailyLimit && limitReached(dailyLimit)) {
     return (
       <p className="px-3 pt-2 text-xs text-muted-foreground">
-        You’ve reached today’s limit for the Assistant. It resets at{" "}
-        {localTime(dailyLimit.resetsAt)}.
+        You’ve reached today’s limit for the Assistant. It resets on{" "}
+        <Moment at={dailyLimit.resetsAt} />.
       </p>
     );
   }

@@ -1,14 +1,6 @@
 import type { LeaveWarningMessage } from "@poc/frame/message";
-import { Button } from "@poc/ui/components/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@poc/ui/components/dialog";
-import { useState } from "react";
+import { ConfirmDialog } from "@poc/ui/patterns/confirm-dialog";
+import { useRef, useState } from "react";
 import { useBlocker } from "react-router";
 
 /**
@@ -23,43 +15,36 @@ export function LeaveDialog({
 }) {
   // Kept as it was when asked: the App may finish while the dialog's open.
   const [lost, setLost] = useState<string>();
+  const opener = useRef<HTMLElement>(null);
   const blocker = useBlocker(() => {
     const current = warning();
     if (!current) return false;
     setLost(current.message?.trim());
+    opener.current = document.activeElement as HTMLElement | null;
     return true;
   });
-  const stay = () => {
-    if (blocker.state === "blocked") blocker.reset();
-  };
 
   return (
-    <Dialog
+    <ConfirmDialog
       open={blocker.state === "blocked"}
       onOpenChange={(open) => {
-        if (!open) stay();
+        if (!open && blocker.state === "blocked") blocker.reset();
       }}
-    >
-      <DialogContent showCloseButton={false}>
-        <DialogHeader>
-          <DialogTitle>Leave this page?</DialogTitle>
-          <DialogDescription>
-            {lost || "Changes you made may not be saved."}
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={stay}>
-            Stay
-          </Button>
-          <Button
-            type="button"
-            variant="destructive"
-            onClick={() => blocker.proceed?.()}
-          >
-            Leave
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      opener={opener}
+      verb="Leave"
+      record="this page"
+      text={<p>{lost || "Changes you made may not be saved."}</p>}
+      irreversible
+      running={false}
+      renderForm={(props) => (
+        <form
+          {...props}
+          onSubmit={(event) => {
+            event.preventDefault();
+            blocker.proceed?.();
+          }}
+        />
+      )}
+    />
   );
 }

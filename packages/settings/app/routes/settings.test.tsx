@@ -2,7 +2,9 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
-import { renderPage } from "../test/render-page";
+import { managementClient } from "../lib/management-client.server";
+import { fakeAuth0Tenant } from "../test/auth0";
+import { renderPage, tenantDomain } from "../test/render-page";
 import { meta } from "./settings";
 
 const sections = () => screen.getByRole("navigation", { name: "Sections" });
@@ -99,6 +101,41 @@ describe("Settings' Sections", () => {
     expect(
       within(sections()).getByRole("link", { name: "Password" }),
     ).toHaveAttribute("aria-current", "page");
+  });
+
+  it("marks the next Section at once, keeping the old page until it loads", async () => {
+    const tenant = fakeAuth0Tenant({ domain: tenantDomain });
+    const held = tenant.holdNext("GET");
+    const user = userEvent.setup();
+    renderPage("/info", {
+      connectionsSetup: {
+        gateway: "https://mcp.example.com/mcp",
+        externalAgents: [],
+      },
+      management: managementClient({
+        domain: tenantDomain,
+        clientId: "settings-management",
+        clientSecret: "secret",
+      }),
+    });
+    await screen.findByRole("heading", { name: "My Information" });
+
+    await user.click(
+      within(sections()).getByRole("link", { name: "Connections" }),
+    );
+    await held.reached;
+
+    expect(
+      within(sections()).getByRole("link", { name: "Connections" }),
+    ).toHaveAttribute("aria-current", "page");
+    expect(
+      screen.getByRole("heading", { name: "My Information" }),
+    ).toBeVisible();
+
+    held.release();
+    expect(
+      await screen.findByRole("heading", { name: "Connections" }),
+    ).toBeVisible();
   });
 
   it("titles every tab Settings, as the Shell header shows it", () => {

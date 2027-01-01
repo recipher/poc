@@ -53,6 +53,12 @@ const emails = [
   "packages/settings/app/data/email-change.server.ts",
 ];
 
+/** Dates the Assistant's model reads, and the live checks that compare with them. */
+const prompt = [
+  "packages/assistant/src/server/prompt.ts",
+  "packages/assistant/src/checks/cases.ts",
+];
+
 /**
  * Where each design system rule is off: a package that still has uses, and
  * `ui`, which builds what most of them point to. Take a package out with its
@@ -60,13 +66,13 @@ const emails = [
  */
 const designSystemOff = {
   "no-palette": [],
-  "no-type-size": ["packages/assistant/**"],
+  "no-type-size": [],
   "no-wrapped-import": ["packages/ui/**"],
   "no-raw-table": ["packages/ui/**"],
   "no-raw-checkbox": ["packages/ui/**"],
   "no-raw-date-input": ["packages/ui/**"],
   "no-raw-radio": ["packages/ui/**"],
-  "no-date-format": ["packages/{assistant,ui}/**", ...emails],
+  "no-date-format": ["packages/ui/**", ...emails, ...prompt],
   "name-icon-button": ["packages/ui/**"],
   "no-list-column": ["packages/ui/**"],
   "no-match-text": ["packages/{gallery,ui}/**"],

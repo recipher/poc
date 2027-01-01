@@ -1,7 +1,14 @@
 import { TrashIcon } from "@heroicons/react/16/solid";
+import { ChatBubbleOvalLeftIcon } from "@heroicons/react/20/solid";
 import { Button } from "@poc/ui/components/button";
-import { relativeTime } from "@poc/ui/lib/relative-time";
+import { Moment } from "@poc/ui/components/moment";
+import { Skeleton } from "@poc/ui/components/skeleton";
+import { toastSuccess } from "@poc/ui/components/sonner";
+import type { Noun } from "@poc/ui/lib/noun";
 import { cn } from "@poc/ui/lib/utils";
+import { ConfirmDialog } from "@poc/ui/patterns/confirm-dialog";
+import { CouldntLoad, NothingYet } from "@poc/ui/patterns/empty-state";
+import { WhileLoading } from "@poc/ui/patterns/while-loading";
 import { useId, useState } from "react";
 
 import {
@@ -10,102 +17,89 @@ import {
   type ConversationSummary,
 } from "../index.ts";
 
+const noun: Noun = {
+  one: "Conversation",
+  many: "Conversations",
+  a: "a",
+  it: "it",
+};
+
 export function ConversationList({
   list,
+  retrying,
+  onRetry,
   currentId,
   replyingId,
   onChoose,
   onDelete,
 }: {
   list: List | "failed" | undefined;
+  retrying: boolean;
+  onRetry: () => void;
   currentId: string | undefined;
   replyingId?: string;
   onChoose: (conversation: ConversationSummary) => void;
   onDelete: (conversation: ConversationSummary) => Promise<boolean>;
 }) {
-  const [confirming, setConfirming] = useState<string>();
-  const [failed, setFailed] = useState(false);
-  if (list === undefined) {
-    return <div aria-busy className="flex-1" />;
-  }
-  if (list === "failed") {
-    return (
-      <p
-        role="alert"
-        className="flex flex-1 items-center justify-center p-6 text-center text-sm text-muted-foreground"
-      >
-        Your Conversations couldn’t be loaded.
-      </p>
-    );
-  }
-  const { conversations } = list;
-  const now = new Date();
-
-  async function remove(conversation: ConversationSummary) {
-    setConfirming(undefined);
-    setFailed(false);
-    if (!(await onDelete(conversation))) setFailed(true);
-  }
-
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      {failed && (
-        <p role="alert" className="px-3 pt-2 text-xs text-destructive">
-          The Conversation couldn’t be deleted.
-        </p>
-      )}
-      {conversations.length === 0 ? (
-        <p className="flex flex-1 items-center justify-center p-6 text-center text-sm text-muted-foreground">
-          No Conversations yet.
-        </p>
-      ) : (
-        <ul className="flex flex-1 flex-col gap-0.5 overflow-y-auto p-2">
-          {conversations.map((conversation) => (
-            <li key={conversation.id} className="flex items-center gap-1">
-              {confirming === conversation.id ? (
-                <>
-                  <span className="flex-1 truncate px-2 py-1.5 text-sm">
-                    Delete for good?
-                  </span>
-                  <Button
-                    variant="destructive"
-                    size="xs"
-                    className="cursor-pointer"
-                    onClick={() => void remove(conversation)}
-                  >
-                    Delete
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    className="cursor-pointer"
-                    onClick={() => setConfirming(undefined)}
-                  >
-                    Cancel
-                  </Button>
-                </>
+    // Takes focus once the button that had it has gone.
+    <div tabIndex={-1} className="flex min-h-0 flex-1 flex-col outline-none">
+      <WhileLoading
+        loading={list === undefined}
+        label={noun.many}
+        placeholder={list === undefined ? <GreyRows /> : undefined}
+        className="flex min-h-0 flex-1 flex-col"
+      >
+        {list === "failed" ? (
+          <CouldntLoad noun={noun} retrying={retrying} onRetry={onRetry} />
+        ) : (
+          list && (
+            <>
+              {list.conversations.length === 0 ? (
+                <div className="flex-1">
+                  <NothingYet icon={ChatBubbleOvalLeftIcon} noun={noun} />
+                </div>
               ) : (
-                <Row
-                  conversation={conversation}
-                  current={conversation.id === currentId}
-                  updated={relativeTime(new Date(conversation.updated), now)}
-                  deletable={list.deletable}
-                  replying={
-                    conversation.id === replyingId ||
-                    conversation.id === list.replyingId
-                  }
-                  onChoose={() => onChoose(conversation)}
-                  onDelete={() => setConfirming(conversation.id)}
-                />
+                <ul className="flex flex-1 flex-col gap-0.5 overflow-y-auto p-2">
+                  {list.conversations.map((conversation) => (
+                    <li
+                      key={conversation.id}
+                      className="flex items-center gap-1"
+                    >
+                      <Row
+                        conversation={conversation}
+                        current={conversation.id === currentId}
+                        deletable={list.deletable}
+                        replying={
+                          conversation.id === replyingId ||
+                          conversation.id === list.replyingId
+                        }
+                        onChoose={() => onChoose(conversation)}
+                        onDelete={() => onDelete(conversation)}
+                      />
+                    </li>
+                  ))}
+                </ul>
               )}
-            </li>
-          ))}
-        </ul>
-      )}
-      <p className="px-4 py-2 text-xs text-muted-foreground">
-        Conversations are deleted {conversationDays} days after their last
-        message.
-      </p>
+              <p className="px-4 py-2 text-xs text-muted-foreground">
+                Conversations are deleted {conversationDays} days after their
+                last message.
+              </p>
+            </>
+          )
+        )}
+      </WhileLoading>
+    </div>
+  );
+}
+
+/** In the shape of the rows, until they've loaded. */
+function GreyRows() {
+  return (
+    <div className="flex flex-col gap-3 p-4">
+      {[0, 1, 2].map((row) => (
+        <Skeleton key={row} className="h-5" />
+      ))}
     </div>
   );
 }
@@ -113,7 +107,6 @@ export function ConversationList({
 function Row({
   conversation,
   current,
-  updated,
   deletable,
   replying,
   onChoose,
@@ -121,13 +114,23 @@ function Row({
 }: {
   conversation: ConversationSummary;
   current: boolean;
-  updated: string;
   deletable: boolean;
   replying: boolean;
   onChoose: () => void;
-  onDelete: () => void;
+  onDelete: () => Promise<boolean>;
 }) {
   const titleId = useId();
+  const [deleting, setDeleting] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  async function remove() {
+    setDeleting(true);
+    const deleted = await onDelete();
+    setFailed(!deleted);
+    setDeleting(false);
+    if (deleted) toastSuccess("Deleted the Conversation");
+  }
+
   return (
     <>
       <button
@@ -142,23 +145,45 @@ function Row({
         <span id={titleId} className="flex-1 truncate">
           {conversation.title}
         </span>
-        <span className="shrink-0 text-xs text-muted-foreground">
-          {updated}
-        </span>
+        <Moment
+          at={conversation.updated}
+          show="ago"
+          className="shrink-0 text-xs text-muted-foreground"
+        />
       </button>
       {deletable && (
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          className="cursor-pointer text-muted-foreground"
-          aria-label="Delete Conversation"
-          aria-describedby={titleId}
-          title={replying ? "Replying: delete it once it’s done" : undefined}
-          disabled={replying}
-          onClick={onDelete}
-        >
-          <TrashIcon className="size-4" />
-        </Button>
+        <ConfirmDialog
+          trigger={
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              className="cursor-pointer text-muted-foreground"
+              aria-label="Delete Conversation"
+              aria-describedby={titleId}
+              title={
+                replying ? "Replying: delete it once it’s done" : undefined
+              }
+              disabled={replying}
+            >
+              <TrashIcon className="size-4" />
+            </Button>
+          }
+          verb="Delete"
+          record={`“${conversation.title}”`}
+          text={<p>It goes for good. You can’t undo this.</p>}
+          irreversible
+          running={deleting}
+          error={failed && "Couldn’t delete the Conversation. Try again."}
+          renderForm={(props) => (
+            <form
+              {...props}
+              onSubmit={(event) => {
+                event.preventDefault();
+                void remove();
+              }}
+            />
+          )}
+        />
       )}
     </>
   );

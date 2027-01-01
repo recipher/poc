@@ -26,7 +26,7 @@ export async function action({ context }: Route.ActionArgs) {
 }
 
 const failures = {
-  failed: "Couldn't send the link: something went wrong. Try again.",
+  failed: "Couldn’t send the link: something went wrong. Try again.",
   tooSoon:
     "A link was sent less than a minute ago. Check your email, or try again in a minute.",
   impersonating:

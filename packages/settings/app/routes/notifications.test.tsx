@@ -174,7 +174,7 @@ describe("the Notifications tab", () => {
 
       await user.click(inApp(requests));
 
-      expect(await screen.findByRole("status")).toHaveTextContent("Saved");
+      expect(await screen.findByText("Saved")).toHaveRole("status");
       expect(novu.fake!.calls.updatePreference).toEqual([
         { workflow: "time-requests", channel: "inApp", enabled: false },
       ]);
@@ -205,11 +205,7 @@ describe("the Notifications tab", () => {
       { notifications, visibleApps: "unavailable" },
     );
 
-    expect(
-      await screen.findByText(
-        "Couldn’t check which Apps you see, so none are listed.",
-      ),
-    ).toBeVisible();
+    expect(await screen.findByText("Couldn’t load your Apps.")).toBeVisible();
     expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
     expect(screen.queryByRole("switch")).not.toBeInTheDocument();
   });
@@ -292,13 +288,25 @@ describe("the Notifications tab", () => {
   });
 
   it("says so when the preferences can't load, leaving the switches disabled", async () => {
-    novu.fake!.failures.preferences = new Error("Novu is down");
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const failure = new Error("Novu is down");
+    novu.fake!.failures.preferences = failure;
     renderPage("/notifications", {}, { notifications });
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn’t load your Notification preferences: Novu is down",
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(
+      "Couldn’t load your Notification preferences.",
     );
+    expect(alert).not.toHaveTextContent("Novu is down");
+    expect(logged).toHaveBeenCalledWith(expect.any(String), failure);
     expect(inApp("Worker")).toBeDisabled();
+
+    novu.fake!.failures = {};
+    await userEvent.click(
+      within(alert).getByRole("button", { name: "Try again" }),
+    );
+    await waitFor(() => expect(inApp("Worker")).toBeEnabled());
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("saves a switch the moment it's flipped, showing it flipped at once, then a Saved toast", async () => {
@@ -310,7 +318,7 @@ describe("the Notifications tab", () => {
 
     expect(inApp("Worker")).not.toBeChecked();
     release();
-    expect(await screen.findByRole("status")).toHaveTextContent("Saved");
+    expect(await screen.findByText("Saved")).toHaveRole("status");
     expect(inApp("Worker")).not.toBeChecked();
     expect(novu.fake!.calls.updatePreference).toEqual([
       { workflow: "worker-changed", channel: "inApp", enabled: false },
@@ -327,7 +335,7 @@ describe("the Notifications tab", () => {
 
     await user.click(inApp("Account"));
 
-    expect(await screen.findByRole("status")).toHaveTextContent("Saved");
+    expect(await screen.findByText("Saved")).toHaveRole("status");
     expect(inApp("Account")).toBeChecked();
     expect(novu.fake!.calls.updatePreference).toEqual([
       { workflow: "account-changed", channel: "inApp", enabled: true },
@@ -343,7 +351,7 @@ describe("the Notifications tab", () => {
 
     expect(email("Worker")).toBeChecked();
     release();
-    expect(await screen.findByRole("status")).toHaveTextContent("Saved");
+    expect(await screen.findByText("Saved")).toHaveRole("status");
     expect(email("Worker")).toBeChecked();
     expect(inApp("Worker")).toBeChecked();
     expect(novu.fake!.calls.updatePreference).toEqual([
@@ -358,13 +366,16 @@ describe("the Notifications tab", () => {
   it("puts an Email switch back, with an error toast, when saving fails", async () => {
     const user = userEvent.setup();
     await renderLoaded();
-    novu.fake!.failures.updatePreference = new Error("Novu is down");
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const failure = new Error("Novu is down");
+    novu.fake!.failures.updatePreference = failure;
 
     await user.click(email("Account"));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn't save: Novu is down",
+      "Couldn’t save your Notification preferences. Try again.",
     );
+    expect(logged).toHaveBeenCalledWith(failure);
     expect(email("Account")).not.toBeChecked();
     expect(novu.fake!.preferences["account-changed"]).toEqual({
       inApp: false,
@@ -375,13 +386,16 @@ describe("the Notifications tab", () => {
   it("puts the switch back, with an error toast, when saving fails", async () => {
     const user = userEvent.setup();
     await renderLoaded();
-    novu.fake!.failures.updatePreference = new Error("Novu is down");
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const failure = new Error("Novu is down");
+    novu.fake!.failures.updatePreference = failure;
 
     await user.click(inApp("Worker"));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn't save: Novu is down",
+      "Couldn’t save your Notification preferences. Try again.",
     );
+    expect(logged).toHaveBeenCalledWith(failure);
     expect(inApp("Worker")).toBeChecked();
     expect(novu.fake!.preferences["worker-changed"]).toEqual({
       inApp: true,

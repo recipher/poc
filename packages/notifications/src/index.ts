@@ -106,7 +106,7 @@ export const defaultPreferences: ChannelPreferences = {
  * The User's Notification preferences for each App in `workflows` (each
  * App's workflow, by App), and a way to change one. `preferences` is
  * `undefined` until they load, and stays so if they fail to (`error`
- * says why). An App whose workflow Novu holds none for has the defaults.
+ * says why, until a `retry` works). An App whose workflow Novu holds none for has the defaults.
  *
  * `updatePreference(app, channel, enabled)` shows the change at once, then
  * saves it; if saving fails, it puts it back and rejects.
@@ -117,25 +117,30 @@ export function usePreferences<App extends string>(
 ) {
   const [loaded, setLoaded] = useState<{
     client: NotificationsClient;
+    attempt: number;
     preferences?: Preferences;
     error?: Error;
   }>();
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!client) return;
     let current = true;
     client.preferences().then(
       (preferences) => {
-        if (current) setLoaded({ client, preferences });
+        if (current) setLoaded({ client, attempt, preferences });
       },
       (error: Error) => {
-        if (current) setLoaded({ client, error });
+        console.error("Notification preferences didn't load:", error);
+        if (current) setLoaded({ client, attempt, error });
       },
     );
     return () => {
       current = false;
     };
-  }, [client]);
+  }, [client, attempt]);
+
+  const retry = useCallback(() => setAttempt((last) => last + 1), []);
 
   const updatePreference = useCallback(
     async (app: App, channel: Channel, enabled: boolean) => {
@@ -145,7 +150,7 @@ export function usePreferences<App extends string>(
         setLoaded((was) =>
           was?.client === client && was.preferences
             ? {
-                client,
+                ...was,
                 preferences: {
                   ...was.preferences,
                   [workflow]: {
@@ -179,6 +184,8 @@ export function usePreferences<App extends string>(
         ]),
       ) as Record<App, ChannelPreferences>),
     error: current?.error,
+    retrying: current !== undefined && current.attempt !== attempt,
+    retry,
     updatePreference,
   };
 }
