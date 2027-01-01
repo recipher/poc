@@ -398,7 +398,7 @@ function DayRow({
           <button
             ref={opener}
             type="button"
-            className="cursor-pointer rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="cursor-pointer rounded-sm text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             {date}
           </button>
