@@ -14,10 +14,10 @@ export interface RecordIdentity {
 /**
  * The top of a record shown beside its list, in a `ListAndDetail`, or on a
  * full-width page: its name, badges, actions and a `DetailList` in a box. On a full
- * page put a `BackLink` above it. `back` is only for a list-and-detail page that isn't
- * a `ListAndDetail` yet, whose arrow back sits before the name. Beside a page's own
- * form or tabs, in a `ProfileSplit`, use a `RecordProfile`, which takes the same
- * `RecordIdentity` in a narrow column.
+ * page put a `BackLink` above it. `back` is for a list-and-detail page laid out by
+ * hand, whose arrow back sits before the name. Beside a page's own form or tabs, in a
+ * `ProfileSplit`, use a `RecordProfile`, which takes the same `RecordIdentity` in a
+ * narrow column.
  */
 function RecordHeader({
   title,
