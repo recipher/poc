@@ -14,6 +14,8 @@ An example is a component exported from `examples/<part>.tsx`, where `<part>` is
 
 **Everything `@poc/ui` exports has an example, or a reason for none** in `tests/exceptions.ts`: a part with neither fails the check, and so does an exception that’s no longer needed.
 
+The same check wants a doc comment on every part of our own, and a line for every pattern in [the design system guide](../../docs/design-system.md). To see only these: `npm run gallery:check -- completeness`.
+
 - **Everything is fixed**: made-up names, dates written out. The checks stop the page’s clock at 15 March 2027, 10:00 UTC, and run it for one second, so a part that reads the time or waits before it shows is safe to draw. `Math.random` is fixed too.
 - **It shows its state by itself**: a dialog is open from the start, a toast is asked for in an effect. Around a part that takes no `defaultOpen`, `Opened` (`src/opened.tsx`) presses its button.
 - **A name ending in `OnAPhone` is drawn 390px wide**, on the page and in its picture. The others get 1024px.

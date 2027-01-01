@@ -10,3 +10,23 @@ export const exceptions: Record<string, string> = {
   "./testing": "Helpers for tests.",
   "./eslint": "Lint rules.",
 };
+
+/**
+ * shadcn's own parts, used as they come, so with no doc comment. One we use
+ * our own way has a comment instead.
+ */
+export const plainShadcn: ReadonlySet<string> = new Set([
+  "components/card",
+  "components/checkbox",
+  "components/command",
+  "components/dropdown-menu",
+  "components/input",
+  "components/input-group",
+  "components/label",
+  "components/popover",
+  "components/separator",
+  "components/sidebar",
+  "components/switch",
+  "components/textarea",
+  "hooks/use-mobile",
+]);

@@ -31,6 +31,11 @@ type FlagProps = {
   className?: string;
 };
 
+/**
+ * A Country's flag. It's read out as the Country's name: pass `decorative` when
+ * the name is beside it, or use `CountryWithFlag`, which does. Size it by height,
+ * as in `h-4 w-auto`, since flags differ in shape.
+ */
 export function Flag({ country, decorative = false, className }: FlagProps) {
   const CountryFlag = flags[country];
   const accessibility = decorative

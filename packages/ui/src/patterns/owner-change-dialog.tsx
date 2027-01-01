@@ -31,7 +31,11 @@ type OwnerChangeDialogProps = {
   onCancel: () => void;
 };
 
-/** Asks whether a changed Owner email is a New Owner or the Same person (ADR 0042). */
+/**
+ * Asks whether a changed Owner email is a New Owner or the Same person (ADR 0042).
+ * A form that edits an Owner's email takes it from `useOwnerChange`, which opens it
+ * when the email changes and submits the answer.
+ */
 export function OwnerChangeDialog({
   emails,
   onChoose,

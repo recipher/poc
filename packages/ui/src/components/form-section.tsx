@@ -1,5 +1,10 @@
 import type { ReactNode } from "react";
 
+/**
+ * A titled group of related `FormField`s in a long form, set in two columns where
+ * there's room. A form of a few fields needs none. Its title names the group for
+ * screen readers, so it isn't a heading: on a page that only shows, use one.
+ */
 export function FormSection({
   title,
   children,

@@ -11,7 +11,8 @@ const tones: Partial<Record<string, Tone>> = {
 
 /**
  * A Worker's status, the same in every App. One it doesn't know, from a newer
- * Worker App, is `neutral` and shown as it came.
+ * Worker App, is `neutral` and shown as it came. That a Worker is Archived isn't a
+ * status: put an `ArchivedBadge` beside it.
  */
 function WorkerStatusBadge({
   status,

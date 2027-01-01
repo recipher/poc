@@ -603,6 +603,18 @@ export type TimePickerProps = {
   children?: ReactNode;
 };
 
+/**
+ * Chooses a time of day with no zone, in a 24-hour clock unless told otherwise,
+ * and submits it under `name`. By itself it's a button that opens columns to pick
+ * from. To let the User type it as well, which is quicker for many times in a row:
+ *
+ *     <TimePicker name="start" aria-label="Start">
+ *       <TimePickerInput className="w-32" />
+ *       <TimePickerContent />
+ *     </TimePicker>
+ *
+ * Use a `DatePicker` for a day, and plain number fields for a length of time.
+ */
 export function TimePicker({
   value,
   defaultValue = null,

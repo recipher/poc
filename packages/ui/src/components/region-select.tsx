@@ -14,6 +14,16 @@ type RegionSelectProps = {
   "id" | "aria-label" | "aria-invalid" | "aria-describedby"
 >;
 
+/**
+ * Chooses a Region of `country`, or none, and submits its code. It's disabled until
+ * there's a Country with Regions, and starts again when that changes. Spread
+ * `regionField(country)` onto its `FormField`, for the Country's own word for a
+ * Region and the reason there's nothing to choose:
+ *
+ *     <FormField {...checks.field("region")} {...regionField(country)}>
+ *       {(control) => <RegionSelect {...control} name="region" country={country} />}
+ *     </FormField>
+ */
 export function RegionSelect({
   country,
   defaultValue,
@@ -36,6 +46,9 @@ export function RegionSelect({
   );
 }
 
+/**
+ * The label and hint of a `RegionSelect`'s `FormField`.
+ */
 export function regionField(country: Country | undefined): {
   label: string;
   hint?: string;

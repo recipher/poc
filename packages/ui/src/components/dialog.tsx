@@ -5,6 +5,15 @@ import { Dialog as DialogPrimitive } from "radix-ui";
 import { Button } from "@poc/ui/components/button";
 import { XMarkIcon } from "@heroicons/react/16/solid";
 
+/**
+ * A box over the page that holds the User until they answer it or close it: to
+ * confirm an action, or edit something with no page of its own.
+ * `docs/design-system.md` says when that's a page instead.
+ *
+ * `DialogContent` always needs a `DialogTitle`, which names it. Put its buttons
+ * in `DialogFooter`, Cancel first. For something that stays beside the page use a
+ * `Sheet`, and for a few controls by the button that opens them, a `Popover`.
+ */
 function Dialog({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Root>) {

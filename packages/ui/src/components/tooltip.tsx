@@ -19,6 +19,12 @@ function TooltipProvider({
   );
 }
 
+/**
+ * A few words on hover or focus, such as what an icon button does. A touch screen
+ * never shows it, so nothing may depend on it: a field's hint goes in its
+ * `FormField`, and anything to click in a `Popover`. It doesn't name its button,
+ * which needs its own `aria-label`. It needs a `TooltipProvider` above it.
+ */
 function Tooltip({
   ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Root>) {

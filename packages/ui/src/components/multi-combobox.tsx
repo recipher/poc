@@ -37,6 +37,14 @@ const byLabel = (_value: string, search: string, keywords?: string[]) =>
     ? 1
     : 0;
 
+/**
+ * Chooses any number from a list with a search box. Each choice submits its own
+ * `name` field, so the server reads them with `getAll`. Use a `Combobox` for one
+ * choice, and `Checkbox`es for a few options that fit in view.
+ *
+ * `emptyLabel` says what choosing none means, such as "All Countries". The button
+ * names up to `maxNamed` choices, then shows `countLabel`.
+ */
 function MultiCombobox({
   name,
   options,

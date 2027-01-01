@@ -32,6 +32,15 @@ function toDay(iso: string | undefined) {
 
 const yearsAhead = 10;
 
+/**
+ * Chooses a date, a calendar day with no zone, and submits it as ISO `YYYY-MM-DD`,
+ * or "" for none. Put it in a `FormField`. `min` and `max` are ISO dates too, and
+ * both can be chosen. Unless it's `required`, it offers Clear.
+ *
+ * Pass `defaultValue` to let it keep the choice, or `value` and `onValueChange`
+ * to keep it yourself. For a time of day use a `TimePicker`, and for days always
+ * in view a `Calendar`.
+ */
 function DatePicker({
   name,
   defaultValue,

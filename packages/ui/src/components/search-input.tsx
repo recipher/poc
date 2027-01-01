@@ -16,7 +16,13 @@ interface SearchInputProps extends Omit<
   delay?: number;
 }
 
-/** GET form so Enter still works without JS; ignores external `value` changes while focused. */
+/**
+ * The search box above a list. It calls `onSearch` a moment after the User stops
+ * typing, and at once on Enter: pass the search now in use back as `value`, which
+ * is ignored while the User is typing. `label` names it, such as "Search Workers".
+ * It's a form of its own, so it can't sit in another. To search the options of a
+ * field, use a `Combobox`.
+ */
 function SearchInput({
   label,
   name = "q",
