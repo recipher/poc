@@ -241,7 +241,7 @@ function Month({
       <div className="flex items-baseline justify-between gap-2">
         <h2 className="text-sm font-medium whitespace-nowrap">{heading}</h2>
         {starts && (
-          <span className="text-xs text-muted-foreground">
+          <span className="text-right text-xs text-balance text-muted-foreground">
             Working pattern changes {dayMonthText(starts.from)}
           </span>
         )}
@@ -320,7 +320,7 @@ function Month({
                 "relative flex h-8 items-center justify-center rounded-sm",
                 !onPickDay && "overflow-hidden",
                 dayClass[day.kind],
-                outside && "line-through",
+                outside && "line-through decoration-muted-foreground/40",
               )}
             >
               {onPickDay ? (
