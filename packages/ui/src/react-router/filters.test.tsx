@@ -55,8 +55,8 @@ function open(...addresses: string[]) {
         void router.navigate(to);
         await Promise.resolve();
       }),
-    slowly: () => {
-      slow = true;
+    slowly: (now = true) => {
+      slow = now;
     },
     load: () =>
       act(async () => {
@@ -123,6 +123,23 @@ describe("useAddressFilters", () => {
     expect(screen.getByText("Shows ?archived&size=5")).toBeInTheDocument();
     await page.load();
     expect(page.address()).toBe("/workers/ben?archived&size=5");
+  });
+
+  it("adds a change to the record on its way, which still opens, a step from the one before", async () => {
+    const page = open("/workers/ana?size=5");
+    await screen.findByText("Shows ?size=5");
+    page.slowly();
+
+    await page.open("/workers/ben?size=5");
+    await press("Archived");
+    expect(screen.getByText("Shows ?size=5&archived")).toBeInTheDocument();
+    await press("Account");
+    await page.load();
+    expect(page.address()).toBe("/workers/ben?size=5&archived&account=a%26b");
+
+    page.slowly(false);
+    await page.back();
+    expect(page.address()).toBe("/workers/ana?size=5");
   });
 
   it("takes nothing from another page that opens, or a form being saved", async () => {

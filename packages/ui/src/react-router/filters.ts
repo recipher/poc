@@ -32,25 +32,31 @@ export function useAddressFilters() {
       : current;
 
   // Read as each change is made: a search comes a moment after it's typed, and
-  // must keep a filter chosen or a record opened in between.
-  const latest = useRef({ pathname, search });
+  // must keep a filter chosen or a record opened in between, even one that's still
+  // on its way.
+  const latest = useRef({ pathname, search, opening: false });
+  const target = next?.pathname ?? pathname;
+  const opening = target !== pathname;
+  const targetSearch = opening ? next!.search : search;
   useEffect(() => {
-    latest.current = { pathname, search };
-  }, [pathname, search]);
+    latest.current = { pathname: target, search: targetSearch, opening };
+  }, [target, targetSearch, opening]);
 
   const change = useCallback(
     (changed: FilterValues) => {
-      const params = new URLSearchParams(latest.current.search);
+      const { pathname, search, opening } = latest.current;
+      const params = new URLSearchParams(search);
       params.delete("page");
       for (const [name, value] of Object.entries(changed)) {
         if (value) params.set(name, value === true ? "" : value);
         else params.delete(name);
       }
-      latest.current = { ...latest.current, search: searchOf(params) };
-      void navigate(latest.current, {
-        replace: true,
-        preventScrollReset: true,
-      });
+      const to = { pathname, search: searchOf(params) };
+      latest.current = { ...to, opening };
+      setAsked(to.search);
+      // This takes the place of a record's own navigation, which would have been a
+      // step of its own.
+      void navigate(to, { replace: !opening, preventScrollReset: !opening });
     },
     [navigate],
   );
