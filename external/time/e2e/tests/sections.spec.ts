@@ -79,7 +79,7 @@ test.describe("Approvals of every Account", () => {
   test("lets an Administrator choose one", async ({ page }) => {
     await page.goto(`${timeUrl}/approvals`);
 
-    const accounts = page.getByRole("navigation", { name: "Accounts" });
+    const accounts = page.getByRole("region", { name: "Accounts" });
     await accounts.getByRole("link", { name: /Dunmore Estates/ }).click();
 
     await expect(

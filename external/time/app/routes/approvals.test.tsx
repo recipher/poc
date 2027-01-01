@@ -2,8 +2,8 @@ import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import { FgaUnavailable, type UserLister } from "@poc/fga";
 import { administratorGrants, type Grants } from "@poc/fga/testing";
-import { screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { seededAccount } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
@@ -12,6 +12,7 @@ import { createPoliciesData } from "../data/policies.server";
 import { createTimeData } from "../data/workers.server";
 import type { ApprovalStep } from "../lib/approval-steps";
 import { setApprovalWorkflow } from "../test/approval-workflow";
+import { filterSwitch } from "../test/list";
 import { location, renderAt } from "../test/render";
 
 const db = await testDb<DB>();
@@ -132,7 +133,7 @@ describe("who sees Approvals", () => {
     open(`/approvals/${brightside}`, { userLister });
 
     expect(
-      await screen.findByRole("heading", { name: /not found/i }),
+      await screen.findByRole("heading", { name: "Account not found" }),
     ).toBeVisible();
     expect(asked).toEqual([]);
   });
@@ -141,7 +142,7 @@ describe("who sees Approvals", () => {
     open("/approvals/nowhere", { grants: administratorGrants() });
 
     expect(
-      await screen.findByRole("heading", { name: /not found/i }),
+      await screen.findByRole("heading", { name: "Account not found" }),
     ).toBeVisible();
   });
 
@@ -165,32 +166,78 @@ describe("choosing an Account", () => {
     ).not.toBeInTheDocument();
   });
 
+  /** The list's rows, once it shows, line by line. */
+  const rows = async () =>
+    within(await screen.findByRole("region", { name: "Accounts" }))
+      .getAllByRole("link", { name: /Default|step|default/ })
+      .map((row) =>
+        [...row.querySelectorAll("span")]
+          .filter((span) => !span.querySelector("span"))
+          .map(({ textContent }) => textContent),
+      );
+
   it("lists several, each on the default or its own, asking nobody’s roles", async () => {
+    const { userLister, asked } = holding(everyRole);
     await setApprovalWorkflow(db, acme, [
       step(["workforce_manager"]),
       step(["hr_manager"]),
     ]);
-    const { userLister, asked } = holding(everyRole);
     open("/approvals", { grants: sees(acme, brightside), userLister });
 
-    const list = await screen.findByRole("navigation", { name: "Accounts" });
-    expect(
-      within(list)
-        .getAllByRole("link")
-        .map((link) => link.textContent),
-    ).toEqual(["Acme ConstructionIts own, 2 steps", "Brightside HomesDefault"]);
-    expect(location()).toBe("/approvals");
+    expect(await rows()).toEqual([
+      ["Acme Construction", "Its own, 2 steps"],
+      ["Brightside Homes", "Default"],
+    ]);
+    expect(screen.getByText("Choose an Account")).toBeVisible();
     expect(asked).toEqual([]);
   });
 
-  it("lists every Account to an Administrator, an Archived one last", async () => {
+  it("lists the Archived only once asked for", async () => {
     await setArchived(acme, true);
     open("/approvals", { grants: administratorGrants() });
 
-    const list = await screen.findByRole("navigation", { name: "Accounts" });
-    const links = within(list).getAllByRole("link");
-    expect(links).toHaveLength(8);
-    expect(links.at(-1)).toHaveTextContent("Acme ConstructionArchived");
+    expect((await rows()).map(([name]) => name)).not.toContain(
+      "Acme Construction",
+    );
+    fireEvent.click(await filterSwitch("Show Archived"));
+
+    await waitFor(() => expect(location()).toBe("/approvals?archived"));
+    await waitFor(async () =>
+      expect(await rows()).toEqual([
+        [
+          "Acme Construction",
+          "Follows the default while it’s Archived",
+          "Archived",
+        ],
+      ]),
+    );
+  });
+
+  it("searches in the address, which an Account’s page keeps", async () => {
+    open("/approvals", { grants: sees(acme, brightside) });
+    await rows();
+    fireEvent.change(screen.getByRole("searchbox"), {
+      target: { value: "bright" },
+    });
+    fireEvent.submit(screen.getByRole("search"));
+
+    await waitFor(() => expect(location()).toBe("/approvals?q=bright"));
+    await waitFor(async () => expect(await rows()).toHaveLength(1));
+    fireEvent.click(screen.getByRole("link", { name: /^Brightside Homes/ }));
+    await waitFor(() =>
+      expect(location()).toBe(`/approvals/${brightside}?q=bright`),
+    );
+    expect(
+      await screen.findByRole("link", { name: "Back to Accounts" }),
+    ).toHaveAttribute("href", "/approvals?q=bright");
+  });
+
+  it("says when no Account matches, and clears the search", async () => {
+    open("/approvals?q=zzz", { grants: sees(acme, brightside) });
+
+    expect(await screen.findByText("No Accounts match")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    await waitFor(() => expect(location()).toBe("/approvals"));
   });
 });
 
@@ -339,6 +386,8 @@ describe("the warnings", () => {
   });
 
   it("aren’t left out when FGA doesn’t say who holds the roles", async () => {
+    // React logs an error that a page passes on.
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     open(`/approvals/${acme}`, {
       userLister: {
         usersOf: () => Promise.reject(new FgaUnavailable("down")),
@@ -347,5 +396,6 @@ describe("the warnings", () => {
 
     expect(await screen.findByRole("heading", { level: 1 })).toBeVisible();
     expect(screen.queryByText("Who approves requests")).not.toBeInTheDocument();
+    expect(logged).toHaveBeenCalled();
   });
 });

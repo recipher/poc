@@ -8,6 +8,7 @@ import {
   isApproverKind,
   approversText,
 } from "@poc/fga/approvers";
+import type { SubmissionMessages } from "@poc/ui/react-router";
 
 import { type ApprovalStep, approverKindsOf } from "./approval-steps.ts";
 import { anyOf } from "./listed.ts";
@@ -136,3 +137,16 @@ export const stepsText = (
         : who;
     })
     .join(", then ");
+
+/** What saving an Account's steps, or going back to the default, says. */
+export const workflowToasts = (submitted: FormData): SubmissionMessages =>
+  submitted.get("intent") === "use-default"
+    ? {
+        saved: "Went back to the default",
+        failed:
+          "Couldn’t go back to the default: something went wrong. Try again.",
+      }
+    : {
+        saved: "Saved the steps",
+        failed: "Couldn’t save the steps: something went wrong. Try again.",
+      };

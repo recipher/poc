@@ -99,8 +99,8 @@ export default defineConfig([
   {
     // The design system's. Off until their last use goes: `no-type-size`,
     // `no-raw-table`, `no-raw-checkbox`, `no-raw-radio`,
-    // `no-raw-date-input`, `no-date-format`, `no-list-column` and
-    // `no-match-text`.
+    // `no-raw-date-input` and
+    // `no-date-format`.
     files: ["**/*.{ts,tsx}"],
     ignores: ["**/*.test.{ts,tsx}"],
     plugins: { poc },
@@ -108,6 +108,8 @@ export default defineConfig([
       "poc/no-wrapped-import": "error",
       "poc/name-icon-button": "error",
       "poc/no-palette": "error",
+      "poc/no-list-column": "error",
+      "poc/no-match-text": "error",
     },
   },
   {
@@ -117,6 +119,15 @@ export default defineConfig([
       "app/components/policy-setup/setup-bar.tsx",
     ],
     rules: { "poc/no-palette": "off" },
+  },
+  {
+    // The last empty states of their own, until these pages take the shared list.
+    files: [
+      "app/routes/entitlements.tsx",
+      "app/routes/policies-list.tsx",
+      "app/routes/templates.tsx",
+    ],
+    rules: { "poc/no-match-text": "off" },
   },
   {
     // Applied migrations, never edited (ADR 0012), that name their release.

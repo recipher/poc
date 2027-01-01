@@ -10,6 +10,7 @@ import { createTimeOffData } from "../data/time-off.server";
 import { createTimesheetData } from "../data/timesheet.server";
 import { createTimeData } from "../data/workers.server";
 import { location, renderAt as renderPage } from "../test/render";
+import { chips, removeFilter } from "../test/list";
 import { worker } from "../test/worker.ts";
 
 // Team's list filtered to one Account: each Account's heading
@@ -65,18 +66,16 @@ describe("Team's list filtered to one Account", () => {
   it("offers Export of the Account's Timesheets, and a way back to all", async () => {
     renderAt(`/team?account=${brightside}`);
     const list = await shown();
-    const filter = within(await list.findByRole("group", { name: "Account" }));
-    expect(filter.getByText("Brightside Homes")).toBeVisible();
-    expect(filter.getByRole("link", { name: "All Accounts" })).toHaveAttribute(
-      "href",
-      "/team",
-    );
+    expect(
+      await list.findByText("Timesheets of Brightside Homes"),
+    ).toBeVisible();
+    expect(chips()).toEqual(["Brightside Homes"]);
     // A Worker's link keeps the filter.
     expect(
       list.getByRole("link", { name: new RegExp(kenji.name) }),
     ).toHaveAttribute("href", `/team/${kenji.id}?account=${brightside}`);
 
-    fireEvent.click(filter.getByRole("button", { name: "Export" }));
+    fireEvent.click(list.getByRole("button", { name: "Export" }));
     const dialog = within(
       await screen.findByRole("dialog", { name: "Export Timesheet" }),
     );
@@ -101,15 +100,13 @@ describe("Team's list filtered to one Account", () => {
     );
 
     const list = await shown();
-    const filter = within(await list.findByRole("group", { name: "Account" }));
-    expect(filter.getByText("Unallocated")).toBeVisible();
-    expect(filter.getByRole("link", { name: "All Accounts" })).toHaveAttribute(
-      "href",
-      "/team?q=Hannah+Price",
-    );
+    await waitFor(() => expect(chips()).toEqual(["Unallocated"]));
     expect(
-      filter.queryByRole("button", { name: "Export" }),
+      list.queryByRole("button", { name: "Export" }),
     ).not.toBeInTheDocument();
+
+    removeFilter("Unallocated");
+    await waitFor(() => expect(location()).toBe("/team?q=Hannah+Price"));
   });
 
   it("offers no Export for an Account Time doesn't hold", async () => {
@@ -119,5 +116,6 @@ describe("Team's list filtered to one Account", () => {
     expect(
       list.queryByRole("button", { name: "Export" }),
     ).not.toBeInTheDocument();
+    expect(chips()).toEqual(["Unknown Account"]);
   });
 });

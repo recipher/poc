@@ -12,6 +12,7 @@ import { createTimeOffData } from "../data/time-off.server";
 import { createTimesheetData } from "../data/timesheet.server";
 import { createTimeData } from "../data/workers.server";
 import { noCarryOver } from "../lib/policies";
+import { chips, removeFilter } from "../test/list";
 import { location, renderAt as renderPage } from "../test/render";
 import { setUpDay } from "../test/set-up-day.ts";
 import { worker } from "../test/worker.ts";
@@ -83,12 +84,14 @@ const renderAt = (url: string, grants: Grants = both) =>
 
 const team = async () =>
   within(await screen.findByRole("region", { name: "Team" }));
-const names = async () =>
-  (await (await team()).findAllByRole("listitem")).map(
-    (row) => row.querySelector(".font-medium")!.textContent,
-  );
-const filter = async () =>
-  within(await (await team()).findByRole("group", { name: "Account" }));
+const names = async () => {
+  const shown = await team();
+  await shown.findAllByRole("list", { name: /^(?!Filters)/ });
+  return shown
+    .getAllByRole("list", { name: /^(?!Filters)/ })
+    .flatMap((group) => within(group).getAllByRole("listitem"))
+    .map((row) => row.querySelector(".font-medium")!.textContent);
+};
 
 beforeAll(async () => {
   await db
@@ -149,13 +152,14 @@ describe("Team filtered to your Accounts", () => {
   it("says so, with a way to clear it, and no Export", async () => {
     renderAt("/team?q=Oliver&account=yours");
 
-    const shown = await filter();
-    expect(shown.getByText("Your Accounts")).toBeVisible();
-    expect(shown.queryByRole("button")).not.toBeInTheDocument();
-    expect(shown.getByRole("link", { name: "All Accounts" })).toHaveAttribute(
-      "href",
-      "/team?q=Oliver",
-    );
+    await team();
+    expect(chips()).toEqual(["Your Accounts"]);
+    expect(
+      screen.queryByRole("button", { name: "Export" }),
+    ).not.toBeInTheDocument();
+
+    removeFilter("Your Accounts");
+    await waitFor(() => expect(location()).toBe("/team?q=Oliver"));
   });
 
   it("stays while searching, and on a Worker's link", async () => {
@@ -166,14 +170,14 @@ describe("Team filtered to your Accounts", () => {
       { target: { value: "Oliver Bennett" } },
     );
     await waitFor(() =>
-      expect(location()).toBe("/team?q=Oliver+Bennett&account=yours"),
+      expect(location()).toBe("/team?account=yours&q=Oliver+Bennett"),
     );
     await waitFor(async () => expect(await names()).toEqual([oliver.name]));
     expect(
       (await team()).getByRole("link", { name: /Oliver Bennett/ }),
     ).toHaveAttribute(
       "href",
-      `/team/${oliver.id}?q=Oliver+Bennett&account=yours`,
+      `/team/${oliver.id}?account=yours&q=Oliver+Bennett`,
     );
   });
 
@@ -213,10 +217,10 @@ describe("Team filtered to your Accounts", () => {
     expect((await names()).sort()).toEqual([oliver.name, covered.name].sort());
   });
 
-  it("is Team's usual empty list for someone who manages no Account", async () => {
+  it("matches nobody for someone who manages no Account", async () => {
     renderAt("/team?account=yours", covers);
 
-    expect(await (await team()).findByText("No Workers.")).toBeVisible();
-    expect((await filter()).getByText("Your Accounts")).toBeVisible();
+    expect(await (await team()).findByText("No Workers match")).toBeVisible();
+    expect(chips()).toEqual(["Your Accounts"]);
   });
 });

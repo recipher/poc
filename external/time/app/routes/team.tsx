@@ -1,29 +1,44 @@
+import {
+  ClipboardDocumentCheckIcon,
+  UsersIcon,
+} from "@heroicons/react/20/solid";
 import { useNudges } from "@poc/nudge/react-router";
 import { Badge } from "@poc/ui/components/badge";
-import { Flag } from "@poc/ui/components/flag";
-import { Pager } from "@poc/ui/components/pager";
-import { SearchInput } from "@poc/ui/components/search-input";
-import { TabBar } from "@poc/ui/components/tab-bar";
 import { countryName } from "@poc/ui/lib/countries";
-import { cn } from "@poc/ui/lib/utils";
-import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import { NoMatch, NothingYet } from "@poc/ui/patterns/empty-state";
+import { cleared, inUse } from "@poc/ui/patterns/filters";
+import { ListAndDetail } from "@poc/ui/patterns/list-and-detail";
+import type { ListGroup } from "@poc/ui/patterns/list-and-detail";
+import { toastSubmission, useAddressFilters } from "@poc/ui/react-router";
+import {
+  Link,
+  Outlet,
+  useLocation,
+  useParams,
+  useSearchParams,
+} from "react-router";
 
-import { TeamRequests } from "../components/team-requests";
+import { useTeamRequests } from "../components/team-requests";
+import { TeamViews } from "../components/team-views";
 import { TimeHeader } from "../components/time-header";
 import { TimesheetExport } from "../components/timesheet-export";
-import { OffTodayMark, WhosOffFolded } from "../components/whos-off";
+import { OffTodayLine, WhosOffByWeek } from "../components/whos-off";
 import { approveRequestsAction } from "../data/approve-requests.server";
 import { policiesDataContext } from "../data/policies.server";
 import { timeOffDataContext } from "../data/time-off.server";
 import { timesheetDataContext } from "../data/timesheet.server";
-import { timeDataContext, type ListedWorker } from "../data/workers.server";
+import {
+  timeDataContext,
+  type ListedWorker,
+  type NamedAccount,
+} from "../data/workers.server";
 import {
   keepTeamSearch,
   type ListSearch,
+  listSearchOf,
   listSearchOfRequest,
   searchFor,
   unallocated,
-  useSearch,
   yourAccounts,
 } from "../lib/search";
 import { sectionPaths } from "../lib/sections";
@@ -32,6 +47,7 @@ import { notPermitted, sectionsOf } from "../lib/sections.server";
 import { balanceLineText } from "../lib/balance-text";
 import { addDays } from "../lib/days";
 import { missingWindow } from "../lib/missing-days";
+import { requestNoun, workerNoun } from "../lib/nouns";
 import { nowOn, todayContext } from "../lib/today.server";
 import {
   nobodyElseDecides,
@@ -39,6 +55,12 @@ import {
   toDecideOf,
   waitingRequestsOf,
 } from "../lib/open-requests.server";
+import {
+  requestFilters,
+  teamFilterValues,
+  workerFilters,
+} from "../lib/team-filters";
+import { approvedToasts } from "../lib/time-off-toasts";
 import { waitsForUser } from "../lib/waiting-requests";
 import { fourWeeksOf, type WhosOff, whosOffOf } from "../lib/whos-off";
 
@@ -47,8 +69,8 @@ import type { Route } from "./+types/team";
 interface AccountFilter {
   /** Whose Workers it lists, as `searchTeam` takes them: everyone's without. */
   accounts?: readonly string[] | null;
-  /** What the page says it's filtered to, with the id of a single Account. */
-  filtered: { id: string | null; name: string } | null;
+  /** The one Account it's filtered to, if Time holds it. */
+  filtered: NamedAccount | null;
 }
 
 /** What `account`, in the list's search, filters it to. */
@@ -61,13 +83,10 @@ async function accountFilterOf(
     case "":
       return { filtered: null };
     case unallocated:
-      return { accounts: null, filtered: { id: null, name: "Unallocated" } };
+      return { accounts: null, filtered: null };
     case yourAccounts: {
       const managed = await timeData.managedAccounts(context.get(fgaContext));
-      return {
-        accounts: managed.map(({ id }) => id),
-        filtered: { id: null, name: "Your Accounts" },
-      };
+      return { accounts: managed.map(({ id }) => id), filtered: null };
     }
     default:
       return {
@@ -97,7 +116,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const waiting = waitingRequestsOf(context, sections);
   const readingColours = context.get(policiesDataContext).typeColours();
   // The requests don't show them.
-  const counting = search.requests
+  const showsRequests = search.view === "requests";
+  const counting = showsRequests
     ? Promise.resolve<Record<string, number>>({})
     : context.get(timesheetDataContext).missingCounts(managed, {
         since: addDays(today, -missingWindow),
@@ -172,14 +192,16 @@ export async function loader({ request, context }: Route.LoaderArgs) {
           : undefined,
     };
   };
-  const [listed, { requests }, off, colours, { filtered }] = await Promise.all([
-    search.requests ? listRequests() : listWorkers(),
-    waiting,
-    timeOff.offAmong(managed, weeks[0]![0]!, weeks.at(-1)!.at(-1)!, today),
-    readingColours,
-    filtering,
-    counting,
-  ]);
+  const [listed, { requests }, off, colours, { filtered }, accounts] =
+    await Promise.all([
+      showsRequests ? listRequests() : listWorkers(),
+      waiting,
+      timeOff.offAmong(managed, weeks[0]![0]!, weeks.at(-1)!.at(-1)!, today),
+      readingColours,
+      filtering,
+      timeData.teamAccounts(managed, account),
+      counting,
+    ]);
   const { whosOff, offToday } = whosOffOf(off, today, colours);
   return {
     search: { ...search, page: listed.page },
@@ -187,6 +209,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     size: listed.size,
     total: listed.total,
     filtered,
+    accounts,
     today,
     waiting: requests.filter(waitsForUser).length,
     whosOff,
@@ -210,6 +233,19 @@ export async function action({ request, context }: Route.ActionArgs) {
   return approveRequestsAction(request, context);
 }
 
+export async function clientAction({
+  request,
+  serverAction,
+}: Route.ClientActionArgs) {
+  return toastSubmission(
+    serverAction,
+    request,
+    approvedToasts,
+    // What's undecided is said above the list.
+    (answer) => "ok" in answer && !answer.undecided?.length,
+  );
+}
+
 export interface TeamOutlet {
   whosOff: WhosOff;
   search: string;
@@ -219,95 +255,44 @@ export function meta() {
   return [{ title: "Team" }];
 }
 
-function emptyMessage({
-  query,
-  archived,
-  decide,
-  missing,
-}: Pick<ListSearch, "query" | "archived" | "decide" | "missing">) {
-  const workers = [
-    archived ? "Archived Workers" : "Workers",
-    decide && "with something to decide",
-    missing && "with Missing days",
-  ]
-    .filter(Boolean)
-    .join(" ");
-  return query.trim() ? (
-    <>
-      No {workers} match{" "}
-      <strong className="font-semibold text-foreground">{query}</strong>.
-    </>
-  ) : (
-    `No ${workers}.`
-  );
-}
-
-/** A run of the page's Workers of one Account, or of none. */
-interface Group<Worker extends ListedWorker> {
-  key: string;
-  name: string;
-  workers: Worker[];
-}
+/** What an address asks the list for, to tell one list from another. */
+const listed = (search: string) => {
+  const { view, ...asked } = listSearchOf(search);
+  return JSON.stringify([view === "requests", asked]);
+};
 
 /**
- * The page's Workers in runs of one Account each, named for it: "Unknown
- * account" when the Copy doesn't hold it yet, "Unallocated" for none. A
- * page that continues an Account's run starts with its heading again.
+ * The heading over a Worker's Account, which narrows the list to it: "Unknown
+ * Account" when the Copy doesn't hold it yet, and "Unallocated" for none.
  */
-function groupsOf<Worker extends ListedWorker>(workers: readonly Worker[]) {
-  const groups: Group<Worker>[] = [];
-  for (const worker of workers) {
-    const key = worker.accountId ?? unallocated;
-    let group = groups.at(-1);
-    if (group?.key !== key) {
-      group = {
-        key,
-        name: worker.accountId
-          ? (worker.accountName ?? "Unknown Account")
-          : "Unallocated",
-        workers: [],
-      };
-      groups.push(group);
-    }
-    group.workers.push(worker);
-  }
-  return groups;
+function groupOf(
+  { accountId, accountName }: ListedWorker,
+  list: ListSearch,
+): ListGroup {
+  const account = accountId ?? unallocated;
+  const name = accountId ? (accountName ?? "Unknown Account") : "Unallocated";
+  return {
+    name,
+    ...((accountId === null || accountName) && list.account !== account
+      ? {
+          href: sectionPaths.team + searchFor({ ...list, account, page: 1 }),
+          linkLabel: `Only ${name}`,
+        }
+      : {}),
+  };
 }
-
-/** A box that narrows the list. */
-const Narrowing = ({
-  checked,
-  onChange,
-  children,
-}: {
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  children: React.ReactNode;
-}) => (
-  <label className="flex items-center gap-2 text-sm">
-    <input
-      type="checkbox"
-      checked={checked}
-      onChange={(event) => onChange(event.target.checked)}
-    />
-    <span>{children}</span>
-  </label>
-);
-
-/** How a link under the list that filters it looks. */
-const filterLink =
-  "text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline";
 
 /**
  * Team's list, of its Workers or of their requests by who each waits for,
- * beside the Worker chosen, if any, split by a line. Below
- * `md` it shows one of them: the list at `/team`, a Worker's page at
+ * beside the Worker chosen, or who's off until one is. Below `md` it shows one of
+ * them: the list, or who's off in its place, at `/team`, a Worker's page at
  * `/team/…`.
  */
 export default function Team({ loaderData }: Route.ComponentProps) {
   const {
     search: list,
     filtered,
+    accounts,
     today,
     waiting,
     pages,
@@ -318,267 +303,147 @@ export default function Team({ loaderData }: Route.ComponentProps) {
     workers,
     missingDays,
   } = loaderData;
-  const { query, archived, decide, missing, page } = list;
-  const { pathname, search } = useLocation();
-  const navigate = useNavigate();
-  const selected = pathname !== sectionPaths.team;
-  const onSearch = useSearch();
-  const narrow = (change: Partial<ListSearch>) =>
-    void navigate(
-      { pathname, search: searchFor({ ...list, ...change, page: 1 }) },
-      { preventScrollReset: true },
-    );
-  const kept = keepTeamSearch(search);
+  const { pathname, search: current } = useLocation();
+  const { workerId } = useParams();
+  const [params] = useSearchParams();
+  const address = useAddressFilters();
+  // Ahead of the rows while they load, which `list` says.
+  const asked = listSearchOf(address.search);
+  const loading = listed(address.search) !== listed(current);
+  const kept = keepTeamSearch(address.search);
   // Any Worker's Time off may move how many there are to decide, who's
   // off and who's missing days, as may any Timesheet day saved, so the
   // list hears every Worker's Nudge (ADR 0068). Revalidating reruns the
   // Worker's page beside it too.
   useNudges({ kinds: ["worker"] });
+  const requested = useTeamRequests(requests, kept);
+
+  const noun = requests ? requestNoun : workerNoun;
+  const offered = requests
+    ? requestFilters(
+        accounts,
+        asked.account || list.account,
+        requests.forHrTeam,
+      )
+    : workerFilters(accounts, asked.account || list.account, {
+        waiting,
+        missingDays,
+      });
+  const used = inUse(offered, teamFilterValues(list));
 
   return (
     <>
       <TimeHeader />
-      {/* The columns start at the line, the list's divider running from it down. */}
-      <main className="flex flex-1 flex-col gap-6 p-6 md:flex-row md:py-0">
-        {!selected && (
-          <WhosOffFolded
-            whosOff={whosOff}
-            search={kept}
-            className="md:hidden"
+      <ListAndDetail
+        noun={noun}
+        label="Team"
+        shows={workerId ? "record" : "list"}
+        selected={requests ? (params.get("timeoff") ?? undefined) : workerId}
+        backHref={sectionPaths.team + kept}
+        views={
+          <TeamViews
+            current={asked.view}
+            // The path stays, so what's open stays open.
+            hrefOf={(view) => pathname + searchFor({ ...asked, view, page: 1 })}
+            waiting={waiting}
+            offToday={whosOff.offToday}
           />
-        )}
-        <section
-          aria-label="Team"
-          className={cn(
-            "flex flex-col gap-4 md:flex md:w-list-column md:shrink-0 md:border-r md:py-6 md:pr-6",
-            selected && "hidden",
-          )}
-        >
-          {/* The path stays, so the selection stays open. */}
-          <TabBar
-            label="Team’s lists"
-            tabs={[
-              {
-                label: "Workers",
-                href:
-                  pathname + searchFor({ ...list, requests: false, page: 1 }),
-                current: !list.requests,
-              },
-              {
-                label: `Requests${waiting > 0 ? ` (${waiting})` : ""}`,
-                href:
-                  pathname + searchFor({ ...list, requests: true, page: 1 }),
-                current: list.requests,
-              },
-            ]}
-            renderLink={({ href, ...props }) => (
-              <Link to={href} preventScrollReset {...props} />
-            )}
-          />
-          <SearchInput
-            label="Search Workers"
-            placeholder="Name, role or Account"
-            value={query}
-            onSearch={onSearch}
-          />
-          {workers && (
-            <>
-              <Narrowing
-                checked={decide}
-                onChange={(decide) => narrow({ decide })}
-              >
-                Only with something to decide ({waiting})
-              </Narrowing>
-              <Narrowing
-                checked={missing}
-                onChange={(missing) => narrow({ missing })}
-              >
-                Only with Missing days ({missingDays})
-              </Narrowing>
-            </>
-          )}
-          {requests?.forHrTeam !== undefined && (
-            <Narrowing
-              checked={list.hrTeam}
-              onChange={(hrTeam) => narrow({ hrTeam })}
-            >
-              Only Unallocated Workers’, and those only the HR team can decide (
-              {requests.forHrTeam})
-            </Narrowing>
-          )}
-          {filtered && (
-            <div
-              role="group"
-              aria-labelledby="team-account"
-              className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border px-3 py-2"
-            >
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span
-                  id="team-account"
-                  className="text-xs text-muted-foreground"
-                >
-                  Account
+        }
+        phoneView={
+          asked.view === "off"
+            ? {
+                name: "Who’s off",
+                content: <WhosOffByWeek whosOff={whosOff} search={kept} />,
+              }
+            : undefined
+        }
+        search={{
+          query: asked.query,
+          onSearch: (typed) => address.change({ q: typed.trim() }),
+          placeholder: "Name, role or Account",
+        }}
+        {...(offered.length > 0 && {
+          filters: {
+            offered,
+            values: teamFilterValues(asked),
+            onChange: address.change,
+          },
+        })}
+        notice={
+          <>
+            {filtered && (
+              <div className="flex items-center justify-between gap-3 border-b px-6 py-2 text-sm">
+                <span className="min-w-0 wrap-anywhere text-muted-foreground">
+                  Timesheets of {filtered.name}
                 </span>
-                <span className="truncate font-semibold">{filtered.name}</span>
-              </span>
-              {filtered.id && (
                 <TimesheetExport
                   of={{ account: filtered.id }}
                   today={today}
                   description="A CSV of each Stretch, and each day Not worked or Missing, of every one of the Account’s Workers you manage the time of, with any."
                 />
-              )}
-              <Link
-                to={{
-                  pathname: sectionPaths.team,
-                  search: searchFor({ ...list, account: "", page: 1 }),
-                }}
-                className={filterLink}
-              >
-                All Accounts
-              </Link>
-            </div>
-          )}
-          {requests && (
-            <TeamRequests
-              groups={requests.groups}
-              unsure={requests.unsure}
-              kept={kept}
-              emptyMessage={
-                query.trim() ? (
-                  <>
-                    No requests match{" "}
-                    <strong className="font-semibold text-foreground">
-                      {query}
-                    </strong>
-                    .
-                  </>
-                ) : list.hrTeam ? (
-                  "No such requests wait for you."
-                ) : (
-                  "No requests to decide."
-                )
-              }
-            />
-          )}
-          {!workers ? null : workers.length > 0 ? (
-            <div className="flex flex-col gap-3">
-              {groupsOf(workers).map((group) => (
-                <div key={group.key} className="flex flex-col gap-1">
-                  {group.name !== "Unknown Account" ? (
-                    <Link
-                      to={{
-                        pathname: sectionPaths.team,
-                        search: searchFor({
-                          ...list,
-                          account: group.key,
-                          page: 1,
-                        }),
-                      }}
-                      aria-label={`Only ${group.name}`}
-                      className="self-start px-3 text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-                    >
-                      {group.name}
-                    </Link>
-                  ) : (
-                    <span className="px-3 text-xs font-medium text-muted-foreground">
-                      {group.name}
-                    </span>
-                  )}
-                  <ul aria-label={group.name} className="flex flex-col gap-1">
-                    {group.workers.map((worker) => (
-                      <li key={worker.id}>
-                        <NavLink
-                          to={{ pathname: `/team/${worker.id}`, search: kept }}
-                          className={({ isActive }) =>
-                            cn(
-                              "flex items-center gap-3 rounded-md px-3 py-2 hover:bg-muted",
-                              isActive && "bg-muted",
-                            )
-                          }
-                        >
-                          <Flag
-                            country={worker.country}
-                            className="h-4 w-auto shrink-0"
-                          />
-                          <span className="flex min-w-0 flex-1 flex-col">
-                            <span className="flex items-center gap-3">
-                              <span className="flex min-w-0 flex-1 flex-col">
-                                <span className="truncate font-medium">
-                                  {worker.name}
-                                </span>
-                                <span className="truncate text-sm text-muted-foreground">
-                                  {worker.role} · {countryName(worker.country)}
-                                </span>
-                              </span>
-                              {worker.offToday && (
-                                <OffTodayMark off={worker.offToday} />
-                              )}
-                              {worker.toDecide > 0 && (
-                                <Badge tone="warning">
-                                  {worker.toDecide} to decide
-                                </Badge>
-                              )}
-                              {worker.missing > 0 && (
-                                <Badge tone="warning">
-                                  {worker.missing} Missing
-                                </Badge>
-                              )}
-                            </span>
-                            {/* Under the marks, so none cuts its date off. */}
-                            {worker.balance && (
-                              <span className="text-xs text-muted-foreground">
-                                {worker.balance}
-                              </span>
-                            )}
-                          </span>
-                        </NavLink>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              {emptyMessage(list)}
-            </p>
-          )}
-          {/* Previous and Next keep the path, so the selection stays open. */}
-          <Pager
-            page={page}
-            pages={pages}
-            size={size}
-            total={total}
-            href={(to) => pathname + searchFor({ ...list, page: to })}
-            renderLink={({ href, ...props }) => (
-              <Link to={href} preventScrollReset {...props} />
+              </div>
             )}
-          />
-          {workers && (
-            <div className="flex flex-wrap gap-x-4 gap-y-1">
-              <Link
-                to={{
-                  pathname: sectionPaths.team,
-                  search: searchFor({ ...list, archived: !archived, page: 1 }),
-                }}
-                className={filterLink}
-              >
-                {archived ? "Hide Archived" : "Show Archived"}
-              </Link>
-            </div>
-          )}
-        </section>
-        <section
-          aria-label="Selected Worker"
-          className={cn(
-            "min-w-0 flex-1 md:block md:py-6",
-            !selected && "hidden",
-          )}
-        >
-          <Outlet context={{ whosOff, search: kept } satisfies TeamOutlet} />
-        </section>
-      </main>
+            {requested.notice}
+          </>
+        }
+        rows={
+          workers?.map((worker) => ({
+            id: worker.id,
+            href: `${sectionPaths.team}/${worker.id}${kept}`,
+            title: worker.name,
+            country: worker.country,
+            details: [
+              `${worker.role} · ${countryName(worker.country)}`,
+              worker.balance,
+              worker.offToday && <OffTodayLine off={worker.offToday} />,
+            ].filter(Boolean),
+            badges: (worker.toDecide > 0 || worker.missing > 0) && (
+              <>
+                {worker.toDecide > 0 && (
+                  <Badge tone="warning">{worker.toDecide} to decide</Badge>
+                )}
+                {worker.missing > 0 && (
+                  <Badge tone="warning">{worker.missing} Missing</Badge>
+                )}
+              </>
+            ),
+            group: groupOf(worker, asked),
+          })) ?? requested.rows
+        }
+        loading={loading}
+        empty={
+          list.query.trim() || used.length > 0 ? (
+            <NoMatch
+              noun={noun}
+              query={list.query}
+              filters={used}
+              onClear={() => address.change({ q: "", ...cleared(offered) })}
+            />
+          ) : requests ? (
+            <NothingYet
+              icon={ClipboardDocumentCheckIcon}
+              noun={requestNoun}
+              waiting="to decide"
+            />
+          ) : (
+            <NothingYet icon={UsersIcon} noun={workerNoun} />
+          )
+        }
+        paging={{
+          page: list.page,
+          // Only while it loads: an address past the last page shows the last.
+          asked: loading ? asked.page : list.page,
+          pages,
+          size,
+          total,
+          href: (page) => pathname + searchFor({ ...asked, page }),
+        }}
+        renderLink={({ href, ...props }, { keepScroll }) => (
+          <Link to={href} preventScrollReset={keepScroll} {...props} />
+        )}
+      >
+        <Outlet context={{ whosOff, search: kept } satisfies TeamOutlet} />
+      </ListAndDetail>
     </>
   );
 }

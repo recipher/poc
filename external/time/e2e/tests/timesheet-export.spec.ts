@@ -105,9 +105,10 @@ test.describe(`${users.tom.name}, the Owner of ${accountOwnerOf.name}`, () => {
     await expect(page).toHaveURL(
       `${timeUrl}/team?account=${accountOwnerOf.id}`,
     );
-    const filter = list.getByRole("group", { name: "Account" });
-    await expect(filter).toContainText(accountOwnerOf.name);
-    await filter.getByRole("button", { name: "Export" }).click();
+    await expect(
+      list.getByText(`Timesheets of ${accountOwnerOf.name}`),
+    ).toBeVisible();
+    await list.getByRole("button", { name: "Export" }).click();
     const dialog = page.getByRole("dialog", { name: "Export Timesheet" });
     // Last week, Monday to Sunday.
     await dialog.getByLabel("From").fill("2026-06-08");

@@ -46,6 +46,10 @@ test("takes a request through an Account’s own two steps, with two people", as
   await steps.nth(1).getByRole("checkbox", { name: "It’s at least" }).check();
   await steps.nth(1).getByRole("spinbutton", { name: "Days" }).fill("3");
   await page.getByRole("button", { name: "Save" }).click();
+  // In development a toast shows only while the App and `@poc/ui` share Sonner.
+  await expect(
+    page.getByRole("region", { name: /^Notifications/ }).getByRole("status"),
+  ).toContainText("Saved the steps");
   await expect(
     page.getByText(`${ownStepsAccount.name} has its own steps`),
   ).toBeVisible();

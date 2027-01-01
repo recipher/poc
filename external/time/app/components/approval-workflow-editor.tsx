@@ -1,3 +1,4 @@
+import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
 import { useEffect, useState } from "react";
 import { useFetcher } from "react-router";
@@ -122,14 +123,14 @@ export function ApprovalWorkflowEditor({
         </Button>
       )}
       {problem && (
-        <p role="alert" className="text-sm font-medium text-destructive">
-          {problem}
-        </p>
+        <Alert tone="critical">
+          <AlertTitle>{problem}</AlertTitle>
+        </Alert>
       )}
       {result && "error" in result && (
-        <p role="alert" className="text-sm font-medium text-destructive">
-          {result.error}
-        </p>
+        <Alert tone="critical">
+          <AlertTitle>{result.error}</AlertTitle>
+        </Alert>
       )}
       <p className="text-sm text-muted-foreground">
         Requests already made keep the steps they started with.

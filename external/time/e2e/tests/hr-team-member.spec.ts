@@ -98,19 +98,18 @@ test("decides, records and corrects for a Worker they cover, but never decides t
   // What Home's "Leave to decide" opens: femke's request alone, not her own.
   await open(page, `${timeUrl}/team?list=requests&hr=1`);
   await expect(
-    teamOf(page).getByRole("checkbox", {
-      name: /only the HR team can decide \(1\)/,
-    }),
-  ).toBeChecked();
+    teamOf(page).getByRole("list", { name: "Filters in use" }),
+  ).toHaveText("For the HR team");
   await teamOf(page)
-    .getByRole("list", { name: "Waiting for you (1)" })
+    .getByRole("list", { name: "Waiting for you" })
     .getByRole("link", { name: new RegExp(coveredWorker.name) })
     .click();
   const waits = page.getByRole("list", { name: "Who approves it" });
   await expect(waits).toContainText("Waiting");
   await page.keyboard.press("Escape");
   await expect(waits).toHaveCount(0);
-  const selected = page.getByRole("region", { name: "Selected Worker" });
+  // Named for the request where it was opened from the requests.
+  const selected = page.getByRole("region", { name: /^Selected/ });
   const toDecide = selected.getByRole("region", { name: "To decide" });
   await toDecide.getByRole("button", { name: "Approve" }).click();
   await expect(

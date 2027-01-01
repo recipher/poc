@@ -1,7 +1,5 @@
 import { pageOf } from "@poc/db/paging";
 import { searchOf } from "@poc/ui/lib/search-string";
-import { useCallback } from "react";
-import { useLocation, useNavigate } from "react-router";
 
 import { type CarryOverFilter, isCarryOverFilter } from "./carry-overs-view.ts";
 
@@ -15,13 +13,19 @@ export const unallocated = "unallocated";
 export const yourAccounts = "yours";
 
 /**
+ * What Team shows: its Workers, their requests, or, on a phone, who's off. A
+ * wide screen has who's off beside the list, so `off` shows the Workers there.
+ */
+export type TeamView = "workers" | "requests" | "off";
+
+/**
  * What Team's list shows: page `page` of the Workers matching `query`, in
  * use or Archived, of one Account or of all, and only those with
- * something to decide, or with Missing days, or everyone; or, with
- * `requests`, of the requests of the Workers matching `query` on `account`.
+ * something to decide, or with Missing days, or everyone; or, in the
+ * `requests` view, of the requests of the Workers matching `query` on `account`.
  */
 export interface ListSearch {
-  requests: boolean;
+  view: TeamView;
   /** Of the requests, only those Home counts for an HR team member. */
   hrTeam: boolean;
   query: string;
@@ -40,16 +44,17 @@ export interface ListSearch {
 /**
  * The list's search: `?q=…` for a query, `account=<id>` for one Account's
  * Workers, `account=unallocated` for those with none or `account=yours` for
- * those on any Account the User manages, `decide=1` for only the Workers with
- * something to decide, `missing=1` for only those with Missing days,
+ * those on any Account the User manages, `decide` for only the Workers with
+ * something to decide, `missing` for only those with Missing days,
  * `archived` for the Archived Workers and `page=N` for a page after the
  * first, or nothing for the first page of every Worker in use.
  * `list=requests` for the requests in place of the Workers, by who each waits
- * for, and with it `hr=1` for only those Home counts for an HR team member.
- * Home links to them.
+ * for, and with it `hr` for only those Home counts for an HR team member;
+ * `list=off` for who's off. Home links to them, with `decide=1` and the like
+ * for what's only on or off, which `listSearchOf` reads too.
  */
 export function searchFor({
-  requests,
+  view,
   hrTeam,
   query,
   account,
@@ -61,11 +66,11 @@ export function searchFor({
   const params = new URLSearchParams();
   const q = query.trim();
   if (q) params.set("q", q);
-  if (requests) params.set("list", "requests");
-  if (hrTeam) params.set("hr", "1");
+  if (view !== "workers") params.set("list", view);
+  if (hrTeam) params.set("hr", "");
   if (account) params.set("account", account);
-  if (decide) params.set("decide", "1");
-  if (missing) params.set("missing", "1");
+  if (decide) params.set("decide", "");
+  if (missing) params.set("missing", "");
   if (archived) params.set("archived", "");
   if (page > 1) params.set("page", String(page));
   return searchOf(params);
@@ -74,14 +79,15 @@ export function searchFor({
 /** The list's search in a URL's search string. */
 export function listSearchOf(search: string): ListSearch {
   const params = new URLSearchParams(search);
+  const list = params.get("list");
   return {
-    requests: params.get("list") === "requests",
-    hrTeam: params.get("hr") === "1",
+    view: list === "requests" || list === "off" ? list : "workers",
+    hrTeam: params.has("hr"),
     query: params.get("q") ?? "",
     account: params.get("account") ?? "",
     archived: params.has("archived"),
-    decide: params.get("decide") === "1",
-    missing: params.get("missing") === "1",
+    decide: params.has("decide"),
+    missing: params.has("missing"),
     page: pageOf(params.get("page")),
   };
 }
@@ -89,28 +95,6 @@ export function listSearchOf(search: string): ListSearch {
 /** The list's search in a request's URL. */
 export function listSearchOfRequest(request: Request) {
   return listSearchOf(new URL(request.url).search);
-}
-
-/**
- * Searches from the current page: keeps its path, so a selection stays open,
- * its Account, if any, and what else the list is narrowed to, starts again
- * at the first page, and replaces the history entry, so each search isn't a
- * step back.
- */
-export function useSearch() {
-  const { pathname, search } = useLocation();
-  const navigate = useNavigate();
-  return useCallback(
-    (query: string) =>
-      void navigate(
-        {
-          pathname,
-          search: searchFor({ ...listSearchOf(search), query, page: 1 }),
-        },
-        { replace: true, preventScrollReset: true },
-      ),
-    [navigate, pathname, search],
-  );
 }
 
 /** The page of a list or a History a request asks for, by `page=N`. */
