@@ -3,11 +3,11 @@ import { ShellLink } from "@poc/frame/react-router";
 import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
 import { Badge } from "@poc/ui/components/badge";
 import { formatDate } from "@poc/ui/lib/date";
-import type { Tone } from "@poc/ui/lib/tone";
+import { PayRunStatusBadge } from "@poc/ui/patterns/pay-run-status-badge";
 
 import type { ActivePayRun } from "../data/pay-runs.server";
 import { ofAccount } from "../lib/account-filter";
-import { cycleKindLabels, payRunStatusLabels } from "../lib/pay-runs";
+import { cycleKindLabels } from "../lib/pay-runs";
 import { BelongsToTag } from "./belongs-to-tag";
 import { BriefingPanel } from "./briefing";
 import { MaintenanceBadge } from "./maintenance-badge";
@@ -79,7 +79,7 @@ function Row({ payRun, scoped }: { payRun: ActivePayRun; scoped: boolean }) {
         </span>
         <span className="flex items-center gap-1">
           {payRun.overdue && <Badge tone="critical">Overdue</Badge>}
-          <StatusBadge status={payRun.status} />
+          <PayRunStatusBadge status={payRun.status} />
         </span>
       </span>
       <span className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
@@ -100,18 +100,5 @@ function Row({ payRun, scoped }: { payRun: ActivePayRun; scoped: boolean }) {
         </span>
       </span>
     </ShellLink>
-  );
-}
-
-const statusTones: Partial<Record<string, Tone>> = {
-  "in-progress": "progress",
-  blocked: "critical",
-};
-
-function StatusBadge({ status }: { status: string }) {
-  return (
-    <Badge tone={statusTones[status] ?? "neutral"}>
-      {payRunStatusLabels[status] ?? status}
-    </Badge>
   );
 }

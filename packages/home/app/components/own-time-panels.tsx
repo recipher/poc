@@ -2,6 +2,7 @@ import { approversText } from "@poc/fga/approvers";
 import type { ApproverKind, WorkerSummary } from "@poc/tools/time-home";
 import { Badge } from "@poc/ui/components/badge";
 import { formatDate } from "@poc/ui/lib/date";
+import { TimeOffStateBadge } from "@poc/ui/patterns/time-off-state-badge";
 
 import type { TimePart } from "../lib/time-part";
 import { amountText, spanText } from "../lib/time-text";
@@ -127,7 +128,7 @@ function shown(item: Item) {
       key: item.id,
       title: item.typeName,
       dates: spanText(item),
-      badge: stateBadges[item.state],
+      badge: <TimeOffStateBadge state={item.state} />,
       waiting:
         item.state === "requested" && item.waitsFor?.length
           ? waitingText(item.waitsFor)
@@ -149,19 +150,6 @@ function shown(item: Item) {
 
 const waitingText = (kinds: readonly ApproverKind[]) =>
   `Waiting for ${approversText(kinds)}`;
-
-const stateBadges = {
-  requested: (
-    <Badge
-      variant="outline"
-      className="border-amber-500/40 text-amber-700 dark:text-amber-400"
-    >
-      Requested
-    </Badge>
-  ),
-  approved: <Badge variant="secondary">Approved</Badge>,
-  recorded: <Badge variant="secondary">Recorded</Badge>,
-} as const;
 
 function Balances({ balances }: Pick<WorkerSummary, "balances">) {
   if (balances.length === 0) {
