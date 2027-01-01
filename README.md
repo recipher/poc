@@ -88,3 +88,29 @@ A Schedule’s chip is tinted by its status, with its Cycle as a bar on its left
 | The Year view on a phone, in dark | <img src="1696/before/close-year-phone-dark.png" width="240"> | <img src="1696/after/close-year-phone-dark.png" width="240"> |
 
 These are 11 of the 48 pairs. The rest: [before](1696/before) and [after](1696/after).
+
+## #1701: Files’ forms and actions
+
+Sending, asking and acting on a Transfer or File request use the shared fields, dialogs and toasts. A File request is edited on a page, records have a way back, and each error says what’s missing beside its field.
+
+| | Before | After |
+| --- | --- | --- |
+| Sending: whom it’s to | <img src="1701/before/send-who-desktop-light.png" width="360"> | <img src="1701/after/send-who-desktop-light.png" width="360"> |
+| What’s missing of its files, said by pressing Next | <img src="1701/before/send-files-errors-desktop-light.png" width="360"> | <img src="1701/after/send-files-errors-desktop-light.png" width="360"> |
+| The same, on a phone in dark | <img src="1701/before/send-files-errors-phone-dark.png" width="180"> | <img src="1701/after/send-files-errors-phone-dark.png" width="180"> |
+| Asking, with each error beside its field | <img src="1701/before/ask-errors-desktop-light.png" width="360"> | <img src="1701/after/ask-errors-desktop-light.png" width="360"> |
+| “Edit File request”, now a page | <img src="1701/before/file-request-edit-desktop-light.png" width="360"> | <img src="1701/after/file-request-edit-desktop-light.png" width="360"> |
+| Once it’s saved, now with a toast | <img src="1701/before/file-request-saved-desktop-light.png" width="360"> | <img src="1701/after/file-request-saved-desktop-light.png" width="360"> |
+| A File request, in dark | <img src="1701/before/file-request-desktop-dark.png" width="360"> | <img src="1701/after/file-request-desktop-dark.png" width="360"> |
+| Completing one | <img src="1701/before/file-request-complete-desktop-light.png" width="360"> | <img src="1701/after/file-request-complete-desktop-light.png" width="360"> |
+| Cancelling one: “Keep it open” beside a red Cancel | <img src="1701/before/file-request-cancel-desktop-light.png" width="360"> | <img src="1701/after/file-request-cancel-desktop-light.png" width="360"> |
+| Recalling, with no reason chosen | <img src="1701/before/transfer-recall-desktop-light.png" width="360"> | <img src="1701/after/transfer-recall-desktop-light.png" width="360"> |
+| Erasing, on a phone | <img src="1701/before/transfer-erase-phone-light.png" width="180"> | <img src="1701/after/transfer-erase-phone-light.png" width="180"> |
+| Marking a Misdelivery, in dark | <img src="1701/before/transfer-mark-desktop-dark.png" width="360"> | <img src="1701/after/transfer-mark-desktop-dark.png" width="360"> |
+| Marking copies settled | <img src="1701/before/misdelivery-settle-desktop-light.png" width="360"> | <img src="1701/after/misdelivery-settle-desktop-light.png" width="360"> |
+| A Reported Transfer | <img src="1701/before/transfer-reported-desktop-light.png" width="360"> | <img src="1701/after/transfer-reported-desktop-light.png" width="360"> |
+| A Transfer that isn’t there | <img src="1701/before/transfer-not-found-desktop-light.png" width="360"> | <img src="1701/after/transfer-not-found-desktop-light.png" width="360"> |
+| Your files, with nothing | <img src="1701/before/your-files-nothing-desktop-light.png" width="360"> | <img src="1701/after/your-files-nothing-desktop-light.png" width="360"> |
+| Sending to us | <img src="1701/before/send-to-us-desktop-light.png" width="360"> | <img src="1701/after/send-to-us-desktop-light.png" width="360"> |
+
+These are 17 of the 120 pairs. The rest: [before](1701/before) and [after](1701/after).
