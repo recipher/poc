@@ -205,7 +205,7 @@ test("an Administrator changes a Pay group's Pay date rule, generates again, app
   // shows the Live one struck through beside the Draft's.
   const first = rowOf(page, months[0]!);
   await expect(first.locator("[data-pay-period]")).toContainText(
-    "Replaces version 1",
+    "Draft · Replaces v1",
   );
   await expect(first.locator("[data-pay-period]")).toContainText(
     "Pay date rule",
