@@ -35,7 +35,7 @@ const live: ComparedSchedule = {
 };
 
 describe("replacementOf", () => {
-  it("names an Off-cycle's picked Pay date that changed", () => {
+  it("names an Off-cycle's chosen Pay date that changed", () => {
     const { milestoneSetVersionId, parties, workingWeeks } = cycleInputs;
     const inputs = { milestoneSetVersionId, parties, workingWeeks };
     const offCycle = (payDate: string): ComparedSchedule => ({
@@ -45,7 +45,7 @@ describe("replacementOf", () => {
 
     expect(
       replacementOf(offCycle("2027-01-16"), offCycle("2027-02-10")).inputs,
-    ).toEqual(["Picked Pay date Sat 16 Jan → Wed 10 Feb"]);
+    ).toEqual(["Chosen Pay date Sat 16 Jan → Wed 10 Feb"]);
     expect(
       replacementOf(offCycle("2027-01-16"), offCycle("2027-01-16")).inputs,
     ).toEqual([]);

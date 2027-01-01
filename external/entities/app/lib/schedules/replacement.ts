@@ -74,7 +74,7 @@ export function replacementOf(
     live.inputs.payDate !== draft.inputs.payDate
   ) {
     inputs.push(
-      `Picked Pay date ${arrow(dayLabel(live.inputs.payDate), dayLabel(draft.inputs.payDate))}`,
+      `Chosen Pay date ${arrow(dayLabel(live.inputs.payDate), dayLabel(draft.inputs.payDate))}`,
     );
   }
   for (const party of partyKinds) {
