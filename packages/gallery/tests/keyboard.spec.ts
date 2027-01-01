@@ -220,3 +220,18 @@ test("Ctrl+B closes and opens the sidebar", async ({ mount, page }) => {
   await page.keyboard.press("Control+b");
   await expect(sidebar).toHaveAttribute("data-state", "expanded");
 });
+
+test("an empty list’s button is the first stop, and Enter presses it", async ({
+  mount,
+  page,
+}) => {
+  await mount("empty-state/ListCouldntLoad");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Try again" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Tried again")).toBeVisible();
+
+  await mount("empty-state/NothingYetToAddTo");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Add a Worker" })).toBeFocused();
+});
