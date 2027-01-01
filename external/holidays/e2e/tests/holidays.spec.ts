@@ -28,7 +28,7 @@ test("an Administrator adds a Holiday", async ({ page }) => {
   ).toBeVisible();
   await expect(
     page
-      .getByRole("list", { name: "Holidays" })
+      .getByRole("region", { name: "Holidays", exact: true })
       .getByRole("link", { name: /Company Away Day/ }),
   ).toBeVisible();
 });
@@ -38,7 +38,7 @@ test("an Administrator corrects a Synced Holiday, Removes it, then restores it",
 }) => {
   await open(page, ukUrl);
   await page
-    .getByRole("list", { name: "Holidays" })
+    .getByRole("region", { name: "Holidays", exact: true })
     .getByRole("link", { name: /Royal Wedding/ })
     .click();
 
