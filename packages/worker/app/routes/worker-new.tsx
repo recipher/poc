@@ -1,9 +1,9 @@
 import { mayCreate } from "@poc/fga/react-router.server";
+import { invalidIn, toastSubmission } from "@poc/ui/react-router";
 import { data } from "react-router";
 
 import { WorkerForm } from "../components/worker-form";
 import { workerDataContext } from "../data/workers.server";
-import { invalidIn, toastSubmission } from "../lib/submission-toast";
 import { isAdministrator } from "../lib/worker-actions.server";
 import {
   accountOptions,
@@ -15,6 +15,7 @@ import {
   toWorker,
 } from "../lib/worker-form.server";
 import { useListSearch } from "../lib/search";
+import { workerToasts } from "../lib/worker-toasts";
 
 import type { Route } from "./+types/worker-new";
 
@@ -56,7 +57,7 @@ export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  return toastSubmission(serverAction, request);
+  return toastSubmission(serverAction, request, workerToasts);
 }
 
 export function meta() {

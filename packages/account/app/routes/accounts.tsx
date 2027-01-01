@@ -1,5 +1,5 @@
 import { PlusIcon } from "@heroicons/react/16/solid";
-import { oneRecordOutlet } from "@poc/chrome/one-record";
+import { oneRecordOutlet } from "@poc/ui/react-router";
 import { FgaUnavailable } from "@poc/fga";
 import { askFga, fgaContext, mayCreate } from "@poc/fga/react-router.server";
 import { AppHeader } from "@poc/chrome/components/app-header";
@@ -35,7 +35,7 @@ import type { Route } from "./+types/accounts";
  * list is unfiltered, and anyone else's shows only their ids, searched,
  * filtered, counted and paged as before. With exactly one, Archived
  * included, the list goes straight to it, and its page and edit form show
- * it in the profile split, with no list (`@poc/chrome`'s `useOneRecord`). When FGA doesn't answer and
+ * it in the profile split, with no list (`@poc/ui`'s `useOneRecord`). When FGA doesn't answer and
  * nothing is cached, it lists nothing, hides Add and offers a retry: it
  * fails closed. Add Account, the App header's action, shows only with
  * `can_create` on `app:account`.

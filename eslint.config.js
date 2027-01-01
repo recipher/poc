@@ -90,11 +90,7 @@ export default defineConfig([
   {
     // Every App draws with @poc/ui, whatever its framework.
     files: ["packages/ui/src/**/*.{ts,tsx}"],
-    ignores: [
-      "packages/ui/src/react-router.{ts,tsx}",
-      "packages/ui/src/react-router.test.{ts,tsx}",
-      "packages/ui/src/react-router/**",
-    ],
+    ignores: ["packages/ui/src/react-router/**"],
     plugins: { poc },
     rules: { "poc/no-framework": "error" },
   },
