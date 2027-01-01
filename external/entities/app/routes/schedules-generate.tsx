@@ -26,10 +26,7 @@ import {
 } from "../lib/legal-entity-access.server";
 import { BulkGenerationFields } from "../components/bulk-generation-fields";
 import { GenerateActions } from "../components/generate-actions";
-import {
-  BackToSchedules,
-  SchedulePayGroupNotFound,
-} from "../components/schedule-pay-group-not-found";
+import { PayGroupNotFound } from "../components/not-found";
 import {
   entitiesDataContext,
   type EntitiesData,
@@ -363,7 +360,6 @@ function GenerateForm({ loaderData, actionData }: Route.ComponentProps) {
       className="flex max-w-xl flex-col gap-6"
     >
       <header className="flex items-start gap-1">
-        <BackToSchedules />
         <h2 className="text-xl leading-9 font-semibold">Generate Schedules</h2>
       </header>
       <div className="grid grid-cols-2 gap-4">
@@ -587,5 +583,5 @@ function Skipped({
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  return <SchedulePayGroupNotFound error={error} />;
+  return <PayGroupNotFound error={error} />;
 }

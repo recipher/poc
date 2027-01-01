@@ -20,13 +20,13 @@ function belongsToOf(value: string | null): BelongsTo | undefined {
 export const legalEntitiesPath = "/entities";
 
 export const {
+  address: legalEntitiesAddress,
   searchFor,
   listSearchOf,
   tabSearchFor,
   keepSearch: keepListSearch,
   pageOf: legalEntityPageOf,
   useKeptSearch: useListSearch,
-  useListNavigate,
 } = listSearchIn<ListSearch>({
   path: legalEntitiesPath,
   paramsOf({ query, archived, page, size, belongsTo }) {

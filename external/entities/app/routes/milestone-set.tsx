@@ -8,10 +8,7 @@ import {
 import { MilestoneList } from "../components/milestone-list";
 import { MilestoneSetHeader } from "../components/milestone-set-header";
 import { MilestoneSetActions } from "../components/milestone-set-actions";
-import {
-  BackToMilestoneSets,
-  MilestoneSetNotFound,
-} from "../components/milestone-set-not-found";
+import { MilestoneSetNotFound } from "../components/not-found";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import {
   milestoneSetPageOf,
@@ -116,7 +113,6 @@ export default function MilestoneSet({ loaderData }: Route.ComponentProps) {
   return (
     <article className="flex flex-col gap-4">
       <MilestoneSetHeader
-        back={<BackToMilestoneSets />}
         milestoneSet={milestoneSet}
         actions={<MilestoneSetActions milestoneSet={milestoneSet} />}
         details={[

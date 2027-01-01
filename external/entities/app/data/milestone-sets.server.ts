@@ -29,7 +29,7 @@ import {
 import type { PayFrequency } from "../lib/pay-groups.ts";
 import { ulid } from "../lib/ulid.ts";
 import type { MilestoneSetInput } from "./milestone-set-input.server.ts";
-import { pageOfMatches } from "./paging.server.ts";
+import { pageOfMatches, type Paged } from "./paging.server.ts";
 import {
   inTransaction,
   refusingTakenName,
@@ -37,10 +37,8 @@ import {
   type NameTaken,
 } from "./writes.server.ts";
 
-export interface MilestoneSetsPage {
+export interface MilestoneSetsPage extends Paged {
   milestoneSets: MilestoneSet[];
-  page: number;
-  pages: number;
 }
 
 type MilestoneSetNameTaken = NameTaken;
@@ -400,7 +398,7 @@ export function createMilestoneSetsData(
         .limit(limit)
         .offset(offset)
         .execute();
-      return { milestoneSets: rows, page: paged.page, pages: paged.pages };
+      return { milestoneSets: rows, ...paged };
     },
 
     async findMilestoneSet(id) {

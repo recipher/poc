@@ -8,7 +8,8 @@ import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
 import { location, renderAt } from "../test/render";
 import { networkFailure, serverError } from "../test/server-action";
-import { expectNoToast } from "../test/toasts";
+import { expectNoToast, findToast, queryToast } from "../test/toasts";
+import { fieldsOf as fieldsOfRow } from "../test/list";
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -36,11 +37,11 @@ const header = () =>
 
 async function listed() {
   const column = await screen.findByRole("region", {
-    name: "Payroll Providers",
+    name: "Payroll providers",
   });
   return within(column)
     .queryAllByRole("listitem")
-    .map((row) => row.querySelector("[data-name]")!.textContent);
+    .map((row) => fieldsOfRow(row)[0]);
 }
 
 async function archive() {
@@ -124,7 +125,7 @@ describe("archiving a Payroll provider", () => {
 
     await archive();
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast("status")).toHaveTextContent(
       "Archived Recipher Payroll",
     );
     await waitFor(() =>
@@ -148,7 +149,7 @@ describe("archiving a Payroll provider", () => {
 
     await archive();
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast("status")).toHaveTextContent(
       "Archived Recipher Payroll",
     );
     expect(await within(header()).findByText("Archived")).toBeInTheDocument();
@@ -176,7 +177,7 @@ describe("restoring a Payroll provider", () => {
 
     fireEvent.click(within(header()).getByRole("button", { name: "Restore" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast("status")).toHaveTextContent(
       "Restored Recipher Payroll",
     );
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -217,7 +218,7 @@ describe("a Payroll provider's Archive or restore that fails unexpectedly", () =
       expect(await screen.findByRole("alert")).toHaveTextContent(
         "Couldn’t archive Recipher Payroll: something went wrong. Try again.",
       );
-      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      expect(queryToast("status")).not.toBeInTheDocument();
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
       expect(within(header()).queryByText("Archived")).not.toBeInTheDocument();
     },
@@ -233,7 +234,7 @@ describe("a Payroll provider's Archive or restore that fails unexpectedly", () =
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Couldn’t restore Recipher Payroll: something went wrong. Try again.",
     );
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(queryToast("status")).not.toBeInTheDocument();
     expect(within(header()).getByText("Archived")).toBeInTheDocument();
   });
 });

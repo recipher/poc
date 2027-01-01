@@ -1,7 +1,8 @@
+import { NothingChosen } from "@poc/ui/patterns/empty-state";
+
+import { OperationsTeamIcon } from "../components/record-icons";
+import { operationsTeamNoun } from "../lib/nouns";
+
 export default function OperationsTeamsIndex() {
-  return (
-    <div className="text-sm text-muted-foreground">
-      Select an Operations team
-    </div>
-  );
+  return <NothingChosen icon={OperationsTeamIcon} noun={operationsTeamNoun} />;
 }

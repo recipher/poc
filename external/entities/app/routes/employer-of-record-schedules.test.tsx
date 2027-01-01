@@ -12,6 +12,7 @@ import { renderAt } from "../test/render";
 import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules";
 import { acme, brightside, workerFixtures } from "../test/workers";
 import { regularCycleOf } from "../lib/schedules/schedule-keys";
+import { payGroupsListed } from "../test/list";
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -34,19 +35,6 @@ const payrollManager: Grants = {
   ],
 };
 
-async function listed() {
-  const list = await screen.findByRole("list", { name: "Legal Entities" });
-  return within(list)
-    .getAllByRole("listitem")
-    .filter((item) => item.parentElement === list)
-    .map((item) => [
-      item.getAttribute("aria-label"),
-      ...within(item)
-        .getAllByRole("link")
-        .map((link) => link.textContent),
-    ]);
-}
-
 describe("the Schedules list, for a Payroll manager", () => {
   it("lists an Internal Legal Entity with only the Pay groups their Workers are in", async () => {
     const id = await addLegalEntity();
@@ -60,7 +48,7 @@ describe("the Schedules list, for a Payroll manager", () => {
     });
     renderAt(`/schedules?q=${id}`, data, { grants: payrollManager });
 
-    expect(await listed()).toEqual([[`Payroll ${id} Ltd`, "Monthly"]]);
+    expect(await payGroupsListed()).toEqual([[`Payroll ${id} Ltd`, "Monthly"]]);
   });
 
   it.each([
@@ -75,9 +63,7 @@ describe("the Schedules list, for a Payroll manager", () => {
     });
     renderAt(`/schedules?q=${id}`, data, { grants: payrollManager });
 
-    expect(
-      await screen.findByText("No Legal Entities match", { exact: false }),
-    ).toBeVisible();
+    expect(await screen.findByText("No Pay groups match")).toBeVisible();
   });
 });
 
@@ -89,7 +75,7 @@ describe("the Schedules list, for an Administrator", () => {
     await addWorker("Ada Lovelace", { payGroupId: monthly });
     renderAt(`/schedules?q=${id}`, data);
 
-    expect(await listed()).toEqual([
+    expect(await payGroupsListed()).toEqual([
       [`Payroll ${id} Ltd`, "Monthly", "Weekly"],
     ]);
   });
@@ -108,9 +94,7 @@ describe("the Schedules list, for a Workforce manager", () => {
       },
     });
 
-    expect(
-      await screen.findByText("No Legal Entities match", { exact: false }),
-    ).toBeVisible();
+    expect(await screen.findByText("No Pay groups match")).toBeVisible();
   });
 });
 
@@ -188,7 +172,7 @@ describe("an Employer of record's Pay group, for a Payroll manager", () => {
       grants: payrollManager,
     });
 
-    const item = await screen.findByRole("listitem", { name: legalName });
+    const item = await screen.findByRole("list", { name: legalName });
     expect(item).toHaveTextContent("Live to 31 Dec 2026");
     expect(item).not.toHaveTextContent("Draft");
   });

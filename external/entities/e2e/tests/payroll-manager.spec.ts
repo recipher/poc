@@ -1,5 +1,5 @@
 import { entitiesUrl } from "../config.ts";
-import { expect, open, test } from "../test.ts";
+import { expect, open, rowsIn, startingWith, test } from "../test.ts";
 
 // A Payroll manager sees their Accounts' Legal Entities, their Pay groups
 // and their Schedules, read-only, and nothing else (ADR 0062): paula, of
@@ -25,22 +25,14 @@ test("a Payroll manager sees only their Account's Legal Entities, read-only", as
     "Legal Entities",
     "Schedules",
   ]);
-  const list = page.getByRole("region", { name: "Legal Entities" });
-  const rows = list.getByRole("list", { name: "Legal Entities" });
-  await expect(rows.locator("[data-legal-name]")).toHaveText(acmes);
+  const rows = rowsIn(page, "Legal Entities");
+  await expect(rows).toHaveText(startingWith(acmes));
   await expect(
     page.getByRole("link", { name: "Add Legal Entity" }),
   ).toHaveCount(0);
 
   // Its page, with nothing to change and no link to our internal records.
-  await rows
-    .getByRole("link")
-    .filter({
-      has: page.locator("[data-legal-name]", {
-        hasText: /^Acme Construction Ltd$/,
-      }),
-    })
-    .click();
+  await rows.filter({ hasText: /^Acme Construction Ltd/ }).click();
   const legalEntity = page.getByRole("region", {
     name: "Selected Legal Entity",
   });
@@ -65,10 +57,8 @@ test("a Payroll manager sees only their Account's Legal Entities, read-only", as
   await open(page, `${entitiesUrl}/schedules`);
   const schedules = page
     .getByRole("region", { name: "Schedules" })
-    .getByRole("list", { name: "Legal Entities" });
-  await expect(schedules.locator(":scope > li")).toHaveText(
-    acmes.map((name) => new RegExp(`^${escaped(name)}`)),
-  );
+    .getByRole("heading", { level: 2 });
+  await expect(schedules).toHaveText(acmes);
 });
 
 test("a Payroll manager is refused another Account's Legal Entity, and an Internal one, by its address", async ({
@@ -86,8 +76,3 @@ test("a Payroll manager is refused another Account's Legal Entity, and an Intern
     ).toBeVisible();
   }
 });
-
-/** `text` as a literal in a RegExp. */
-function escaped(text: string) {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}

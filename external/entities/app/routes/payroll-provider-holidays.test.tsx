@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
 import { location, renderAt } from "../test/render";
+import { findToast } from "../test/toasts";
 
 const db = await testDb<DB>();
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
@@ -51,7 +52,7 @@ async function addClosure(date: string, name?: string) {
   const form = within(
     await screen.findByRole("form", { name: "Add a Closure" }),
   );
-  await pickDate(form.getByRole("button", { name: "Date" }), date);
+  await pickDate(form.getByRole("button", { name: /^Date/ }), date);
   if (name) {
     fireEvent.change(form.getByRole("textbox", { name: /Name/ }), {
       target: { value: name },
@@ -143,7 +144,7 @@ describe("a Payroll provider's Closures and Worked Holidays", () => {
 
     await addClosure("2027-12-24", "Christmas Eve");
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast("status")).toHaveTextContent(
       "Added Closure on 24 Dec 2027",
     );
     await waitFor(() =>
@@ -169,7 +170,7 @@ describe("a Payroll provider's Closures and Worked Holidays", () => {
       }),
     );
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast("status")).toHaveTextContent(
       "Removed Closure on 24 Dec 2026",
     );
     await waitFor(async () =>

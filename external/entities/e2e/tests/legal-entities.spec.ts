@@ -1,5 +1,12 @@
 import { archivedAccount, entitiesUrl } from "../config.ts";
-import { expect, open, test } from "../test.ts";
+import {
+  expect,
+  open,
+  openFilters,
+  rowsIn,
+  showArchived,
+  test,
+} from "../test.ts";
 
 /** Harbour Property Group's seeded id, in Entities' Copy of Accounts. */
 const harbour = "01KJRFX500SHZX7MWT5JRFK92V";
@@ -10,13 +17,14 @@ test("an Administrator filters by whom they belong to, and every link keeps the 
   await page.setViewportSize({ width: 1280, height: 800 });
   await open(page, `${entitiesUrl}/entities`);
   const list = page.getByRole("region", { name: "Legal Entities" });
-  const rows = list.getByRole("list", { name: "Legal Entities" });
+  const rows = rowsIn(page, "Legal Entities");
 
   // Every seeded Legal Entity, a page of 10 at a time.
-  await expect(list.getByText("Page 1 of 2")).toBeVisible();
+  await expect(list.getByText("1 to 10 of 12")).toBeVisible();
 
   // The setup Archived Cobalt Facilities' Copy, which Belongs to marks.
-  await list.getByRole("combobox", { name: "Belongs to" }).click();
+  await openFilters(page);
+  await page.getByRole("combobox", { name: "Belongs to" }).click();
   await expect(
     page.getByRole("option", { name: `${archivedAccount.name} (Archived)` }),
   ).toBeVisible();
@@ -24,7 +32,7 @@ test("an Administrator filters by whom they belong to, and every link keeps the 
   // Filtered to Harbour Property Group, only its two show.
   await page.getByRole("option", { name: "Harbour Property Group" }).click();
   await expect(page).toHaveURL(`${entitiesUrl}/entities?belongs-to=${harbour}`);
-  await expect(rows.getByRole("link")).toHaveText([
+  await expect(rows).toHaveText([
     /Harbour Property Group Ltda\./,
     /Harbour Property Group Portugal, Lda\./,
   ]);
@@ -34,14 +42,12 @@ test("an Administrator filters by whom they belong to, and every link keeps the 
     .getByRole("searchbox", { name: "Search Legal Entities" })
     .fill("509 123456");
   await expect(page).toHaveURL(
-    `${entitiesUrl}/entities?q=509+123456&belongs-to=${harbour}`,
+    `${entitiesUrl}/entities?belongs-to=${harbour}&q=509+123456`,
   );
-  await expect(rows.getByRole("link")).toHaveText([
-    /Harbour Property Group Portugal, Lda\./,
-  ]);
+  await expect(rows).toHaveText([/Harbour Property Group Portugal, Lda\./]);
 
   // Opening one keeps the query, highlights its row, and shows its page.
-  await rows.getByRole("link", { name: /Portugal/ }).click();
+  await rows.filter({ hasText: /Portugal/ }).click();
   await expect(page).toHaveURL(
     new RegExp(
       `/entities/01KJBT5WD57154QHX5BWPE3TJB\\?q=509\\+123456&belongs-to=${harbour}$`,
@@ -56,7 +62,7 @@ test("an Administrator filters by whom they belong to, and every link keeps the 
   ).toBeVisible();
   await expect(legalEntity).toContainText("Portugal");
   await expect(legalEntity).toContainText("509123456");
-  await expect(rows.getByRole("link", { name: /Portugal/ })).toHaveAttribute(
+  await expect(rows.filter({ hasText: /Portugal/ })).toHaveAttribute(
     "aria-current",
     "page",
   );
@@ -86,7 +92,8 @@ test("an Administrator filters by whom they belong to, and every link keeps the 
   ).toHaveAttribute("href", `/entities?q=509+123456&belongs-to=${harbour}`);
 
   // Back to the Internal ones, from the page: the search stays.
-  await list.getByRole("combobox", { name: "Belongs to" }).click();
+  await openFilters(page);
+  await page.getByRole("combobox", { name: "Belongs to" }).click();
   await page.getByRole("option", { name: "Internal" }).click();
   await expect(page).toHaveURL(
     new RegExp(
@@ -268,15 +275,13 @@ test("an Administrator Archives a Legal Entity, then restores it from Show Archi
   await page.setViewportSize({ width: 1280, height: 800 });
   await open(page, `${entitiesUrl}/entities/${evergreen}?q=evergreen`);
   const list = page.getByRole("region", { name: "Legal Entities" });
-  const rows = list.getByRole("list", { name: "Legal Entities" });
+  const rows = rowsIn(page, "Legal Entities");
   const legalEntity = page.getByRole("article");
   // Its header's actions, not its Pay groups'.
   const header = legalEntity.locator("header", {
     has: page.getByRole("heading", { level: 2 }),
   });
-  await expect(rows.getByRole("link")).toHaveText([
-    /Evergreen Maintenance K\.K\./,
-  ]);
+  await expect(rows).toHaveText([/Evergreen Maintenance K\.K\./]);
 
   // Archive asks first, then leaves it out of the list, still open.
   await header.getByRole("button", { name: "Archive" }).click();
@@ -290,15 +295,14 @@ test("an Administrator Archives a Legal Entity, then restores it from Show Archi
   await expect(
     page.getByText("Archived Evergreen Maintenance K.K."),
   ).toBeVisible();
+  await expect(page.locator("[data-sonner-toast]")).toHaveCount(1);
   await expect(header.getByRole("button", { name: "Restore" })).toBeVisible();
   await expect(list.getByText(/No Legal Entities match/)).toBeVisible();
 
   // Show Archived lists it, and Restore, unasked, puts it back.
-  await list.getByRole("link", { name: "Show Archived" }).click();
-  await expect(rows.getByRole("link")).toHaveText([
-    /Evergreen Maintenance K\.K\./,
-  ]);
-  await rows.getByRole("link", { name: /Evergreen/ }).click();
+  await showArchived(page);
+  await expect(rows).toHaveText([/Evergreen Maintenance K\.K\./]);
+  await rows.filter({ hasText: /Evergreen/ }).click();
   await header.getByRole("button", { name: "Restore" }).click();
   await expect(
     page.getByText("Restored Evergreen Maintenance K.K."),

@@ -19,7 +19,7 @@ import {
   overseasBasisIn,
   type OverseasBasisData,
 } from "./overseas-basis.server.ts";
-import { pageOfMatches } from "./paging.server.ts";
+import { pageOfMatches, type Paged } from "./paging.server.ts";
 import type { PayrollProviderInput } from "./payroll-provider-input.server.ts";
 import {
   createPayrollProviderMembersData,
@@ -36,10 +36,8 @@ import {
   type NameTaken,
 } from "./writes.server.ts";
 
-export interface PayrollProvidersPage {
+export interface PayrollProvidersPage extends Paged {
   payrollProviders: PayrollProvider[];
-  page: number;
-  pages: number;
 }
 
 export type AddPayrollProviderResult = Result<PayrollProvider> | NameTaken;
@@ -157,7 +155,7 @@ export function createPayrollProvidersData(
         .limit(limit)
         .offset(offset)
         .execute();
-      return { payrollProviders, page: paged.page, pages: paged.pages };
+      return { payrollProviders, ...paged };
     },
 
     async listPayrollProviders() {

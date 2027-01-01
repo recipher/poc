@@ -5,7 +5,7 @@ import {
   requireAdministratorToWrite,
 } from "../lib/fga.server";
 import { MilestoneSetForm } from "../components/milestone-set-form";
-import { MilestoneSetNotFound } from "../components/milestone-set-not-found";
+import { MilestoneSetNotFound } from "../components/not-found";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import {
   milestoneSetErrors,

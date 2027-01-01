@@ -8,6 +8,14 @@ import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
 import { monthlyPayGroup } from "../test/pay-groups";
 import { recipherPayroll } from "../test/payroll-providers";
+import {
+  chips,
+  fieldsOf,
+  linksIn,
+  payGroupsListed,
+  rowsIn,
+  toggleArchived,
+} from "../test/list";
 import { location, renderAt } from "../test/render";
 import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules";
 import { ukPayrollTeam } from "../test/operations-teams.ts";
@@ -25,16 +33,15 @@ const recipherMonthly = "01KJ4M8Z2B3W5Q6R7T8V9PG001";
 
 const list = () => screen.findByRole("region", { name: "Schedules" });
 
-async function shown() {
-  const legalEntities = within(
-    await within(await list()).findByRole("list", { name: "Legal Entities" }),
-  ).getAllByRole("listitem", { name: /./ });
-  return legalEntities.map((legalEntity) => ({
-    legalName: legalEntity.getAttribute("aria-label"),
-    payGroups: within(legalEntity)
-      .getAllByRole("link")
-      .map((link) => link.textContent),
+const shown = async () =>
+  (await payGroupsListed()).map(([legalName, ...payGroups]) => ({
+    legalName,
+    payGroups,
   }));
+
+async function rowsOf(legalName: string) {
+  await rowsIn("Schedules");
+  return within(within(await list()).getByRole("list", { name: legalName }));
 }
 
 async function addLegalEntity(legalName: string) {
@@ -68,12 +75,8 @@ describe("/schedules", () => {
         payGroups: ["Monthly"],
       },
     ]);
-    const ireland = within(await list()).getByRole("listitem", {
-      name: "Acme Construction Ireland Ltd",
-    });
-    expect(
-      await within(ireland).findByRole("img", { name: "Ireland" }),
-    ).toBeVisible();
+    const ireland = await rowsOf("Acme Construction Ireland Ltd");
+    expect(await ireland.findByRole("img", { name: "Ireland" })).toBeVisible();
   });
 
   it("says how far each Pay group's Live Schedules run", async () => {
@@ -95,14 +98,11 @@ describe("/schedules", () => {
       renderAt("/schedules?q=payroll", data);
 
       for (const [{ legalEntityId }, says] of [
-        [live, "Live to 31 Jan 2027"],
-        [none, "No Live Schedules"],
+        [live, /^Live to 31 Jan 2027/],
+        [none, /^No Live Schedules/],
       ] as const) {
         const { legalName } = (await data.findLegalEntity(legalEntityId))!;
-        const listed = within(await list()).getByRole("listitem", {
-          name: legalName,
-        });
-        expect(within(listed).getByText(says)).toBeVisible();
+        expect((await rowsOf(legalName)).getByText(says)).toBeVisible();
       }
     } finally {
       vi.useRealTimers();
@@ -124,22 +124,18 @@ describe("/schedules", () => {
   it("links each Pay group to its page, keeping the query", async () => {
     renderAt("/schedules?q=recipher", data);
 
-    const recipher = within(await list()).getByRole("listitem", {
-      name: "Recipher Ltd",
-    });
+    const recipher = await rowsOf("Recipher Ltd");
     expect(
-      within(recipher).getByRole("link", { name: "Monthly salaried" }),
+      recipher.getByRole("link", { name: /Monthly salaried/ }),
     ).toHaveAttribute("href", `/schedules/${recipherMonthly}?q=recipher`);
   });
 
   it("marks the chosen Pay group, beside its page", async () => {
     renderAt(`/schedules/${recipherMonthly}?q=recipher`, data);
 
-    const recipher = within(await list()).getByRole("listitem", {
-      name: "Recipher Ltd",
-    });
+    const recipher = await rowsOf("Recipher Ltd");
     expect(
-      within(recipher).getByRole("link", { name: "Monthly salaried" }),
+      recipher.getByRole("link", { name: /Monthly salaried/ }),
     ).toHaveAttribute("aria-current", "page");
     expect(
       await within(
@@ -148,10 +144,10 @@ describe("/schedules", () => {
     ).toBeVisible();
   });
 
-  it("says to pick a Pay group when none is chosen", async () => {
+  it("says to choose a Pay group when none is chosen", async () => {
     renderAt("/schedules", data);
 
-    expect(await screen.findByText("Select a Pay group")).toBeVisible();
+    expect(await screen.findByText("Choose a Pay group")).toBeVisible();
   });
 
   it("searches by legal name, ignoring case", async () => {
@@ -163,7 +159,7 @@ describe("/schedules", () => {
     ]);
     expect(
       within(await list()).getByRole("searchbox", {
-        name: "Search Legal Entities",
+        name: "Search Pay groups",
       }),
     ).toHaveValue("RECIPHER");
   });
@@ -172,43 +168,65 @@ describe("/schedules", () => {
     renderAt("/schedules?q=nothing-like-it", data);
 
     expect(
-      await within(await list()).findByText(/No Legal Entities match/),
-    ).toHaveTextContent("No Legal Entities match nothing-like-it.");
+      await within(await list()).findByText("No Pay groups match"),
+    ).toBeVisible();
+    expect(
+      within(await list()).getByText("You searched for “nothing-like-it”."),
+    ).toBeVisible();
   });
 
-  it("pages the Legal Entities, keeping the query, and shows the last for a page past the end", async () => {
-    renderAt("/schedules?q=acme&page=5&size=2", data);
+  it("pages the Pay groups, keeping the query, and shows the last for a page past the end", async () => {
+    renderAt("/schedules?q=acme&page=9&size=3", data);
 
-    expect((await shown()).map(({ legalName }) => legalName)).toEqual([
-      "Acme Construction (Scotland) Ltd",
+    expect(await shown()).toEqual([
+      {
+        legalName: "Acme Construction (Scotland) Ltd",
+        payGroups: ["Monthly"],
+      },
     ]);
-    expect(within(await list()).getByText("Page 2 of 2")).toBeVisible();
+    expect(within(await list()).getByText("4 to 4 of 4")).toBeVisible();
     expect(
       within(await list()).getByRole("link", { name: "Previous page" }),
-    ).toHaveAttribute("href", "/schedules?q=acme&size=2");
+    ).toHaveAttribute("href", "/schedules?q=acme&size=3");
   });
 
-  it("links the next page, keeping the query", async () => {
+  it("links the next page, keeping the query, and carries a Legal Entity's Pay groups on to it", async () => {
     renderAt("/schedules?q=acme&size=2", data);
 
-    expect((await shown()).map(({ legalName }) => legalName)).toEqual([
-      "Acme Construction Ireland Ltd",
-      "Acme Construction Ltd",
+    expect(await shown()).toEqual([
+      { legalName: "Acme Construction Ireland Ltd", payGroups: ["Weekly"] },
+      {
+        legalName: "Acme Construction Ltd",
+        payGroups: ["Fortnightly site staff"],
+      },
     ]);
-    expect(
+    fireEvent.click(
       within(await list()).getByRole("link", { name: "Next page" }),
-    ).toHaveAttribute("href", "/schedules?q=acme&page=2&size=2");
+    );
+
+    await waitFor(() =>
+      expect(location()).toBe("/schedules?q=acme&page=2&size=2"),
+    );
+    await waitFor(async () =>
+      expect(await shown()).toEqual([
+        { legalName: "Acme Construction Ltd", payGroups: ["Monthly"] },
+        {
+          legalName: "Acme Construction (Scotland) Ltd",
+          payGroups: ["Monthly"],
+        },
+      ]),
+    );
   });
 
-  it("lists Archived Pay groups after the open ones, marked, and Archived Legal Entities only with Show Archived", async () => {
-    const archived = await addLegalEntity("Zephyr Archived Ltd");
-    const archivedOld = await data.addPayGroup(archived, {
+  it("leaves Archived Pay groups and those of Archived Legal Entities out, and Show Archived lists only them", async () => {
+    const closed = await addLegalEntity("Zephyr Archived Ltd");
+    const closedOld = await data.addPayGroup(closed, {
       ...monthlyPayGroup,
       name: "Alpha monthly",
     });
-    if (!archivedOld.ok) throw new Error(archivedOld.failure);
-    await data.archivePayGroup(archived, archivedOld.value.id);
-    await data.archiveLegalEntity(archived);
+    if (!closedOld.ok) throw new Error(closedOld.failure);
+    await data.archivePayGroup(closed, closedOld.value.id);
+    await data.archiveLegalEntity(closed);
     const open = await addLegalEntity("Zephyr Open Ltd");
     const added = await data.addPayGroup(open, {
       ...monthlyPayGroup,
@@ -219,15 +237,10 @@ describe("/schedules", () => {
     renderAt("/schedules?q=zephyr", data);
 
     expect(await shown()).toEqual([
-      {
-        legalName: "Zephyr Open Ltd",
-        payGroups: ["Monthly", "Alpha monthly (Archived)"],
-      },
+      { legalName: "Zephyr Open Ltd", payGroups: ["Monthly"] },
     ]);
 
-    fireEvent.click(
-      within(await list()).getByRole("link", { name: "Show Archived" }),
-    );
+    await toggleArchived();
 
     await waitFor(() =>
       expect(location()).toBe("/schedules?q=zephyr&archived"),
@@ -236,12 +249,35 @@ describe("/schedules", () => {
       expect(await shown()).toEqual([
         {
           legalName: "Zephyr Archived Ltd",
-          payGroups: ["Monthly", "Alpha monthly (Archived)"],
+          payGroups: ["Monthly", "Alpha monthly"],
         },
+        { legalName: "Zephyr Open Ltd", payGroups: ["Alpha monthly"] },
       ]),
     );
+    expect(chips()).toEqual(["Archived"]);
+    // Which of an Archived Legal Entity's are Archived themselves.
     expect(
-      within(await list()).getByRole("link", { name: "Hide Archived" }),
-    ).toHaveAttribute("href", "/schedules?q=zephyr");
+      (await rowsIn("Schedules")).map((row) => fieldsOf(row).at(-1)),
+    ).toEqual(["No Live Schedules", "Archived", "Archived"]);
+  });
+
+  it("keeps the calendar's options through a search, without the Cycles hidden", async () => {
+    renderAt(`/schedules/${recipherMonthly}?view=year&hide=regular`, data);
+
+    fireEvent.change(
+      within(await list()).getByRole("searchbox", {
+        name: "Search Pay groups",
+      }),
+      { target: { value: "acme" } },
+    );
+
+    await waitFor(() => expect(location()).toContain("q=acme"));
+    expect(location()).toContain("view=year");
+    await waitFor(async () =>
+      expect((await linksIn("Schedules"))[0]).toHaveAttribute(
+        "href",
+        expect.stringMatching(/\?q=acme&view=year$/),
+      ),
+    );
   });
 });

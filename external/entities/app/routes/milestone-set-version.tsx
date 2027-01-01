@@ -22,10 +22,7 @@ import {
 } from "../lib/fga.server";
 import { MilestoneList } from "../components/milestone-list";
 import { MilestoneSetHeader } from "../components/milestone-set-header";
-import {
-  BackToMilestoneSets,
-  MilestoneSetNotFound,
-} from "../components/milestone-set-not-found";
+import { MilestoneSetNotFound } from "../components/not-found";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import {
   keepMilestoneSetSearch,
@@ -174,7 +171,6 @@ export default function MilestoneSetVersion({
   return (
     <article className="flex flex-col gap-4">
       <MilestoneSetHeader
-        back={<BackToMilestoneSets />}
         milestoneSet={milestoneSet}
         badges={
           <Badge variant="outline">

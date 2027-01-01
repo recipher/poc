@@ -1,7 +1,7 @@
 import { data, redirect } from "react-router";
 
 import { requireLegalEntityManager } from "../lib/legal-entity-access.server";
-import { LegalEntityNotFound } from "../components/legal-entity-not-found";
+import { LegalEntityNotFound } from "../components/not-found";
 import { SupplementaryCycleForm } from "../components/supplementary-cycle-form";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { openLegalEntity } from "../data/pay-group-save.server";

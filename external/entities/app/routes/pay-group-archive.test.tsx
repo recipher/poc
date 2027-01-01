@@ -19,6 +19,7 @@ import {
 } from "../test/schedules";
 import { networkFailure, serverError } from "../test/server-action";
 import { regularCycleOf } from "../lib/schedules/schedule-keys";
+import { findToast, queryToast } from "../test/toasts";
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -235,9 +236,7 @@ describe("archiving a Pay group", () => {
 
     await archive("Monthly");
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Archived Monthly",
-    );
+    expect(await findToast("status")).toHaveTextContent("Archived Monthly");
     await waitFor(async () =>
       expect(await listed()).toEqual(["Weekly", "Monthly (Archived)"]),
     );
@@ -272,7 +271,7 @@ describe("archiving a Pay group", () => {
       "aria-disabled",
       "true",
     );
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(queryToast("status")).toBeNull();
   });
 
   it.each([
@@ -291,7 +290,7 @@ describe("archiving a Pay group", () => {
       expect(await screen.findByRole("alert")).toHaveTextContent(
         "Couldn’t archive Monthly: something went wrong. Try again.",
       );
-      expect(screen.queryByRole("status")).toBeNull();
+      expect(queryToast("status")).toBeNull();
       expect(screen.queryByRole("dialog")).toBeNull();
       expect(await listed()).toEqual(["Monthly", "Weekly"]);
     },
@@ -312,9 +311,7 @@ describe("restoring a Pay group", () => {
 
     fireEvent.click(await action("Weekly", "Restore"));
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Restored Weekly",
-    );
+    expect(await findToast("status")).toHaveTextContent("Restored Weekly");
     expect(screen.queryByRole("dialog")).toBeNull();
     await waitFor(async () =>
       expect(await listed()).toEqual(["Monthly", "Weekly"]),
