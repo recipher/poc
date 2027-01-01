@@ -456,6 +456,31 @@ Setting a Policy up uses the shared radios, field and sizes. What’s set here i
 
 These are 10 of the 48 pairs. The rest: [before](1689/before) and [after](1689/after).
 
+## #1690: Time’s Time off, arrival and occasion forms
+
+One date range for every first and last day, stacked on a phone. Each error is beside its field, every save shows a toast, and cancelling what’s Approved asks first. Track’s Pay date filter takes the same range.
+
+| | Before | After |
+| --- | --- | --- |
+| Leave for one day | <img src="1690/before/form-one-day-desktop-light.png" width="360"> | <img src="1690/after/form-one-day-desktop-light.png" width="360"> |
+| What’s missing, beside its field | <img src="1690/before/form-wrong-desktop-light.png" width="360"> | <img src="1690/after/form-wrong-desktop-light.png" width="360"> |
+| The same, on a phone | <img src="1690/before/form-wrong-phone-light.png" width="180"> | <img src="1690/after/form-wrong-phone-light.png" width="180"> |
+| Absence with no last day yet, in dark | <img src="1690/before/form-open-desktop-dark.png" width="360"> | <img src="1690/after/form-open-desktop-dark.png" width="360"> |
+| Leave for a new Arrival | <img src="1690/before/form-arrival-desktop-light.png" width="360"> | <img src="1690/after/form-arrival-desktop-light.png" width="360"> |
+| The same, on a phone in dark | <img src="1690/before/form-arrival-phone-dark.png" width="180"> | <img src="1690/after/form-arrival-phone-dark.png" width="180"> |
+| Leave for something that happened | <img src="1690/before/form-occasion-desktop-light.png" width="360"> | <img src="1690/after/form-occasion-desktop-light.png" width="360"> |
+| Correcting dates | <img src="1690/before/form-correct-dates-desktop-light.png" width="360"> | <img src="1690/after/form-correct-dates-desktop-light.png" width="360"> |
+| Cancelling your own Approved Time off asks first | <img src="1690/before/cancel-own-desktop-light.png" width="360"> | <img src="1690/after/cancel-own-desktop-light.png" width="360"> |
+| Cancelling a Worker’s, on a phone | <img src="1690/before/cancel-worker-phone-light.png" width="180"> | <img src="1690/after/cancel-worker-phone-light.png" width="180"> |
+| Editing an Arrival | <img src="1690/before/arrival-edit-desktop-light.png" width="360"> | <img src="1690/after/arrival-edit-desktop-light.png" width="360"> |
+| The toast, in dark | <img src="1690/before/toast-desktop-dark.png" width="360"> | <img src="1690/after/toast-desktop-dark.png" width="360"> |
+| An Adjustment to a Rolling period | <img src="1690/before/adjust-rolling-desktop-light.png" width="360"> | <img src="1690/after/adjust-rolling-desktop-light.png" width="360"> |
+| Stopping a Yearly addition | <img src="1690/before/yearly-stop-desktop-light.png" width="360"> | <img src="1690/after/yearly-stop-desktop-light.png" width="360"> |
+| The Timesheet export, on a phone | <img src="1690/before/timesheet-export-phone-light.png" width="180"> | <img src="1690/after/timesheet-export-phone-light.png" width="180"> |
+| Track’s Filter panel, on a phone | <img src="1690/before/track-filter-phone-light.png" width="180"> | <img src="1690/after/track-filter-phone-light.png" width="180"> |
+
+These are 16 of the 92 pairs. The rest: [before](1690/before) and [after](1690/after).
+
 ## #1692 and #1693: Account
 
 In their own pull request. Each “before” is `main`. Account moves onto the shared list, filter, dialogs and Notes, and its Closures and holidays onto a new shared editor.
