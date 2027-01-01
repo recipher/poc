@@ -367,9 +367,7 @@ describe("/settings, which Entities no longer has", () => {
 describe("/teams/new", () => {
   async function openAdd(search = "") {
     renderAt(`/teams${search}`, data);
-    fireEvent.click(
-      await screen.findByRole("link", { name: "Add Operations team" }),
-    );
+    fireEvent.click(await screen.findByRole("link", { name: "Add team" }));
     await screen.findByRole("heading", { name: "Add an Operations team" });
   }
 

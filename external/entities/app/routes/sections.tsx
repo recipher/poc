@@ -95,7 +95,7 @@ const sectionsFor = (
     path: operationsTeamsPath,
     keep: keepOperationsTeamSearch,
     administrator: true,
-    action: add("Add Operations team", `${operationsTeamsPath}/new`),
+    action: add("Add team", `${operationsTeamsPath}/new`),
   },
 ];
 
