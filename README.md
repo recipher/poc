@@ -406,6 +406,37 @@ With no “before”:
 
 These are 17 of the 128 pairs, and the new views. The rest: [before](1687/before) and [after](1687/after).
 
+## #1688: Time’s Policy settings
+
+Every dialog of a Policy’s settings is on the shared fields, radios, checkboxes and date picker. What’s wrong shows beside its field before anything is sent, and brings that field into view. Each save shows a toast, and withdrawing a Type asks first.
+
+| | Before | After |
+| --- | --- | --- |
+| A Type’s settings | <img src="1688/before/policy-type-dialog-desktop-light.png" width="360"> | <img src="1688/after/policy-type-dialog-desktop-light.png" width="360"> |
+| An Allowance that’s wrong | <img src="1688/before/dialog-type-wrong-desktop-light.png" width="360"> | <img src="1688/after/dialog-type-wrong-desktop-light.png" width="360"> |
+| The same, on a phone | <img src="1688/before/dialog-type-wrong-phone-light.png" width="180"> | <img src="1688/after/dialog-type-wrong-phone-light.png" width="180"> |
+| Carry-over and pro-rating, in dark | <img src="1688/before/dialog-type-carry-over-desktop-dark.png" width="360"> | <img src="1688/after/dialog-type-carry-over-desktop-dark.png" width="360"> |
+| Per Rolling period | <img src="1688/before/dialog-type-rolling-desktop-light.png" width="360"> | <img src="1688/after/dialog-type-rolling-desktop-light.png" width="360"> |
+| Per Arrival | <img src="1688/before/dialog-type-arrival-desktop-light.png" width="360"> | <img src="1688/after/dialog-type-arrival-desktop-light.png" width="360"> |
+| Calendar days, in dark | <img src="1688/before/dialog-type-calendar-days-desktop-dark.png" width="360"> | <img src="1688/after/dialog-type-calendar-days-desktop-dark.png" width="360"> |
+| A Step that’s wrong | <img src="1688/before/dialog-steps-wrong-desktop-light.png" width="360"> | <img src="1688/after/dialog-steps-wrong-desktop-light.png" width="360"> |
+| A Case that’s wrong, in dark | <img src="1688/before/dialog-cases-wrong-desktop-dark.png" width="360"> | <img src="1688/after/dialog-cases-wrong-desktop-dark.png" width="360"> |
+| Protected days | <img src="1688/before/dialog-protected-days-desktop-light.png" width="360"> | <img src="1688/after/dialog-protected-days-desktop-light.png" width="360"> |
+| The Timesheet, with its date | <img src="1688/before/dialog-timesheet-desktop-light.png" width="360"> | <img src="1688/after/dialog-timesheet-desktop-light.png" width="360"> |
+| Holidays, on a phone in dark | <img src="1688/before/dialog-holidays-phone-dark.png" width="180"> | <img src="1688/after/dialog-holidays-phone-dark.png" width="180"> |
+| A Leave year’s day that’s wrong | <img src="1688/before/dialog-leave-year-wrong-desktop-light.png" width="360"> | <img src="1688/after/dialog-leave-year-wrong-desktop-light.png" width="360"> |
+| A Full-time week that’s wrong | <img src="1688/before/dialog-full-time-week-wrong-desktop-light.png" width="360"> | <img src="1688/after/dialog-full-time-week-wrong-desktop-light.png" width="360"> |
+| The Leave year, in Policy setup | <img src="1688/before/setup-leave-year-desktop-light.png" width="360"> | <img src="1688/after/setup-leave-year-desktop-light.png" width="360"> |
+
+With no “before”:
+
+| | In light | In dark |
+| --- | --- | --- |
+| Withdrawing a Type, which went at once | <img src="1688/after/dialog-withdraw-desktop-light.png" width="360"> | <img src="1688/after/dialog-withdraw-desktop-dark.png" width="360"> |
+| The same, on a phone | <img src="1688/after/dialog-withdraw-phone-light.png" width="180"> | <img src="1688/after/dialog-withdraw-phone-dark.png" width="180"> |
+
+These are 15 of the 104 pairs, and the new view. The rest: [before](1688/before) and [after](1688/after).
+
 ## #1692 and #1693: Account
 
 In their own pull request. Each “before” is `main`. Account moves onto the shared list, filter, dialogs and Notes, and its Closures and holidays onto a new shared editor.
