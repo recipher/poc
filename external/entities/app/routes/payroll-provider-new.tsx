@@ -1,3 +1,4 @@
+import { invalidIn, toastSubmission } from "@poc/ui/react-router";
 import { redirect } from "react-router";
 
 import {
@@ -19,7 +20,7 @@ import {
   payrollProviderFields,
   payrollProviderNameTaken,
 } from "../lib/payroll-providers";
-import { invalidIn, toastSubmission } from "../lib/submission-toast";
+import { recordToasts } from "../lib/record-toasts";
 
 import type { Route } from "./+types/payroll-provider-new";
 
@@ -55,7 +56,7 @@ export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  return toastSubmission(serverAction, request, "payrollProviderName");
+  return toastSubmission(serverAction, request, recordToasts);
 }
 
 export function meta() {

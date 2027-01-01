@@ -35,7 +35,7 @@ function kindValue(value: unknown) {
 
 function membersValue(value: unknown) {
   if (!Array.isArray(value)) return rawValue(value);
-  if (value.length === 0) return "None";
+  if (value.length === 0) return "—";
   return (
     <ul className="flex flex-col gap-1">
       {(value as Member[]).map(({ email }) => (

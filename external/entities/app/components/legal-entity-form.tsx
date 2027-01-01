@@ -7,8 +7,9 @@ import { Input } from "@poc/ui/components/input";
 import { RegionSelect, regionField } from "@poc/ui/components/region-select";
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
 import { isCountry } from "@poc/ui/lib/countries";
+import { useSubmission } from "@poc/ui/react-router";
 import { useState, type ReactNode } from "react";
-import { Form, Link, useNavigation, type To } from "react-router";
+import { Form, Link, type To } from "react-router";
 
 import type {
   AccountListing,
@@ -86,7 +87,7 @@ export function LegalEntityForm({
   invalid,
   cancelTo,
 }: LegalEntityFormProps) {
-  const saving = useNavigation().state === "submitting";
+  const { running: saving } = useSubmission({});
   const checks = useInlineChecks<Field | PayGroupField>({
     fields: legalEntity ? legalEntityFields : addFields,
     check: !legalEntity
@@ -243,7 +244,7 @@ export function LegalEntityForm({
               (control) => (
                 <Input
                   {...control}
-                  value={legalEntity?.operationsTeam?.name ?? "None"}
+                  value={legalEntity?.operationsTeam?.name ?? "None yet"}
                   readOnly
                 />
               ),

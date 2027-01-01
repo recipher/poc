@@ -321,7 +321,7 @@ describe("addWorkedHoliday", () => {
 
     expect(await data.findPartyHolidays(recipher, 2031)).toMatchObject({
       held: false,
-      days: [{ kind: "worked-holiday", date: "2031-01-01" }],
+      days: [{ kind: "workedHoliday", date: "2031-01-01" }],
       years: [...seededYears, 2031],
     });
   });

@@ -24,9 +24,12 @@ import {
   TrashIcon,
 } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
+import { Checkbox } from "@poc/ui/components/checkbox";
+import { DetailList } from "@poc/ui/components/detail-list";
 import { FormField } from "@poc/ui/components/form-field";
 import { FormSection } from "@poc/ui/components/form-section";
 import { Input } from "@poc/ui/components/input";
+import { RadioGroup, RadioGroupItem } from "@poc/ui/components/radio-group";
 import {
   Select,
   SelectContent,
@@ -36,8 +39,9 @@ import {
 } from "@poc/ui/components/select";
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
 import { cn } from "@poc/ui/lib/utils";
+import { useSubmission } from "@poc/ui/react-router";
 import { useEffect, useId, useRef, useState } from "react";
-import { Form, Link, useNavigation, type To } from "react-router";
+import { Form, Link, type To } from "react-router";
 
 import {
   checkMilestoneSet,
@@ -100,7 +104,7 @@ export function MilestoneSetForm({
   invalid,
   cancelTo,
 }: MilestoneSetFormProps) {
-  const saving = useNavigation().state === "submitting";
+  const { running: saving } = useSubmission({});
   const values = invalid?.values;
   const [rows, setRows] = useState(() =>
     values
@@ -374,12 +378,12 @@ function FixedFrequencyAndKind({
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-sm">
-        <dt className="font-medium">Pay frequency</dt>
-        <dd>{milestoneSetPoolNames[frequency]}</dd>
-        <dt className="font-medium">Kind</dt>
-        <dd>{milestoneSetKindNames[kind]}</dd>
-      </dl>
+      <DetailList
+        details={[
+          { label: "Pay frequency", value: milestoneSetPoolNames[frequency] },
+          { label: "Kind", value: milestoneSetKindNames[kind] },
+        ]}
+      />
       <p className="text-xs text-muted-foreground">
         A Milestone set’s Pay frequency and kind never change
       </p>
@@ -398,60 +402,27 @@ function KindChoice({
   kind: MilestoneSetKind | undefined;
   onChoose: (kind: MilestoneSetKind) => void;
 }) {
-  const kindField = field("kind");
-  const help = `${kindField.id}-help`;
   return (
-    // A radio pair, so it's a group labelled Kind, not one control.
-    <div data-field="kind" className="flex flex-col gap-1.5">
-      <span
-        id={`${kindField.id}-label`}
-        className={cn(
-          "text-sm leading-none font-medium",
-          kindField.error && "text-destructive",
-        )}
-      >
-        Kind
-      </span>
-      <div
-        role="radiogroup"
-        aria-labelledby={`${kindField.id}-label`}
-        aria-describedby={help}
-        aria-invalid={kindField.error ? true : undefined}
-        className="flex gap-6 py-1"
-      >
-        {milestoneSetKinds.map((each, index) => (
-          <label key={each} className="flex items-center gap-2 text-sm">
-            <input
-              type="radio"
-              name="kind"
-              value={each}
-              // The first takes the field's id, so Save can go to it.
-              id={index === 0 ? kindField.id : undefined}
-              checked={kind === each}
-              onChange={() => onChoose(each)}
-              className="size-4 accent-primary"
-            />
-            {milestoneSetKindNames[each]}
-          </label>
-        ))}
-      </div>
-      {/*
-       * No room kept for an error, unlike a field's: Kind has no hint, and
-       * ends the group on Add, where an empty line reads as padding.
-       */}
-      <p
-        id={help}
-        aria-live="polite"
-        className={cn(
-          "text-xs",
-          kindField.error
-            ? "font-medium text-destructive"
-            : "text-muted-foreground",
-        )}
-      >
-        {kindField.error}
-      </p>
-    </div>
+    <FormField {...field("kind")} group label="Kind">
+      {(control) => (
+        <RadioGroup
+          {...control}
+          name="kind"
+          value={kind ?? null}
+          onValueChange={(chosen) => {
+            if (isMilestoneSetKind(chosen)) onChoose(chosen);
+          }}
+          required
+          className="flex-row flex-wrap"
+        >
+          {milestoneSetKinds.map((each) => (
+            <RadioGroupItem key={each} value={each}>
+              {milestoneSetKindNames[each]}
+            </RadioGroupItem>
+          ))}
+        </RadioGroup>
+      )}
+    </FormField>
   );
 }
 
@@ -518,8 +489,6 @@ function MilestoneRowFields({
 }) {
   const { item, handle, dragging } = useSortableRow(row);
   const fieldOf = (part: string) => field(milestoneField(row.key, part));
-  const parties = fieldOf("parties");
-  const partiesHelp = `${parties.id}-help`;
   const buttonId = milestoneButtonId(row.key);
   const shownParties = partyKinds
     // Account only on an External set.
@@ -593,51 +562,38 @@ function MilestoneRowFields({
         name={milestoneField(row.key, "side")}
         value={row.side}
       />
-      <fieldset
-        data-field={parties.name}
-        aria-describedby={partiesHelp}
-        aria-invalid={parties.error ? true : undefined}
-        className="flex flex-col gap-1.5 sm:col-span-4"
-      >
-        <legend
-          className={cn(
-            "mb-1.5 text-sm leading-none font-medium",
-            parties.error && "text-destructive",
+      <div className="sm:col-span-4">
+        <FormField {...fieldOf("parties")} group label="Parties">
+          {({ "aria-labelledby": labelledBy, ...firstControl }) => (
+            <div
+              role="group"
+              aria-labelledby={labelledBy}
+              className="flex flex-wrap gap-x-6 gap-y-1 py-1"
+            >
+              {shownParties.map((party, index) => (
+                // `relative` holds the hidden input that Radix submits.
+                <label
+                  key={party}
+                  className="relative flex items-center gap-2 text-sm"
+                >
+                  <Checkbox
+                    // Save goes to the first, which reads the error, but it's
+                    // about them all.
+                    {...(index === 0 && firstControl)}
+                    aria-invalid={firstControl["aria-invalid"]}
+                    name={milestoneField(row.key, party)}
+                    checked={row[party]}
+                    onCheckedChange={(checked) =>
+                      onChange({ [party]: checked === true })
+                    }
+                  />
+                  {partyNames[party]}
+                </label>
+              ))}
+            </div>
           )}
-        >
-          Parties
-        </legend>
-        <div className="flex flex-wrap gap-x-6 gap-y-1 py-1">
-          {shownParties.map((party, index) => (
-            <label key={party} className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                name={milestoneField(row.key, party)}
-                // The first takes the field's id, so Save can go to it.
-                id={index === 0 ? parties.id : undefined}
-                checked={row[party]}
-                onChange={(event) =>
-                  onChange({ [party]: event.target.checked })
-                }
-                className="size-4 accent-primary"
-              />
-              {partyNames[party]}
-            </label>
-          ))}
-        </div>
-        <p
-          id={partiesHelp}
-          aria-live="polite"
-          className={cn(
-            "min-h-4 text-xs",
-            parties.error
-              ? "font-medium text-destructive"
-              : "text-muted-foreground",
-          )}
-        >
-          {parties.error}
-        </p>
-      </fieldset>
+        </FormField>
+      </div>
       <div className="flex items-start gap-1 sm:justify-end">
         <Button
           {...handle}

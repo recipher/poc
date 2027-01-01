@@ -391,7 +391,7 @@ describe("/entities/:id", () => {
       Country: "Brazil",
       "Payroll provider": "Recipher Payroll",
       "Operations team": "Portugal Payroll Team",
-      "Registration number": "None",
+      "Registration number": "None yet",
       "Pay group": "Monthly · paid 5 days after the period ends",
     });
     expect(heading.parentElement).toHaveTextContent(
@@ -433,7 +433,7 @@ describe("/entities/:id", () => {
     ).toHaveAttribute("href", "/teams/01KJ4M8Z2B3W5Q6R7T8V9TM004");
   });
 
-  it("shows None for the Operations team of one from before Operations teams", async () => {
+  it("shows None yet for the Operations team of one from before Operations teams", async () => {
     const id = newId();
     await owner
       .insertInto("legalEntities")
@@ -452,7 +452,7 @@ describe("/entities/:id", () => {
 
     const page = await screen.findByRole("article");
     const heading = within(page).getByRole("heading", { level: 2 });
-    expect(detailsOf(heading)).toMatchObject({ "Operations team": "None" });
+    expect(detailsOf(heading)).toMatchObject({ "Operations team": "None yet" });
   });
 
   it("shows an Internal one's details, Internal not a link", async () => {

@@ -56,7 +56,7 @@ export function OperationsTeam({
   operationsTeam: OperationsTeamListing | null;
   linked: boolean;
 }) {
-  if (!operationsTeam) return "None";
+  if (!operationsTeam) return "None yet";
   return (
     <OptionalLink
       to={`${operationsTeamsPath}/${operationsTeam.id}`}

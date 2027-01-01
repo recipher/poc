@@ -1,5 +1,5 @@
 import { Badge } from "@poc/ui/components/badge";
-import { exactTime } from "@poc/ui/lib/relative-time";
+import { Moment } from "@poc/ui/components/moment";
 import { Link } from "react-router";
 
 import { requireAdministrator } from "../lib/fga.server";
@@ -52,14 +52,7 @@ function VersionRow({
           </span>
         )}
       </span>
-      <time
-        dateTime={version.madeAt.toISOString()}
-        className="text-sm text-muted-foreground"
-        // In the reader's time zone, which the server doesn't know.
-        suppressHydrationWarning
-      >
-        {exactTime(version.madeAt)}
-      </time>
+      <Moment at={version.madeAt} className="text-sm text-muted-foreground" />
     </li>
   );
 }

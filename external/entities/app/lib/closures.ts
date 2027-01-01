@@ -1,7 +1,5 @@
 import { rawValue, type ChangeField } from "@poc/ui/patterns/changes-tab";
-import { isDate } from "@poc/ui/lib/date";
-
-import { formatWeekdayDate } from "./pay-groups";
+import { formatDate, isDate } from "@poc/ui/lib/date";
 
 const isClosure = (value: unknown): value is { date: string; name: unknown } =>
   typeof value === "object" &&
@@ -13,9 +11,9 @@ export const closureChangeField = {
   label: "Closure",
   format: (value) =>
     value === null
-      ? "None"
+      ? rawValue(value)
       : isClosure(value)
-        ? `${formatWeekdayDate(value.date)}${typeof value.name === "string" ? ` · ${value.name}` : ""}`
+        ? `${formatDate(value.date, { weekday: true })}${typeof value.name === "string" ? ` · ${value.name}` : ""}`
         : rawValue(value),
 } satisfies ChangeField;
 
@@ -23,8 +21,8 @@ export const workedHolidayChangeField = {
   label: "Worked Holiday",
   format: (value) =>
     value === null
-      ? "None"
+      ? rawValue(value)
       : typeof value === "string" && isDate(value)
-        ? formatWeekdayDate(value)
+        ? formatDate(value, { weekday: true })
         : rawValue(value),
 } satisfies ChangeField;

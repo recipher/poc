@@ -159,9 +159,7 @@ test("an Administrator adds themselves and a colleague to an Operations team and
     "Members",
     "Changes",
   ]);
-  await expect(
-    page.getByText("This Operations team operates no Legal Entity yet."),
-  ).toBeVisible();
+  await expect(page.getByText("No Legal Entities yet")).toBeVisible();
   await page.getByRole("link", { name: "Edit", exact: true }).click();
   await expect(page).toHaveURL(/\/teams\/[0-9A-Z]{26}\/edit$/);
   const edit = page.getByRole("form", { name: "Edit Members Journey Team" });

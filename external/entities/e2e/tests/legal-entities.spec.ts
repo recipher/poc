@@ -289,7 +289,7 @@ test("an Administrator Archives a Legal Entity, then restores it from Show Archi
     name: "Archive Evergreen Maintenance K.K.?",
   });
   await expect(dialog).toContainText(
-    "It leaves the list of Legal Entities but still opens by its link. You can restore it from Show Archived.",
+    "It leaves the list of Legal Entities, but its link still works. To restore it, turn on Show Archived under Filter.",
   );
   await dialog.getByRole("button", { name: "Archive" }).click();
   await expect(
@@ -376,8 +376,6 @@ test("an Administrator edits a Legal Entity, and its Changes show what changed",
   await expect(edited).toContainText(
     "Legal nameDunmore Estates (Pty) Ltd → Dunmore Estates Holdings (Pty) Ltd",
   );
-  await expect(edited).toContainText(
-    "Registration number2015/123456/07 → None",
-  );
+  await expect(edited).toContainText("Registration number2015/123456/07 → —");
   await expect(edited).not.toContainText("Country");
 });

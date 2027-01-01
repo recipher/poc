@@ -1,19 +1,16 @@
 import { ArrowUturnLeftIcon } from "@heroicons/react/16/solid";
 import { Badge } from "@poc/ui/components/badge";
 import { Button } from "@poc/ui/components/button";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@poc/ui/components/dialog";
 import { toastSuccess } from "@poc/ui/components/sonner";
-import { exactTime } from "@poc/ui/lib/relative-time";
-import { useState } from "react";
+import { Moment } from "@poc/ui/components/moment";
+import { BackLink } from "@poc/ui/patterns/back-link";
+import { ConfirmDialog } from "@poc/ui/patterns/confirm-dialog";
+import {
+  leaveUnsaved,
+  toastSubmission,
+  useLeaveUnsaved,
+  useSubmission,
+} from "@poc/ui/react-router";
 import { data, Form, Link, redirect } from "react-router";
 
 import {
@@ -31,11 +28,7 @@ import {
   useMilestoneSetSearch,
 } from "../lib/milestone-set-search";
 import type { MilestoneSetWithOneVersion } from "../lib/milestone-sets";
-import {
-  leaveUnsaved,
-  toastSubmission,
-  useLeaveUnsaved,
-} from "../lib/submission-toast";
+import { nameIn, recordToasts } from "../lib/record-toasts";
 
 import type { Route } from "./+types/milestone-set-version";
 
@@ -83,14 +76,10 @@ export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  const form = await request.clone().formData();
-  const name = String(form.get("milestoneSetName"));
-  const version = String(form.get("version"));
-  const written = await toastSubmission(
-    serverAction,
-    request,
-    "milestoneSetName",
-  );
+  const submitted = await request.clone().formData();
+  const name = nameIn(submitted);
+  const version = String(submitted.get("version"));
+  const written = await toastSubmission(serverAction, request, recordToasts);
   if (written && "refused" in written) {
     return leaveUnsaved(
       `Couldn’t revert ${name} to version ${version}: ${written.refused}`,
@@ -121,42 +110,34 @@ function RevertMilestoneSet({
   name: string;
   number: number;
 }) {
-  const [open, setOpen] = useState(false);
+  const reverting = useSubmission({ intent: "revert" });
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
+    <ConfirmDialog
+      trigger={
         <Button variant="outline" size="sm">
           <ArrowUturnLeftIcon aria-hidden className="size-4" />
           Revert to this version
         </Button>
-      </DialogTrigger>
-      <DialogContent showCloseButton={false}>
-        <DialogHeader>
-          <DialogTitle>
-            Revert {name} to version {number}?
-          </DialogTitle>
-          <DialogDescription>
-            This makes a new version, the latest, with version {number}’s
-            Milestones. No version is removed, so Schedules built on them keep
-            them.
-          </DialogDescription>
-        </DialogHeader>
-        <Form method="post" onSubmit={() => setOpen(false)}>
+      }
+      verb="Revert"
+      record={`${name} to version ${number}`}
+      text={
+        <p>
+          This makes a new version, the latest, with version {number}’s
+          Milestones. No version is removed, so Schedules built on them keep
+          them, and you can revert to another.
+        </p>
+      }
+      {...reverting}
+      renderForm={({ children, ...props }) => (
+        <Form method="post" {...props}>
+          <input type="hidden" name="intent" value="revert" />
           <input type="hidden" name="milestoneSetName" value={name} />
           <input type="hidden" name="version" value={number} />
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button type="button" variant="outline">
-                Cancel
-              </Button>
-            </DialogClose>
-            <Button type="submit" name="intent" value="revert">
-              Revert
-            </Button>
-          </DialogFooter>
+          {children}
         </Form>
-      </DialogContent>
-    </Dialog>
+      )}
+    />
   );
 }
 
@@ -170,6 +151,18 @@ export default function MilestoneSetVersion({
 
   return (
     <article className="flex flex-col gap-4">
+      <BackLink
+        place="Versions"
+        renderLink={(props) => (
+          <Link
+            to={{
+              pathname: `${milestoneSetsPath}/${milestoneSet.id}/versions`,
+              search,
+            }}
+            {...props}
+          />
+        )}
+      />
       <MilestoneSetHeader
         milestoneSet={milestoneSet}
         badges={
@@ -196,14 +189,7 @@ export default function MilestoneSetVersion({
             label: "Made",
             value: (
               <>
-                {version.madeBy.name},{" "}
-                <time
-                  dateTime={version.madeAt.toISOString()}
-                  // In the reader's time zone, which the server doesn't know.
-                  suppressHydrationWarning
-                >
-                  {exactTime(version.madeAt)}
-                </time>
+                {version.madeBy.name}, <Moment at={version.madeAt} />
               </>
             ),
           },
@@ -217,15 +203,6 @@ export default function MilestoneSetVersion({
               ]),
         ]}
       />
-      <Link
-        to={{
-          pathname: `${milestoneSetsPath}/${milestoneSet.id}/versions`,
-          search,
-        }}
-        className="self-start text-sm underline"
-      >
-        All versions
-      </Link>
       <MilestoneList milestones={version.milestones} />
     </article>
   );

@@ -4,21 +4,12 @@ import { Remove } from "./remove";
 
 export function RemoveMember({
   email,
-  consequence,
+  text,
 }: {
   email: string;
-  consequence: ReactNode;
+  text: ReactNode;
 }) {
-  return (
-    <Remove
-      label={`Remove ${email}`}
-      title={`Remove ${email}?`}
-      value={email}
-      field="email"
-      intent="remove"
-      consequence={consequence}
-    />
-  );
+  return <Remove record={email} field="email" intent="remove" text={text} />;
 }
 
 export function RemoveDomain({
@@ -30,15 +21,13 @@ export function RemoveDomain({
 }) {
   return (
     <Remove
-      label={`Remove ${domain}`}
-      title={`Remove ${domain}?`}
-      value={domain}
+      record={domain}
       field="domain"
       intent="remove-domain"
-      consequence={
+      text={
         members === 0
-          ? "No member is at it. Nobody at it can be added until it’s listed again."
-          : `This ends ${members === 1 ? "1 membership" : `${members} memberships`} at it, at once. Nobody at it can be added until it’s listed again.`
+          ? "No member is at it. Nobody at it can be added until you add it again."
+          : `This ends ${members === 1 ? "1 membership" : `${members} memberships`} at it, at once. You can add it again, but that won’t bring ${members === 1 ? "it" : "them"} back.`
       }
     />
   );

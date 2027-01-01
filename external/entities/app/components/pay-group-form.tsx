@@ -2,6 +2,7 @@ import { Button } from "@poc/ui/components/button";
 import { FormSection } from "@poc/ui/components/form-section";
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
 import type { Country } from "@poc/ui/lib/countries";
+import { useLeaveUnsaved } from "@poc/ui/react-router";
 import { Form, Link, useNavigation } from "react-router";
 
 import {
@@ -14,7 +15,6 @@ import type { MilestoneSetOption } from "../lib/pay-group-milestone-sets";
 import type { PayGroup, PayGroupStructure } from "../lib/pay-groups";
 import type { PayrollProvider } from "../lib/payroll-providers";
 import { legalEntitiesPath, useListSearch } from "../lib/search";
-import { useLeaveUnsaved } from "../lib/submission-toast";
 import { PayGroupFields } from "./pay-group-fields";
 
 export type PayGroupFormErrors = {

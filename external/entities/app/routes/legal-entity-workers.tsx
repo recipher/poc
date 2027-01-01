@@ -1,5 +1,4 @@
 import { ShellLink } from "@poc/frame/react-router";
-import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import {
   Select,
   SelectContent,
@@ -7,9 +6,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@poc/ui/components/select";
+import { NothingYet, NoMatch } from "@poc/ui/patterns/empty-state";
 import { searchOf } from "@poc/ui/lib/search-string";
 import { data, useLocation, useNavigate } from "react-router";
 
+import { WorkerIcon } from "../components/record-icons";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { notPermitted } from "../lib/fga.server";
 import {
@@ -17,6 +18,7 @@ import {
   requireLegalEntityView,
   workersViewable,
 } from "../lib/legal-entity-access.server";
+import { workerNoun } from "../lib/nouns";
 import { workerPage } from "../lib/pages";
 import { listSearchOf, searchFor } from "../lib/search";
 
@@ -63,25 +65,33 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
   };
 }
 
+/** Shows one Pay group's Workers, or everyone's, keeping the list's search. */
+function useChoosePayGroup() {
+  const { pathname, search } = useLocation();
+  const navigate = useNavigate();
+  return (payGroup?: string) => {
+    const params = new URLSearchParams(
+      searchFor(listSearchOf(search)).slice(1),
+    );
+    if (payGroup) params.set(payGroupParam, payGroup);
+    void navigate(
+      { pathname, search: searchOf(params) },
+      { replace: true, preventScrollReset: true },
+    );
+  };
+}
+
 function PayGroupFilter({
   payGroup,
   payGroups,
-}: Pick<Route.ComponentProps["loaderData"], "payGroup" | "payGroups">) {
-  const { pathname, search } = useLocation();
-  const navigate = useNavigate();
+  onChoose,
+}: Pick<Route.ComponentProps["loaderData"], "payGroup" | "payGroups"> & {
+  onChoose: (payGroup?: string) => void;
+}) {
   return (
     <Select
       value={payGroup ?? all}
-      onValueChange={(picked) => {
-        const params = new URLSearchParams(
-          searchFor(listSearchOf(search)).slice(1),
-        );
-        if (picked !== all) params.set(payGroupParam, picked);
-        void navigate(
-          { pathname, search: searchOf(params) },
-          { replace: true, preventScrollReset: true },
-        );
-      }}
+      onValueChange={(chosen) => onChoose(chosen === all ? undefined : chosen)}
     >
       <SelectTrigger aria-label="Pay group" className="w-full sm:w-64">
         <SelectValue />
@@ -102,14 +112,30 @@ export default function LegalEntityWorkers({
   loaderData,
 }: Route.ComponentProps) {
   const { internal, payGroup, payGroups, workers } = loaderData;
+  const choosePayGroup = useChoosePayGroup();
+  const chosen = payGroups.find(({ id }) => id === payGroup);
 
   return (
     <div className="flex flex-col gap-4">
-      <PayGroupFilter payGroup={payGroup} payGroups={payGroups} />
+      <PayGroupFilter
+        payGroup={payGroup}
+        payGroups={payGroups}
+        onChoose={choosePayGroup}
+      />
       {workers.length === 0 ? (
-        <Alert role="note" className="border-0 bg-transparent px-0">
-          <AlertTitle>No Workers.</AlertTitle>
-        </Alert>
+        chosen ? (
+          <NoMatch
+            noun={workerNoun}
+            filters={[`Pay group: ${chosen.name}`]}
+            onClear={() => choosePayGroup()}
+          />
+        ) : (
+          <NothingYet
+            icon={WorkerIcon}
+            noun={workerNoun}
+            line="They appear here once they’re in one of this Legal Entity’s Pay groups."
+          />
+        )
       ) : (
         <ul aria-label="Workers" className="flex flex-col gap-1">
           {workers.map((worker) => {

@@ -4,12 +4,12 @@ export function RemoveOverseasBasis({ name }: { name: string }) {
   return (
     <Remove
       button="Remove Overseas basis"
-      title="Remove the Overseas basis?"
-      value={name}
-      className="self-start"
+      record="the Overseas basis"
       field="payrollProviderName"
+      value={name}
       intent="remove-basis"
-      consequence={`Files can’t be sent to ${name}, and its members can’t download what they were sent, until another is recorded.`}
+      className="self-start"
+      text={`Files can’t be sent to ${name}, and its members can’t download what they were sent, until you record one again.`}
     />
   );
 }

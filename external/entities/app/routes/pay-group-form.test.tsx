@@ -569,7 +569,7 @@ describe("the Pay groups tab's links to the Pay group form", () => {
     ).toBeNull();
   });
 
-  it("links the empty state, and the header's None, to Add Pay group", async () => {
+  it("links the empty state, and the header's None yet, to Add Pay group", async () => {
     const id = await addLegalEntity();
     renderAt(`/entities/${id}?q=payroll`, data);
 
@@ -579,22 +579,22 @@ describe("the Pay groups tab's links to the Pay group form", () => {
       "href",
       `/entities/${id}/pay-groups/new?q=payroll`,
     );
-    expect(screen.getByRole("link", { name: "None" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "None yet" })).toHaveAttribute(
       "href",
       `/entities/${id}/pay-groups/new?q=payroll`,
     );
   });
 
-  it("leaves the header's None unlinked on an Archived Legal Entity", async () => {
+  it("leaves the header's None yet unlinked on an Archived Legal Entity", async () => {
     const id = await addLegalEntity(true);
     renderAt(`/entities/${id}`, data);
 
     expect(await screen.findByRole("note")).toHaveTextContent(
       /^No Pay group yet$/,
     );
-    expect(screen.queryByRole("link", { name: "None" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "None yet" })).toBeNull();
     const payGroup = screen.getByText("Pay group", { selector: "dt" });
-    expect(payGroup.nextElementSibling).toHaveTextContent(/^None$/);
+    expect(payGroup.nextElementSibling).toHaveTextContent(/^None yet$/);
   });
 });
 

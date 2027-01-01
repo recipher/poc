@@ -1,7 +1,13 @@
-import {} from "@heroicons/react/16/solid";
 import { Alert, AlertTitle } from "@poc/ui/components/alert";
+import { DetailList } from "@poc/ui/components/detail-list";
 import { countryName } from "@poc/ui/lib/countries";
 import { formatDate } from "@poc/ui/lib/date";
+import {
+  invalidIn,
+  leaveUnsaved,
+  toastSubmission,
+  useLeaveUnsaved,
+} from "@poc/ui/react-router";
 import { data, redirect } from "react-router";
 
 import { OverseasBasisForm } from "../components/overseas-basis-form";
@@ -23,12 +29,7 @@ import {
   type OverseasBasis,
 } from "../lib/overseas-basis";
 import { payrollProvidersPath } from "../lib/payroll-provider-search";
-import {
-  invalidIn,
-  leaveUnsaved,
-  toastSubmission,
-  useLeaveUnsaved,
-} from "../lib/submission-toast";
+import { nameIn, recordToasts } from "../lib/record-toasts";
 import { todayInUk } from "../lib/uk-days";
 
 import type { Route } from "./+types/payroll-provider-overseas-basis";
@@ -89,15 +90,11 @@ export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  const form = await request.clone().formData();
-  const written = await toastSubmission(
-    serverAction,
-    request,
-    "payrollProviderName",
-  );
+  const submitted = await request.clone().formData();
+  const written = await toastSubmission(serverAction, request, recordToasts);
   if (written && "refused" in written) {
     return leaveUnsaved(
-      `Couldn’t change the Overseas basis of ${String(form.get("payrollProviderName"))}: ${written.refused}`,
+      `Couldn’t change the Overseas basis of ${nameIn(submitted)}: ${written.refused}`,
       written.page,
     );
   }
@@ -114,11 +111,9 @@ export default function PayrollProviderOverseasBasis({
 
   if (!needsOverseasBasis(country)) {
     return (
-      <Alert role="note" className="border-0 bg-transparent px-0">
-        <AlertTitle>
-          This Payroll provider is in the UK, so it needs no Overseas basis.
-        </AlertTitle>
-      </Alert>
+      <p className="text-sm">
+        This Payroll provider is in the UK, so it needs no Overseas basis.
+      </p>
     );
   }
   const inForce = overseasBasis !== null && isInForce(overseasBasis, today);
@@ -160,19 +155,18 @@ function Details({
 }: {
   overseasBasis: OverseasBasis;
 }) {
-  const details = [
-    ["Legal ground", overseasBasisKindNames[kind]],
-    ["Reference", reference ?? "None"],
-    ["Note", note ?? "None"],
-  ];
   return (
-    <dl className="flex max-w-xl flex-col gap-3 text-sm">
-      {details.map(([label, value]) => (
-        <div key={label}>
-          <dt className="text-muted-foreground">{label}</dt>
-          <dd className="break-words whitespace-pre-line">{value}</dd>
-        </div>
-      ))}
-    </dl>
+    <DetailList
+      details={[
+        { label: "Legal ground", value: overseasBasisKindNames[kind] },
+        { label: "Reference", value: reference ?? "None yet" },
+        {
+          label: "Note",
+          value: (
+            <span className="whitespace-pre-line">{note ?? "None yet"}</span>
+          ),
+        },
+      ]}
+    />
   );
 }

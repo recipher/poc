@@ -115,7 +115,7 @@ describe("archiving a Legal Entity", () => {
       name: "Archive Recipher Ltd?",
     });
     expect(dialog).toHaveTextContent(
-      "It leaves the list of Legal Entities but still opens by its link. You can restore it from Show Archived.",
+      "It leaves the list of Legal Entities, but its link still works. To restore it, turn on Show Archived under Filter.",
     );
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await waitFor(() =>
@@ -151,6 +151,9 @@ describe("archiving a Legal Entity", () => {
 
     expect(await findToast("status")).toHaveTextContent(
       "Archived Recipher Ltd",
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
     );
     expect(await within(header()).findByText("Archived")).toBeInTheDocument();
     await waitFor(() =>
@@ -315,18 +318,23 @@ describe("an Archive or restore that fails unexpectedly", () => {
     ["the network fails", networkFailure],
     ["the server fails", serverError],
   ])(
-    "keeps an Archive's page as it was when %s, with an error toast",
+    "keeps an Archive's dialog open when %s, saying so, to try again",
     async (_, server) => {
       renderAt(`/entities/${recipherLtd}`, data, { server });
       await screen.findByRole("heading", { name: "Recipher Ltd" });
 
       await archive();
 
-      expect(await screen.findByRole("alert")).toHaveTextContent(
+      const dialog = screen.getByRole("dialog");
+      expect(await within(dialog).findByRole("alert")).toHaveTextContent(
         "Couldn’t archive Recipher Ltd: something went wrong. Try again.",
       );
       expect(queryToast("status")).not.toBeInTheDocument();
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(queryToast("alert")).not.toBeInTheDocument();
+      fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+      await waitFor(() =>
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+      );
       expect(within(header()).queryByText("Archived")).not.toBeInTheDocument();
       expect(
         within(header()).getByRole("button", { name: "Archive" }),

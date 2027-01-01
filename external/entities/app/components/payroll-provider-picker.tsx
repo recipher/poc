@@ -148,7 +148,7 @@ export function PayrollProviderPicker({
         <Command filter={byName}>
           <CommandInput placeholder="Search Payroll providers" />
           <CommandList>
-            <CommandEmpty>Nothing matches.</CommandEmpty>
+            <CommandEmpty>No Payroll provider has that name.</CommandEmpty>
             <CommandItem
               value={noneKey}
               keywords={[none]}

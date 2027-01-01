@@ -1,6 +1,7 @@
 import { Button } from "@poc/ui/components/button";
 import { FormSection } from "@poc/ui/components/form-section";
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
+import { useLeaveUnsaved } from "@poc/ui/react-router";
 import { Form, Link, useNavigation } from "react-router";
 
 import { checkPayGroup, type PayGroupField } from "../lib/pay-group-checks";
@@ -14,7 +15,6 @@ import {
   supplementaryCyclesTabOf,
   type SupplementaryCycle,
 } from "../lib/supplementary-cycles";
-import { useLeaveUnsaved } from "../lib/submission-toast";
 import type { PayGroupFormErrors } from "./pay-group-form";
 import { PayGroupFields } from "./pay-group-fields";
 

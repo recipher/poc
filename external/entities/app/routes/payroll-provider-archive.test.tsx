@@ -115,7 +115,7 @@ describe("archiving a Payroll provider", () => {
       name: "Archive Recipher Payroll?",
     });
     expect(dialog).toHaveTextContent(
-      /It has no members\. \d+ Legal Entities still use it: it stays on them and their Pay groups\. It can’t be newly chosen\. You can restore it from Show Archived, which brings back memberships that haven’t ended\./,
+      /It has no members\. \d+ Legal Entities still use it: it stays on them and their Pay groups\. It can’t be newly chosen\. Restoring it brings back memberships that haven’t ended\. To restore it, turn on Show Archived under Filter\./,
     );
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await waitFor(() =>
@@ -151,6 +151,9 @@ describe("archiving a Payroll provider", () => {
 
     expect(await findToast("status")).toHaveTextContent(
       "Archived Recipher Payroll",
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
     );
     expect(await within(header()).findByText("Archived")).toBeInTheDocument();
     await waitFor(() =>
@@ -205,7 +208,7 @@ describe("a Payroll provider's Archive or restore that fails unexpectedly", () =
     ["the network fails", networkFailure],
     ["the server fails", serverError],
   ])(
-    "keeps an Archive's page as it was when %s, with an error toast",
+    "keeps an Archive's dialog open when %s, saying so, to try again",
     async (_, server) => {
       renderAt(`/providers/${recipherPayroll}`, data, { server });
       await screen.findByRole("heading", {
@@ -215,11 +218,16 @@ describe("a Payroll provider's Archive or restore that fails unexpectedly", () =
 
       await archive();
 
-      expect(await screen.findByRole("alert")).toHaveTextContent(
+      const dialog = screen.getByRole("dialog");
+      expect(await within(dialog).findByRole("alert")).toHaveTextContent(
         "Couldn’t archive Recipher Payroll: something went wrong. Try again.",
       );
       expect(queryToast("status")).not.toBeInTheDocument();
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(queryToast("alert")).not.toBeInTheDocument();
+      fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+      await waitFor(() =>
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+      );
       expect(within(header()).queryByText("Archived")).not.toBeInTheDocument();
     },
   );

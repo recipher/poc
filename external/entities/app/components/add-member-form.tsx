@@ -3,7 +3,8 @@ import { Button } from "@poc/ui/components/button";
 import { FormField } from "@poc/ui/components/form-field";
 import { Input } from "@poc/ui/components/input";
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
-import { Form, useNavigation } from "react-router";
+import { useSubmission } from "@poc/ui/react-router";
+import { Form } from "react-router";
 
 import { checkMember, memberFields, type MemberField } from "../lib/members";
 
@@ -19,10 +20,7 @@ export function AddMemberForm({
   invalid?: MemberFormErrors;
   hint?: string;
 }) {
-  const navigation = useNavigation();
-  const adding =
-    navigation.state === "submitting" &&
-    navigation.formData?.get("intent") === "add";
+  const { running: adding } = useSubmission({ intent: "add" });
   const checks = useInlineChecks<MemberField>({
     fields: memberFields,
     check: checkMember,

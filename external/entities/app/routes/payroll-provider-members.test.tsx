@@ -227,9 +227,7 @@ describe("a Payroll provider's Members tab", () => {
         "Couldn’t change perry@paytech.test: they’re no longer a member",
       ),
     ).toBeVisible();
-    expect(
-      await screen.findByText("This Payroll provider has no members yet."),
-    ).toBeVisible();
+    expect(await screen.findByText("No members yet")).toBeVisible();
   });
 
   it("only removes an Archived one's members", async () => {
