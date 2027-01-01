@@ -8,6 +8,7 @@ import { CountryWithFlag } from "@poc/ui/components/country-with-flag";
 import { Moment } from "@poc/ui/components/moment";
 import { YearSelect } from "@poc/ui/components/year-select";
 import { countryName } from "@poc/ui/lib/countries";
+import { mondayToFriday } from "@poc/ui/lib/working-weeks";
 import {
   NoMatch,
   NothingYet,
@@ -44,6 +45,7 @@ import {
 } from "../lib/country";
 import { dayAndMonth } from "../lib/dates";
 import type { Highlight } from "../lib/highlight";
+import { isGone } from "../lib/is-gone";
 import { countryNoun, holidayNoun } from "../lib/noun";
 import { regionsAbbreviated, regionsText } from "../lib/regions";
 import {
@@ -76,10 +78,11 @@ export async function loader({
 
   const holidays = context.get(holidaysDataContext);
   const { region: param, removed } = listSearchOfRequest(request);
-  const [years, regions, lastSynced] = await Promise.all([
+  const [years, regions, lastSynced, workingWeeks] = await Promise.all([
     holidays.listYears(country),
     holidays.listRegions(country),
     holidays.lastSynced(year),
+    holidays.listWorkingWeeks(),
   ]);
   const region = regions.find(({ code }) => code.toLowerCase() === param);
   const listed = await holidays.listHolidays(country, year, {
@@ -94,6 +97,9 @@ export async function loader({
     regions,
     region: region?.code,
     holidays: listed,
+    workingDays:
+      workingWeeks.find((each) => each.country === country)?.days ??
+      mondayToFriday,
     lastSynced,
   };
 }
@@ -113,15 +119,23 @@ export function meta({ loaderData }: Route.MetaArgs) {
  * year's calendar. Choosing another year, a Region or Show removed closes what's open.
  */
 export default function CountryYear({ loaderData }: Route.ComponentProps) {
-  const { country, year, years, regions, region, holidays, lastSynced } =
-    loaderData;
+  const {
+    country,
+    year,
+    years,
+    regions,
+    region,
+    holidays,
+    workingDays,
+    lastSynced,
+  } = loaderData;
   const { pathname } = useLocation();
   const { id } = useParams();
   const search = useListSearch();
   const navigate = useNavigate();
   const outlet = useOutlet();
   const base = countryYearPath(country, year);
-  const { view } = listSearchOf(search);
+  const { view, removed } = listSearchOf(search);
   const { asked, change } = useYearSearch(base);
   const names = useMemo(
     () => new Map(regions.map(({ code, name }) => [code, name])),
@@ -239,13 +253,15 @@ export default function CountryYear({ loaderData }: Route.ComponentProps) {
           holidays={holidays}
           search={search}
           highlight={highlight}
+          workingDays={workingDays}
+          showsGone={removed}
         />
       }
       rows={holidays.map((holiday) => ({
         id: holiday.id,
         href: holidayPath(holiday) + search,
         title: holiday.name,
-        struckThrough: holiday.removed || holiday.dropped,
+        struckThrough: isGone(holiday),
         details: [
           <DateAndRegions key="date" holiday={holiday} names={names} />,
         ],
@@ -312,7 +328,7 @@ function DateAndRegions({
 
 function Marks({ holiday }: { holiday: Holiday }) {
   const { removed, dropped, added, corrected } = holiday;
-  if (!removed && !dropped && !added && !corrected) return null;
+  if (!isGone(holiday) && !added && !corrected) return null;
   return (
     <>
       {removed ? (

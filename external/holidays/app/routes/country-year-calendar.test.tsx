@@ -275,7 +275,7 @@ describe("a Country's year's calendar", () => {
   });
 
   it("explains its marks in words", async () => {
-    await shown("/countries/gb/2026");
+    await shown("/countries/gb/2026?removed=1");
 
     const key = within(calendar()).getByRole("list", { name: "Key" });
     expect(
@@ -286,10 +286,37 @@ describe("a Country's year's calendar", () => {
       "Holiday in the whole Country",
       "Holiday in some Regions",
       "1Removed or Dropped",
-      "Weekend",
+      "Non-working day",
       "1Today",
     ]);
   });
+
+  it("leaves Removed and Dropped out of its key unless they show", async () => {
+    await shown("/countries/gb/2026");
+
+    expect(
+      within(calendar()).queryByText("Removed or Dropped"),
+    ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["gb", "Monday to Friday, set for none", ["03", "04"]],
+    ["bh", "its own", ["02", "03"]],
+  ])(
+    "marks the days outside the Working week of %s, %s",
+    async (country, _, days) => {
+      renderAt(`/countries/${country}/2026`, data);
+      const year = await screen.findByRole("region", { name: "Calendar" });
+
+      const january = within(year).getAllByRole("grid")[0];
+      const named = within(january)
+        .getAllByRole("gridcell", { name: /, non-working day$/ })
+        .slice(0, 2);
+      expect(named.map((each) => each.getAttribute("data-day"))).toEqual(
+        days.map((each) => `2026-01-${each}`),
+      );
+    },
+  );
 
   it("names a day's Holidays when it's hovered", async () => {
     await added("St Andrew's Day", "2026-11-30", ["GB-SCT"]);

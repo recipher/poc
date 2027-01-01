@@ -27,6 +27,7 @@ import {
 import { createContext } from "react-router";
 
 import type { DB, Holidays } from "../../db/types.ts";
+import { isGone } from "../lib/is-gone.ts";
 import { sameRegions } from "../lib/regions.ts";
 import { slug } from "../lib/slug.ts";
 import { changeFields, record, regionNames } from "./changes.server.ts";
@@ -444,7 +445,7 @@ export function createHolidaysData(
       return writing(async (trx) => {
         const current = await forUpdate(trx, id);
         if (!current) return { ok: false, failure: "notFound" } as const;
-        if (current.removed || current.dropped) {
+        if (isGone(current)) {
           const failure = current.removed ? "removed" : "dropped";
           return { ok: false, failure, holiday: shownOf(current) } as const;
         }

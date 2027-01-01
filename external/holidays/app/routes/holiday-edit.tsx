@@ -14,6 +14,7 @@ import {
 } from "../data/holiday-input.server";
 import { holidaysDataContext } from "../data/holidays.server";
 import { holidayPath } from "../lib/country";
+import { isGone } from "../lib/is-gone";
 import { notFound } from "../lib/not-found";
 import { holidayToasts, refusals } from "../lib/holiday-toasts";
 import { keepListSearch, useListSearch } from "../lib/search";
@@ -28,7 +29,7 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
   if (!holiday) notFound();
 
   // `url`, not `request.url`, which ends `.data` on a client-side navigation.
-  if (holiday.removed || holiday.dropped) {
+  if (isGone(holiday)) {
     throw redirect(holidayPath(holiday) + url.search);
   }
   const canonical = `${holidayPath(holiday)}/edit`;

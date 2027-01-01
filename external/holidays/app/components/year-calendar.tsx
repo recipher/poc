@@ -10,8 +10,9 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@poc/ui/components/tooltip";
-import { formatDateInFull } from "@poc/ui/lib/date";
+import { formatDateInFull, isoDay } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
+import { isoWeekdays, type IsoWeekday } from "@poc/ui/lib/working-weeks";
 import {
   createContext,
   use,
@@ -25,6 +26,7 @@ import type { Holiday } from "../data/holidays.server";
 import { holidayLink } from "../lib/country";
 import { localDate } from "../lib/dates";
 import { highlightWhileOn, type Highlight } from "../lib/highlight";
+import { isGone } from "../lib/is-gone";
 
 /**
  * A year as twelve months. A day with Holidays names them, and opens the one it has or
@@ -35,11 +37,17 @@ export function YearCalendar({
   holidays,
   search,
   highlight,
+  workingDays,
+  showsGone,
 }: {
   year: number;
   holidays: readonly Holiday[];
   search: string;
   highlight: Highlight;
+  /** The Country's Working week. */
+  workingDays: readonly IsoWeekday[];
+  /** Whether `holidays` may have Removed and Dropped ones, for the key to explain. */
+  showsGone: boolean;
 }) {
   const holidaysByDate = useMemo(() => {
     const byDate = new Map<string, Holiday[]>();
@@ -54,16 +62,18 @@ export function YearCalendar({
     const regional: Date[] = [];
     for (const [date, onDate] of holidaysByDate) {
       marked.push(localDate(date));
-      const kept = onDate.filter(
-        ({ removed, dropped }) => !removed && !dropped,
-      );
+      const kept = onDate.filter((holiday) => !isGone(holiday));
       if (kept.length === 0) muted.push(localDate(date));
       else if (kept.every(({ regions }) => regions.length > 0)) {
         regional.push(localDate(date));
       }
     }
-    return { marked, muted, regional, weekend: { dayOfWeek: [0, 6] } };
-  }, [holidaysByDate]);
+    // ISO's Sunday is 7, and the calendar's 0.
+    const dayOfWeek = isoWeekdays
+      .filter((day) => !workingDays.includes(day))
+      .map((day) => day % 7);
+    return { marked, muted, regional, nonWorking: { dayOfWeek } };
+  }, [holidaysByDate, workingDays]);
   const context = useMemo(
     () => ({ holidaysByDate, search, highlight }),
     [holidaysByDate, search, highlight],
@@ -71,7 +81,7 @@ export function YearCalendar({
 
   return (
     <div className="@container flex flex-col gap-5">
-      <CalendarKey />
+      <CalendarKey showsGone={showsGone} />
       <CalendarContext value={context}>
         <Calendar
           month={new Date(year, 0, 1)}
@@ -81,6 +91,7 @@ export function YearCalendar({
           showOutsideDays={false}
           weekStartsOn={1}
           modifiers={modifiers}
+          labels={labels}
           className="w-full p-0.5"
           classNames={{
             root: "w-full",
@@ -98,6 +109,18 @@ export function YearCalendar({
     </div>
   );
 }
+
+/** Its shade in words, as its cell is all there is to read of a day with no Holiday. */
+const labels = {
+  labelGridcell: (day: Date, modifiers?: Record<string, boolean>) =>
+    [
+      formatDateInFull(isoDay(day)),
+      modifiers?.today && "today",
+      modifiers?.nonWorking && "non-working day",
+    ]
+      .filter(Boolean)
+      .join(", "),
+};
 
 const CalendarContext = createContext<{
   holidaysByDate: ReadonlyMap<string, readonly Holiday[]>;
@@ -127,7 +150,7 @@ function CalendarDay({
   const marked = Boolean(modifiers.marked) && !day.outside;
   const muted = marked && Boolean(modifiers.muted);
   const regional = marked && Boolean(modifiers.regional);
-  const weekend = Boolean(modifiers.weekend) && !day.outside;
+  const nonWorking = Boolean(modifiers.nonWorking) && !day.outside;
   const holidays = marked ? (holidaysByDate.get(day.isoDate) ?? []) : [];
   const highlighted = marked && day.isoDate === highlight.date;
   const today = Boolean(modifiers.today) && !day.outside;
@@ -135,7 +158,7 @@ function CalendarDay({
     // Taller where there's one month across, to be pressed.
     "relative flex h-8 w-full items-center justify-center rounded-sm text-2xs @sm:h-6",
     // Not under a Holiday, whose text it would mute.
-    weekend && (!marked || muted) && dayLooks.weekend,
+    nonWorking && (!marked || muted) && dayLooks.nonWorking,
     marked &&
       dayLooks[muted ? "gone" : regional ? "someRegions" : "wholeCountry"],
     highlighted && "outline-2 outline-ring",
@@ -179,10 +202,9 @@ function aside({ regions, removed, dropped }: Holiday) {
 
 /** Its name is struck through as its row's is, as its day may not be. */
 function HolidayName({ holiday }: { holiday: Holiday }) {
-  const gone = holiday.removed || holiday.dropped;
   return (
     <>
-      {gone ? <s>{holiday.name}</s> : holiday.name}
+      {isGone(holiday) ? <s>{holiday.name}</s> : holiday.name}
       {aside(holiday)}
     </>
   );
@@ -271,18 +293,19 @@ function DayHolidays({
 }
 
 /**
- * Told apart by shape as well as shade, as both themes are grey: a Holiday has the line
- * along the top, and an edge all round where only some Regions keep it. One that's gone
+ * Told apart by shape as well as colour: a Holiday has the line along the top, and where
+ * only some Regions keep it, an edge all round, both in a Category colour. One that's gone
  * has neither line nor fill, but a dashed edge, and is struck through as its row is.
  */
 const dayLooks = {
   wholeCountry: "day-holiday",
-  someRegions: "day-holiday border border-muted-foreground",
+  // The line is a border here, in place of `day-holiday`'s own.
+  someRegions: "day-holiday border border-t-2 border-category-5 shadow-none!",
   gone: "border border-dashed border-muted-foreground text-muted-foreground line-through",
-  weekend: "day-non-working",
+  nonWorking: "day-non-working",
 };
 
-function CalendarKey() {
+function CalendarKey({ showsGone }: { showsGone: boolean }) {
   return (
     <ul
       aria-label="Key"
@@ -292,8 +315,10 @@ function CalendarKey() {
         [
           [dayLooks.wholeCountry, "Holiday in the whole Country"],
           [dayLooks.someRegions, "Holiday in some Regions"],
-          [dayLooks.gone, "Removed or Dropped"],
-          [dayLooks.weekend, "Weekend"],
+          ...(showsGone
+            ? ([[dayLooks.gone, "Removed or Dropped"]] as const)
+            : []),
+          [dayLooks.nonWorking, "Non-working day"],
         ] as const
       ).map(([look, label]) => (
         <li key={label} className="flex items-center gap-1.5">
