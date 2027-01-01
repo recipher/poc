@@ -13,6 +13,7 @@ export interface SignInPage {
   signIns: SignIn[];
   page: number;
   pages: number;
+  total: number;
 }
 
 export const signInPageSize = 10;

@@ -254,16 +254,28 @@ describe("paging an Account's History", () => {
       return {
         page: shown.page,
         pages: shown.pages,
+        total: shown.total,
         versions: shown.changes.map(({ version }) => version),
       };
     };
     expect(await versions(1)).toEqual({
       page: 1,
       pages: 2,
+      total: 4,
       versions: [4, 3, 2],
     });
-    expect(await versions(2)).toEqual({ page: 2, pages: 2, versions: [1] });
-    expect(await versions(9)).toEqual({ page: 2, pages: 2, versions: [1] });
+    expect(await versions(2)).toEqual({
+      page: 2,
+      pages: 2,
+      total: 4,
+      versions: [1],
+    });
+    expect(await versions(9)).toEqual({
+      page: 2,
+      pages: 2,
+      total: 4,
+      versions: [1],
+    });
   });
 
   it("has one empty page for a record with no Changes", async () => {
@@ -271,6 +283,8 @@ describe("paging an Account's History", () => {
       changes: [],
       page: 1,
       pages: 1,
+      size: 10,
+      total: 0,
     });
   });
 });

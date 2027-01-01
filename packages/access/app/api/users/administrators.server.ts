@@ -69,5 +69,6 @@ export async function administratorsPage(
     ),
     page,
     pages,
+    total,
   };
 }

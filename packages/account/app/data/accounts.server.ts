@@ -123,12 +123,16 @@ export interface AccountLegalEntitiesPage {
   legalEntities: AccountLegalEntity[];
   page: number;
   pages: number;
+  size: number;
+  total: number;
 }
 
 export interface AccountWorkersPage {
   workers: AccountWorker[];
   page: number;
   pages: number;
+  size: number;
+  total: number;
 }
 
 export type AccountNote = Pick<Selectable<Notes>, "id" | "text" | "at"> & {
@@ -139,6 +143,8 @@ export interface AccountNotesPage {
   notes: AccountNote[];
   page: number;
   pages: number;
+  size: number;
+  total: number;
 }
 
 export interface AccountMember {
@@ -493,7 +499,8 @@ export function createAccountData(
       const { count } = await working
         .select((eb) => eb.fn.countAll<string>().as("count"))
         .executeTakeFirstOrThrow();
-      const pages = pagesOf(Number(count), pageSize);
+      const total = Number(count);
+      const pages = pagesOf(total, pageSize);
       const shown = shownPage(page, pages);
       const workers = await working
         .select(["id", "name", "role", "status", "country"])
@@ -502,7 +509,7 @@ export function createAccountData(
         .limit(pageSize)
         .offset(offsetOf(shown, pageSize))
         .execute();
-      return { workers, page: shown, pages };
+      return { workers, page: shown, pages, size: pageSize, total };
     },
 
     async listAccountLegalEntities(accountId, { page = 1 } = {}) {
@@ -512,7 +519,8 @@ export function createAccountData(
       const { count } = await belonging
         .select((eb) => eb.fn.countAll<string>().as("count"))
         .executeTakeFirstOrThrow();
-      const pages = pagesOf(Number(count), pageSize);
+      const total = Number(count);
+      const pages = pagesOf(total, pageSize);
       const shown = shownPage(page, pages);
       const legalEntities = await belonging
         .select([
@@ -529,7 +537,7 @@ export function createAccountData(
         .limit(pageSize)
         .offset(offsetOf(shown, pageSize))
         .execute();
-      return { legalEntities, page: shown, pages };
+      return { legalEntities, page: shown, pages, size: pageSize, total };
     },
 
     async addAccount(input) {
@@ -730,7 +738,8 @@ export function createAccountData(
       const { count } = await notes
         .select((eb) => eb.fn.countAll<string>().as("count"))
         .executeTakeFirstOrThrow();
-      const pages = pagesOf(Number(count), size);
+      const total = Number(count);
+      const pages = pagesOf(total, size);
       const shown = shownPage(page, pages);
       const rows = await notes
         .select(noteColumns)
@@ -739,7 +748,7 @@ export function createAccountData(
         .limit(size)
         .offset(offsetOf(shown, size))
         .execute();
-      return { notes: rows.map(toNote), page: shown, pages };
+      return { notes: rows.map(toNote), page: shown, pages, size, total };
     },
 
     async addNote(id, { text }) {

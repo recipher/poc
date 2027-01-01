@@ -26,6 +26,7 @@ export const GET = forAdministrators<{ id: string }>(
       signIns: found.logs.map(toSignIn),
       page,
       pages,
+      total: found.total,
     } satisfies SignInPage);
   },
 );

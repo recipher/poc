@@ -153,7 +153,12 @@ describe("GET /api/users/<id>/sign-ins", () => {
   it("gives one page when there are none", async () => {
     const response = await signInsOf("auth0|ada");
 
-    expect(await response.json()).toEqual({ signIns: [], page: 1, pages: 1 });
+    expect(await response.json()).toEqual({
+      signIns: [],
+      page: 1,
+      pages: 1,
+      total: 0,
+    });
   });
 
   it("gives no more pages than log search reaches, its first 1000", async () => {
@@ -196,6 +201,7 @@ describe("GET /api/users/<id>/sign-ins", () => {
       ],
       page: 1,
       pages: 1,
+      total: 1,
     });
   });
 
