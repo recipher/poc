@@ -290,12 +290,30 @@ describe("what saving a Milestone says", () => {
       "Saved the reason for Inputs due",
     );
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(
-      within(await row("Inputs due")).getByRole("button", {
-        name: "State of Inputs due",
-      }),
-    ).toHaveFocus();
+    const button = within(await row("Inputs due")).getByRole("button", {
+      name: "State of Inputs due",
+    });
+    await waitFor(() => expect(button).toHaveFocus());
     expect(await cells("Inputs due")).toContain("Waiting on the bank");
+  });
+
+  it("can’t be moved again while it saves, then has focus back", async () => {
+    const payRun = await payRunReceived("Slow staff");
+    let save = () => {};
+    const saved = new Promise<null>((resolve) => {
+      save = () => resolve(null);
+    });
+    renderAt(`/pay-runs/${payRun.id}`, { db, onAction: () => saved });
+    const button = () =>
+      screen.getByRole("button", { name: "State of Inputs due" });
+
+    await choose("Inputs due", "Completed");
+    await waitFor(() => expect(button()).toBeDisabled());
+    expect(button()).toHaveTextContent("Pending");
+
+    save();
+    await waitFor(() => expect(button()).toBeEnabled());
+    await waitFor(() => expect(button()).toHaveFocus());
   });
 
   it("says in a toast that a move failed, and keeps the page", async () => {

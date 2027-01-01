@@ -11,7 +11,7 @@ import type { DB } from "../../db/types.ts";
 import {
   type MilestoneState,
   needsReason,
-  reasonMaxLength,
+  reasonFailure,
 } from "../lib/pay-runs.ts";
 import {
   milestoneFields,
@@ -46,10 +46,8 @@ export async function moveMilestone(
   { state, reason }: { state: MilestoneState; reason?: string },
 ): Promise<MilestoneMove> {
   const kept = needsReason(state) ? (reason ?? "").trim() : null;
-  if (kept === "") return { ok: false, failure: "reasonRequired" };
-  if (kept && kept.length > reasonMaxLength) {
-    return { ok: false, failure: "reasonTooLong" };
-  }
+  const failure = kept === null ? undefined : reasonFailure(kept);
+  if (failure) return { ok: false, failure };
   return writeThenDrain(db, publisher, async (trx): Promise<MilestoneMove> => {
     // First, as a supersession does, so no other write to the Pay run
     // comes between this move and the snapshot it announces.

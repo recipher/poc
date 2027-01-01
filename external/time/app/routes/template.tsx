@@ -1,3 +1,4 @@
+import { formatDate } from "@poc/ui/lib/date";
 import { BackLink } from "@poc/ui/patterns/back-link";
 import { PlusIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
@@ -18,7 +19,6 @@ import {
 } from "../data/templates-page.server";
 import type { TemplateRead } from "../lib/country-templates/reading";
 import { gradeTexts, notesTitles } from "../lib/country-templates/template";
-import { shortDayText } from "../lib/days";
 import { isAddressOf, placeInAddress } from "../lib/place-in-address.server";
 import { inText, possessive } from "../lib/place-names";
 import { policyHref, policySetupHref } from "../lib/policies";
@@ -109,7 +109,7 @@ function TemplateArticle({
                 ) : (
                   "The least its law gives"
                 )}
-                , as of {shortDayText(template.lawAsOf)}. Version{" "}
+                , as of {formatDate(template.lawAsOf)}. Version{" "}
                 {template.version}.
               </p>
             </div>

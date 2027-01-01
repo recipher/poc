@@ -2,6 +2,8 @@
  * How a Type's Steps (ADR 0105) read, on a Policy's page, in its History
  * and on a Balance card. Pure and client-safe.
  */
+import { formatDate } from "@poc/ui/lib/date";
+
 import {
   allowanceText,
   amountText,
@@ -11,7 +13,7 @@ import {
   type LeaveYearUnit,
   type TypeSettings,
 } from "./policies.ts";
-import { monthsText, shortDayText } from "./days.ts";
+import { monthsText } from "./days.ts";
 import type { ServiceBehind, Step, Steps, StepsCountFrom } from "./steps.ts";
 import type { Unit } from "./unit-facts.ts";
 
@@ -113,7 +115,7 @@ export function serviceLineOf(
     }`,
     next:
       next &&
-      `${amountText(next.allowance, unit)} from ${shortDayText(next.countsFrom)}`,
+      `${amountText(next.allowance, unit)} from ${formatDate(next.countsFrom)}`,
   };
 }
 
@@ -142,10 +144,10 @@ export function serviceReasonText({
   const is = `${forApprover ? "Their" : "Your"} Allowance is ${amountText(allowance, unit)} because ${they}`;
   if (!service.step) {
     const { firstStep, measuredOn } = service;
-    return `${is} ${measuredOn > today ? "won’t have" : "hadn’t"} reached ${serviceOfText(firstStep)} by ${shortDayText(measuredOn)}.`;
+    return `${is} ${measuredOn > today ? "won’t have" : "hadn’t"} reached ${serviceOfText(firstStep)} by ${formatDate(measuredOn)}.`;
   }
   const { months, reachedOn } = service.step;
-  return `${is} ${reachedOn > today ? "reach" : "reached"} ${serviceOfText(months)} on ${shortDayText(reachedOn)}${
+  return `${is} ${reachedOn > today ? "reach" : "reached"} ${serviceOfText(months)} on ${formatDate(reachedOn)}${
     // Reached partway through it.
     reachedOn > yearStart
       ? ", and it counts for the whole of this Leave year"
@@ -159,7 +161,7 @@ export const nextStepText = (
   unit: LeaveYearUnit,
 ): string | undefined =>
   next &&
-  `The next Step gives ${amountText(next.allowance, unit)} from ${shortDayText(next.countsFrom)}.`;
+  `The next Step gives ${amountText(next.allowance, unit)} from ${formatDate(next.countsFrom)}.`;
 
 /**
  * Where the Length of service in `serviceReasonText` counts from, for a
@@ -168,7 +170,7 @@ export const nextStepText = (
  */
 export const serviceDateText = ({ serviceDate }: ServiceBehind) =>
   serviceDate &&
-  `Service counts from ${shortDayText(serviceDate)}, before the Start date.`;
+  `Service counts from ${formatDate(serviceDate)}, before the Start date.`;
 
 /**
  * Whether what a Policy says of a Type and what the layers above come to

@@ -1,12 +1,6 @@
 import { Button } from "@poc/ui/components/button";
 import { FormField } from "@poc/ui/components/form-field";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@poc/ui/components/select";
+import { Select, SelectTrigger, SelectValue } from "@poc/ui/components/select";
 import { useId, useState } from "react";
 
 import {
@@ -19,10 +13,10 @@ import {
   unitWord,
   unlimited,
 } from "../../lib/policies";
-import { monthsText } from "../../lib/days";
 import { carryOverExample } from "../../lib/carry-over-example";
 import { AmountInput, type FieldOf, Suggestion } from "./dialog-parts";
 import { amountOf, typedOf, type Typed } from "./dialog-values";
+import { KeptForChoices } from "./kept-for-choices";
 import { Tick } from "./tick";
 
 export function CarryOverFields({
@@ -283,14 +277,7 @@ const ExpirySelect = ({
           <SelectTrigger {...control} className="w-40">
             <SelectValue />
           </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="never">For good</SelectItem>
-            {carryOverExpiryMonths.map((months) => (
-              <SelectItem key={months} value={String(months)}>
-                For {monthsText(months)}
-              </SelectItem>
-            ))}
-          </SelectContent>
+          <KeptForChoices months={carryOverExpiryMonths} />
         </Select>
       </>
     )}

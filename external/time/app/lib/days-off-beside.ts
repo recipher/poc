@@ -4,13 +4,15 @@
  * Worker is told as they ask and the Approver as they decide, and nothing
  * is refused, added or stored. Pure and client-safe.
  */
+import { formatDate } from "@poc/ui/lib/date";
+
 import {
   dateCountedIn,
   type CountedInByDate,
   dayCountOf,
   leftOut,
 } from "./day-counts.ts";
-import { addDays, dayNumber, weekdayShortText } from "./days.ts";
+import { addDays, dayNumber } from "./days.ts";
 import { type EmployedDays, heldOn, type TimeOffSpan } from "./time-off.ts";
 import { listed } from "./listed.ts";
 import { dayOf, type WorkingCalendar } from "./working-days.ts";
@@ -39,8 +41,10 @@ function daysOffFrom(
 const runText = (days: readonly string[]) =>
   days.length > 2 &&
   dayNumber(days.at(-1)!) - dayNumber(days[0]!) === days.length - 1
-    ? `${weekdayShortText(days[0]!)} to ${weekdayShortText(days.at(-1)!)}`
-    : listed(days.map(weekdayShortText));
+    ? `${formatDate(days[0]!, { weekday: true, year: false })} to ${formatDate(days.at(-1)!, { weekday: true, year: false })}`
+    : listed(
+        days.map((iso) => formatDate(iso, { weekday: true, year: false })),
+      );
 
 /** Time off as far as which days it holds. */
 export type HeldTimeOff = Omit<TimeOffSpan, "lastDay"> & {

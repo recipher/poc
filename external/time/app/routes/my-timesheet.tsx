@@ -1,4 +1,5 @@
 import { useNudges } from "@poc/nudge/react-router";
+import { toastSubmission } from "@poc/ui/react-router";
 import { redirect } from "react-router";
 
 import { MissingDays } from "../components/missing-days";
@@ -8,6 +9,7 @@ import { saveDayAction } from "../data/timesheet-actions.server";
 import { sectionPaths } from "../lib/sections";
 import { myTimesheetOf, notPermitted } from "../lib/sections.server";
 import { mondayOf, type Period, periodQuery } from "../lib/timesheet";
+import { isTimesheetSaved, timesheetToasts } from "../lib/timesheet-toasts";
 import { weekSheetOf } from "../lib/week-sheet.server";
 import { TimeHeader } from "../components/time-header";
 
@@ -27,6 +29,18 @@ export async function action({ request, context }: Route.ActionArgs) {
   const mine = await myTimesheetOf(context);
   if (!mine) notPermitted();
   return saveDayAction(request, context, mine.workerId);
+}
+
+export function clientAction({
+  request,
+  serverAction,
+}: Route.ClientActionArgs) {
+  return toastSubmission(
+    serverAction,
+    request,
+    timesheetToasts,
+    isTimesheetSaved,
+  );
 }
 
 export function meta() {

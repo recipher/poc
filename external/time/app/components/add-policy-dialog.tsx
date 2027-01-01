@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@poc/ui/components/dialog";
+import { FormField } from "@poc/ui/components/form-field";
 import {
   Select,
   SelectContent,
@@ -77,7 +78,7 @@ export function AddPolicyDialog({
         </DialogHeader>
         <form
           aria-label="Add a Policy"
-          className="flex flex-col gap-4"
+          className="flex flex-col gap-3"
           onSubmit={(event) => {
             event.preventDefault();
             if (!country) return;
@@ -101,65 +102,62 @@ export function AddPolicyDialog({
             );
           }}
         >
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor={`${id}-country`} className="text-sm font-medium">
-              Country
-            </label>
-            <CountrySelect
-              id={`${id}-country`}
-              name="country"
-              defaultValue={isCountry(country) ? country : undefined}
-              required
-              className="w-full"
-              onValueChange={(chosen) => {
-                setCountry(chosen);
-                setRegion("");
-              }}
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor={`${id}-region`} className="text-sm font-medium">
-              {noun}
-            </label>
-            <Combobox
-              // A new Country starts with none chosen.
-              key={country}
-              id={`${id}-region`}
-              options={regions.map(({ code, name }) => ({
-                value: code,
-                label: name,
-              }))}
-              none="The whole Country"
-              searchPlaceholder="Search by name"
-              disabled={regions.length === 0}
-              onValueChange={setRegion}
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor={`${id}-account`} className="text-sm font-medium">
-              Account
-            </label>
-            <Select
-              value={layer.accountId ?? everyAccount}
-              onValueChange={(value) =>
-                setAccountId(value === everyAccount ? "" : value)
-              }
-            >
-              <SelectTrigger id={`${id}-account`} className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={everyAccount}>Every Account</SelectItem>
-                {accounts
-                  .filter((account) => !account.archived)
-                  .map((account) => (
-                    <SelectItem key={account.id} value={account.id}>
-                      {account.name}
-                    </SelectItem>
-                  ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <FormField name="country" id={`${id}-country`} label="Country">
+            {(control) => (
+              <CountrySelect
+                {...control}
+                name="country"
+                defaultValue={isCountry(country) ? country : undefined}
+                required
+                className="w-full"
+                onValueChange={(chosen) => {
+                  setCountry(chosen);
+                  setRegion("");
+                }}
+              />
+            )}
+          </FormField>
+          <FormField name="region" id={`${id}-region`} label={noun}>
+            {(control) => (
+              <Combobox
+                {...control}
+                // A new Country starts with none chosen.
+                key={country}
+                options={regions.map(({ code, name }) => ({
+                  value: code,
+                  label: name,
+                }))}
+                none="The whole Country"
+                searchPlaceholder="Search by name"
+                disabled={regions.length === 0}
+                onValueChange={setRegion}
+              />
+            )}
+          </FormField>
+          <FormField name="account" id={`${id}-account`} label="Account">
+            {(control) => (
+              <Select
+                value={layer.accountId ?? everyAccount}
+                onValueChange={(value) =>
+                  setAccountId(value === everyAccount ? "" : value)
+                }
+              >
+                <SelectTrigger {...control} className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={everyAccount}>Every Account</SelectItem>
+                  {accounts
+                    .filter((account) => !account.archived)
+                    .map((account) => (
+                      <SelectItem key={account.id} value={account.id}>
+                        {account.name}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            )}
+          </FormField>
           {!inUse && (
             <>
               <CountryTemplateNote

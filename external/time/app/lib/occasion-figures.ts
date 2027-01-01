@@ -5,8 +5,10 @@
  * a request's card can't disagree; and each in words, which never say
  * "Occasion" or "Case". Pure and client-safe.
  */
+import { formatDate } from "@poc/ui/lib/date";
+
 import { blocksOf } from "./blocks.ts";
-import { lastDayWithin, shortDayText } from "./days.ts";
+import { lastDayWithin } from "./days.ts";
 import type { DeadlineKind } from "./deadlines.ts";
 import type { FixedOccasionSetting, OccasionShown } from "./occasions.ts";
 import {
@@ -182,7 +184,7 @@ export function deadlineRowText({
   }
   const { by, lastDay, passed } = deadline;
   const verb = deadlineVerb[by];
-  const day = shortDayText(lastDay);
+  const day = formatDate(lastDay);
   return passed
     ? `Last day to ${verb} was ${day}`
     : `${verb.charAt(0).toUpperCase()}${verb.slice(1)} by ${day}`;
@@ -202,7 +204,7 @@ function lateText(
 ) {
   if (!deadline) return [];
   const { by, lastDay } = deadline;
-  const last = `${shortDayText(lastDay)}, the last day to ${deadlineVerb[by]}.`;
+  const last = `${formatDate(lastDay)}, the last day to ${deadlineVerb[by]}.`;
   if (by === "start") {
     return pieces.some(({ firstDay }) => firstDay > lastDay)
       ? [`Starts after ${last}`]

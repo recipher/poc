@@ -17,6 +17,7 @@ import { noCarryOver, type Timesheet } from "../lib/policies";
 import { location, renderAt } from "../test/render";
 import { enterTime } from "../test/time-picker";
 import { setUpDay } from "../test/set-up-day.ts";
+import { findToast } from "../test/toasts";
 import { worker } from "../test/worker.ts";
 
 // My timesheet (ADR 0077): who has it, the Week sheet, and recording a
@@ -450,6 +451,27 @@ describe("recording a day", () => {
       screen.getAllByRole("button", { name: "Remove Stretch" })[1]!,
     );
     expect(screen.getAllByLabelText("Start")).toHaveLength(1);
+  });
+
+  it("opens a day from the keyboard, going into its form and back to the day, and says it saved", async () => {
+    renderAt("/my-timesheet?week=2026-05-25", data, ownerOf(inigo));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Mon 25 May" }));
+    await waitFor(() =>
+      expect(row("Mon 25 May")).toContainElement(
+        document.activeElement as HTMLElement,
+      ),
+    );
+    fillStretch(0, "09:00", "17:30");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await findToast("status")).toHaveTextContent(
+      "Saved Mon 25 May 2026",
+    );
+    await savedRow("Mon 25 May");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Mon 25 May" })).toHaveFocus(),
+    );
   });
 
   it("can't open a day still to come on the device's clock", async () => {

@@ -1,6 +1,7 @@
 import { BackLink } from "@poc/ui/patterns/back-link";
 import { Link, redirect } from "react-router";
 
+import { PageNote } from "../components/page-note";
 import { TimeHeader } from "../components/time-header";
 import { WorkingPatterns } from "../components/working-patterns";
 import { timeDataContext } from "../data/workers.server";
@@ -44,9 +45,7 @@ export default function MyWorkingPattern({ loaderData }: Route.ComponentProps) {
           today={today}
           writable={false}
           readOnlyNote={
-            <p className="rounded-md border bg-muted/40 p-3 text-sm">
-              Your Approver sets it: ask them to change it.
-            </p>
+            <PageNote>Your Approver sets it: ask them to change it.</PageNote>
           }
         />
       </main>

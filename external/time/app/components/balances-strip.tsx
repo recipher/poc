@@ -3,6 +3,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@poc/ui/components/popover";
+import { formatDate } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
 
 import { allowanceLineOf, type StripPart } from "../lib/allowance-strip";
@@ -21,7 +22,6 @@ import {
   yearEndText,
 } from "../lib/balance-text";
 import type { YearEnd } from "../lib/carry-overs";
-import { shortDayText } from "../lib/days";
 import { leaveYearDatesText } from "../lib/leave-year-names";
 import {
   serviceDateText,
@@ -44,6 +44,7 @@ import { FiguresBar } from "./figures-bar";
 import { OccasionCard, type ShownOccasionCard } from "./occasion-card";
 import { RollingCard, type ShownRollingCard } from "./rolling-card";
 import { onCardOf } from "../lib/on-card";
+import { Said } from "./said";
 
 export type ShownBalance = Balance & { colour: number; strip: StripPart[] };
 
@@ -205,7 +206,7 @@ function BalanceCard({
               {notKnownUntil && (
                 <span className="text-sm text-muted-foreground">
                   {" "}
-                  <span>until {shortDayText(notKnownUntil)}</span>
+                  <span>until {formatDate(notKnownUntil)}</span>
                 </span>
               )}
               {noneYet && !(noneYet.takenNextYear && left < 0) && (
@@ -274,7 +275,9 @@ function BalanceCard({
             ...requirements.flatMap(({ madeUp }) => (madeUp ? [madeUp] : [])),
           ].map((sentence, index) => (
             // Two Yearly additions may say the same, as one for each child does.
-            <p key={index}>{sentence}</p>
+            <p key={index}>
+              <Said words={sentence} />
+            </p>
           ))}
           <p>
             {notKnownUntil ? (
@@ -283,7 +286,7 @@ function BalanceCard({
               <>
                 That’s an {expected && "expected "}Entitlement of{" "}
                 <strong>{amountText(entitlement.days, unit)}</strong> from{" "}
-                {shortDayText(bounds.start)} to {shortDayText(bounds.end)}.
+                {formatDate(bounds.start)} to {formatDate(bounds.end)}.
               </>
             )}
           </p>

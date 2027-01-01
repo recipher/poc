@@ -280,13 +280,13 @@ describe("A rule with two Tiers", () => {
           label: "Carried from 2026",
           days: 24 * hour,
           left: 24 * hour,
-          date: "use by 31 December 2031",
+          date: "use by 31 Dec 2031",
         },
         {
           label: "Carried from 2027",
           days: 40 * hour,
           left: 40 * hour,
-          date: "use by 31 December 2032",
+          date: "use by 31 Dec 2032",
         },
       ],
     });
@@ -349,7 +349,7 @@ describe("A rule with two Tiers", () => {
         label: "Carried from 2026",
         days: 24 * hour,
         left: 24 * hour,
-        date: "use by 31 December 2031",
+        date: "use by 31 Dec 2031",
         warn: true,
       },
     ]);

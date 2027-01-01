@@ -7,6 +7,8 @@ import { isIsoDate } from "../lib/days";
 import { daysText } from "../lib/policies";
 import {
   countTimeOffIn,
+  emptyDayText,
+  isEmptyDay,
   spanProblem,
   stateNames,
   type TimeOffSpan,
@@ -119,9 +121,10 @@ export function EndAbsence({
         endsMorning: to === "midday",
       }
     : undefined;
-  const problem = span && spanProblem(span);
   const counted =
-    span && !problem ? countTimeOffIn(timeOff, calendar, span) : undefined;
+    span && !spanProblem(span)
+      ? countTimeOffIn(timeOff, calendar, span)
+      : undefined;
 
   return (
     <fetcher.Form
@@ -153,11 +156,21 @@ export function EndAbsence({
           />
         )}
       </FormField>
-      {!countsEveryDay(timeOff.unit) && <Ends value={to} onChange={setTo} />}
+      {!countsEveryDay(timeOff.unit) && (
+        <Ends
+          value={to}
+          onChange={setTo}
+          error={
+            span && isEmptyDay(span)
+              ? emptyDayText
+              : to === "midday"
+                ? errors.to
+                : undefined
+          }
+        />
+      )}
       <p aria-live="polite">
-        {problem ? (
-          <span className="text-critical-text">{problem}</span>
-        ) : counted ? (
+        {counted ? (
           <>
             Counts{" "}
             <strong>

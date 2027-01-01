@@ -404,7 +404,7 @@ describe("the steps shown", () => {
       {
         approvers: ["workforce_manager"],
         standing: "passed",
-        passed: { by: "User 0", on: "2026-06-15" },
+        passed: { by: "User 0", at: "2026-06-15T09:00:00.000Z" },
       },
     ]);
   });
@@ -429,13 +429,13 @@ describe("recording it, and extending it once Approved", () => {
     const both = roles(["workforce_manager", "hr_manager"]);
     expect(says(of([manager, long]), both)).toBe("Recording it approves it.");
     expect(says(of([manager, long], 5), both)).toBe(
-      "Recording it approves step 1. It then waits for an HR manager.",
+      "Recording it approves Approval step 1. It then waits for an HR manager.",
     );
     expect(says(of([manager, long], 5), roles(["hr_manager"]))).toBe(
-      "You can’t approve the first step, so it waits for a Workforce manager.",
+      "You can’t approve the first Approval step, so it waits for a Workforce manager.",
     );
     expect(says(of([manager, long]), roles([], true))).toBe(
-      "Recording it overrides its only step, and approves it.",
+      "Recording it overrides its only Approval step, and approves it.",
     );
   });
 

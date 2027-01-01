@@ -3,8 +3,10 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { expect, it, vi } from "vitest";
 
+import { DateRange } from "../components/date-range";
 import { FormField } from "../components/form-field";
 import { Input } from "../components/input";
+import { pickDate } from "../testing";
 import { useInlineChecks } from "./use-inline-checks";
 
 const wrong = "Enter a length of more than none";
@@ -92,4 +94,54 @@ it("checks by what the rest of the form has now", async () => {
   await vi.waitFor(() => expect(input("Hours")).toBeValid());
   await user.click(screen.getByRole("checkbox", { name: "Short" }));
   expect(await screen.findByText("Enter at most 1 hour")).toBeInTheDocument();
+});
+
+function TimeOffForm() {
+  const [range, setRange] = useState({ first: "", last: "" });
+  const { form, field } = useInlineChecks({
+    fields: ["firstDay", "lastDay"],
+    idPrefix: "time-off",
+    check: ({ firstDay, lastDay }) => ({
+      ...(!firstDay && { firstDay: "Choose the first day" }),
+      ...(!lastDay && { lastDay: "Choose the last day" }),
+    }),
+  });
+  return (
+    <form {...form}>
+      <DateRange
+        first={{ ...field("firstDay"), label: "First day" }}
+        last={{ ...field("lastDay"), label: "Last day" }}
+        value={range}
+        onValueChange={setRange}
+        required
+      />
+      <button>Save</button>
+    </form>
+  );
+}
+
+it("takes off an error that another field’s change puts right", async () => {
+  const user = userEvent.setup();
+  render(<TimeOffForm />);
+  const day = (name: string) => screen.getByRole("button", { name });
+
+  await user.tab();
+  await user.tab();
+  await user.tab();
+  expect(day("First day")).toBeInvalid();
+  expect(day("Last day")).toBeInvalid();
+
+  await pickDate(day("First day"), "2027-03-15");
+  await vi.waitFor(() => expect(day("Last day")).toBeValid());
+  expect(day("First day")).toBeValid();
+});
+
+it("shows no error for a field not left yet as another changes", async () => {
+  const user = userEvent.setup();
+  render(<LengthForm />);
+
+  await user.click(screen.getByRole("checkbox", { name: "Short" }));
+  await user.type(input("Hours"), "2");
+  await new Promise((resolve) => setTimeout(resolve));
+  expect(input("Hours")).toBeValid();
 });

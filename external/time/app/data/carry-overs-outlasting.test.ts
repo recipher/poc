@@ -158,7 +158,7 @@ describe("Days carried that outlast the year", () => {
         label: "Carried from 2026",
         days: 10,
         left: 7,
-        date: "use by 30 June 2028",
+        date: "use by 30 Jun 2028",
         warn: true,
       },
     ]);

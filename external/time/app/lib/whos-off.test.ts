@@ -70,6 +70,22 @@ describe("whosOffOf", () => {
     ]);
   });
 
+  it("gives a weekend day that’s today, with who’s off on it, and no weekday", () => {
+    const off = [
+      day({ workerId: "w1", date: "2026-06-20" }),
+      day({ workerId: "w2", date: "2026-06-19" }),
+    ];
+    const weekendOf = (today: string) =>
+      whosOffOf(off, today, {}).whosOff.weekend;
+
+    expect(weekendOf("2026-06-20")).toEqual({
+      date: "2026-06-20",
+      off: [expect.objectContaining({ workerId: "w1" })],
+    });
+    expect(weekendOf("2026-06-21")).toEqual({ date: "2026-06-21", off: [] });
+    expect(weekendOf("2026-06-19")).toBeNull();
+  });
+
   it("marks off today Approved or Recorded Time off, not Requested", () => {
     const { offToday, whosOff } = whosOffOf(
       [

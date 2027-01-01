@@ -1,4 +1,5 @@
 import type { PayGroupSearch } from "../data/track.server";
+import { parameters } from "./pay-run-filters";
 import { pageHolding, searchForPage } from "./list-page";
 
 const payFrequencyNames: Record<string, string> = {
@@ -25,10 +26,10 @@ export type PayGroupListSearch = Required<
 export function payGroupSearchOf(search: string): PayGroupListSearch {
   const params = new URLSearchParams(search);
   return {
-    query: params.get("q") ?? "",
+    query: params.get(parameters.search) ?? "",
     archived: params.has("archived"),
-    accountId: params.get("account") || undefined,
-    legalEntityId: params.get("legal-entity") || undefined,
+    accountId: params.get(parameters.accountId) || undefined,
+    legalEntityId: params.get(parameters.legalEntityId) || undefined,
   };
 }
 
@@ -38,8 +39,8 @@ export const payGroupFilterValues = ({
   legalEntityId,
   archived,
 }: PayGroupListSearch) => ({
-  account: accountId,
-  "legal-entity": legalEntityId,
+  [parameters.accountId]: accountId,
+  [parameters.legalEntityId]: legalEntityId,
   archived,
 });
 
@@ -48,6 +49,9 @@ export function payRunInPayGroup(
   payGroupId: string,
   index = 0,
 ) {
-  const params = new URLSearchParams({ "pay-group": payGroupId, view: "all" });
+  const params = new URLSearchParams({
+    [parameters.payGroupId]: payGroupId,
+    view: "all",
+  });
   return `/pay-runs/${payRunId}${searchForPage(params.toString(), pageHolding(index))}`;
 }

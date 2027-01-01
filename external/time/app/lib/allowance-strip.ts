@@ -4,10 +4,11 @@
  * year and as tall as its share of the Full-time week, or of the most above
  * it, with the line that sums it up. Pure and client-safe.
  */
+import { formatDate } from "@poc/ui/lib/date";
 import type { IsoWeekday } from "@poc/ui/lib/working-weeks";
 
 import { type Balance, type Entitlement, proRatedDaysOf } from "./balances.ts";
-import { dayMonthText, dayNumber } from "./days.ts";
+import { dayNumber } from "./days.ts";
 import {
   amountText,
   daysText,
@@ -115,8 +116,8 @@ export function allowanceStripOf(
       height: period.ratio / tallest,
       tone: pattern ? index : null,
       label: everyDay
-        ? `from ${dayMonthText(period.from)}`
-        : `from ${dayMonthText(period.from)}: ${week}${share}`,
+        ? `from ${formatDate(period.from, { year: false })}`
+        : `from ${formatDate(period.from, { year: false })}: ${week}${share}`,
     };
   });
   const flat =

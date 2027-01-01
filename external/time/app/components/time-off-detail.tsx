@@ -1,4 +1,5 @@
 import { Button } from "@poc/ui/components/button";
+import { formatDate } from "@poc/ui/lib/date";
 import { TimeOffStateBadge } from "@poc/ui/patterns/time-off-state-badge";
 import { DateRange } from "@poc/ui/components/date-range";
 import { cn } from "@poc/ui/lib/utils";
@@ -15,7 +16,7 @@ import {
 } from "../lib/approval-steps";
 import type { ApproverMay } from "../lib/approver-time-off";
 import { causeText } from "../lib/cause-text";
-import { isIsoDate, shortDayText } from "../lib/days";
+import { isIsoDate } from "../lib/days";
 import {
   type CountedInRun,
   runsCountedIn,
@@ -59,6 +60,7 @@ import { requirementChangesOf } from "../lib/requirements";
 import { ApprovalSteps } from "./approval-steps";
 import { BrokenLimits } from "./broken-limits";
 import { CancelButton, CancelWithReason } from "./cancel-time-off";
+import { Said } from "./said";
 import { type OpenedWhatFor, WhatForDetail } from "./what-for-detail";
 import { HalfDays, ReasonField } from "./field";
 import { CorrectOpenStart, EndAbsence } from "./open-absence-forms";
@@ -136,7 +138,7 @@ function Warnings({ lines }: { lines: readonly string[] }) {
 
 const datesText = (timeOff: OpenedTimeOff) =>
   timeOff.lastDay === null
-    ? `From ${shortDayText(timeOff.firstDay)}, with no last day yet`
+    ? `From ${formatDate(timeOff.firstDay)}, with no last day yet`
     : spanText({ ...timeOff, lastDay: timeOff.lastDay });
 
 export function TimeOffDetail({
@@ -274,7 +276,7 @@ export function TimeOffDetail({
       {timeOff.open?.runsInto.map((other) => {
         const what = `${other.typeName}, ${
           other.lastDay === null
-            ? shortDayText(other.firstDay)
+            ? formatDate(other.firstDay)
             : spanText({ ...other, lastDay: other.lastDay })
         } (${stateNames[other.state]})`;
         return (
@@ -306,7 +308,7 @@ export function TimeOffDetail({
         <ol className="flex flex-col gap-1 border-l pl-3 text-xs text-muted-foreground">
           {timeOff.history.map((line) => (
             <li key={line.id}>
-              {line.words}
+              <Said words={line.words} />
               {line.reason && (
                 <span className="block text-foreground">
                   “{causeText(line.reason)}”
@@ -663,7 +665,7 @@ function ChangeDates({
       )}
       {adding?.may === "override" && !refused && (
         <ReasonField
-          label="Why you’re adding days without the steps"
+          label="Why you’re adding days without the Approval steps"
           hint={overrideReasonHint(workerName)}
           required
           error={errors.reason}

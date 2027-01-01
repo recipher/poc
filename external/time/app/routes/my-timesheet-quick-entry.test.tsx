@@ -15,6 +15,7 @@ import { createTimeData } from "../data/workers.server";
 import { noCarryOver, type Timesheet } from "../lib/policies";
 import { location, renderAt } from "../test/render";
 import { setUpDay } from "../test/set-up-day.ts";
+import { expectNoToast, findToast } from "../test/toasts";
 
 // Quick entry on My timesheet's Week sheet: the Month view, Same as <day>
 // and Copy last week. Each case takes its own Worker or week.
@@ -290,7 +291,9 @@ describe("Copy last week", () => {
       within(row("Tue 14 Apr")).getByText("10:00–14:00"),
     ).toBeInTheDocument();
     expect(within(row("Wed 15 Apr")).getByText("Not worked")).toBeVisible();
-    expect(screen.getByRole("status")).toHaveTextContent("Filled 2 days.");
+    expect(await findToast("status")).toHaveTextContent(
+      "Filled the empty days from last week",
+    );
     expect(publisher.published).toHaveLength(2);
   });
 
@@ -303,9 +306,10 @@ describe("Copy last week", () => {
       }),
     );
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "No empty days to fill from last week.",
-    );
+    expect(
+      await screen.findByText("No empty days to fill from last week."),
+    ).toBeVisible();
+    await expectNoToast();
   });
 
   it("isn't offered in the Month view", async () => {

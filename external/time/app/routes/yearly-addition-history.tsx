@@ -1,3 +1,4 @@
+import { formatDate } from "@poc/ui/lib/date";
 import { BackLink } from "@poc/ui/patterns/back-link";
 import {
   type ChangeField,
@@ -8,9 +9,10 @@ import {
 } from "@poc/ui/patterns/changes-tab";
 import { data, Link, useLocation } from "react-router";
 
+import { YearlyAdditionNotFound } from "../components/not-found";
 import { TimePage } from "../components/time-header";
 import { entitlementsDataContext } from "../data/entitlements.server";
-import { isIsoDate, shortDayText } from "../lib/days";
+import { isIsoDate } from "../lib/days";
 import type { LeaveYearUnit } from "../lib/policies";
 import { pageOfRequest } from "../lib/search";
 import { sectionPaths } from "../lib/sections";
@@ -49,7 +51,7 @@ const shownFields = (fields: Record<string, unknown>) =>
 const yearFrom = (none: string) => (value: unknown) => {
   if (value === null) return none;
   return typeof value === "string" && isIsoDate(value)
-    ? `from ${shortDayText(value)}`
+    ? `from ${formatDate(value)}`
     : rawValue(value);
 };
 
@@ -115,6 +117,20 @@ export default function YearlyAdditionHistory({
           )}
         />
       </div>
+    </TimePage>
+  );
+}
+
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  return (
+    <TimePage className="flex min-w-0 flex-1 flex-col gap-4 p-6">
+      <BackLink
+        place="Entitlements"
+        renderLink={(props) => (
+          <Link to={sectionPaths.entitlements} {...props} />
+        )}
+      />
+      <YearlyAdditionNotFound error={error} />
     </TimePage>
   );
 }

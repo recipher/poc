@@ -4,15 +4,10 @@
  * passes over, how far back a Worker may enter it, and how its dates are
  * worded. Pure and client-safe; today is always an argument.
  */
+import { formatDate } from "@poc/ui/lib/date";
 import type { IsoWeekday } from "@poc/ui/lib/working-weeks";
 
-import {
-  addDays,
-  type DaySpan,
-  dayNumber,
-  isoOf,
-  shortDayText,
-} from "./days.ts";
+import { addDays, type DaySpan, dayNumber, isoOf } from "./days.ts";
 import {
   type CountedInByDate,
   dateCountedIn,
@@ -349,6 +344,14 @@ export const countedTotal = (
     ? counted.days.reduce((sum, { minutes }) => sum + minutes, 0)
     : counted.total;
 
+/** Whether `span` holds nothing: one day, starting in its afternoon and ending at midday. */
+export const isEmptyDay = (span: TimeOffSpan) =>
+  span.firstDay === span.lastDay && span.startsAfternoon && span.endsMorning;
+
+/** What `isEmptyDay` says of Open Absence being ended, at the choice of where it ends. */
+export const emptyDayText =
+  "It starts that afternoon, so it can’t end at midday";
+
 /**
  * What's wrong with `span` as dates, whatever its Type: a last day before
  * the first, or one day both starting in the afternoon and ending at
@@ -358,11 +361,7 @@ export function spanProblem(span: TimeOffSpan) {
   if (span.lastDay < span.firstDay) {
     return "The last day can’t be before the first";
   }
-  if (
-    span.firstDay === span.lastDay &&
-    span.startsAfternoon &&
-    span.endsMorning
-  ) {
+  if (isEmptyDay(span)) {
     return "One day can be all day, the morning or the afternoon";
   }
   return undefined;
@@ -469,13 +468,13 @@ export function outsideNotes(
   if (before.length > 0) {
     const { parts, verb } = summed(before);
     notes.push(
-      `Started ${shortDayText(startDate)}: ${listed(parts)} ${verb} before it.`,
+      `Started ${formatDate(startDate)}: ${listed(parts)} ${verb} before it.`,
     );
   }
   if (leavingDate !== null && after.length > 0) {
     const { parts, verb } = summed(after);
     notes.push(
-      `${leavingDate < today ? "Left" : "Leaving"} ${shortDayText(leavingDate)}: ${listed(parts)} ${verb} after it.`,
+      `${leavingDate < today ? "Left" : "Leaving"} ${formatDate(leavingDate)}: ${listed(parts)} ${verb} after it.`,
     );
   }
   return notes;
@@ -513,9 +512,9 @@ export function spanText(span: TimeOffSpan) {
       : span.startsAfternoon
         ? " (afternoon)"
         : "";
-    return `${shortDayText(span.firstDay)}${half}`;
+    return `${formatDate(span.firstDay)}${half}`;
   }
-  return `${shortDayText(span.firstDay)}${span.startsAfternoon ? " (afternoon)" : ""} – ${shortDayText(span.lastDay)}${span.endsMorning ? " (morning)" : ""}`;
+  return `${formatDate(span.firstDay)}${span.startsAfternoon ? " (afternoon)" : ""} – ${formatDate(span.lastDay)}${span.endsMorning ? " (morning)" : ""}`;
 }
 
 /**

@@ -1,3 +1,4 @@
+import { formatDate } from "@poc/ui/lib/date";
 import {
   cleanup,
   fireEvent,
@@ -10,7 +11,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { createEntitlementsData } from "../data/entitlements.server";
 import type { OccasionCase } from "../lib/cases";
-import { shortDayText } from "../lib/days";
 import type { TypeSettings } from "../lib/policies";
 import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
@@ -158,7 +158,7 @@ describe("the form", () => {
     renderAt("/my-time-off/2026", time, asOwner(worker));
     const form = await formFor("Family leave");
     expect(
-      form.getByLabelText(new RegExp(`^Marriage, ${shortDayText(fifteenth)}`)),
+      form.getByLabelText(new RegExp(`^Marriage, ${formatDate(fifteenth)}`)),
     ).not.toBeChecked();
     fireEvent.click(form.getByLabelText("No, something new"));
     await dated(form);

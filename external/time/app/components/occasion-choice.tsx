@@ -24,6 +24,7 @@ import {
 } from "../lib/occasions";
 import { yourApproversAre } from "../lib/approvers";
 import { newOccasionChoice, type TimeOffField } from "../lib/time-off-forms";
+import { PageNote } from "./page-note";
 import { Choice } from "./field";
 
 export function WhatItsFor({
@@ -106,11 +107,11 @@ export function WhatItsFor({
                 {sameDateText}
               </p>
             )}
-          <p className="rounded-md bg-muted/60 p-2 text-xs">
+          <PageNote>
             {recordingFor === undefined
               ? `All your Approvers will see what this is for and its date. ${yourApproversAre} Nobody else will.`
               : `${recordingFor} and all their Approvers will see what this is for and its date. Nobody else will.`}
-          </p>
+          </PageNote>
         </>
       )}
     </>

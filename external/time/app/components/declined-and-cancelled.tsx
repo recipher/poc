@@ -1,8 +1,9 @@
+import { formatDate } from "@poc/ui/lib/date";
 import { searchOf } from "@poc/ui/lib/search-string";
+import { TimeOffStateBadge } from "@poc/ui/patterns/time-off-state-badge";
 import { Link, useLocation } from "react-router";
 
-import { shortDayText } from "../lib/days";
-import { spanText, stateNames } from "../lib/time-off";
+import { spanText, type stateNames } from "../lib/time-off";
 
 export function DeclinedAndCancelled({
   timeOff,
@@ -46,11 +47,9 @@ export function DeclinedAndCancelled({
               >
                 {piece.typeName},{" "}
                 {piece.lastDay === null
-                  ? `from ${shortDayText(piece.firstDay)}`
+                  ? `from ${formatDate(piece.firstDay)}`
                   : spanText({ ...piece, lastDay: piece.lastDay })}{" "}
-                <span className="text-muted-foreground">
-                  ({stateNames[piece.state]})
-                </span>
+                <TimeOffStateBadge state={piece.state} />
               </Link>
             </li>
           ))}

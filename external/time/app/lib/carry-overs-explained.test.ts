@@ -9,6 +9,7 @@ import {
 } from "./carry-overs-explained.ts";
 import type { CarryOverRule } from "./policies.ts";
 import { employedTo } from "../test/employed-to.ts";
+import { readIn } from "../test/said.ts";
 
 const rule = (
   protectedBy: CarryOverRule["protectedBy"] = [],
@@ -166,9 +167,14 @@ describe("A Carry-over in hours, in words", () => {
     expect(unusedText(2.916666666666668)).toBe("2.92 unused, use by 31 Mar");
   });
 
+  const entryRead = (history: Parameters<typeof carryOverEntryText>[4]) =>
+    carryOverEntryText(inHours, employedTo(), use, inHours.rule, history).map(
+      (sentence) => readIn(sentence),
+    );
+
   it("says the Allowance before and after where its Steps gave the year another", () => {
     expect(
-      carryOverEntryText(inHours, employedTo(), use, inHours.rule, {
+      entryRead({
         carryOverId: "carried",
         madeAt: "2027-01-01T00:05:00.000Z",
         fixings: [
@@ -187,7 +193,7 @@ describe("A Carry-over in hours, in words", () => {
 
   it("says the Leave year's dates before and after where a corrected Start date moved it", () => {
     expect(
-      carryOverEntryText(inHours, employedTo(), use, inHours.rule, {
+      entryRead({
         carryOverId: "carried",
         madeAt: "2027-01-01T00:05:00.000Z",
         fixings: [

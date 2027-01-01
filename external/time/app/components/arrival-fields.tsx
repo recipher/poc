@@ -11,6 +11,7 @@ import {
 } from "../lib/arrivals";
 import { yourApproversAre } from "../lib/approvers";
 import { newArrivalChoice, type TimeOffField } from "../lib/time-off-forms";
+import { PageNote } from "./page-note";
 import { Choice } from "./field";
 
 import type { ArrivalDraft } from "../lib/time-off-forms";
@@ -147,10 +148,10 @@ export function NewArrivalFields({
  */
 export function WhoSees({ recordingFor }: { recordingFor?: string }) {
   return (
-    <p className="rounded-md bg-muted/60 p-2 text-xs">
+    <PageNote>
       {recordingFor === undefined
         ? `All your Approvers will see this Arrival: its kind, dates and how many children. ${yourApproversAre} Nobody else will.`
         : `${recordingFor} and all their Approvers will see this Arrival: its kind, dates and how many children. Nobody else will.`}
-    </p>
+    </PageNote>
   );
 }

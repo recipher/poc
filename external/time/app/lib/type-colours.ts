@@ -31,17 +31,21 @@ export interface Offered {
   typeId: string;
   /** Whether it always shows there as a card, with a Balance of its own. */
   hasCard: boolean;
+  /** Whether it counts per Arrival there, so that one may show it beside the others that do. */
+  perArrival?: boolean;
 }
 
 /**
  * Each Type's Category colour, by its id, as `categoryColour` takes it. It's
  * the same for every Worker, and kept apart from the colours of the Types
  * it's offered with. Those often on show, the Default's and any with a card,
- * choose first, then the rest, each oldest first (ULIDs sort so), taking the
- * colour that clashes least with those already chosen. Two Types clash once
- * for each Country whose Workers may have both, doubled for each of them
- * that's often on show. So a Type added without a card moves no other, though
- * one with a card, or offering an older one in another Country, may.
+ * choose first, then those per Arrival, then the rest, each oldest first (ULIDs
+ * sort so), taking the colour that clashes least with those already chosen. Two
+ * Types clash once for each Country whose Workers may have both, doubled for each
+ * of them that's often on show, and as two that are where one Arrival can offer
+ * both, since it shows a card for each. So a Type added without a card, and not
+ * per Arrival, moves no other, though another, or offering an older one in another
+ * Country, may.
  */
 export function typeColours(
   typeIds: readonly string[],
@@ -50,7 +54,12 @@ export function typeColours(
   const ofDefault = new Set<string>();
   const oftenShown = new Set<string>();
   const byCountry = new Map<string, Set<string>>();
-  for (const { country, typeId, hasCard } of offered) {
+  const perArrivalIn = new Map<string | null, Set<string>>();
+  for (const { country, typeId, hasCard, perArrival } of offered) {
+    if (perArrival) {
+      const types = perArrivalIn.get(country) ?? new Set();
+      perArrivalIn.set(country, types.add(typeId));
+    }
     if (country === null || hasCard) oftenShown.add(typeId);
     if (country === null) ofDefault.add(typeId);
     else {
@@ -59,23 +68,32 @@ export function typeColours(
     }
   }
   // What a Country's Workers may have: its Policies' Types and the Default's.
-  const together = [
-    ofDefault,
-    ...[...byCountry.values()].map(
-      (types) => new Set([...types, ...ofDefault]),
-    ),
-  ];
+  const together = [null, ...byCountry.keys()].map((country) => ({
+    types: new Set([
+      ...(country === null ? [] : byCountry.get(country)!),
+      ...ofDefault,
+    ]),
+    perArrival: perArrivalIn.get(country),
+  }));
+  const weight = (id: string) => (oftenShown.has(id) ? 2 : 1);
   const clash = (a: string, b: string) =>
-    together.filter((types) => types.has(a) && types.has(b)).length *
-    (oftenShown.has(a) ? 2 : 1) *
-    (oftenShown.has(b) ? 2 : 1);
+    together
+      .filter(({ types }) => types.has(a) && types.has(b))
+      .reduce(
+        (sum, { perArrival }) =>
+          sum +
+          (perArrival?.has(a) && perArrival.has(b) ? 4 : weight(a) * weight(b)),
+        0,
+      );
 
   const colours = new Map<string, number>();
-  const inOrder = [...typeIds].sort();
-  for (const typeId of [
-    ...inOrder.filter((id) => oftenShown.has(id)),
-    ...inOrder.filter((id) => !oftenShown.has(id)),
-  ]) {
+  const ofArrivals = new Set(
+    [...perArrivalIn.values()].flatMap((types) => [...types]),
+  );
+  const turn = (id: string) =>
+    oftenShown.has(id) ? 0 : ofArrivals.has(id) ? 1 : 2;
+  const inOrder = [...typeIds].sort().sort((a, b) => turn(a) - turn(b));
+  for (const typeId of inOrder) {
     const uses = categoryColours.map((_, colour) => {
       const sharing = [...colours].filter(([, used]) => used === colour);
       return {

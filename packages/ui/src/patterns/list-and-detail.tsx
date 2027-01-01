@@ -14,6 +14,7 @@ import { type Country, countryName } from "../lib/countries";
 import { focusIsNowhere } from "../lib/focus";
 import { isNoticed, useLoadingStage } from "../lib/loading-stage";
 import type { Noun } from "../lib/noun";
+import { messageIn } from "./empty-state";
 import { Filters, type ListFilters, type ListSearch } from "./filters";
 import { WhileLoading } from "./while-loading";
 
@@ -447,11 +448,6 @@ const allOf = (
   rows.length === 0
     ? messageIn(drawn)
     : `${rows.length} ${rows.length === 1 ? noun.one : noun.many}`;
-
-/** The title of the message in place of rows. An alert says itself. */
-const messageIn = (list: HTMLElement) =>
-  list.querySelector(":not([role=alert]) > [data-slot=message-title]")
-    ?.textContent ?? "";
 
 function GreyRows({ count, country, details = 0, badges }: AwaitedRows) {
   return (

@@ -8,6 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@poc/ui/components/dialog";
+import { formatDate } from "@poc/ui/lib/date";
 import { useCallback, useState } from "react";
 import { toastSubmission } from "@poc/ui/react-router";
 import { data, Link, useLocation, useSearchParams } from "react-router";
@@ -25,6 +26,7 @@ import {
   OccasionRowActions,
 } from "../components/occasion-dialog";
 import { OutsideNotes } from "../components/outside-notes";
+import { PageNote } from "../components/page-note";
 import { TimeOffDetail } from "../components/time-off-detail";
 import {
   type TimeOffDraft,
@@ -48,7 +50,6 @@ import {
   openingArrival,
   useOpening,
 } from "../lib/arrival-opening";
-import { shortDayText } from "../lib/days";
 import { mayChange, type OccasionEditing } from "../lib/occasion-opening";
 import { keepTeamSearch } from "../lib/search";
 import { decidingOf, stepsShownOf } from "../lib/approval-steps";
@@ -335,15 +336,11 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
   return (
     <div ref={page} tabIndex={-1} className="flex flex-col gap-6 outline-none">
       {own && (
-        <p className="rounded-md border bg-muted/40 p-3 text-sm">
+        <PageNote>
           This is you. Your requests aren’t yours to decide, and your Leave
           isn’t yours to record: another Approver does that. Ask for your own
-          Time off on{" "}
-          <Link to={myTimeOf()} className="font-medium underline">
-            My time off
-          </Link>
-          .
-        </p>
+          Time off on <Link to={myTimeOf()}>My time off</Link>.
+        </PageNote>
       )}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <p className="text-sm text-muted-foreground">{leaveYearsText(shown)}</p>
@@ -416,7 +413,7 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
       <UndecidedNotice />
       {awaitingLast && (
         <p className="flex items-center gap-2 text-sm" aria-live="polite">
-          Recording from {shortDayText(draft.firstDay)}: click the last day.
+          Recording from {formatDate(draft.firstDay)}: click the last day.
           <Button size="sm" variant="ghost" onClick={stopRecording}>
             Never mind
           </Button>

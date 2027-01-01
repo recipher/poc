@@ -198,7 +198,7 @@ describe("Filling a Carry-over with days that lapse partway through the next Lea
   });
 });
 
-// 2027's 20 days, carried into 2028 to use by 31 January 2029, whose sickness
+// 2027's 20 days, carried into 2028 to use by 31 Jan 2029, whose sickness
 // keeps them for 24 months more.
 const protecting = {
   ...allForAYear,
@@ -436,7 +436,7 @@ describe("the days kept, in words", () => {
   it("are said to be Protected from the Leave year's end, not from their use-by date", () => {
     const some = said("2028-12-20", sick("2028-04-03", 5));
     expect(some.row).toBe(
-      "use by 31 January 2029 · 5 days will be protected after 31 December 2028",
+      "use by 31 Jan 2029 · 5 days will be protected after 31 Dec 2028",
     );
     expect(some.madeUp).toContain(
       "so 15 days will lapse unless taken by then, and 5 days will be protected after 31 Dec 2028.",
@@ -450,7 +450,7 @@ describe("the days kept, in words", () => {
     );
 
     const all = said("2028-12-20", sick("2028-02-01", 200));
-    expect(all.row).toBe("20 days will be protected after 31 December 2028");
+    expect(all.row).toBe("20 days will be protected after 31 Dec 2028");
     expect(all.madeUp).toContain(
       "so 20 days will be protected after 31 Dec 2028.",
     );
@@ -462,7 +462,7 @@ describe("the days kept, in words", () => {
 
   it("are said to have been once it has ended", () => {
     const all = said("2029-01-10", sick("2028-02-01", 200));
-    expect(all.row).toBe("20 days protected after 31 December 2028");
+    expect(all.row).toBe("20 days protected after 31 Dec 2028");
     expect(all.madeUp).toContain("20 days were protected after 31 Dec 2028.");
     expect(all.status!.text).toBe("20 days protected after 31 Dec");
   });

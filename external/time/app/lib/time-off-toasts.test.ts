@@ -41,7 +41,7 @@ describe("what a toast says once a form of Time off has saved", () => {
     };
 
     expect(says({ ...deciding, decision: "approve" })?.saved).toBe(
-      "Approved a step of Ana Silva’s Annual leave",
+      "Approved an Approval step of Ana Silva’s Annual leave",
     );
     expect(says({ ...deciding, decision: "decline" })?.saved).toBe(
       "Declined Ana Silva’s Annual leave",

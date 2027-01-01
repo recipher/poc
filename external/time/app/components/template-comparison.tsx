@@ -1,8 +1,8 @@
 import { Button } from "@poc/ui/components/button";
+import { formatDate } from "@poc/ui/lib/date";
 import { Link } from "react-router";
 
 import type { PolicyPageData } from "../data/policy-page.server";
-import { shortDayText } from "../lib/days";
 import { PolicyDifferences } from "./policy-differences";
 import { TemplateNotes } from "./policy-setup/template-notes";
 import { atStart, inText, possessive } from "../lib/place-names";
@@ -24,7 +24,7 @@ export function TemplateComparison({
             {atStart(possessive(name))} template
           </h3>
           <p className="text-sm text-muted-foreground">
-            The least its law gives, as of {shortDayText(template.lawAsOf)}
+            The least its law gives, as of {formatDate(template.lawAsOf)}
             {differences.length === 0
               ? "."
               : ", beside what this Policy comes to with the layers above it. Only what differs shows."}

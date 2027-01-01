@@ -2,6 +2,7 @@ import { Button } from "@poc/ui/components/button";
 
 import { type WhatFor, whatForHeading } from "../lib/occasions";
 import type { HistoryLine } from "../lib/time-off-history";
+import { Said } from "./said";
 
 export interface OpenedWhatFor extends WhatFor {
   id: string;
@@ -28,7 +29,9 @@ export function WhatForDetail({
       </p>
       <ol className="flex flex-col gap-1 border-l pl-3 text-xs text-muted-foreground">
         {occasion.history.map((line) => (
-          <li key={line.id}>{line.words}</li>
+          <li key={line.id}>
+            <Said words={line.words} />
+          </li>
         ))}
       </ol>
     </section>

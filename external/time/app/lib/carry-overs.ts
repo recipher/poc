@@ -3,8 +3,10 @@
  * when it ends, fixed by the rule and Allowance of their Effective Policy
  * the day it's made. Pure and client-safe; today is always an argument.
  */
+import { formatDate } from "@poc/ui/lib/date";
+
 import { type DayCount, dayCountField } from "./day-counts.ts";
-import { addDays, addMonths, isoFrom, partsOf, shortDayText } from "./days.ts";
+import { addDays, addMonths, isoFrom, partsOf } from "./days.ts";
 import type {
   CutFrom,
   LeaveYearBounds,
@@ -572,7 +574,7 @@ export const keptOnLeaving = (
 
 /** That days {@link keptOnLeaving} never lapse, before they'd have or after. */
 export const wontLapseText = (leavingDate: string) =>
-  `won’t lapse, as the Leaving date is ${shortDayText(leavingDate)}`;
+  `won’t lapse, as the Leaving date is ${formatDate(leavingDate)}`;
 
 /** Of the days `use` leaves unused, those that lapse on their expiry date, or did. */
 export const toLapse = (
@@ -647,7 +649,7 @@ export function unusedEndsText(
       : []),
     ...(kept > 0
       ? [
-          `${daysText(kept)} ${past ? (kept === 1 ? "was" : "were") : "will be"} protected${protectedAfter ? ` after ${shortDayText(protectedAfter.day)}` : ""}`,
+          `${daysText(kept)} ${past ? (kept === 1 ? "was" : "were") : "will be"} protected${protectedAfter ? ` after ${formatDate(protectedAfter.day)}` : ""}`,
         ]
       : []),
   ].join(", and ");
