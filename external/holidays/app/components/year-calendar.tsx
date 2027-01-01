@@ -65,7 +65,7 @@ export function YearCalendar({
   );
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="@container flex flex-col gap-4">
       <CalendarContext value={context}>
         <Calendar
           month={new Date(year, 0, 1)}

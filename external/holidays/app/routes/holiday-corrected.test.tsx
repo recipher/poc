@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DB } from "../../db/types.ts";
 import { createHolidaysData } from "../data/holidays.server";
 import { location, renderAt } from "../test/render";
+import { expectNoSavedToast, findToast } from "../test/toasts";
 import { serverError } from "../test/server-action";
 
 // The tests edit, Remove and restore Holidays, so they get their own
@@ -139,9 +140,7 @@ describe("editing a Synced Holiday", () => {
       form("Easter Monday").getByRole("button", { name: "Save" }),
     );
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Saved Easter Bank Holiday",
-    );
+    expect(await findToast()).toHaveTextContent("Saved Easter Bank Holiday");
     await waitFor(() =>
       expect(
         holiday("Easter Bank Holiday").getByText("Corrected"),
@@ -317,7 +316,7 @@ describe("restoring a Corrected Holiday", () => {
     ]);
     fireEvent.click(dialog.getByRole("button", { name: "Restore" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast()).toHaveTextContent(
       "Restored Early May Bank Holiday",
     );
     await screen.findByRole("article", { name: "May Day" });
@@ -371,7 +370,7 @@ describe("restoring a Corrected Holiday", () => {
     ).toBeInTheDocument();
     fireEvent.click(dialog.getByRole("button", { name: "Restore" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast()).toHaveTextContent(
       "Restored Platinum Jubilee: HolidayAPI no longer lists it, so it’s Dropped",
     );
     await screen.findByRole("article", { name: "Jubilee" });
@@ -411,9 +410,7 @@ describe("restoring a Corrected Holiday", () => {
     const dialog = await openRestore("Dydd Gŵyl Dewi");
     fireEvent.click(dialog.getByRole("button", { name: "Restore" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Restored Dydd Gŵyl Dewi",
-    );
+    expect(await findToast()).toHaveTextContent("Restored Dydd Gŵyl Dewi");
     await screen.findByRole("article", { name: "St David's Day" });
     expect(
       holiday("St David's Day").queryByRole("list", { name: "Badges" }),
@@ -441,7 +438,7 @@ describe("restoring a Corrected Holiday", () => {
     const dialog = await openRestore("Feast of the Annunciation");
     fireEvent.click(dialog.getByRole("button", { name: "Restore" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast()).toHaveTextContent(
       "Restored Feast of the Annunciation",
     );
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
@@ -465,9 +462,7 @@ describe("restoring a Removed Synced Holiday untouched by hand", () => {
       holiday("Trinity Sunday").getByRole("button", { name: "Restore" }),
     );
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Restored Trinity Sunday",
-    );
+    expect(await findToast()).toHaveTextContent("Restored Trinity Sunday");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect((await changes(id))[0]).toEqual({
       change: "edited by Alice",
@@ -491,7 +486,7 @@ describe("restoring a Removed Holiday HolidayAPI no longer lists", () => {
       holiday("Oak Apple Day").getByRole("button", { name: "Restore" }),
     );
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast()).toHaveTextContent(
       "Restored Oak Apple Day: HolidayAPI no longer lists it, so it’s Dropped",
     );
     await waitFor(() => expect(actions("Oak Apple Day")).toEqual([]));
@@ -528,7 +523,7 @@ describe("a Dropped Holiday", () => {
     renderAt(`/countries/gb/2026?removed=1`, data);
 
     const row = within(
-      await screen.findByRole("list", { name: "Holidays" }),
+      await screen.findByRole("region", { name: "Holidays" }),
     ).getByRole("link", { name: /Millennium Day/ });
     expect(
       within(row).getByText("Millennium Day", { selector: "s" }),
@@ -585,7 +580,7 @@ describe("a Dropped Holiday", () => {
       "Couldn’t restore Epiphany Eve: Sync Dropped it",
     );
     await waitFor(() => expect(actions("Epiphany Eve")).toEqual([]));
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expectNoSavedToast();
     expect(location()).toBe(`/countries/gb/2026/holidays/${id}`);
   });
 });

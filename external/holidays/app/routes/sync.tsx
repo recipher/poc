@@ -9,13 +9,6 @@ import { Alert, AlertDescription } from "@poc/ui/components/alert";
 import { Badge } from "@poc/ui/components/badge";
 import { Button } from "@poc/ui/components/button";
 import { Moment } from "@poc/ui/components/moment";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@poc/ui/components/select";
 import { toastError, toastSuccess } from "@poc/ui/components/sonner";
 import {
   Table,
@@ -25,6 +18,7 @@ import {
   TableHeader,
   TableRow,
 } from "@poc/ui/components/table";
+import { YearSelect } from "@poc/ui/components/year-select";
 import type { Tone } from "@poc/ui/lib/tone";
 import { cn } from "@poc/ui/lib/utils";
 import { toastUnexpectedFailure } from "@poc/ui/react-router";
@@ -38,11 +32,9 @@ import {
   useRevalidator,
 } from "react-router";
 
-import { BackLink } from "../components/back-link";
 import { FailedCountries, StartedBy } from "../components/sync-run";
 import { holidaysDataContext } from "../data/holidays.server";
 import type { SyncedYear, SyncPage, SyncRun } from "../data/syncs.server";
-import { backClasses, columnClasses, useDepth } from "../lib/columns";
 import { currentYear } from "../lib/country";
 import { useListSearch } from "../lib/search";
 import { countsText, holidaysText, reasonText, syncSearch } from "../lib/sync";
@@ -62,9 +54,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   return {
     ...page,
     year,
-    years: [
-      ...new Set([...page.years, now - 1, now, now + 1, now + 2, year]),
-    ].sort((a, b) => a - b),
+    years: [...page.years, now - 1, now, now + 1, now + 2],
   };
 }
 
@@ -94,14 +84,8 @@ export function meta() {
   return [{ title: "Sync · Holidays" }];
 }
 
-/**
- * The Sync page, in place of the second and third columns: the year select
- * and Sync, and the running run, if any. Its ← to the Countries shows while
- * they're hidden.
- */
 export default function Sync({ loaderData }: Route.ComponentProps) {
   const { year, years, running, synced } = loaderData;
-  const depth = useDepth();
   const search = useListSearch();
   const navigate = useNavigate();
   const submitting = useNavigation().state === "submitting";
@@ -113,44 +97,21 @@ export default function Sync({ loaderData }: Route.ComponentProps) {
   const [closed, setClosed] = useState<string>();
 
   return (
-    <section
-      aria-labelledby="sync-heading"
-      className={cn(
-        "min-w-0 flex-1 flex-col gap-4 py-6",
-        columnClasses(2, depth),
-      )}
-    >
-      <div className="flex items-start gap-1">
-        <BackLink
-          to={{ pathname: "/", search }}
-          label="All countries"
-          className={backClasses(2, depth)}
-        />
-        <h2 id="sync-heading" className="text-xl leading-9 font-semibold">
-          Synchronize Holidays
-        </h2>
-      </div>
+    <section aria-labelledby="sync-heading" className="flex flex-col gap-4">
+      <h2 id="sync-heading" className="text-xl font-semibold">
+        Sync Holidays
+      </h2>
       <Form method="post" className="flex flex-wrap items-center gap-3">
-        <Select
-          value={String(year)}
-          onValueChange={(picked) =>
+        <YearSelect
+          year={year}
+          years={years}
+          onChoose={(chosen) =>
             void navigate({
               pathname: "/sync",
-              search: syncSearch(search, Number(picked)),
+              search: syncSearch(search, chosen),
             })
           }
-        >
-          <SelectTrigger aria-label="Year" className="w-28">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {years.map((offered) => (
-              <SelectItem key={offered} value={String(offered)}>
-                {offered}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        />
         <input type="hidden" name="year" value={year} />
         <Button type="submit" size="sm" disabled={blocked || submitting}>
           <ArrowPathIcon aria-hidden className="size-4" />
@@ -291,70 +252,72 @@ function YearsTable({
   search: string;
 }) {
   return (
-    <Table aria-label="Years">
-      <TableHeader>
-        <TableRow>
-          <TableHead>Year</TableHead>
-          <TableHead>Outcome</TableHead>
-          <TableHead>Started</TableHead>
-          <TableHead>By</TableHead>
-          <TableHead className="text-right">Holidays</TableHead>
-          <TableHead className="text-right">Added</TableHead>
-          <TableHead className="text-right">Updated</TableHead>
-          <TableHead className="text-right">Dropped</TableHead>
-          <TableHead className="text-right">Kept</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {synced.map(({ year, latest, lastSynced, holidays }) => (
-          <Fragment key={year}>
-            <TableRow data-state={year === open ? "selected" : undefined}>
-              <TableHead scope="row">
-                <Link
-                  to={{ pathname: "/sync", search: syncSearch(search, year) }}
-                  aria-current={year === open ? "true" : undefined}
-                  className="font-medium underline-offset-4 hover:underline"
-                >
-                  {year}
-                </Link>
-              </TableHead>
-              <TableCell>
-                <div className="flex flex-col items-start gap-1">
-                  <OutcomeBadge outcome={latest.outcome} />
-                  {latest.outcome === "failed" && (
-                    <span className="text-xs text-muted-foreground">
-                      {lastSynced ? (
-                        <>
-                          Last Synced <Moment at={lastSynced} show="ago" />
-                        </>
-                      ) : (
-                        "Never fully Synced"
-                      )}
-                    </span>
-                  )}
-                </div>
-              </TableCell>
-              <TableCell>
-                <Moment at={latest.startedAt} />
-              </TableCell>
-              <TableCell>{latest.startedBy.name}</TableCell>
-              <TableCell className="text-right">{holidays}</TableCell>
-              <TableCell className="text-right">{latest.added}</TableCell>
-              <TableCell className="text-right">{latest.updated}</TableCell>
-              <TableCell className="text-right">{latest.dropped}</TableCell>
-              <TableCell className="text-right">{latest.kept}</TableCell>
-            </TableRow>
-            {year === open && (
-              <TableRow>
-                <TableCell colSpan={9} className="whitespace-normal">
-                  <OpenRow run={latest} holidays={holidays} search={search} />
+    <div className="@container">
+      <Table aria-label="Years">
+        <TableHeader>
+          <TableRow>
+            <TableHead>Year</TableHead>
+            <TableHead>Outcome</TableHead>
+            <TableHead>Started</TableHead>
+            <TableHead>By</TableHead>
+            <TableHead className="text-right">Holidays</TableHead>
+            <TableHead className="text-right">Added</TableHead>
+            <TableHead className="text-right">Updated</TableHead>
+            <TableHead className="text-right">Dropped</TableHead>
+            <TableHead className="text-right">Kept</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {synced.map(({ year, latest, lastSynced, holidays }) => (
+            <Fragment key={year}>
+              <TableRow data-state={year === open ? "selected" : undefined}>
+                <TableHead scope="row">
+                  <Link
+                    to={{ pathname: "/sync", search: syncSearch(search, year) }}
+                    aria-current={year === open ? "true" : undefined}
+                    className="font-medium underline-offset-4 hover:underline"
+                  >
+                    {year}
+                  </Link>
+                </TableHead>
+                <TableCell>
+                  <div className="flex flex-col items-start gap-1">
+                    <OutcomeBadge outcome={latest.outcome} />
+                    {latest.outcome === "failed" && (
+                      <span className="text-xs text-muted-foreground">
+                        {lastSynced ? (
+                          <>
+                            Last Synced <Moment at={lastSynced} show="ago" />
+                          </>
+                        ) : (
+                          "Never fully Synced"
+                        )}
+                      </span>
+                    )}
+                  </div>
                 </TableCell>
+                <TableCell>
+                  <Moment at={latest.startedAt} />
+                </TableCell>
+                <TableCell>{latest.startedBy.name}</TableCell>
+                <TableCell className="text-right">{holidays}</TableCell>
+                <TableCell className="text-right">{latest.added}</TableCell>
+                <TableCell className="text-right">{latest.updated}</TableCell>
+                <TableCell className="text-right">{latest.dropped}</TableCell>
+                <TableCell className="text-right">{latest.kept}</TableCell>
               </TableRow>
-            )}
-          </Fragment>
-        ))}
-      </TableBody>
-    </Table>
+              {year === open && (
+                <TableRow>
+                  <TableCell colSpan={9} className="whitespace-normal">
+                    <OpenRow run={latest} holidays={holidays} search={search} />
+                  </TableCell>
+                </TableRow>
+              )}
+            </Fragment>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
   );
 }
 
@@ -376,7 +339,8 @@ function OpenRow({
     <div
       role="region"
       aria-label={`${run.year}’s latest Sync`}
-      className="flex flex-col gap-2 py-2"
+      // As wide as what's seen of the table, and there however it's scrolled.
+      className="sticky left-2 flex w-[calc(100cqw-1rem)] flex-col gap-2 py-2"
     >
       {run.outcome === null ? (
         <p className="text-sm">

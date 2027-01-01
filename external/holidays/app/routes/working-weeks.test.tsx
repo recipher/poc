@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { DB } from "../../db/types.ts";
 import { createHolidaysData } from "../data/holidays.server";
 import { location, renderAt } from "../test/render";
+import { expectNoSavedToast, findToast } from "../test/toasts";
 import { listedWeek } from "../test/working-weeks";
 import { networkFailure, serverError } from "../test/server-action";
 
@@ -297,7 +298,7 @@ describe("a Working week's day toggles", () => {
       }),
     );
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast()).toHaveTextContent(
       "Saturday is now a Working day in United Kingdom",
     );
     expect(await listedWeek(data, "GB")).toEqual({
@@ -322,7 +323,7 @@ describe("a Working week's day toggles", () => {
       }),
     );
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast()).toHaveTextContent(
       "Friday is no longer a Working day in United Kingdom",
     );
     expect(await listedWeek(data, "GB")).toEqual({
@@ -369,7 +370,7 @@ describe("a Working week's day toggles", () => {
 
     fireEvent.click(saturday);
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast()).toHaveTextContent(
       "Saturday is now a Working day in United Kingdom",
     );
     expect(await listedWeek(data, "GB")).toEqual({
@@ -421,7 +422,7 @@ describe("a Working week's day toggles", () => {
       expect(await screen.findByRole("alert")).toHaveTextContent(
         "Couldn’t save Saudi Arabia: something went wrong. Try again.",
       );
-      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      expectNoSavedToast();
       await waitFor(async () =>
         expect(
           within(await rowOf("Saudi Arabia")).getByRole("button", {

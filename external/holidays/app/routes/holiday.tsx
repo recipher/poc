@@ -3,7 +3,6 @@ import { CalendarDaysIcon } from "@heroicons/react/20/solid";
 import { Button } from "@poc/ui/components/button";
 import { TabBar } from "@poc/ui/components/tab-bar";
 import { toastSuccess } from "@poc/ui/components/sonner";
-import { countryName } from "@poc/ui/lib/countries";
 import { RecordNotFound } from "@poc/ui/patterns/empty-state";
 import { RecordHeader } from "@poc/ui/patterns/record-header";
 import {
@@ -18,12 +17,10 @@ import {
   Outlet,
   redirect,
   useLocation,
-  useParams,
 } from "react-router";
 
 import { useMemo } from "react";
 
-import { BackLink } from "../components/back-link";
 import { StateBadges } from "../components/holiday-state";
 import { RemoveHoliday } from "../components/remove-holiday";
 import { RestoreHoliday } from "../components/restore-holiday";
@@ -31,8 +28,7 @@ import {
   holidaysDataContext,
   type HolidayWithSynced,
 } from "../data/holidays.server";
-import { backClasses } from "../lib/columns";
-import { countryOfParam, countryYearPath, holidayPath } from "../lib/country";
+import { holidayPath } from "../lib/country";
 import { holidayToasts, refusals } from "../lib/holiday-toasts";
 import { notFound } from "../lib/not-found";
 import { holidayNoun } from "../lib/noun";
@@ -133,11 +129,6 @@ export function meta({ loaderData }: Route.MetaArgs) {
   ];
 }
 
-/**
- * The Holiday column, the deepest: the Holiday's name, badges and actions
- * above its tabs, and the current tab below them. Its ← to the year sits
- * before the name, at every width.
- */
 export default function HolidayPage({ loaderData }: Route.ComponentProps) {
   const { holiday, regions } = loaderData;
   const regionNames = useMemo(
@@ -153,20 +144,9 @@ export default function HolidayPage({ loaderData }: Route.ComponentProps) {
   return (
     <article
       aria-labelledby="holiday-heading"
-      // Takes focus when Remove or Restore goes with the dialog that asked.
-      tabIndex={-1}
-      className="flex flex-col gap-4 outline-none"
+      className="@container flex flex-col gap-4"
     >
       <RecordHeader
-        back={
-          <BackLink
-            to={{
-              pathname: countryYearPath(holiday.country, holiday.year),
-              search,
-            }}
-            label={`${countryName(holiday.country)} ${holiday.year}`}
-          />
-        }
         title={<span id="holiday-heading">{holiday.name}</span>}
         badges={<StateBadges holiday={holiday} />}
         actions={
@@ -213,7 +193,8 @@ function HolidayActions({
   if (holiday.removed)
     return <RestoreHoliday holiday={holiday} regionNames={regionNames} />;
   return (
-    <div className="flex gap-2">
+    // `RecordHeader` keeps them beside the name, where a narrow column hasn't room.
+    <div className="flex shrink-0 gap-2 @max-md:shrink @max-md:flex-wrap @max-md:justify-end">
       <Button variant="outline" size="sm" asChild>
         <Link to={{ pathname: `${holidayPath(holiday)}/edit`, search }}>
           <PencilIcon aria-hidden className="size-4" />
@@ -228,25 +209,8 @@ function HolidayActions({
   );
 }
 
-/**
- * An unknown Holiday: the column's not-found, beside the year's Holidays.
- * Anything else goes to the root's.
- */
+/** An unknown Holiday, beside the year's. */
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  const params = useParams();
-  const search = useListSearch();
   if (!isRouteErrorResponse(error) || error.status !== 404) throw error;
-  const country = countryOfParam(params.country);
-  const year = Number(params.year);
-
-  return (
-    <div className="flex flex-col">
-      <BackLink
-        to={{ pathname: countryYearPath(country, year), search }}
-        label={`${countryName(country)} ${year}`}
-        className={backClasses(3, 3)}
-      />
-      <RecordNotFound icon={CalendarDaysIcon} noun={holidayNoun} />
-    </div>
-  );
+  return <RecordNotFound icon={CalendarDaysIcon} noun={holidayNoun} />;
 }

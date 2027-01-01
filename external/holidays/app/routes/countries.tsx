@@ -1,22 +1,19 @@
-import { Flag } from "@poc/ui/components/flag";
-import { Pager } from "@poc/ui/components/pager";
-import { SearchInput } from "@poc/ui/components/search-input";
-import { cn } from "@poc/ui/lib/utils";
-import { Link, NavLink, Outlet, useLocation, useParams } from "react-router";
+import { NoMatch } from "@poc/ui/patterns/empty-state";
+import { ListAndDetail } from "@poc/ui/patterns/list-and-detail";
+import { useAddressFilters } from "@poc/ui/react-router";
+import { Link, Outlet, useLocation, useParams } from "react-router";
 
 import { holidaysDataContext } from "../data/holidays.server";
-import { columnClasses, useDepth } from "../lib/columns";
 import { countryPath, countryYearPath } from "../lib/country";
-import { listSearchOfRequest, searchFor, useSearch } from "../lib/search";
+import { countryNoun } from "../lib/noun";
+import { listSearchOf, listSearchOfRequest, searchFor } from "../lib/search";
 
 import type { Route } from "./+types/countries";
 
 export async function loader({ request, context }: Route.LoaderArgs) {
-  const { query, page, size, region, removed } = listSearchOfRequest(request);
+  const { query, page, size } = listSearchOfRequest(request);
   return {
     query,
-    region,
-    removed,
     ...(await context
       .get(holidaysDataContext)
       .searchCountries(query, { page, size })),
@@ -27,88 +24,71 @@ export function meta() {
   return [{ title: "Holidays" }];
 }
 
+/** The Countries, beside the one open or Sync, which has nothing to step through. */
 export default function Countries({ loaderData }: Route.ComponentProps) {
-  const { query, size, region, removed, countries, page, pages, total } =
-    loaderData;
-  const { pathname } = useLocation();
-  const depth = useDepth();
-  const onSearch = useSearch();
-  // Every Country's link keeps the lists' search: the column's and Show
-  // removed. It drops the Region, which is the open Country's.
-  const search = searchFor({ query, page, size, removed });
-  const year = Number(useParams().year) || undefined;
+  const { query, size, countries, page, pages, total } = loaderData;
+  const { pathname, search: current } = useLocation();
+  const { country: open, year } = useParams();
+  const address = useAddressFilters();
+  // Ahead of the rows while they load.
+  const asked = listSearchOf(address.search);
+  const shown = listSearchOf(current);
+  const loading =
+    asked.query !== shown.query ||
+    asked.page !== shown.page ||
+    asked.size !== shown.size;
+  // A Region is the open Country's own, so another Country's link drops it.
+  const search = searchFor({ ...asked, region: "" });
 
   return (
-    <main className="flex flex-1 gap-6 px-6">
-      <section
-        aria-label="Holidays"
-        className={cn(
-          "min-w-0 flex-1 flex-col gap-4 py-6 md:w-list-column md:flex-none md:shrink-0 md:border-r md:pr-6",
-          columnClasses(1, depth),
-        )}
-      >
-        <SearchInput
-          label="Search countries"
-          placeholder="Name or code"
-          value={query}
-          onSearch={onSearch}
+    <ListAndDetail
+      noun={countryNoun}
+      shows={
+        pathname === "/"
+          ? "list"
+          : pathname.startsWith("/countries/")
+            ? "record"
+            : "form"
+      }
+      selected={open?.toUpperCase()}
+      backHref={`/${search}`}
+      search={{
+        query: asked.query,
+        onSearch: (typed) => address.change({ q: typed.trim() }),
+        placeholder: "Name or code",
+      }}
+      rows={countries.map(({ country, name }) => ({
+        id: country,
+        href:
+          (year && /^\d{4}$/.test(year)
+            ? countryYearPath(country, Number(year))
+            : countryPath(country)) + search,
+        title: name,
+        country,
+      }))}
+      loading={loading}
+      empty={
+        <NoMatch
+          noun={countryNoun}
+          query={query}
+          onClear={() => address.change({ q: "" })}
         />
-        {countries.length > 0 ? (
-          <ul className="flex flex-col gap-1">
-            {countries.map(({ country, name }) => (
-              <li key={country}>
-                <NavLink
-                  to={{
-                    pathname: year
-                      ? countryYearPath(country, year)
-                      : countryPath(country),
-                    search,
-                  }}
-                  className={({ isActive }) =>
-                    cn(
-                      "flex items-center gap-3 rounded-md px-3 py-2 hover:bg-muted",
-                      isActive && "bg-muted",
-                    )
-                  }
-                >
-                  <Flag
-                    country={country}
-                    decorative
-                    className="h-4 w-auto shrink-0"
-                  />
-                  <span className="font-medium">{name}</span>
-                </NavLink>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            No countries match{" "}
-            <strong className="font-semibold text-foreground">{query}</strong>.
-          </p>
-        )}
-        <Pager
-          page={page}
-          pages={pages}
-          size={size}
-          total={total}
-          href={(to) =>
-            pathname + searchFor({ query, page: to, size, region, removed })
-          }
-          renderLink={({ href, ...props }) => (
-            <Link to={href} preventScrollReset {...props} />
-          )}
-        />
-      </section>
-      <div
-        data-column
-        className={cn(
-          "min-w-0 flex-1 flex-col",
-          depth === 1 ? "hidden md:flex" : "flex",
-        )}
-      >
-        <Outlet />
-      </div>
-    </main>
+      }
+      paging={{
+        page,
+        // Only while it loads: an address past the last page shows the last.
+        asked: loading ? asked.page : page,
+        pages,
+        size,
+        total,
+        // Previous and Next keep the path, so what's open stays open.
+        href: (to) => pathname + searchFor({ ...asked, page: to }),
+      }}
+      renderLink={({ href, ...props }, { keepScroll }) => (
+        <Link to={href} preventScrollReset={keepScroll} {...props} />
+      )}
+    >
+      <Outlet />
+    </ListAndDetail>
   );
 }

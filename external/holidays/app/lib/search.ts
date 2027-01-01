@@ -1,7 +1,6 @@
 import { pageOf, pageSize, sizeOf } from "@poc/db/paging";
 import { searchOf } from "@poc/ui/lib/search-string";
-import { useCallback } from "react";
-import { useLocation, useNavigate } from "react-router";
+import { useLocation, useNavigate, useNavigation } from "react-router";
 
 export interface ListSearch {
   query: string;
@@ -9,6 +8,8 @@ export interface ListSearch {
   size: number;
   region: string;
   removed: boolean;
+  /** Which of a year's two shows, where there's only room for one. */
+  view: "list" | "calendar";
 }
 
 const regionParam = /^[a-z]{2}-[a-z0-9]+$/;
@@ -17,9 +18,10 @@ export function searchFor({
   query,
   page,
   size,
-  region = "",
+  region,
   removed,
-}: Omit<ListSearch, "region"> & { region?: string }) {
+  view,
+}: ListSearch) {
   const params = new URLSearchParams();
   const q = query.trim();
   if (q) params.set("q", q);
@@ -27,6 +29,7 @@ export function searchFor({
   if (size !== pageSize) params.set("size", String(size));
   if (region) params.set("region", region);
   if (removed) params.set("removed", "1");
+  if (view !== "list") params.set("view", view);
   return searchOf(params);
 }
 
@@ -39,6 +42,7 @@ export function listSearchOf(search: string): ListSearch {
     size: sizeOf(params.get("size")),
     region: regionParam.test(region) ? region : "",
     removed: params.get("removed") === "1",
+    view: params.get("view") === "calendar" ? "calendar" : "list",
   };
 }
 
@@ -66,20 +70,25 @@ export function changesSearchFor(search: string, page: number) {
   return searchOf(params);
 }
 
-/** Replaces the history entry so each search isn't a back step. */
-export function useSearch() {
-  const { pathname, search } = useLocation();
+/**
+ * The year's own search, and a way to change it, which goes to the year at `path`: a
+ * Holiday that's open closes, as it may not be in the new list. `asked` has the change
+ * while it still loads. Unlike `useAddressFilters`, whose list this isn't, it keeps the
+ * Countries' page.
+ */
+export function useYearSearch(path: string) {
+  const current = useLocation();
+  const { location, formMethod } = useNavigation();
   const navigate = useNavigate();
-  const { size, region, removed } = listSearchOf(search);
-  return useCallback(
-    (query: string) =>
+  const loading = !formMethod && location?.pathname === path;
+  const asked = listSearchOf((loading ? location : current).search);
+  const closes = current.pathname !== path;
+  return {
+    asked,
+    change: (changed: Partial<Pick<ListSearch, "region" | "removed">>) =>
       void navigate(
-        {
-          pathname,
-          search: searchFor({ query, page: 1, size, region, removed }),
-        },
-        { replace: true, preventScrollReset: true },
+        { pathname: path, search: searchFor({ ...asked, ...changed }) },
+        { replace: !closes, preventScrollReset: !closes },
       ),
-    [navigate, pathname, size, region, removed],
-  );
+  };
 }

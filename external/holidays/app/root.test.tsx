@@ -380,7 +380,7 @@ describe("the licence error", () => {
     expect(
       await screen.findByRole("heading", {
         level: 2,
-        name: "Synchronize Holidays",
+        name: "Sync Holidays",
       }),
     ).toBeInTheDocument();
     // Above the page, whose open year says why its run failed too.

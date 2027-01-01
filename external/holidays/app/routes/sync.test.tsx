@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DB, Syncs } from "../../db/types.ts";
 import { createHolidaysData } from "../data/holidays.server";
 import type { SyncFailure } from "../sync/types.ts";
-import { location, renderAt, shownAt } from "../test/render";
+import { location, renderAt } from "../test/render";
+import { expectNoSavedToast, findToast } from "../test/toasts";
 import { networkFailure, serverError } from "../test/server-action";
 
 // The tests start and finish Sync runs, so they get their own database.
@@ -31,10 +32,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const syncColumn = () =>
-  screen.getByRole("region", { name: "Synchronize Holidays" });
 const findSyncColumn = () =>
-  screen.findByRole("region", { name: "Synchronize Holidays" });
+  screen.findByRole("region", { name: "Sync Holidays" });
 
 /**
  * A Sync run as Sync's core leaves one, started an hour ago by Alice:
@@ -91,7 +90,7 @@ describe("the Sync page", () => {
   it("opens from the App header's Sync, keeping the Countries' search", async () => {
     renderAt("/?q=uni", data);
 
-    await screen.findByRole("region", { name: "Holidays" });
+    await screen.findByRole("region", { name: "Countries" });
     fireEvent.click(
       within(screen.getByRole("banner")).getByRole("link", {
         name: "Sync",
@@ -101,7 +100,7 @@ describe("the Sync page", () => {
     expect(
       await screen.findByRole("heading", {
         level: 2,
-        name: "Synchronize Holidays",
+        name: "Sync Holidays",
       }),
     ).toBeInTheDocument();
     expect(location()).toBe("/sync?q=uni");
@@ -111,7 +110,7 @@ describe("the Sync page", () => {
     renderAt("/sync?q=uni", data);
     await screen.findByRole("heading", {
       level: 2,
-      name: "Synchronize Holidays",
+      name: "Sync Holidays",
     });
 
     expect(
@@ -124,29 +123,16 @@ describe("the Sync page", () => {
     ]);
   });
 
-  it("replaces the second and third columns, with its ← to / while the Countries are hidden", async () => {
+  it("opens beside the Countries, and goes back to them as they were", async () => {
     renderAt("/sync?q=uni", data);
-    await screen.findByRole("heading", {
-      level: 2,
-      name: "Synchronize Holidays",
-    });
+    await screen.findByRole("heading", { level: 2, name: "Sync Holidays" });
 
-    expect(shownAt(syncColumn())).toEqual({ sm: true, md: true, lg: true });
-    const countries = screen.getByRole("region", { name: "Holidays" });
-    expect(shownAt(countries)).toEqual({ sm: false, md: true, lg: true });
-    const back = within(syncColumn()).getByRole("link", {
-      name: "All countries",
-    });
-    expect(back).toHaveAttribute("href", "/?q=uni");
-    expect(shownAt(back)).toEqual({ sm: true, md: false, lg: false });
-    // In a row of its own with the heading, not stacked above it in the column.
-    expect(back.parentElement).not.toBe(syncColumn());
-    expect(back.nextElementSibling).toBe(
-      within(syncColumn()).getByRole("heading", {
-        level: 2,
-        name: "Synchronize Holidays",
-      }),
-    );
+    expect(
+      screen.getByRole("region", { name: "Countries" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Back to Countries" }),
+    ).toHaveAttribute("href", "/?q=uni");
   });
 });
 
@@ -223,9 +209,7 @@ describe("starting a Sync", () => {
       within(await findSyncColumn()).getByRole("button", { name: "Sync" }),
     );
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "2027’s Sync started",
-    );
+    expect(await findToast()).toHaveTextContent("2027’s Sync started");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(
       await screen.findByRole("region", { name: "Running Sync" }),
@@ -261,7 +245,7 @@ describe("starting a Sync", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "A Sync is already running",
     );
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expectNoSavedToast();
     await waitFor(() =>
       expect(running()).toHaveTextContent(/2026.*Started by Bob/),
     );
@@ -280,9 +264,7 @@ describe("starting a Sync", () => {
     expect(running()).toHaveTextContent(/stopped responding/);
     fireEvent.click(within(column).getByRole("button", { name: "Sync" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "2027’s Sync started",
-    );
+    expect(await findToast()).toHaveTextContent("2027’s Sync started");
     await waitFor(() => expect(running()).toHaveTextContent(/^2027/));
   });
 
@@ -795,7 +777,7 @@ describe("the Years table", () => {
 describe("the Holidays column", () => {
   const day = 24 * 60 * 60 * 1000;
   const holidaysColumn = () =>
-    screen.findByRole("region", { name: "United Kingdom" });
+    screen.findByRole("region", { name: "Holidays" });
 
   it("says when the year was last Synced: its latest run that finished, with or without failures", async () => {
     await addRun({

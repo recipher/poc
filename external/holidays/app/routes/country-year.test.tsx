@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DB } from "../../db/types.ts";
 import { createHolidaysData } from "../data/holidays.server";
 import { loadAsNavigation } from "../test/loader";
-import { location, renderAt, shownAt } from "../test/render";
+import { location, renderAt } from "../test/render";
 import { loader as countryYearLoader } from "./country-year";
 
 const db = await testDb<DB>();
@@ -68,12 +68,11 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const holidaysColumn = () =>
-  screen.getByRole("region", { name: "United Kingdom" });
-const countriesColumn = () => screen.getByRole("region", { name: "Holidays" });
+const holidaysColumn = () => screen.getByRole("region", { name: "Holidays" });
+const countriesColumn = () => screen.getByRole("region", { name: "Countries" });
 /** The Holidays column's rows. */
 const rows = () =>
-  within(within(holidaysColumn()).getByRole("list", { name: "Holidays" }))
+  within(within(holidaysColumn()).getByRole("list"))
     .getAllByRole("listitem")
     .map((row) => row.textContent);
 
@@ -94,9 +93,9 @@ describe("a Country's year", () => {
       await screen.findByRole("heading", { level: 2, name: "United Kingdom" }),
     ).toBeInTheDocument();
     expect(rows()).toEqual([
-      expect.stringMatching(/^1 Jan.*New Year's Day/),
-      expect.stringMatching(/^4 May.*Early May Bank Holiday/),
-      expect.stringMatching(/^25 Dec.*Christmas Day/),
+      expect.stringMatching(/^New Year's Day1 Jan/),
+      expect.stringMatching(/^Early May Bank Holiday4 May/),
+      expect.stringMatching(/^Christmas Day25 Dec/),
     ]);
   });
 
@@ -104,9 +103,7 @@ describe("a Country's year", () => {
     renderAt("/countries/gb/2026", data);
     await screen.findByRole("heading", { level: 2, name: "United Kingdom" });
 
-    const list = within(holidaysColumn()).getByRole("list", {
-      name: "Holidays",
-    });
+    const list = within(holidaysColumn()).getByRole("list");
     const row = (name: string) =>
       within(list).getByRole("link", { name: new RegExp(name) });
     expect(row("Christmas Day")).toHaveAccessibleName(/Added by hand/);
@@ -134,12 +131,15 @@ describe("a Country's year", () => {
 
     expect(
       await within(
-        await screen.findByRole("region", { name: "United Kingdom" }),
+        await screen.findByRole("region", { name: "Holidays" }),
       ).findByText("2027 hasn’t been Synced."),
     ).toBeInTheDocument();
     expect(
-      within(holidaysColumn()).queryByRole("list", { name: "Holidays" }),
-    ).not.toBeInTheDocument();
+      within(holidaysColumn()).getByText("No Holidays yet"),
+    ).toBeInTheDocument();
+    expect(
+      within(holidaysColumn()).getByRole("link", { name: "Add a Holiday" }),
+    ).toHaveAttribute("href", "/countries/gb/2027/holidays/new");
   });
 
   it("offers every year the Country has Holidays in, and the current and next years", async () => {
@@ -178,7 +178,7 @@ describe("a Country's year", () => {
     ]);
   });
 
-  it("moves to the year picked, keeping the Countries' search", async () => {
+  it("moves to the year chosen, keeping the Countries' search", async () => {
     renderAt("/countries/gb/2026?q=uni", data);
     await screen.findByRole("heading", { level: 2, name: "United Kingdom" });
 
@@ -238,51 +238,89 @@ describe("a Country's year's URL", () => {
     expect(
       await screen.findByRole("heading", { name: "Country not found" }),
     ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Choose another from the list\.$/),
+    ).toBeInTheDocument();
     expect(countriesColumn()).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "All countries" })).toHaveAttribute(
+    expect(
+      screen.getByRole("link", { name: "Back to Countries" }),
+    ).toHaveAttribute("href", "/?q=a");
+  });
+});
+
+describe("a Country's year beside the Countries", () => {
+  it("goes back to them as they were, and on to the Countries either side", async () => {
+    renderAt("/countries/gb/2026?q=uni&size=5", data);
+    await screen.findByRole("heading", { level: 2, name: "United Kingdom" });
+
+    expect(countriesColumn()).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Back to Countries" }),
+    ).toHaveAttribute("href", "/?q=uni&size=5");
+    expect(screen.getByRole("link", { name: "Next Country" })).toHaveAttribute(
       "href",
-      "/?q=a",
+      "/countries/us/2026?q=uni&size=5",
     );
   });
 });
 
-describe("a Country's year's columns", () => {
-  it("shows the Countries beside it from md, and its ← to them below", async () => {
-    renderAt("/countries/gb/2026?q=uni", data);
+describe("the List and Calendar views", () => {
+  const view = (name: string) =>
+    within(screen.getByRole("group", { name: "View" })).getByRole("link", {
+      name,
+    });
+
+  it.each([
+    ["no view", "", "List"],
+    ["the calendar", "&view=calendar", "Calendar"],
+    ["a view there isn't", "&view=agenda", "List"],
+  ])("shows, for %s, its own", async (_, param, current) => {
+    renderAt(`/countries/gb/2026?q=uni${param}`, data);
     await screen.findByRole("heading", { level: 2, name: "United Kingdom" });
 
-    expect(shownAt(countriesColumn())).toEqual({
-      sm: false,
-      md: true,
-      lg: true,
-    });
-    expect(shownAt(holidaysColumn())).toEqual({ sm: true, md: true, lg: true });
-    const back = within(holidaysColumn()).getByRole("link", {
-      name: "All countries",
-    });
-    expect(back).toHaveAttribute("href", "/?q=uni");
-    expect(shownAt(back)).toEqual({ sm: true, md: false, lg: false });
-    expect(back.nextElementSibling).toBe(
-      within(holidaysColumn()).getByRole("heading", {
-        level: 2,
-        name: "United Kingdom",
-      }),
+    expect(view(current)).toHaveAttribute("aria-current");
+    expect(view("List")).toHaveAttribute("href", "/countries/gb/2026?q=uni");
+    expect(view("Calendar")).toHaveAttribute(
+      "href",
+      "/countries/gb/2026?q=uni&view=calendar",
     );
   });
 
-  it("shows only the Countries below md at /, with Pick a Country beside them from md", async () => {
-    renderAt("/", data);
+  it("keeps the view on every link", async () => {
+    renderAt("/countries/gb/2026?q=uni&view=calendar", data);
+    await screen.findByRole("heading", { level: 2, name: "United Kingdom" });
 
-    const pick = await screen.findByText("Pick a Country");
-    expect(shownAt(countriesColumn())).toEqual({
-      sm: true,
-      md: true,
-      lg: true,
-    });
-    expect(shownAt(pick.closest("[data-column]") as HTMLElement)).toEqual({
-      sm: false,
-      md: true,
-      lg: true,
-    });
+    const kept = [
+      ...within(countriesColumn()).getAllByRole("link"),
+      ...within(holidaysColumn())
+        .getAllByRole("link")
+        .filter((link) => link !== view("List")),
+      ...within(screen.getByRole("region", { name: "Calendar" })).getAllByRole(
+        "link",
+      ),
+      within(screen.getByRole("banner")).getByRole("link", { name: "Sync" }),
+    ].map((link) => link.getAttribute("href"));
+    expect(kept.length).toBeGreaterThan(9);
+    for (const href of kept) expect(href).toMatch(/[?&]view=calendar/);
+  });
+
+  it("goes back to the view a Holiday was opened from", async () => {
+    renderAt("/countries/gb/2026?view=calendar", data);
+    fireEvent.click(
+      within(await screen.findByRole("region", { name: "Calendar" })).getByRole(
+        "link",
+        { name: /Christmas Day/ },
+      ),
+    );
+    await screen.findByRole("article", { name: "Christmas Day" });
+
+    expect(
+      screen.getByRole("link", { name: "Back to Holidays" }),
+    ).toHaveAttribute("href", "/countries/gb/2026?view=calendar");
+    expect(
+      screen
+        .getByRole("link", { name: "Previous Holiday" })
+        .getAttribute("href"),
+    ).toMatch(/\?view=calendar$/);
   });
 });

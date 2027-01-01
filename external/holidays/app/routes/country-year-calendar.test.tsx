@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createHolidaysData } from "../data/holidays.server";
-import { location, renderAt, shownAt } from "../test/render";
+import { location, openFilters, renderAt } from "../test/render";
 
 // The tests add Regions and Holidays, so they get their own database. Only
 // the owner may add Regions, as Sync does.
@@ -82,11 +82,10 @@ const months = () =>
     .map((month) => month.getAttribute("aria-label"));
 
 describe("a Country's year's calendar", () => {
-  it("shows beside the Holidays from lg only, with the year's 12 months", async () => {
+  it("shows the year's 12 months beside the Holidays", async () => {
     await added("Christmas Day", "2026-12-25");
     await shown("/countries/gb/2026");
 
-    expect(shownAt(calendar())).toEqual({ sm: false, md: false, lg: true });
     expect(months()).toEqual([
       "January 2026",
       "February 2026",
@@ -303,7 +302,9 @@ describe("a Country's year's calendar", () => {
       ).not.toBeInTheDocument();
 
       // Show removed closes it.
-      fireEvent.click(screen.getByRole("link", { name: "Show removed" }));
+      fireEvent.click(
+        (await openFilters()).getByRole("switch", { name: "Show removed" }),
+      );
       expect(
         await screen.findByRole("region", { name: "Calendar" }),
       ).toBeInTheDocument();
@@ -331,21 +332,20 @@ const highlightedDays = () =>
   [...calendar().querySelectorAll("[data-highlighted]")].map((highlighted) =>
     highlighted.getAttribute("data-day"),
   );
-const list = () => screen.getByRole("list", { name: "Holidays" });
+const list = () => screen.getByRole("region", { name: "Holidays" });
 /** The list's row for the Holiday named `name`. */
 const row = (name: string) => {
-  const found = within(list())
-    .getAllByRole("link")
-    .find((link) => link.textContent.includes(name));
+  const found = [...list().querySelectorAll<HTMLElement>("[data-row]")].find(
+    (each) => each.textContent.includes(name),
+  );
   if (!found) throw new Error(`No row for ${name}`);
   return found;
 };
 /** The list's highlighted rows, by their Holidays' names. */
 const highlightedRows = () =>
-  within(list())
-    .getAllByRole("link")
-    .filter((link) => link.hasAttribute("data-highlighted"))
-    .map((link) => link.querySelector("time + span")?.textContent);
+  [...list().querySelectorAll("[data-row][data-highlighted]")].map(
+    (each) => each.querySelector(".font-medium")?.textContent,
+  );
 
 describe("a Country's year's highlight", () => {
   it("highlights a row's day while it's hovered", async () => {

@@ -1,8 +1,6 @@
-import { countryName } from "@poc/ui/lib/countries";
 import { invalidIn, toastSubmission } from "@poc/ui/react-router";
 import { data, redirect, useParams } from "react-router";
 
-import { BackLink } from "../components/back-link";
 import { HolidayForm } from "../components/holiday-form";
 import {
   fieldErrors,
@@ -10,7 +8,6 @@ import {
   holidayValues,
 } from "../data/holiday-input.server";
 import { holidaysDataContext } from "../data/holidays.server";
-import { backClasses } from "../lib/columns";
 import {
   countryOfParam,
   countryYearPath,
@@ -70,7 +67,7 @@ export default function HolidayNew({
   const year = yearOfParam(params.year);
   const search = useListSearch();
   const { region } = listSearchOf(search);
-  const back = { pathname: countryYearPath(country, year), search };
+  const cancelTo = { pathname: countryYearPath(country, year), search };
 
   return (
     <section
@@ -79,13 +76,6 @@ export default function HolidayNew({
     >
       <HolidayForm
         title="New Holiday"
-        back={
-          <BackLink
-            to={back}
-            label={`${countryName(country)} ${year}`}
-            className={backClasses(3, 3)}
-          />
-        }
         year={year}
         intent="add"
         regions={loaderData.regions}
@@ -100,7 +90,7 @@ export default function HolidayNew({
             : undefined
         }
         invalid={invalidIn(actionData)}
-        cancelTo={back}
+        cancelTo={cancelTo}
       />
     </section>
   );

@@ -1,48 +1,59 @@
 import { PlusIcon } from "@heroicons/react/16/solid";
+import {
+  CalendarDaysIcon,
+  GlobeEuropeAfricaIcon,
+} from "@heroicons/react/20/solid";
 import { Button } from "@poc/ui/components/button";
 import { Flag } from "@poc/ui/components/flag";
 import { Moment } from "@poc/ui/components/moment";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@poc/ui/components/select";
+import { YearSelect } from "@poc/ui/components/year-select";
 import { countryName } from "@poc/ui/lib/countries";
-import { cn } from "@poc/ui/lib/utils";
-import { useMemo, useState } from "react";
+import {
+  NoMatch,
+  NothingYet,
+  RecordNotFound,
+} from "@poc/ui/patterns/empty-state";
+import {
+  cleared,
+  type Filter,
+  Filters,
+  type FilterValues,
+  inUse,
+} from "@poc/ui/patterns/filters";
+import { InnerListAndDetail } from "@poc/ui/patterns/list-and-detail";
+import { type ComponentProps, useMemo, useState } from "react";
 import {
   isRouteErrorResponse,
   Link,
-  NavLink,
   redirect,
+  useLocation,
   useNavigate,
   useOutlet,
+  useParams,
 } from "react-router";
 
-import { BackLink } from "../components/back-link";
 import { StateBadge, StateMarker } from "../components/holiday-state";
 import { YearCalendar } from "../components/year-calendar";
 import { holidaysDataContext, type Holiday } from "../data/holidays.server";
-import { backClasses, columnClasses, useDepth } from "../lib/columns";
 import {
   countryOfParam,
   countryYearPath,
   currentYear,
-  holidayLink,
+  holidayPath,
   yearOfParam,
 } from "../lib/country";
 import { dayAndMonth } from "../lib/dates";
-import { highlightWhileOn, type Highlight } from "../lib/highlight";
+import type { Highlight } from "../lib/highlight";
+import { countryNoun, holidayNoun } from "../lib/noun";
 import { regionsAbbreviated, regionsText } from "../lib/regions";
-import { syncSearch } from "../lib/sync";
 import {
   listSearchOf,
   listSearchOfRequest,
   searchFor,
   useListSearch,
+  useYearSearch,
 } from "../lib/search";
+import { syncSearch } from "../lib/sync";
 
 import type { Route } from "./+types/country-year";
 
@@ -79,7 +90,7 @@ export async function loader({
   return {
     country,
     year,
-    years: [...new Set([...years, now, now + 1, year])].sort((a, b) => a - b),
+    years: [...years, now, now + 1],
     regions,
     region: region?.code,
     holidays: listed,
@@ -98,279 +109,233 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 /**
- * The Holidays column, the second of three: the Country's name with Add,
- * the year picker, the Region picker for a Country with Regions, the
- * year's Holidays in date order and Show removed, beside the Holiday open,
- * if any, or from lg the year's calendar when none is. Picking a year or
- * Region or toggling Show removed closes it. Its ← to the Countries shows
- * while they're hidden.
+ * A Country's Holidays for a year, in date order, beside the one open, or else the
+ * year's calendar. Choosing another year, a Region or Show removed closes what's open.
  */
 export default function CountryYear({ loaderData }: Route.ComponentProps) {
   const { country, year, years, regions, region, holidays, lastSynced } =
     loaderData;
-  const depth = useDepth();
+  const { pathname } = useLocation();
+  const { id } = useParams();
   const search = useListSearch();
   const navigate = useNavigate();
   const outlet = useOutlet();
   const base = countryYearPath(country, year);
-  const listSearch = listSearchOf(search);
-  const names = new Map(regions.map(({ code, name }) => [code, name]));
+  const { view } = listSearchOf(search);
+  const { asked, change } = useYearSearch(base);
+  const names = useMemo(
+    () => new Map(regions.map(({ code, name }) => [code, name])),
+    [regions],
+  );
   const [highlightedDate, setHighlightedDate] = useState<string>();
   const highlight = useMemo<Highlight>(
     () => ({ date: highlightedDate, set: setHighlightedDate }),
     [highlightedDate],
   );
 
+  const narrowing: Filter[] =
+    regions.length > 0
+      ? [
+          {
+            kind: "select",
+            name: "region",
+            label: "Region",
+            all: "All Regions",
+            options: regions.map(({ code, name }) => ({
+              value: code.toLowerCase(),
+              label: name,
+            })),
+          },
+        ]
+      : [];
+  // An address may name another Country's Region, which filters nothing.
+  const known = regions.some(({ code }) => code.toLowerCase() === asked.region);
+  const onFilter = (changed: FilterValues) =>
+    change({
+      ...("region" in changed && { region: String(changed.region ?? "") }),
+      ...("removed" in changed && { removed: Boolean(changed.removed) }),
+    });
+
+  const addLink = (props: Omit<ComponentProps<typeof Link>, "to">) => (
+    <Link {...props} to={`${base}/holidays/new${search}`} />
+  );
+
   return (
-    <div className="flex flex-1 gap-6">
-      <section
-        aria-labelledby="country-heading"
-        className={cn(
-          "min-w-0 flex-col gap-4 py-6",
-          depth === 2
-            ? "flex-1 lg:w-list-column lg:flex-none lg:shrink-0 lg:border-r lg:pr-6"
-            : "flex-1 md:w-list-column md:flex-none md:shrink-0 md:border-r md:pr-6",
-          columnClasses(2, depth),
-        )}
-      >
-        <header className="flex items-center justify-between gap-4">
-          <div className="flex min-w-0 items-start gap-1">
-            <BackLink
-              to={{ pathname: "/", search }}
-              label="All countries"
-              className={backClasses(2, depth)}
-            />
-            <h2
-              id="country-heading"
-              className="flex items-center gap-3 text-2xl leading-9 font-semibold"
-            >
+    <InnerListAndDetail
+      noun={holidayNoun}
+      shows={
+        !outlet ? "list" : /\/(new|edit)\/?$/.test(pathname) ? "form" : "record"
+      }
+      selected={id}
+      backHref={base + search}
+      header={
+        <>
+          <div className="flex items-start justify-between gap-3">
+            <h2 className="flex min-w-0 items-center gap-2 text-xl font-semibold">
               <Flag
                 country={country}
                 decorative
-                className="h-5 w-auto shrink-0"
+                className="h-4 w-auto shrink-0"
               />
               {countryName(country)}
             </h2>
+            <Button size="sm" asChild>
+              {addLink({
+                children: (
+                  <>
+                    <PlusIcon aria-hidden className="size-4" />
+                    Add
+                  </>
+                ),
+              })}
+            </Button>
           </div>
-          <Button size="sm" asChild>
-            <Link to={{ pathname: `${base}/holidays/new`, search }}>
-              <PlusIcon aria-hidden className="size-4" />
-              Add
-            </Link>
-          </Button>
-        </header>
-        <div className="flex flex-wrap gap-2">
-          <Select
-            value={String(year)}
-            onValueChange={(picked) =>
-              void navigate({
-                pathname: countryYearPath(country, Number(picked)),
-                search,
-              })
-            }
-          >
-            <SelectTrigger aria-label="Year" className="w-28">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {years.map((offered) => (
-                <SelectItem key={offered} value={String(offered)}>
-                  {offered}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {regions.length > 0 && (
-            <Select
-              value={region ?? allRegions}
-              onValueChange={(picked) =>
-                void navigate({
-                  pathname: base,
-                  search: searchFor({
-                    ...listSearch,
-                    region: picked === allRegions ? "" : picked.toLowerCase(),
-                  }),
-                })
+          <div className="flex items-center gap-3">
+            <YearSelect
+              year={year}
+              years={years}
+              onChoose={(chosen) =>
+                void navigate(countryYearPath(country, chosen) + search)
               }
-            >
-              <SelectTrigger aria-label="Region" className="min-w-36">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={allRegions}>All Regions</SelectItem>
-                {regions.map(({ code, name }) => (
-                  <SelectItem key={code} value={code}>
-                    {name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
-        </div>
-        {lastSynced ? (
-          <p className="text-sm text-muted-foreground">
-            Last Synced <Moment at={lastSynced} show="ago" />
-          </p>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            {year} hasn’t been Synced.{" "}
-            <Link
-              to={{ pathname: "/sync", search: syncSearch(search, year) }}
-              className="text-foreground underline-offset-4 hover:underline"
-            >
-              Sync {year}
-            </Link>
-          </p>
-        )}
-        {holidays.length > 0 ? (
-          <ul aria-label="Holidays" className="flex flex-col gap-1">
-            {holidays.map((holiday) => (
-              <li key={holiday.id}>
-                <HolidayRow
-                  holiday={holiday}
-                  names={names}
-                  search={search}
-                  highlight={highlight}
-                />
-              </li>
-            ))}
-          </ul>
-        ) : (
-          lastSynced && (
-            <p className="text-sm text-muted-foreground">
-              No Holidays in {year}.
+            />
+            <p className="min-w-0 text-sm text-muted-foreground">
+              {lastSynced ? (
+                <>
+                  Last Synced <Moment at={lastSynced} show="ago" />
+                </>
+              ) : (
+                <>
+                  {year} hasn’t been Synced.{" "}
+                  <Link
+                    to={`/sync${syncSearch(search, year)}`}
+                    className="text-foreground underline underline-offset-4"
+                  >
+                    Sync {year}
+                  </Link>
+                </>
+              )}
             </p>
-          )
-        )}
-        <Link
-          to={{
-            pathname: base,
-            search: searchFor({
-              ...listSearch,
-              removed: !listSearch.removed,
-            }),
-          }}
-          className="self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-        >
-          {listSearch.removed ? "Hide removed" : "Show removed"}
-        </Link>
-      </section>
-      {outlet ? (
-        <div className="min-w-0 flex-1 py-6">{outlet}</div>
-      ) : (
-        <section
-          aria-label="Calendar"
-          className="@container hidden min-w-0 flex-1 overflow-y-auto py-6 lg:block"
-        >
-          <YearCalendar
-            year={year}
-            holidays={holidays}
-            search={search}
-            highlight={highlight}
+          </div>
+          <Filters
+            noun={holidayNoun}
+            offered={[...narrowing, showRemoved]}
+            values={{
+              region: known ? asked.region : undefined,
+              removed: asked.removed,
+            }}
+            onChange={onFilter}
           />
-        </section>
-      )}
-    </div>
-  );
-}
-
-/** The Region picker's value for every Region, which no Region's code is. */
-const allRegions = "all";
-
-/**
- * A Holiday in the list: its date, name and abbreviated Regions (with
- * their names as a tooltip), marked if an Administrator added or Corrected
- * it. Under Show removed, a Removed or Dropped one is struck through, with
- * its badge. Hovering or focusing it highlights its date (never its
- * Observed date) on the calendar, and it's highlighted, as on hover, while
- * its date is, with `data-highlighted`, which tests read.
- */
-function HolidayRow({
-  holiday,
-  names,
-  search,
-  highlight,
-}: {
-  holiday: Holiday;
-  /** The Country's Regions' names, by code. */
-  names: ReadonlyMap<string, string>;
-  search: string;
-  highlight: Highlight;
-}) {
-  const gone = holiday.removed || holiday.dropped;
-  const highlighted = holiday.date === highlight.date;
-  return (
-    <NavLink
-      to={holidayLink(holiday, search)}
-      data-highlighted={highlighted || undefined}
-      {...highlightWhileOn(holiday.date, highlight)}
-      className={({ isActive }) =>
-        cn(
-          "flex items-baseline gap-3 rounded-md px-3 py-2 hover:bg-muted",
-          (isActive || highlighted) && "bg-muted",
+        </>
+      }
+      views={{
+        current: view === "calendar" ? "overview" : "list",
+        list: {
+          label: "List",
+          href: base + searchFor({ ...listSearchOf(search), view: "list" }),
+        },
+        overview: {
+          label: "Calendar",
+          href: base + searchFor({ ...listSearchOf(search), view: "calendar" }),
+        },
+      }}
+      overview={
+        <YearCalendar
+          year={year}
+          holidays={holidays}
+          search={search}
+          highlight={highlight}
+        />
+      }
+      rows={holidays.map((holiday) => ({
+        id: holiday.id,
+        href: holidayPath(holiday) + search,
+        title: holiday.name,
+        struckThrough: holiday.removed || holiday.dropped,
+        details: [
+          <DateAndRegions key="date" holiday={holiday} names={names} />,
+        ],
+        badges: <Marks holiday={holiday} />,
+        // Its date, never its Observed date.
+        highlighted: holiday.date === highlightedDate,
+        onHighlight: (on) => setHighlightedDate(on ? holiday.date : undefined),
+      }))}
+      empty={
+        region ? (
+          <NoMatch
+            noun={holidayNoun}
+            filters={inUse(narrowing, { region: region.toLowerCase() })}
+            onClear={() => onFilter(cleared(narrowing))}
+          />
+        ) : (
+          <NothingYet
+            icon={CalendarDaysIcon}
+            noun={holidayNoun}
+            renderAdd={addLink}
+          />
         )
       }
+      renderLink={({ href, ...props }, { keepScroll }) => (
+        <Link to={href} preventScrollReset={keepScroll} {...props} />
+      )}
     >
-      <time
-        dateTime={holiday.date}
-        className="w-14 shrink-0 text-sm text-muted-foreground"
-      >
-        {dayAndMonth(holiday.date)}
-      </time>
-      <span className="min-w-0 flex-1 font-medium">
-        {gone ? (
-          <s className="text-muted-foreground">{holiday.name}</s>
-        ) : (
-          holiday.name
-        )}
-      </span>
-      {holiday.regions.length > 0 && (
-        <span
-          title={regionsText(holiday.regions, names)}
-          className="shrink-0 text-xs text-muted-foreground"
-        >
-          {regionsAbbreviated(holiday.regions)}
-        </span>
-      )}
-      {holiday.removed ? (
-        <StateBadge state="removed" />
-      ) : (
-        holiday.dropped && <StateBadge state="dropped" />
-      )}
-      {holiday.added ? (
-        <StateMarker state="added" />
-      ) : (
-        holiday.corrected && <StateMarker state="corrected" />
-      )}
-    </NavLink>
+      {outlet}
+    </InnerListAndDetail>
   );
 }
 
-/**
- * An unknown Country, or a year that isn't four digits: the column's
- * not-found, under the Countries. Anything else goes to the root's.
- */
-export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  const depth = useDepth();
-  const search = useListSearch();
-  if (!isRouteErrorResponse(error) || error.status !== 404) throw error;
+/** Lists the Removed and Dropped beside the others, so it isn't Show Archived. */
+const showRemoved: Filter = {
+  kind: "switch",
+  name: "removed",
+  label: "Show removed",
+  chip: "With removed",
+};
 
+/** The Regions abbreviated, as some keep a dozen, and in full on hover or aloud. */
+function DateAndRegions({
+  holiday: { date, regions },
+  names,
+}: {
+  holiday: Holiday;
+  names: ReadonlyMap<string, string>;
+}) {
   return (
-    <section
-      aria-labelledby="country-not-found"
-      className="flex min-w-0 flex-1 flex-col gap-4 py-6"
-    >
-      <BackLink
-        to={{ pathname: "/", search }}
-        label="All countries"
-        className={backClasses(2, depth)}
-      />
-      <h2 id="country-not-found" className="text-2xl font-semibold">
-        Country not found
-      </h2>
-      <p className="text-sm text-muted-foreground">
-        Pick a Country from the list.
-      </p>
-    </section>
+    <>
+      <time dateTime={date}>{dayAndMonth(date)}</time>
+      {regions.length > 0 && (
+        <>
+          {" · "}
+          <span title={regionsText(regions, names)}>
+            <span aria-hidden>{regionsAbbreviated(regions)}</span>
+            <span className="sr-only">{regionsText(regions, names)}</span>
+          </span>
+        </>
+      )}
+    </>
   );
+}
+
+function Marks({ holiday }: { holiday: Holiday }) {
+  const { removed, dropped, added, corrected } = holiday;
+  if (!removed && !dropped && !added && !corrected) return null;
+  return (
+    <>
+      {removed ? (
+        <StateBadge state="removed" />
+      ) : (
+        dropped && <StateBadge state="dropped" />
+      )}
+      {added ? (
+        <StateMarker state="added" />
+      ) : (
+        corrected && <StateMarker state="corrected" />
+      )}
+    </>
+  );
+}
+
+/** An unknown Country, or a year that isn't four digits. */
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  if (!isRouteErrorResponse(error) || error.status !== 404) throw error;
+  return <RecordNotFound icon={GlobeEuropeAfricaIcon} noun={countryNoun} />;
 }

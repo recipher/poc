@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { createRoutesStub, RouterContextProvider } from "react-router";
 
 import {
@@ -164,21 +164,20 @@ export function renderAt(
 /** Where the page is now, path and search. */
 export const location = () => screen.getByTestId("location").textContent;
 
-/**
- * Which of the breakpoints `element` shows at, from its classes: below
- * `md` (`sm`), from `md` and from `lg`. jsdom applies no media queries, so
- * this reads the Tailwind classes the layout gives it.
- */
-export function shownAt(element: HTMLElement) {
-  const classes = element.className.split(/\s+/);
-  const shows = (prefix: string, previous: boolean) =>
-    classes.some((c) => c === `${prefix}flex` || c === `${prefix}block`)
-      ? true
-      : classes.includes(`${prefix}hidden`)
-        ? false
-        : previous;
-  const sm = !classes.includes("hidden");
-  const md = shows("md:", sm);
-  const lg = shows("lg:", md);
-  return { sm, md, lg };
+/** A Country's year, beside the Countries. */
+export const holidaysColumn = () =>
+  within(screen.getByRole("region", { name: "Holidays" }));
+
+/** Its rows, as their text. */
+export const rows = () =>
+  [
+    ...screen
+      .getByRole("region", { name: "Holidays" })
+      .querySelectorAll("[data-row]"),
+  ].map((row) => row.textContent);
+
+/** Opens what narrows the year, and adds to it. */
+export async function openFilters() {
+  fireEvent.click(holidaysColumn().getByRole("button", { name: /^Filter/ }));
+  return within(await screen.findByRole("dialog", { name: "Filter Holidays" }));
 }

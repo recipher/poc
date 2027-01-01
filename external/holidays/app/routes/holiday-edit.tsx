@@ -1,4 +1,3 @@
-import { countryName } from "@poc/ui/lib/countries";
 import {
   invalidIn,
   leaveUnsaved,
@@ -7,7 +6,6 @@ import {
 } from "@poc/ui/react-router";
 import { data, redirect } from "react-router";
 
-import { BackLink } from "../components/back-link";
 import { HolidayForm } from "../components/holiday-form";
 import {
   fieldErrors,
@@ -15,8 +13,7 @@ import {
   holidayValues,
 } from "../data/holiday-input.server";
 import { holidaysDataContext } from "../data/holidays.server";
-import { backClasses } from "../lib/columns";
-import { countryYearPath, holidayPath } from "../lib/country";
+import { holidayPath } from "../lib/country";
 import { notFound } from "../lib/not-found";
 import { holidayToasts, refusals } from "../lib/holiday-toasts";
 import { keepListSearch, useListSearch } from "../lib/search";
@@ -110,8 +107,8 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 /**
- * The Holiday's fields, filled in, to change, in place of its page. Cancel
- * goes back to its page, and ← to the year.
+ * The Holiday's fields, filled in, to change, in place of its page, where Cancel
+ * goes back to.
  */
 export default function HolidayEdit({
   loaderData,
@@ -128,16 +125,6 @@ export default function HolidayEdit({
     >
       <HolidayForm
         title={`Edit ${holiday.name}`}
-        back={
-          <BackLink
-            to={{
-              pathname: countryYearPath(holiday.country, holiday.year),
-              search,
-            }}
-            label={`${countryName(holiday.country)} ${holiday.year}`}
-            className={backClasses(3, 3)}
-          />
-        }
         year={holiday.year}
         holiday={holiday}
         regions={regions}

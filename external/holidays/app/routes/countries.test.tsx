@@ -42,6 +42,9 @@ function requestContext() {
  */
 const redirects = () => null;
 
+/** When the Countries' rows do. */
+let arrives = Promise.resolve();
+
 const routes = [
   {
     HydrateFallback: () => null,
@@ -49,7 +52,10 @@ const routes = [
     children: [
       {
         Component: Countries,
-        loader: countriesLoader,
+        loader: async (args: Parameters<typeof countriesLoader>[0]) => {
+          await arrives;
+          return countriesLoader(args);
+        },
         children: [
           { index: true, Component: CountriesIndex },
           {
@@ -84,7 +90,7 @@ function loadCountry(url: string) {
   } as unknown as Parameters<typeof countryLoader>[0]);
 }
 
-const list = () => within(screen.getByRole("region", { name: "Holidays" }));
+const list = () => within(screen.getByRole("region", { name: "Countries" }));
 const pager = () => within(list().getByRole("navigation", { name: "Pages" }));
 /** The rows' links. */
 const rows = () => within(list().getByRole("list")).getAllByRole("link");
@@ -122,7 +128,7 @@ describe("the App header", () => {
     expect(list().queryByRole("heading")).toBeNull();
     expect(list().queryByRole("link", { name: /Sync/ })).toBeNull();
     expect(
-      list().getByRole("searchbox", { name: "Search countries" }),
+      list().getByRole("searchbox", { name: "Search Countries" }),
     ).toBeInTheDocument();
   });
 });
@@ -149,10 +155,10 @@ describe("the Countries column", () => {
     expect(rows()[0]).toHaveAttribute("href", "/countries/af");
   });
 
-  it("shows a quiet Pick a Country beside the list until one is picked", async () => {
+  it("asks for a Country beside the list until one is chosen", async () => {
     renderAt("/");
 
-    expect(await screen.findByText("Pick a Country")).toBeInTheDocument();
+    expect(await screen.findByText("Choose a Country")).toBeInTheDocument();
   });
 
   it("searches by name, ignoring case", async () => {
@@ -197,12 +203,20 @@ describe("the Countries column", () => {
     ]);
   });
 
-  it("says when nothing matches", async () => {
-    renderAt("/?q=atlantis");
+  it("says when nothing matches, with no pages, and offers to clear the search", async () => {
+    renderAt("/?q=atlantis&size=5");
 
-    expect(await screen.findByText(/No countries match/)).toHaveTextContent(
-      "No countries match atlantis.",
-    );
+    expect(await screen.findByText("No Countries match")).toBeInTheDocument();
+    expect(
+      screen.getByText("You searched for “atlantis”."),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("navigation", { name: "Pages" }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+
+    expect(await screen.findByText("1 to 5 of 249")).toBeInTheDocument();
   });
 
   it("searches from the box, starting again at the first page, keeping the size", async () => {
@@ -222,6 +236,27 @@ describe("the Countries column", () => {
       ]),
     );
     expect(rows()[0]).toHaveAttribute("href", "/countries/ae?q=united&size=5");
+  });
+});
+
+describe("the Countries column while a search loads", () => {
+  it("keeps the old rows, which open with the new search, and says it's loading", async () => {
+    renderAt("/?size=5");
+    await screen.findByText("1 to 5 of 249");
+    let resolve = () => {};
+    arrives = new Promise((done) => (resolve = done));
+
+    fireEvent.change(list().getByRole("searchbox"), {
+      target: { value: "united" },
+    });
+    fireEvent.submit(list().getByRole("search"));
+
+    expect(await list().findByText("Loading Countries…")).toBeInTheDocument();
+    expect(rows()[0]).toHaveTextContent("Afghanistan");
+    expect(rows()[0]).toHaveAttribute("href", "/countries/af?q=united&size=5");
+
+    resolve();
+    expect(await screen.findByText("1 to 3 of 3")).toBeInTheDocument();
   });
 });
 
@@ -315,7 +350,7 @@ describe("a Country", () => {
     );
   });
 
-  it("shows the Country's name and year once picked", async () => {
+  it("shows the Country's name and year once chosen", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-06-01T12:00:00Z"));
     renderAt("/countries/gb?q=gb");

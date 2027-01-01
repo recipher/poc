@@ -8,8 +8,8 @@ import { createHolidaysData } from "../data/holidays.server";
 import { loadAsNavigation } from "../test/loader";
 import { snapshotsOf } from "../test/outbox";
 import { location, renderAt } from "../test/render";
+import { expectNoToast, findToast } from "../test/toasts";
 import { networkFailure, serverError } from "../test/server-action";
-import { expectNoToast } from "../test/toasts";
 import { loader as editLoader } from "./holiday-edit";
 
 // The tests edit Holidays, so they get their own database.
@@ -108,7 +108,7 @@ describe("editing a Holiday", () => {
       screen.queryByRole("article", { name: "Christmas Day" }),
     ).not.toBeInTheDocument();
     expect(
-      screen.getByRole("region", { name: "United Kingdom" }),
+      screen.getByRole("region", { name: "Holidays" }),
     ).toBeInTheDocument();
   });
 
@@ -124,9 +124,7 @@ describe("editing a Holiday", () => {
     );
     save("Boxing Day");
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Saved St Stephen's Day",
-    );
+    expect(await findToast()).toHaveTextContent("Saved St Stephen's Day");
     expect(await details("St Stephen's Day")).toEqual({
       Name: "St Stephen's Day",
       Date: "26 Dec 2026",
@@ -154,9 +152,7 @@ describe("editing a Holiday", () => {
     type("Easter Monday", "Name", "  Easter Monday ");
     save("Easter Monday");
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Saved Easter Monday",
-    );
+    expect(await findToast()).toHaveTextContent("Saved Easter Monday");
     await screen.findByRole("article", { name: "Easter Monday" });
     expect(await changes(holiday.id)).toEqual(["added by Alice"]);
   });
@@ -182,19 +178,19 @@ describe("editing a Holiday", () => {
     expect(await changes(holiday.id)).toEqual(["added by Alice"]);
   });
 
-  it("goes back to the Holiday from Cancel, and to the year from ←, keeping the search", async () => {
+  it("goes back to the Holiday from Cancel, and to the year from Back, keeping the search", async () => {
     const holiday = await added("Burns Night", "2026-01-25");
     renderAt(`/countries/gb/2026/holidays/${holiday.id}/edit?q=uni`, data);
     await screen.findByRole("region", { name: "Edit Burns Night" });
 
     const page = `/countries/gb/2026/holidays/${holiday.id}?q=uni`;
-    const back = form("Burns Night").getByRole("link", {
-      name: "United Kingdom 2026",
-    });
-    expect(back).toHaveAttribute("href", "/countries/gb/2026?q=uni");
-    expect(back.nextElementSibling).toBe(
-      form("Burns Night").getByRole("heading", { name: "Edit Burns Night" }),
-    );
+    expect(
+      screen.getByRole("link", { name: "Back to Holidays" }),
+    ).toHaveAttribute("href", "/countries/gb/2026?q=uni");
+    // Stepping to another would lose what's typed.
+    expect(
+      screen.queryByRole("button", { name: "Next Holiday" }),
+    ).not.toBeInTheDocument();
     fireEvent.click(form("Burns Night").getByRole("link", { name: "Cancel" }));
     await waitFor(() => expect(location()).toBe(page));
   });

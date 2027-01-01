@@ -5,10 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createHolidaysData } from "../data/holidays.server";
-import { location, renderAt, shownAt } from "../test/render";
+import { location, renderAt } from "../test/render";
+import { expectNoToast, findToast } from "../test/toasts";
 import { snapshotsOf } from "../test/outbox";
 import { networkFailure, serverError } from "../test/server-action";
-import { expectNoToast } from "../test/toasts";
 
 // The tests add Holidays, so they get their own database.
 const db = await testDb<DB>();
@@ -97,7 +97,7 @@ describe("adding a Holiday", () => {
     });
     expect([...years.options].map((option) => option.value)).toEqual(["2026"]);
     expect(
-      screen.getByRole("region", { name: "United Kingdom" }),
+      screen.getByRole("region", { name: "Holidays" }),
     ).toBeInTheDocument();
   });
 
@@ -109,9 +109,7 @@ describe("adding a Holiday", () => {
     await pickDate(field(/Observed date/), "2026-12-28");
     saveUnchecked();
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Added Christmas Day",
-    );
+    expect(await findToast()).toHaveTextContent("Added Christmas Day");
     expect(await openHoliday("Christmas Day")).toEqual({
       Name: "Christmas Day",
       Date: "25 Dec 2026",
@@ -128,7 +126,7 @@ describe("adding a Holiday", () => {
     ).toBeInTheDocument();
     // It's in the year's list.
     expect(
-      within(screen.getByRole("region", { name: "United Kingdom" })).getByRole(
+      within(screen.getByRole("region", { name: "Holidays" })).getByRole(
         "link",
         { name: /Christmas Day/ },
       ),
@@ -179,19 +177,16 @@ describe("adding a Holiday", () => {
     });
   });
 
-  it("goes back to the year from Cancel and from ←, keeping the search", async () => {
+  it("goes back to the year from Cancel and from Back, keeping the search", async () => {
     await openAdd();
 
     expect(form().getByRole("link", { name: "Cancel" })).toHaveAttribute(
       "href",
       "/countries/gb/2026?q=uni",
     );
-    const back = form().getByRole("link", { name: "United Kingdom 2026" });
-    expect(back).toHaveAttribute("href", "/countries/gb/2026?q=uni");
-    expect(shownAt(back)).toEqual({ sm: true, md: false, lg: false });
-    expect(back.nextElementSibling).toBe(
-      form().getByRole("heading", { name: "New Holiday" }),
-    );
+    expect(
+      screen.getByRole("link", { name: "Back to Holidays" }),
+    ).toHaveAttribute("href", "/countries/gb/2026?q=uni");
 
     fireEvent.click(form().getByRole("link", { name: "Cancel" }));
     await waitFor(() => expect(location()).toBe("/countries/gb/2026?q=uni"));

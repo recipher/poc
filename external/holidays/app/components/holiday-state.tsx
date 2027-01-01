@@ -60,7 +60,7 @@ export function StateBadge({ state }: { state: HolidayState }) {
 export function StateMarker({ state }: { state: HolidayState }) {
   const { icon: Icon, label } = states[state];
   return (
-    <span title={label} className="self-center text-muted-foreground">
+    <span title={label} className="text-muted-foreground">
       <Icon aria-hidden className="size-4" />
       <span className="sr-only">{label}</span>
     </span>

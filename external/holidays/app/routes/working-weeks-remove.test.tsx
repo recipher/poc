@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { DB } from "../../db/types.ts";
 import { createHolidaysData } from "../data/holidays.server";
 import { renderAt } from "../test/render";
+import { findToast } from "../test/toasts";
 import { listedWeek } from "../test/working-weeks";
 import { networkFailure } from "../test/server-action";
 
@@ -108,9 +109,7 @@ describe("Remove, at the end of each Working weeks row", () => {
 
     await remove("United Kingdom");
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Removed United Kingdom",
-    );
+    expect(await findToast()).toHaveTextContent("Removed United Kingdom");
     await waitFor(async () =>
       expect(await listed()).not.toContain("United Kingdom"),
     );
@@ -123,7 +122,7 @@ describe("Remove, at the end of each Working weeks row", () => {
 
     await remove("France");
 
-    await screen.findByRole("status");
+    await findToast();
     expect((await changesOf("FR"))[0]).toEqual(
       expect.objectContaining({
         kind: "edited",

@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { DB } from "../../db/types.ts";
 import { createHolidaysData } from "../data/holidays.server";
 import { renderAt } from "../test/render";
+import { findToast } from "../test/toasts";
 import { listedWeek } from "../test/working-weeks";
 import { networkFailure } from "../test/server-action";
 
@@ -102,9 +103,7 @@ describe("Add, above the Working weeks grid", () => {
 
     await add("United Kingdom");
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Added United Kingdom",
-    );
+    expect(await findToast()).toHaveTextContent("Added United Kingdom");
     await waitFor(async () =>
       expect(await listed()).toContain("United Kingdom"),
     );
@@ -135,7 +134,7 @@ describe("Add, above the Working weeks grid", () => {
 
     await add("France");
 
-    await screen.findByRole("status");
+    await findToast();
     const { id } = await owner
       .selectFrom("workingWeeks")
       .select("id")
