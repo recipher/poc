@@ -86,6 +86,8 @@ export function SaveForm<Field extends string, Failure extends string>({
   return (
     <form
       {...form}
+      // Sent before the page's scripts, a GET would put a title in the address (ADR 0117).
+      method="post"
       aria-label={label}
       className={className}
       onSubmit={onSubmit}
