@@ -7,6 +7,14 @@ import {
   ChevronUpIcon,
 } from "@heroicons/react/16/solid";
 
+/**
+ * Chooses one from a short, fixed list that opens from a field. Use a `Combobox`
+ * when the list needs searching or grows with the data, a `RadioGroup` for a few
+ * options worth keeping in view, and a `DropdownMenu` for actions.
+ *
+ * In a `FormField`, spread `control` onto the `SelectTrigger`, and put `name` and
+ * `required` here. An option can't have "" for its value.
+ */
 function Select({
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Root>) {

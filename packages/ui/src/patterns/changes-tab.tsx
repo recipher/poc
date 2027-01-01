@@ -68,6 +68,13 @@ const kindLabels: Record<string, string> = {
 
 const withoutFields = new Set(["archived", "restored"]);
 
+/**
+ * A record's History, newest first and paged: who changed what, and when. `fields`
+ * gives each field's label and how to show its value, in the order to show them;
+ * `labelled`, `yesNo`, `countryValue` and `dateValue` cover the usual ones. A
+ * field it isn't told about shows its raw name and value. What Users write about a
+ * record is a Note, not a Change.
+ */
 export function ChangesTab({
   changes,
   page,

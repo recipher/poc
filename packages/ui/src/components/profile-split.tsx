@@ -1,5 +1,11 @@
 import type * as React from "react";
 
+/**
+ * A record's full page in two columns: who or what it is on the left, in a
+ * `RecordProfile`, and its tabs or form on the right. On a phone they stack. It is
+ * the page's `<main>`, and `label` names the left column. A record shown beside
+ * its list takes a `RecordHeader` instead.
+ */
 function ProfileSplit({
   label,
   profile,

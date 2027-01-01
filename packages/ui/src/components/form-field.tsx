@@ -23,7 +23,16 @@ type FormFieldProps = {
 );
 
 /**
- * Reserves space for the hint/error line so layout doesn't shift when an error appears.
+ * One field of a form: its label, its control, and a line beneath for a hint or,
+ * in its place, an error. The line's space is always held, so nothing moves when an
+ * error shows. Spread `control` onto the input, which ties the label and line to it:
+ *
+ *     <FormField {...checks.field("name")} label="Name" hint="As on the contract">
+ *       {(control) => <Input {...control} name="name" required />}
+ *     </FormField>
+ *
+ * `checks` is `useInlineChecks`, which decides when each error shows. Errors that
+ * aren't about one field go in an `Alert` above the form.
  *
  * Pass `group` when it holds a `RadioGroup`, which a `<label>` can't name: its
  * `control` then carries the label as `aria-labelledby`.

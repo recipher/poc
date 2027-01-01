@@ -18,7 +18,12 @@ export type Tab =
   | { label: string; href: string; current: boolean; disabled?: false }
   | DisabledTab;
 
-/** Links, not Radix Tabs: navigating changes the URL, so `tablist`/`tabpanel` semantics would be wrong. */
+/**
+ * The Sections of a page or record, each at its own address. They're links, not
+ * Radix Tabs: navigating changes the URL, so `tablist`/`tabpanel` semantics would
+ * be wrong. `renderLink` draws the App's own link. For two or more ways to see the
+ * same content use a `ViewSwitch`.
+ */
 export function TabBar({
   label,
   tabs,

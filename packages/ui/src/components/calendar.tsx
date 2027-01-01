@@ -29,6 +29,11 @@ const labels = {
   labelGrid: (month: Date) => formatMonth(isoDay(month)),
 };
 
+/**
+ * A month of days, or several, to choose from on the page itself. In a form use
+ * a `DatePicker`, which opens one from a field and submits an ISO date. Days
+ * here are `Date`s at local midnight: `isoDay` turns one into an ISO date.
+ */
 function Calendar({
   className,
   classNames,

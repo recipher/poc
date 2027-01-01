@@ -30,6 +30,13 @@ function register(region: HTMLElement | null) {
   };
 }
 
+/**
+ * Where toasts show. Each App's root mounts one, with the `theme` the page shows,
+ * and everything else calls `toastSuccess`, `toastError` or `toastNotice`.
+ *
+ * It's an `<ol>`, so once a toast shows, a test's `getByRole("list")` finds two:
+ * look in the page's own region. It draws a toast a tick after it's asked.
+ */
 function Toaster({
   theme,
   ...props
@@ -73,6 +80,10 @@ function Toaster({
 
 const successDuration = 4000;
 
+/**
+ * Says that the User's own save worked. Say it where the outcome is known, as
+ * `toastSubmission` from `@poc/ui/react-router` does.
+ */
 function toastSuccess(message: string) {
   dismissToasts();
   announce("polite");
@@ -81,6 +92,10 @@ function toastSuccess(message: string) {
   });
 }
 
+/**
+ * Says that the User's save failed unexpectedly. It stays until it's closed. A
+ * mistake they can fix goes beside its field, and a refusal in the form or dialog.
+ */
 function toastError(message: string) {
   dismissToasts();
   announce("assertive");
@@ -92,6 +107,9 @@ function toastError(message: string) {
 
 const noticeDuration = 8000;
 
+/**
+ * Says that a new Notification has come. Only the Shell calls it.
+ */
 function toastNotice(content: React.ReactNode) {
   announce("polite");
   toast(<div role="status">{content}</div>, {

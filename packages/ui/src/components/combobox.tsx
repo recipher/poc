@@ -51,6 +51,17 @@ const byLabel = (_value: string, search: string, keywords?: string[]) => {
     : 0;
 };
 
+/**
+ * Chooses one from a list with a search box, submitting its `value` under `name`.
+ * Use it when the list is long or grows with the data. For a short, fixed list use
+ * a `Select`, or a `RadioGroup` to keep every option in view; for several at once,
+ * a `MultiCombobox`; for a Country or Region, `CountrySelect` or `RegionSelect`.
+ *
+ * `none` names an option that chooses nothing and submits "". Leave it out when
+ * one is required. `archived` marks an option that only an old record still has,
+ * and `keywords` are other words that find one. It keeps its own choice: give it
+ * a new `key` to start again.
+ */
 function Combobox({
   name,
   options,

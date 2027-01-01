@@ -9,6 +9,11 @@ export interface PagerLinkProps {
   children: React.ReactNode;
 }
 
+/**
+ * Previous and next links through a list's numbered pages, each at its own
+ * address. `renderLink` draws the App's own link, and must pass on every prop it's
+ * given. Leave it out for a single page. Two on one page need a `label` each.
+ */
 export function Pager({
   page,
   pages,
