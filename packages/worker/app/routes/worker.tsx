@@ -7,19 +7,19 @@ import { RecordProfile } from "@poc/ui/patterns/record-profile";
 import { TabBar } from "@poc/ui/components/tab-bar";
 import { useNudges } from "@poc/nudge/react-router";
 import { askFga, recordActions } from "@poc/fga/react-router.server";
+import { toastSubmission, useOneRecord } from "@poc/ui/react-router";
 import { data, Form, Link, Outlet, useLocation } from "react-router";
 
 import { ArchiveWorker } from "../components/archive-worker";
 import { workerIdentity } from "../components/worker-identity";
 import { workerDataContext } from "../data/workers.server";
-import { useOneRecord } from "@poc/chrome/one-record";
 import { useListSearch } from "../lib/search";
 import {
   isAdministrator,
   workerPageActions,
 } from "../lib/worker-actions.server";
-import { toastSubmission } from "../lib/submission-toast";
 import { toWorker } from "../lib/worker-form.server";
+import { workerToasts } from "../lib/worker-toasts";
 
 import type { Route } from "./+types/worker";
 
@@ -70,7 +70,7 @@ export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  return toastSubmission(serverAction, request);
+  return toastSubmission(serverAction, request, workerToasts);
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {

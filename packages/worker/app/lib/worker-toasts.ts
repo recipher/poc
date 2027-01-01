@@ -1,0 +1,28 @@
+import { ownerChangeToast } from "@poc/ui/patterns/owner-change-dialog";
+import type { SubmissionMessages } from "@poc/ui/react-router";
+
+const verbs = {
+  save: { failed: "save", done: "Saved" },
+  archive: { failed: "archive", done: "Archived" },
+  restore: { failed: "restore", done: "Restored" },
+};
+
+function verbsFor(submitted: FormData) {
+  const intent = submitted.get("intent");
+  return intent === "archive" || intent === "restore"
+    ? verbs[intent]
+    : verbs.save;
+}
+
+/**
+ * What Worker's toasts say about a form submitted: what it did and the
+ * Worker its `name` names, with what an owner's email change sent.
+ */
+export function workerToasts(submitted: FormData): SubmissionMessages {
+  const { done, failed } = verbsFor(submitted);
+  const name = submitted.get("name");
+  return {
+    saved: `${done} ${name}${ownerChangeToast(submitted, "email")}`,
+    failed: `Couldn't ${failed} ${name}: something went wrong. Try again.`,
+  };
+}
