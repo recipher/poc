@@ -383,19 +383,66 @@ describe("restoring a Corrected Holiday", () => {
     });
   });
 
-  it("asks only that it Drops it, when its values are HolidayAPI's", async () => {
-    const id = await synced(
-      { name: "Accession Day", date: "2026-09-08", listed: false },
-      {},
-    );
-    renderAt(`/countries/gb/2026/holidays/${id}`, data);
-    await screen.findByRole("article", { name: "Accession Day" });
+  it.each([
+    ["restores", true, "Restored Accession Day", false],
+    [
+      "Drops",
+      false,
+      "Restored Accession Day: HolidayAPI no longer lists it, so it’s Dropped",
+      true,
+    ],
+  ])(
+    "%s it without asking when its values are HolidayAPI's, and says so",
+    async (_, listed, toast, dropped) => {
+      const id = await synced(
+        { name: "Accession Day", date: "2026-09-08", listed },
+        {},
+      );
+      renderAt(`/countries/gb/2026/holidays/${id}`, data);
+      await screen.findByRole("article", { name: "Accession Day" });
 
-    const dialog = await openRestore("Accession Day");
-    expect(screen.getByRole("dialog")).toHaveAccessibleDescription(
-      "HolidayAPI no longer lists it, so restoring it Drops it. You can’t undo this.",
+      fireEvent.click(
+        holiday("Accession Day").getByRole("button", { name: "Restore" }),
+      );
+
+      expect((await findToast()).textContent).toBe(toast);
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect((await changes(id))[0]!.after).toMatchObject({
+        corrected: false,
+        ...(dropped && { dropped }),
+      });
+    },
+  );
+
+  it("keeps the calendar's view through Save, Remove and Restore", async () => {
+    const id = await synced({ name: "Plough Monday", date: "2026-01-12" });
+    const own = `/countries/gb/2026/holidays/${id}?view=calendar`;
+    renderAt(own.replace("?", "/edit?"), data);
+    await screen.findByRole("region", { name: "Edit Plough Monday" });
+    fireEvent.change(form("Plough Monday").getByLabelText("Name"), {
+      target: { value: "Plough Day" },
+    });
+    fireEvent.click(
+      form("Plough Monday").getByRole("button", { name: "Save" }),
     );
-    expect(dialog.queryAllByRole("listitem")).toEqual([]);
+    await screen.findByRole("article", { name: "Plough Day" });
+    expect(location()).toBe(own);
+
+    fireEvent.click(
+      holiday("Plough Day").getByRole("button", { name: "Remove" }),
+    );
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", {
+        name: "Remove",
+      }),
+    );
+    await waitFor(() => expect(actions("Plough Day")).toEqual(["Restore"]));
+    expect(location()).toBe(own);
+
+    const dialog = await openRestore("Plough Day");
+    fireEvent.click(dialog.getByRole("button", { name: "Restore" }));
+    await screen.findByRole("article", { name: "Plough Monday" });
+    expect(location()).toBe(own);
   });
 
   it("clears Removed and Corrected at once on a Removed one", async () => {
