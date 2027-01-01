@@ -55,16 +55,16 @@ function OffPerson({
           half ? `, ${half}` : ""
         }`}
         className={cn(
-          "flex min-w-0 flex-col rounded-sm focus-visible:outline-2 focus-visible:outline-ring",
+          "group/person flex min-w-0 flex-col rounded-sm focus-visible:outline-2 focus-visible:outline-ring",
           large
             ? "gap-0.5 px-6 py-3 -outline-offset-2 hover:bg-muted/60"
-            : "outline-offset-2 hover:underline",
+            : "outline-offset-2",
         )}
       >
         <span
           className={cn(
             "font-medium wrap-anywhere",
-            large ? "text-base" : "text-sm",
+            large ? "text-base" : "text-sm group-hover/person:underline",
           )}
         >
           {off.workerName}
