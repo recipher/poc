@@ -2,7 +2,6 @@ import { ArrowTopRightOnSquareIcon } from "@heroicons/react/16/solid";
 import { askFga } from "@poc/fga/react-router.server";
 import { ShellLink } from "@poc/frame/react-router";
 import { useNudges } from "@poc/nudge/react-router";
-import { BackLink } from "@poc/ui/patterns/back-link";
 import { RecordHeader } from "@poc/ui/patterns/record-header";
 import { TabBar } from "@poc/ui/components/tab-bar";
 import { data, Link, Outlet, useLocation } from "react-router";
@@ -55,16 +54,6 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
 
   return (
     <article className="flex flex-col gap-6">
-      {/* Beside the list, in this page's place until a Worker is open. A
-          phone's own way back is the list's. */}
-      <div className="max-md:hidden">
-        <BackLink
-          place="Who’s off"
-          renderLink={(props) => (
-            <Link to={{ pathname: sectionPaths.team, search }} {...props} />
-          )}
-        />
-      </div>
       <RecordHeader
         {...workerIdentity(worker, links)}
         // ADR 0013: a link into another App needs no Check; Worker's own

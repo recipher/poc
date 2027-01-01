@@ -5,7 +5,7 @@ import { cn } from "@poc/ui/lib/utils";
 import { useId, useState } from "react";
 import { Link } from "react-router";
 
-import { datesNamed } from "../lib/days";
+import { addDays, datesNamed } from "../lib/days";
 import { stateNames } from "../lib/time-off";
 import { categoryColour } from "../lib/type-colours";
 import {
@@ -64,16 +64,15 @@ function OffPerson({
       >
         <span
           className={cn(
-            "font-medium wrap-anywhere",
-            large ? "text-base" : "text-sm group-hover/person:underline",
+            "text-sm font-medium wrap-anywhere",
+            !large && "group-hover/person:underline",
           )}
         >
           {off.workerName}
         </span>
         <span
           className={cn(
-            "flex items-baseline gap-1.5 text-muted-foreground",
-            large ? "text-sm" : "text-xs",
+            "flex items-baseline gap-1.5 text-xs text-muted-foreground",
           )}
         >
           <span
@@ -195,10 +194,11 @@ export function WhosOffRegion({
  * Who's off in place of Team's list, on a phone: one week at a time, this week
  * first. Those off all week come first, once, then its days as rows. This week
  * starts from today, so that it's the first day in view, with the days before it
- * after the rest.
+ * after the rest. At a weekend today is a day of its own, above them all, so that
+ * the count of who's off today is explained.
  */
 export function WhosOffByWeek({
-  whosOff: { weeks, today },
+  whosOff: { weeks, weekend, today },
   search,
 }: {
   whosOff: WhosOff;
@@ -207,10 +207,9 @@ export function WhosOffByWeek({
   const id = useId();
   const [shown, setShown] = useState(thisWeek);
   const { allWeek, days } = allWeekApart(weeks[shown]!);
-  const from = Math.max(
-    0,
-    days.findIndex(({ date }) => date === today),
-  );
+  const weekendToday = shown === thisWeek ? weekend : null;
+  const dates = days.map(({ date }) => date);
+  const from = weekendToday ? days.length : Math.max(0, dates.indexOf(today));
   const earlier = days.slice(0, from);
   const daysOf = (days: readonly Day[]) =>
     days.map((day) => (
@@ -237,7 +236,11 @@ export function WhosOffByWeek({
             {weekTitles[shown]}
           </h2>
           <p className="text-xs text-muted-foreground">
-            {datesNamed(days.map(({ date }) => date))}
+            {datesNamed(
+              weekendToday
+                ? [...dates, addDays(dates[4]!, 1), addDays(dates[4]!, 2)]
+                : dates,
+            )}
           </p>
         </div>
         <WeekStep
@@ -247,6 +250,14 @@ export function WhosOffByWeek({
           onClick={() => setShown(shown + 1)}
         />
       </div>
+      {weekendToday && (
+        <PhoneDay
+          day={weekendToday}
+          today={today}
+          nobody={nobodyOff}
+          search={search}
+        />
+      )}
       {allWeek.length > 0 && (
         <>
           <h3 className={phoneHeading}>All week</h3>
