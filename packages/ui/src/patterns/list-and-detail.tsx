@@ -9,6 +9,7 @@ import { SearchInput } from "../components/search-input";
 import { BesideListProvider } from "../lib/beside-list";
 import { type Country, countryName } from "../lib/countries";
 import type { Noun } from "../lib/noun";
+import { Filters, type ListFilters, type ListSearch } from "./filters";
 
 export interface ListRow {
   id: string;
@@ -63,13 +64,9 @@ interface ListAndDetailProps {
   backHref: string;
   /** Any `ViewSwitch`, above the search: a view isn't a filter. */
   views?: React.ReactNode;
-  search?: {
-    query: string;
-    onSearch: (query: string) => void;
-    placeholder?: string;
-  };
-  /** Under the search. */
-  filters?: React.ReactNode;
+  search?: ListSearch;
+  /** Beside the search, in a panel one button opens. */
+  filters?: ListFilters;
   rows: readonly ListRow[];
   /** In place of the rows when there are none: one of `empty-state`'s messages. */
   empty: React.ReactNode;
@@ -88,7 +85,8 @@ interface ListAndDetailProps {
  *
  * It draws what it's given: the App loads the page of `rows`, and keeps the search,
  * page and record in the address. `renderLink` draws the App's own link, such as
- * React Router's with `preventScrollReset={keepScroll}`. Put a `RecordHeader` at the
+ * React Router's with `preventScrollReset={keepScroll}`. `Filters` says how to give
+ * `filters`. Put a `RecordHeader` at the
  * top of the record, with no `back`.
  *
  * Focus is kept for the App: it follows the record to and from the list on a phone,
@@ -130,15 +128,18 @@ function ListAndDetail({
         {(views || search || filters) && (
           <div className="flex flex-col gap-3 border-b px-6 pt-6 pb-4">
             {views}
-            {search && (
-              <SearchInput
-                label={`Search ${noun.many}`}
-                placeholder={search.placeholder}
-                value={search.query}
-                onSearch={search.onSearch}
-              />
+            {filters ? (
+              <Filters noun={noun} search={search} {...filters} />
+            ) : (
+              search && (
+                <SearchInput
+                  label={`Search ${noun.many}`}
+                  placeholder={search.placeholder}
+                  value={search.query}
+                  onSearch={search.onSearch}
+                />
+              )
             )}
-            {filters}
           </div>
         )}
         <div className="flex-1">

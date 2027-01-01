@@ -1,6 +1,8 @@
 /** Where focus goes, and what the keys do, in each part that handles them. */
 import { expect, test } from "@playwright/test";
 
+import { viewportOf } from "./examples.ts";
+
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.clock.setFixedTime("2027-03-15T10:00:00Z");
@@ -323,4 +325,62 @@ test("a list’s focus goes to the list when the button pressed goes with its me
 
   await expect(page.getByText("Ana Silva")).toBeVisible();
   await expect(page.getByRole("region", { name: "Workers" })).toBeFocused();
+});
+
+for (const [id, closes] of [
+  ["filters/NoneInUse", "in a popover"],
+  ["filters/InUseOnAPhone", "in a sheet on a phone"],
+] as const) {
+  test(`a list’s filters ${closes} take focus, keep it, and give it back`, async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize(viewportOf(id));
+    await mount(id);
+    const button = page.getByRole("button", { name: /^Filter/ });
+    await button.focus();
+    await page.keyboard.press("Enter");
+    const panel = page.getByRole("dialog", { name: "Filter Pay runs" });
+    await expect(
+      panel.getByRole("combobox", { name: "Account" }),
+    ).toBeFocused();
+
+    const archived = panel.getByRole("switch", { name: "Show Archived" });
+    const was = await archived.isChecked();
+    for (let stops = 0; stops < 3; stops++) await page.keyboard.press("Tab");
+    await expect(archived).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(archived).toBeChecked({ checked: !was });
+    await expect(archived).toBeFocused();
+
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+    await expect(button).toBeFocused();
+  });
+}
+
+test("removing a filter’s chip moves focus to the next, then to the Filter button", async ({
+  mount,
+  page,
+}) => {
+  await mount("filters/InUse");
+  const chip = (name: string) =>
+    page.getByRole("button", { name: `Remove filter: ${name}` });
+  await chip("Overdue").focus();
+  await page.keyboard.press("Enter");
+  await expect(chip("Archived")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(chip("Acme Construction")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("button", { name: "Filter", exact: true }),
+  ).toBeFocused();
+
+  // Inside a list, which has its own place for focus.
+  await mount("list-and-detail/ViewsFilterAndLongNames");
+  await page.getByRole("button", { name: "Clear filters" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("button", { name: "Filter", exact: true }),
+  ).toBeFocused();
 });

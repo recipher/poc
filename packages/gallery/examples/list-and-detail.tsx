@@ -9,6 +9,8 @@ import {
   NothingYet,
   RecordNotFound,
 } from "@poc/ui/patterns/empty-state";
+import { type Filter, showArchived } from "@poc/ui/patterns/filters";
+import type { FilterValues } from "@poc/ui/patterns/filters";
 import { ListAndDetail } from "@poc/ui/patterns/list-and-detail";
 import type { ListRow } from "@poc/ui/patterns/list-and-detail";
 import { PayRunStatusBadge } from "@poc/ui/patterns/pay-run-status-badge";
@@ -171,7 +173,16 @@ const payRuns: ListRow[] = [
   },
 ];
 
+const overdue: Filter = {
+  kind: "switch",
+  name: "overdue",
+  label: "Overdue only",
+  chip: "Overdue",
+};
+
+/** The views above aren't counted among the filters. */
 function PayRuns() {
+  const [filters, setFilters] = useState<FilterValues>({ overdue: true });
   const [views, setViews] = useState({ shape: "list", when: "active" });
   return (
     <Page
@@ -202,12 +213,17 @@ function PayRuns() {
           />
         </>
       }
+      filters={{
+        offered: [overdue, showArchived],
+        values: filters,
+        onChange: (changed) => setFilters({ ...filters, ...changed }),
+      }}
       paging={{ page: 1, pages: 1, size: 5, total: 2, href: () => "#" }}
     />
   );
 }
 
-export function ViewsAndLongNames() {
+export function ViewsFilterAndLongNames() {
   return <PayRuns />;
 }
 

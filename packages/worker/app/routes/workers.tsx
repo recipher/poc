@@ -5,8 +5,14 @@ import { fgaContext, mayCreate } from "@poc/fga/react-router.server";
 import { Button } from "@poc/ui/components/button";
 import { AppHeader } from "@poc/chrome/components/app-header";
 import { NotPermitted } from "@poc/chrome/components/not-permitted";
-import { oneRecordOutlet } from "@poc/ui/react-router";
+import { oneRecordOutlet, useAddressFilters } from "@poc/ui/react-router";
 import { CouldntLoad, NoMatch, NothingYet } from "@poc/ui/patterns/empty-state";
+import {
+  cleared,
+  type Filter,
+  inUse,
+  showArchived,
+} from "@poc/ui/patterns/filters";
 import { ListAndDetail } from "@poc/ui/patterns/list-and-detail";
 import { WorkerStatusBadge } from "@poc/ui/patterns/worker-status-badge";
 import { useNudges } from "@poc/nudge/react-router";
@@ -16,7 +22,6 @@ import {
   Outlet,
   redirect,
   useLocation,
-  useNavigate,
   useParams,
   useRevalidator,
 } from "react-router";
@@ -27,13 +32,12 @@ import { notPermittedReason } from "../lib/not-permitted";
 import { workerNoun } from "../lib/noun";
 import { isHrTeamMember } from "../lib/worker-actions.server";
 import {
-  clearedSearch,
   type ListSearch,
+  listSearchOf,
   listSearchOfRequest,
   narrowed,
   searchFor,
   useListSearch,
-  useSearch,
 } from "../lib/search";
 
 import type { Route } from "./+types/workers";
@@ -213,16 +217,19 @@ function NoWorkers({
   );
 }
 
-const filterNames = { misassigned: "Misassigned", eor: "EOR workers" };
+const misassignedFilter: Filter = {
+  kind: "switch",
+  name: "misassigned",
+  label: "Misassigned",
+};
+const eorFilter: Filter = { kind: "switch", name: "eor", label: "EOR workers" };
 
-function filterLabel(filter: keyof typeof filterNames, list: ListSearch) {
-  if (!list[filter]) return `Show ${filterNames[filter]}`;
-  const other = filter === "eor" ? "misassigned" : "eor";
-  return list[other] ? `Show all ${filterNames[other]}` : "Show all";
-}
-
-const filterLink =
-  "text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline";
+/** What the loader narrows the list by, which is each filter's parameter too. */
+const filterValues = ({ archived, misassigned, eor }: ListSearch) => ({
+  archived,
+  misassigned,
+  eor,
+});
 
 function WorkersList({
   query,
@@ -247,18 +254,17 @@ function WorkersList({
       : /\/(new|edit)\/?$/.test(pathname)
         ? "form"
         : "record";
-  const onSearch = useSearch();
-  const navigate = useNavigate();
+  const address = useAddressFilters();
+  // Ahead of the rows while they load, which `list` says.
+  const asked = listSearchOf(address.search);
   const list: ListSearch = { query, archived, misassigned, eor, page, size };
-  const filtersInUse = (["misassigned", "eor"] as const).filter(
-    (filter) => list[filter],
-  );
+  const offered = [
+    ...(administrator ? [misassignedFilter] : []),
+    eorFilter,
+    showArchived,
+  ];
   // Nothing to choose while there are none, or the list couldn't load.
   const choosable = !unavailable && (workers.length > 0 || narrowed(list));
-  const toggled = (filter: "archived" | keyof typeof filterNames) => ({
-    pathname: "/",
-    search: searchFor({ ...list, [filter]: !list[filter], page: 1 }),
-  });
 
   return (
     <WorkerPage canCreate={canCreate}>
@@ -267,22 +273,16 @@ function WorkersList({
         shows={shows}
         selected={id}
         backHref={`/${search}`}
-        search={{ query, onSearch, placeholder: "Name or role" }}
-        filters={
-          <div className="flex flex-wrap gap-x-4 gap-y-1">
-            <Link to={toggled("archived")} className={filterLink}>
-              {archived ? "Hide Archived" : "Show Archived"}
-            </Link>
-            {administrator && (
-              <Link to={toggled("misassigned")} className={filterLink}>
-                {filterLabel("misassigned", list)}
-              </Link>
-            )}
-            <Link to={toggled("eor")} className={filterLink}>
-              {filterLabel("eor", list)}
-            </Link>
-          </div>
-        }
+        search={{
+          query: asked.query,
+          onSearch: (typed) => address.change({ q: typed.trim() }),
+          placeholder: "Name or role",
+        }}
+        filters={{
+          offered,
+          values: filterValues(asked),
+          onChange: address.change,
+        }}
         rows={workers.map((worker) => ({
           id: worker.id,
           href: `/workers/${worker.id}${search}`,
@@ -305,14 +305,8 @@ function WorkersList({
             <NoMatch
               noun={workerNoun}
               query={query}
-              filters={filtersInUse.map((filter) => filterNames[filter])}
-              archived={archived}
-              onClear={() =>
-                void navigate(
-                  { pathname, search: clearedSearch(list) },
-                  { replace: true, preventScrollReset: true },
-                )
-              }
+              filters={inUse(offered, filterValues(list))}
+              onClear={() => address.change({ q: "", ...cleared(offered) })}
             />
           ) : (
             <NothingYet

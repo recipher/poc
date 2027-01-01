@@ -62,7 +62,7 @@ export function NoMatchByALongWord() {
 export function NoMatchArchived() {
   return (
     <Column>
-      <NoMatch noun={worker} archived onClear={() => {}} />
+      <NoMatch noun={worker} filters={["Archived"]} onClear={() => {}} />
     </Column>
   );
 }

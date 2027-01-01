@@ -75,29 +75,29 @@ function Message({
 
 /**
  * In place of a list's rows when its search or filters leave none: it names them,
- * and offers to clear them. `filters` are the labels of those in use, as their
- * chips or links say them, and `archived` is Show Archived. A list with none in
- * use is empty, not narrowed: that's `NothingYet`.
+ * and offers to clear them. `filters` are the chips of those in use, from `inUse`
+ * in `patterns/filters`. A list with none in use is empty, not narrowed: that's
+ * `NothingYet`.
  *
- * `onClear` clears the search, every filter and Show Archived. The button goes
- * with the message, so put focus somewhere that stays, such as the list's region.
+ * `onClear` clears the search and every filter, with `cleared` from the same place.
+ * The button goes with the message, so put focus somewhere that stays, such as the
+ * list's region: a `ListAndDetail` does.
  */
 function NoMatch({
   noun,
   query = "",
   filters = [],
-  archived = false,
   onClear,
 }: {
   noun: Pick<Noun, "many">;
   query?: string;
   filters?: readonly string[];
-  archived?: boolean;
   onClear: () => void;
 }) {
   const search = query.trim();
-  const inUse = [...filters, ...(archived ? ["Archived"] : [])].join(", ");
-  const onlyArchived = archived && !search && filters.length === 0;
+  const inUse = filters.join(", ");
+  // The chip of Show Archived, alone.
+  const onlyArchived = !search && inUse === "Archived";
   return (
     <Message
       icon={MagnifyingGlassIcon}
