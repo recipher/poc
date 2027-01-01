@@ -5,8 +5,9 @@ import { FormField, type FieldControl } from "@poc/ui/components/form-field";
 import { FormSection } from "@poc/ui/components/form-section";
 import { MultiCombobox } from "@poc/ui/components/multi-combobox";
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
+import { useSubmission } from "@poc/ui/react-router";
 import { useMemo, type ReactNode } from "react";
-import { Form, Link, useNavigation, type To } from "react-router";
+import { Form, Link, type To } from "react-router";
 
 import {
   holidayCheckFor,
@@ -49,7 +50,7 @@ export function HolidayForm({
   invalid,
   cancelTo,
 }: HolidayFormProps) {
-  const saving = useNavigation().state === "submitting";
+  const { running: saving } = useSubmission(intent ? { intent } : {});
   const check = useMemo(() => holidayCheckFor(year), [year]);
   // The hook reads the Regions, which the form submits one by one, joined
   // with commas.

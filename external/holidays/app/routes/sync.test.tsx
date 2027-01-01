@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DB, Syncs } from "../../db/types.ts";
 import { createHolidaysData } from "../data/holidays.server";
 import type { SyncFailure } from "../sync/types.ts";
-import { location, renderAt } from "../test/render";
+import { location, renderAt, watchEnabledAgain } from "../test/render";
 import { expectNoSavedToast, findToast } from "../test/toasts";
 import { networkFailure, serverError } from "../test/server-action";
 
@@ -215,6 +215,19 @@ describe("starting a Sync", () => {
       await screen.findByRole("region", { name: "Running Sync" }),
     ).toHaveTextContent(/2027.*Started by Alice/);
     expect(launched).toHaveLength(1);
+  });
+
+  it("stays disabled from the press until the page shows the run", async () => {
+    renderAt("/sync?year=2027", data);
+    const button = within(await findSyncColumn()).getByRole("button", {
+      name: "Sync",
+    });
+    const watched = watchEnabledAgain(button);
+
+    fireEvent.click(button);
+    await screen.findByRole("region", { name: "Running Sync" });
+
+    expect(watched()).toEqual({ wasDisabled: true, again: false });
   });
 
   it("is disabled while a run is going, saying which year is running", async () => {
@@ -471,7 +484,9 @@ describe("while a run is going", () => {
     renderAt("/sync?year=2027", data);
 
     const card = await runningCard();
-    expect(within(card).getByRole("button", { name: "Close" })).toBeDisabled();
+    expect(
+      within(card).getByRole("button", { name: "Close 2027’s Sync" }),
+    ).toBeDisabled();
   });
 
   it("closes once the run it watched has ended", async () => {
@@ -491,14 +506,18 @@ describe("while a run is going", () => {
       .execute();
     vi.advanceTimersByTime(2000);
     const card = await screen.findByRole("region", { name: "Finished Sync" });
-    const close = within(card).getByRole("button", { name: "Close" });
+    const close = within(card).getByRole("button", {
+      name: "Close 2027’s Sync",
+    });
     expect(close).toBeEnabled();
 
+    close.focus();
     fireEvent.click(close);
 
     expect(
       screen.queryByRole("region", { name: "Finished Sync" }),
     ).not.toBeInTheDocument();
+    expect(await findSyncColumn()).toHaveFocus();
   });
 
   it("stops once the run has an outcome", async () => {

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createHolidaysData } from "../data/holidays.server";
-import { location, renderAt } from "../test/render";
+import { location, renderAt, watchEnabledAgain } from "../test/render";
 import { expectNoToast, findToast } from "../test/toasts";
 import { snapshotsOf } from "../test/outbox";
 import { networkFailure, serverError } from "../test/server-action";
@@ -216,6 +216,19 @@ describe("announcing an Add", () => {
       },
     ]);
   });
+});
+
+it("keeps Save disabled from the press until the Holiday shows", async () => {
+  await openAdd();
+  fireEvent.change(field("Name"), { target: { value: "Burns Night" } });
+  await pickDate(field("Date"), "2026-01-25");
+  const save = form().getByRole("button", { name: "Save" });
+  const watched = watchEnabledAgain(save);
+
+  fireEvent.click(save);
+  await screen.findByRole("article", { name: "Burns Night" });
+
+  expect(watched()).toEqual({ wasDisabled: true, again: false });
 });
 
 describe("Add's validation", () => {

@@ -21,16 +21,9 @@ import {
 import { YearSelect } from "@poc/ui/components/year-select";
 import type { Tone } from "@poc/ui/lib/tone";
 import { cn } from "@poc/ui/lib/utils";
-import { toastUnexpectedFailure } from "@poc/ui/react-router";
+import { toastUnexpectedFailure, useSubmission } from "@poc/ui/react-router";
 import { Fragment, useEffect, useRef, useState } from "react";
-import {
-  data,
-  Form,
-  Link,
-  useNavigate,
-  useNavigation,
-  useRevalidator,
-} from "react-router";
+import { data, Form, Link, useNavigate, useRevalidator } from "react-router";
 
 import { FailedCountries, StartedBy } from "../components/sync-run";
 import { holidaysDataContext } from "../data/holidays.server";
@@ -88,7 +81,8 @@ export default function Sync({ loaderData }: Route.ComponentProps) {
   const { year, years, running, synced } = loaderData;
   const search = useListSearch();
   const navigate = useNavigate();
-  const submitting = useNavigation().state === "submitting";
+  const { running: starting } = useSubmission({});
+  const page = useRef<HTMLElement>(null);
   // A stuck run doesn't hold Sync back: starting one marks it failed.
   const blocked = running && !running.stuck;
   // Watches it work, until it has an outcome.
@@ -97,7 +91,12 @@ export default function Sync({ loaderData }: Route.ComponentProps) {
   const [closed, setClosed] = useState<string>();
 
   return (
-    <section aria-labelledby="sync-heading" className="flex flex-col gap-4">
+    <section
+      ref={page}
+      tabIndex={-1}
+      aria-labelledby="sync-heading"
+      className="flex flex-col gap-4 outline-none"
+    >
       <h2 id="sync-heading" className="text-xl font-semibold">
         Sync Holidays
       </h2>
@@ -113,7 +112,7 @@ export default function Sync({ loaderData }: Route.ComponentProps) {
           }
         />
         <input type="hidden" name="year" value={year} />
-        <Button type="submit" size="sm" disabled={blocked || submitting}>
+        <Button type="submit" size="sm" disabled={blocked || starting}>
           <ArrowPathIcon aria-hidden className="size-4" />
           Sync
         </Button>
@@ -130,7 +129,11 @@ export default function Sync({ loaderData }: Route.ComponentProps) {
         <RunCard
           run={watched}
           search={search}
-          onClose={() => setClosed(watched.id)}
+          onClose={() => {
+            setClosed(watched.id);
+            // Its button goes with it.
+            page.current?.focus();
+          }}
         />
       )}
       {synced.length > 0 && (
@@ -404,7 +407,7 @@ function RunCard({
           type="button"
           variant="ghost"
           size="icon-sm"
-          aria-label="Close"
+          aria-label={`Close ${run.year}’s Sync`}
           disabled={state === "running"}
           onClick={onClose}
         >
