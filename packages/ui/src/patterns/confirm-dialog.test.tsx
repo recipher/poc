@@ -304,3 +304,24 @@ it("says what not doing it leaves, where Cancel is the action", () => {
   fireEvent.click(screen.getByRole("button", { name: "Keep it open" }));
   expect(screen.queryByRole("dialog")).toBeNull();
 });
+
+it("asks in the App's own question, where its verb and record don't make one", () => {
+  render(
+    <ConfirmDialog
+      trigger={<Button>Answer</Button>}
+      verb="Recall Transfer"
+      title="Was this meant for Acme?"
+      text="You can’t undo this."
+      running={false}
+      renderForm={(props) => <form {...props} />}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Answer" }));
+
+  expect(
+    screen.getByRole("dialog", { name: "Was this meant for Acme?" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Recall Transfer" }),
+  ).toBeInTheDocument();
+});

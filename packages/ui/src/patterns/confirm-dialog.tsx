@@ -44,12 +44,26 @@ interface Confirming {
   renderForm: (props: AppFormProps) => React.ReactElement;
 }
 
+type Question =
+  | {
+      /** The rest of the title, before its question mark: "ana@example.com". */
+      record: string;
+      title?: never;
+    }
+  | {
+      record?: never;
+      /**
+       * The whole title, only where the action is the answer to another question:
+       * "Was this meant for Acme?"
+       */
+      title: string;
+    };
+
 type ConfirmDialogProps = Opening &
+  Question &
   Confirming & {
     /** What the action button says, and how the title starts: "Remove". */
     verb: string;
-    /** The rest of the title, before its question mark: "ana@example.com". */
-    record: string;
     /** What will happen, then whether it can be undone. */
     text: React.ReactNode;
     /** The action can't be undone, which makes its button red. */
@@ -87,6 +101,7 @@ function ConfirmDialog({
   opener,
   verb,
   record,
+  title = `${verb} ${record}?`,
   text,
   irreversible = false,
   dismiss = "Cancel",
@@ -148,7 +163,7 @@ function ConfirmDialog({
       >
         <DialogHeader>
           <DialogTitle className="leading-snug wrap-anywhere">
-            {verb} {record}?
+            {title}
           </DialogTitle>
           <DialogDescription asChild>
             <div className="flex flex-col gap-2">{text}</div>
