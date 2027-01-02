@@ -1,6 +1,7 @@
 import { newId, SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import type { Country } from "@poc/ui/lib/countries";
+import { networkFailure } from "@poc/ui/react-router.testing";
 import { pickDate } from "@poc/ui/testing";
 import { memoryPublisher } from "@poc/events/server";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -15,7 +16,6 @@ import { openPayGroupActions } from "../test/pay-group-actions";
 import { recipherPayroll } from "../test/payroll-providers";
 import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules";
 import { location, renderAt } from "../test/render";
-import { networkFailure } from "../test/server-action";
 import { regularCycleOf } from "../lib/schedules/schedule-keys";
 
 const db = await testDb<DB>();

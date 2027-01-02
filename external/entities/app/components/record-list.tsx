@@ -7,7 +7,7 @@ import {
   showArchived,
 } from "@poc/ui/patterns/filters";
 import { ListAndDetail, type ListRow } from "@poc/ui/patterns/list-and-detail";
-import { useAddressFilters } from "@poc/ui/react-router";
+import { useAddressFilters, useListLoading } from "@poc/ui/react-router";
 import type { ComponentProps, ReactNode } from "react";
 import { Link, Outlet, useLocation, useParams } from "react-router";
 
@@ -79,7 +79,7 @@ export function RecordList<S extends PagedSearch>({
   adds = false,
   line,
 }: RecordListProps<S>) {
-  const { pathname, search: current } = useLocation();
+  const { pathname } = useLocation();
   const { id, payGroupId } = useParams();
   const { search, change } = useAddressFilters();
   // Ahead of the rows while they load, which `list` says.
@@ -88,13 +88,15 @@ export function RecordList<S extends PagedSearch>({
   // By these alone, as a page beside the list may keep options there too.
   const listed = (from: string) => {
     const params = new URLSearchParams(searchFor(listSearchOf(from)));
-    return JSON.stringify(
-      ["q", "archived", "page", "size", ...selects.map(({ name }) => name)].map(
-        (name) => params.get(name),
-      ),
-    );
+    return [
+      "q",
+      "archived",
+      "page",
+      "size",
+      ...selects.map(({ name }) => name),
+    ].map((name) => params.get(name));
   };
-  const loading = listed(search) !== listed(current);
+  const loading = useListLoading(search, listed);
   const shows =
     pathname.replace(/\/$/, "") === path
       ? "list"

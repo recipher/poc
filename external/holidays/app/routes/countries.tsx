@@ -1,6 +1,6 @@
 import { NoMatch } from "@poc/ui/patterns/empty-state";
 import { ListAndDetail } from "@poc/ui/patterns/list-and-detail";
-import { useAddressFilters } from "@poc/ui/react-router";
+import { useAddressFilters, useListLoading } from "@poc/ui/react-router";
 import { Link, Outlet, useLocation, useParams } from "react-router";
 
 import { holidaysDataContext } from "../data/holidays.server";
@@ -24,19 +24,21 @@ export function meta() {
   return [{ title: "Holidays" }];
 }
 
+/** What an address asks the list for, to tell one list from another. */
+const listed = (search: string) => {
+  const { query, page, size } = listSearchOf(search);
+  return [query, page, size];
+};
+
 /** The Countries, beside the one open or Sync, which has nothing to step through. */
 export default function Countries({ loaderData }: Route.ComponentProps) {
   const { query, size, countries, page, pages, total } = loaderData;
-  const { pathname, search: current } = useLocation();
+  const { pathname } = useLocation();
   const { country: open, year } = useParams();
   const address = useAddressFilters();
   // Ahead of the rows while they load.
   const asked = listSearchOf(address.search);
-  const shown = listSearchOf(current);
-  const loading =
-    asked.query !== shown.query ||
-    asked.page !== shown.page ||
-    asked.size !== shown.size;
+  const loading = useListLoading(address.search, listed);
   // A Region is the open Country's own, so another Country's link drops it.
   const search = searchFor({ ...asked, region: "" });
 

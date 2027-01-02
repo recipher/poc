@@ -1,4 +1,5 @@
 import { testDb } from "@poc/db/testing";
+import { expectNoToast, findToast } from "@poc/ui/testing";
 import {
   fireEvent,
   render,
@@ -14,7 +15,6 @@ import { receive } from "../data/receive.server.ts";
 import { trackDataOf } from "../test/data.ts";
 import { scheduleEvent, scheduleRecord, testId } from "../test/events.ts";
 import { contextOf, location, renderAt } from "../test/render";
-import { expectNoToast, findToast } from "../test/toasts";
 import PayRunNotes, { action, loader } from "./pay-run-notes";
 
 const db = await testDb<DB>();

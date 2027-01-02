@@ -1,7 +1,7 @@
 import { testDb } from "@poc/db/testing";
-import { pickDate } from "@poc/ui/testing";
 import { memoryPublisher } from "@poc/events/server";
 import type { Country } from "@poc/ui/lib/countries";
+import { findToast, pickDate } from "@poc/ui/testing";
 import {
   cleanup,
   fireEvent,
@@ -21,7 +21,6 @@ import { noCarryOver, type TypeSettings } from "../lib/policies";
 import type { SchedulingRule } from "../lib/scheduling";
 import { location, renderAt } from "../test/render";
 import { press } from "../test/press";
-import { findToast } from "../test/toasts";
 import { chooseOption } from "../test/select";
 import {
   choose,

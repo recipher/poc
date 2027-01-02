@@ -1,6 +1,7 @@
 import { userContext } from "@poc/auth/react-router.server";
 import { fgaContext } from "@poc/fga/react-router.server";
 import { fakeAsker } from "@poc/fga/testing";
+import { withServer } from "@poc/ui/react-router.testing";
 import { render, screen } from "@testing-library/react";
 import type { Kysely } from "kysely";
 import { createRoutesStub, RouterContextProvider } from "react-router";
@@ -94,7 +95,6 @@ import {
   memberGrants,
   testUser,
 } from "./data";
-import { withServer } from "./server-action";
 import type { TestStorage } from "./storage";
 import { TestRoot, TestRootError } from "./test-root";
 

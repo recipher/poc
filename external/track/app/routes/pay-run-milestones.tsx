@@ -94,6 +94,8 @@ export async function clientAction({
   );
   if (answer && "refused" in answer) {
     toastError(offCycleArchivedToast(submitted));
+    // Without the 409, which would keep the page from loading again to show it.
+    return data(answer);
   }
   return answer;
 }

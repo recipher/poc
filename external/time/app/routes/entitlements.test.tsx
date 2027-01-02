@@ -4,6 +4,7 @@ import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import { fgaContext } from "@poc/fga/react-router.server";
 import { administratorGrants, fakeAsker } from "@poc/fga/testing";
+import { findToast } from "@poc/ui/testing";
 import {
   cleanup,
   fireEvent,
@@ -32,7 +33,6 @@ import { todayContext } from "../lib/today.server";
 import { location, renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
 import { setUpDay } from "../test/set-up-day.ts";
-import { findToast } from "../test/toasts";
 import { worker } from "../test/worker.ts";
 import { show, shows } from "../test/carry-overs-filter";
 import { chips } from "../test/list";
@@ -187,6 +187,16 @@ describe("the Entitlements Section", () => {
     fireEvent.click(await screen.findByRole("link", { name: /Next/ }));
 
     await waitFor(() => expect(location()).toBe("/entitlements?page=2"));
+  });
+
+  it("shows the last page for one past it, without waiting for more", async () => {
+    open("/entitlements?page=99");
+
+    expect(await workerNames()).not.toEqual([]);
+    // Longer than a load takes to be noticed.
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(screen.queryByText("Loading Workers…")).not.toBeInTheDocument();
+    expect(document.querySelector("[data-dimmed]")).toBeNull();
   });
 
   it("shows where an Entitlement differs from the Allowance, and its sum", async () => {

@@ -1,5 +1,7 @@
 import { newId } from "@poc/db";
 import { testDb } from "@poc/db/testing";
+import { networkFailure, serverError } from "@poc/ui/react-router.testing";
+import { queryToast, findToast } from "@poc/ui/testing";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { Insertable } from "kysely";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,8 +10,6 @@ import type { DB, Syncs } from "../../db/types.ts";
 import { createHolidaysData } from "../data/holidays.server";
 import type { SyncFailure } from "../sync/types.ts";
 import { location, renderAt, watchEnabledAgain } from "../test/render";
-import { expectNoSavedToast, findToast } from "../test/toasts";
-import { networkFailure, serverError } from "../test/server-action";
 
 // The tests start and finish Sync runs, so they get their own database.
 const db = await testDb<DB>();
@@ -209,7 +209,7 @@ describe("starting a Sync", () => {
       within(await findSyncColumn()).getByRole("button", { name: "Sync" }),
     );
 
-    expect(await findToast()).toHaveTextContent("2027’s Sync started");
+    expect(await findToast("status")).toHaveTextContent("2027’s Sync started");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(
       await screen.findByRole("region", { name: "Running Sync" }),
@@ -258,7 +258,7 @@ describe("starting a Sync", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "A Sync is already running",
     );
-    expectNoSavedToast();
+    expect(queryToast("status")).not.toBeInTheDocument();
     await waitFor(() =>
       expect(running()).toHaveTextContent(/2026.*Started by Bob/),
     );
@@ -277,7 +277,7 @@ describe("starting a Sync", () => {
     expect(running()).toHaveTextContent(/stopped responding/);
     fireEvent.click(within(column).getByRole("button", { name: "Sync" }));
 
-    expect(await findToast()).toHaveTextContent("2027’s Sync started");
+    expect(await findToast("status")).toHaveTextContent("2027’s Sync started");
     await waitFor(() => expect(running()).toHaveTextContent(/^2027/));
   });
 

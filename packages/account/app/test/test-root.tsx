@@ -1,6 +1,5 @@
+import { Toasts } from "@poc/chrome/components/toasts";
 import { Outlet, useRevalidator } from "react-router";
-
-import { Toasts } from "../components/toasts";
 
 /**
  * The root as route tests stub it: the page and the root's toasts, plus a

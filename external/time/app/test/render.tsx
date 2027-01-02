@@ -2,6 +2,7 @@ import { userContext } from "@poc/auth/react-router.server";
 import { fgaContext } from "@poc/fga/react-router.server";
 import type { Asker, UserLister } from "@poc/fga";
 import { administratorGrants, fakeAsker, type Grants } from "@poc/fga/testing";
+import { withServer } from "@poc/ui/react-router.testing";
 import { render, screen } from "@testing-library/react";
 import { createRoutesStub, RouterContextProvider } from "react-router";
 
@@ -117,7 +118,6 @@ import TeamWorkerWorkingPattern, {
 } from "../routes/team-worker-working-pattern";
 import { loader as workerRedirectLoader } from "../routes/worker-redirect";
 import { loader as workersRedirectLoader } from "../routes/workers-redirect";
-import { withServer } from "./server-action";
 import { TestRoot, TestRootError } from "./test-root";
 
 export interface RenderOptions {

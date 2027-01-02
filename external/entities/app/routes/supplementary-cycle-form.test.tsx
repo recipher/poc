@@ -1,6 +1,7 @@
 import { newId } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
+import { networkFailure } from "@poc/ui/react-router.testing";
 import { pickDate } from "@poc/ui/testing";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { Country } from "@poc/ui/lib/countries";
@@ -20,7 +21,6 @@ import {
   addSupplementaryCycle,
   holdCountryYears,
 } from "../test/schedules";
-import { networkFailure } from "../test/server-action";
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });

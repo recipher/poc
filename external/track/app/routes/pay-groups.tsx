@@ -6,7 +6,7 @@ import { PayRunStatusBadge } from "@poc/ui/patterns/pay-run-status-badge";
 import { NoMatch, NothingYet } from "@poc/ui/patterns/empty-state";
 import { cleared, inUse, showArchived } from "@poc/ui/patterns/filters";
 import { ListAndDetail } from "@poc/ui/patterns/list-and-detail";
-import { useAddressFilters } from "@poc/ui/react-router";
+import { useAddressFilters, useListLoading } from "@poc/ui/react-router";
 import { Link, Outlet, useLocation, useParams } from "react-router";
 
 import { NoPayGroupsHeld } from "../components/nothing-held";
@@ -43,8 +43,10 @@ export function meta() {
 }
 
 /** What an address asks the list for, to tell one list from another. */
-const listed = (search: string) =>
-  JSON.stringify([payGroupSearchOf(search), askedPageOf(search)]);
+const listed = (search: string) => [
+  payGroupSearchOf(search),
+  askedPageOf(search),
+];
 
 export default function PayGroups({ loaderData }: Route.ComponentProps) {
   const {
@@ -60,14 +62,14 @@ export default function PayGroups({ loaderData }: Route.ComponentProps) {
   } = loaderData;
   // Any Pay run's change may move a Pay group's latest status.
   useNudges({ kinds: ["pay-run"] });
-  const { pathname, search: current } = useLocation();
+  const { pathname } = useLocation();
   const { payGroupId } = useParams();
   const address = useAddressFilters();
   // As the server writes it too: `?archived`, not `?archived=`.
   const search = searchOf(new URLSearchParams(address.search));
   // Ahead of the rows while they load, which `list` says.
   const asked = payGroupSearchOf(search);
-  const loading = listed(search) !== listed(current);
+  const loading = useListLoading(search, listed);
   const selected = payGroupId !== undefined;
   const offered = [
     ...accountFilters(accounts, asked.accountId ?? list.accountId),

@@ -1,4 +1,5 @@
 import { testDb } from "@poc/db/testing";
+import { findToast } from "@poc/ui/testing";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -20,7 +21,6 @@ import {
   supplementaryCycleRecord,
 } from "../test/events.ts";
 import { contextOf, renderAt } from "../test/render";
-import { findToast } from "../test/toasts";
 import { action as milestonesAction } from "./pay-run-milestones";
 
 const db = await testDb<DB>();

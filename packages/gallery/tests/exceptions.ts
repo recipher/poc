@@ -7,6 +7,7 @@ export const exceptions: Record<string, string> = {
   "./hooks/*": "Hooks, which draw nothing themselves.",
   "./flags/*": "Generated, one per Country. `flag` has examples.",
   "./react-router": "Joins shared parts to React Router, and draws none.",
+  "./react-router.testing": "Helpers for tests.",
   "./testing": "Helpers for tests.",
   "./eslint": "Lint rules.",
 };

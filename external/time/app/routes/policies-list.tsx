@@ -5,7 +5,7 @@ import { isCountry } from "@poc/ui/lib/countries";
 import { regionNoun } from "@poc/ui/lib/regions";
 import { NoMatch } from "@poc/ui/patterns/empty-state";
 import { ListAndDetail, type ListRow } from "@poc/ui/patterns/list-and-detail";
-import { useAddressFilters } from "@poc/ui/react-router";
+import { useAddressFilters, useListLoading } from "@poc/ui/react-router";
 import { useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 
@@ -85,6 +85,10 @@ function rowOf(policy: ListedPolicy, kept: string): ListRow {
 const lineClass =
   "flex items-center justify-between gap-3 border-b border-l-2 border-l-transparent py-2 pr-6 pl-5.5 text-sm hover:bg-muted/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-[current=page]:border-l-primary aria-[current=page]:bg-muted";
 
+/** What an address asks the list for, to tell one list from another. */
+const askedFor = (search: string) =>
+  policiesSearchFor(policiesSearchOf(search));
+
 export default function PoliciesList({ loaderData }: Route.ComponentProps) {
   const {
     listed,
@@ -94,13 +98,13 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
     search: shown,
     list,
   } = loaderData;
-  const { pathname, search: current } = useLocation();
+  const { pathname } = useLocation();
   const address = useAddressFilters();
   const [adding, setAdding] = useState(false);
   // Ahead of the rows while they load, which `shown` says.
   const asked = policiesSearchOf(address.search);
   const kept = policiesSearchFor(asked);
-  const loading = kept !== policiesSearchFor(policiesSearchOf(current));
+  const loading = useListLoading(address.search, askedFor);
   const at = withoutSlash(pathname);
 
   return (

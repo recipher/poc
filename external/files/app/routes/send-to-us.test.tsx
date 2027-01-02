@@ -1,4 +1,5 @@
 import { testDb } from "@poc/db/testing";
+import { findToast } from "@poc/ui/testing";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -19,7 +20,6 @@ import {
   renderAt,
   type RenderOptions,
 } from "../test/render";
-import { findToast } from "../test/toasts";
 import { testStorage } from "../test/storage";
 import { action as uploadsAction } from "./transfer-uploads";
 

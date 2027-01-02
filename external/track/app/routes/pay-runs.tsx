@@ -10,6 +10,7 @@ import { messageIn, NoMatch, NothingYet } from "@poc/ui/patterns/empty-state";
 import { cleared, Filters, inUse } from "@poc/ui/patterns/filters";
 import { ListAndDetail, type ListRow } from "@poc/ui/patterns/list-and-detail";
 import { WhileLoading } from "@poc/ui/patterns/while-loading";
+import { useListLoading } from "@poc/ui/react-router";
 import { useRef } from "react";
 import {
   Link,
@@ -116,11 +117,9 @@ function NoneHeld() {
 }
 
 /** Whether another list than the one on show is on its way, `asked` its query. */
-function useIsLoading(asked: string) {
-  const { pathname, search } = useLocation();
-  const listed = (search: string) =>
-    JSON.stringify(askedOf({ pathname, search }));
-  return listed(asked) !== listed(search);
+function usePayRunsLoading(asked: string) {
+  const { pathname } = useLocation();
+  return useListLoading(asked, (search) => askedOf({ pathname, search }));
 }
 
 function Progress({
@@ -133,7 +132,7 @@ function Progress({
   const { search, change } = usePayRunFilters();
   // Ahead of the rows while they load, which `filters` says.
   const asked = progressFiltersOf(search);
-  const loading = useIsLoading(search);
+  const loading = usePayRunsLoading(search);
   const offered = progressFilters(progress, asked);
   const main = useRef<HTMLElement>(null);
   return (
@@ -235,7 +234,7 @@ function List({
   const { search, change } = usePayRunFilters();
   // Ahead of the rows while they load, which `filters` says.
   const asked = filtersOf(search);
-  const loading = useIsLoading(search);
+  const loading = usePayRunsLoading(search);
   const offered = listFilters(filterOptions, asked, change);
   const selected = isPayRunOpen(pathname);
   const { held } = filterOptions;

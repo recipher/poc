@@ -1,3 +1,4 @@
+import { Toasts } from "@poc/chrome/components/toasts";
 import { Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
 
 import { useRevalidateOnVisible } from "@poc/auth/react-router";
@@ -38,7 +39,6 @@ import {
 
 import type { Route } from "./+types/root";
 import "@poc/ui/globals.css";
-import { Toasts } from "./components/toasts";
 import { createWorkerData, workerDataContext } from "./data/workers.server";
 import { auth } from "./lib/auth.server";
 import { fga } from "./lib/fga.server";

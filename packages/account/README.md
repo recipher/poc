@@ -112,4 +112,4 @@ Run under `sst shell` from the repository root:
 
 ## Tests
 
-Route tests drive the real route modules with `createRoutesStub` against the test database, stubbing the root with `app/test/test-root.tsx` (whose Nudge button revalidates as a Nudge does). FGA comes from `@poc/fga/react-router.testing`’s `withFga` (Administrator by default; `app/test/fga.ts` for an Owner). `app/test/server-action.ts` stands in a network failure or server error for a route’s server action.
+Route tests drive the real route modules with `createRoutesStub` against the test database, stubbing the root with `app/test/test-root.tsx` (whose Nudge button revalidates as a Nudge does). FGA comes from `@poc/fga/react-router.testing`’s `withFga` (Administrator by default; `app/test/fga.ts` for an Owner). `@poc/ui/react-router.testing`’s `withServer` runs a route’s `clientAction`, with a network failure or server error standing in for its server action where a test needs one, and `@poc/ui/testing` finds the toasts.

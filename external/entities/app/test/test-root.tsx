@@ -2,9 +2,8 @@ import {
   isNotPermitted,
   NotPermitted,
 } from "@poc/chrome/components/not-permitted";
+import { Toasts } from "@poc/chrome/components/toasts";
 import { Outlet, useLocation, useRouteError } from "react-router";
-
-import { Toasts } from "../components/toasts";
 
 export function TestRoot() {
   const { pathname, search } = useLocation();

@@ -4,6 +4,7 @@ import type { EntitiesEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
 import type { Country } from "@poc/ui/lib/countries";
 import { formatDate } from "@poc/ui/lib/date";
+import { networkFailure } from "@poc/ui/react-router.testing";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
@@ -13,7 +14,6 @@ import { overseasBasisMessages as messages } from "../lib/overseas-basis";
 import { addDays } from "../lib/schedules/days";
 import { monthsAfter, todayInUk } from "../lib/uk-days";
 import { renderAt } from "../test/render";
-import { networkFailure } from "../test/server-action";
 
 const db = await testDb<DB>();
 const dataOn = (today: string) =>

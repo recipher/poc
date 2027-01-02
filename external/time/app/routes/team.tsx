@@ -9,7 +9,11 @@ import { NoMatch, NothingYet } from "@poc/ui/patterns/empty-state";
 import { cleared, inUse } from "@poc/ui/patterns/filters";
 import { ListAndDetail } from "@poc/ui/patterns/list-and-detail";
 import type { ListGroup } from "@poc/ui/patterns/list-and-detail";
-import { toastSubmission, useAddressFilters } from "@poc/ui/react-router";
+import {
+  toastSubmission,
+  useAddressFilters,
+  useListLoading,
+} from "@poc/ui/react-router";
 import {
   Link,
   Outlet,
@@ -258,7 +262,7 @@ export function meta() {
 /** What an address asks the list for, to tell one list from another. */
 const listed = (search: string) => {
   const { view, ...asked } = listSearchOf(search);
-  return JSON.stringify([view === "requests", asked]);
+  return [view === "requests", asked];
 };
 
 /**
@@ -303,13 +307,13 @@ export default function Team({ loaderData }: Route.ComponentProps) {
     workers,
     missingDays,
   } = loaderData;
-  const { pathname, search: current } = useLocation();
+  const { pathname } = useLocation();
   const { workerId } = useParams();
   const [params] = useSearchParams();
   const address = useAddressFilters();
   // Ahead of the rows while they load, which `list` says.
   const asked = listSearchOf(address.search);
-  const loading = listed(address.search) !== listed(current);
+  const loading = useListLoading(address.search, listed);
   const kept = keepTeamSearch(address.search);
   // Any Worker's Time off may move how many there are to decide, who's
   // off and who's missing days, as may any Timesheet day saved, so the

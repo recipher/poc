@@ -1,6 +1,5 @@
+import { Toasts } from "@poc/chrome/components/toasts";
 import { Outlet, useRevalidator } from "react-router";
-
-import { Toasts } from "../components/toasts";
 
 export function TestRoot() {
   const { revalidate } = useRevalidator();
