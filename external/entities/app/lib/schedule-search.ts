@@ -83,13 +83,13 @@ function optionsOf(params: URLSearchParams): ScheduleOptions {
 }
 
 export const {
+  address: schedulesAddress,
   searchFor: scheduleSearchFor,
   listSearchOf: scheduleListSearchOf,
   tabSearchFor: scheduleTabSearchFor,
   keepSearch: keepScheduleSearch,
   pageOf: schedulePayGroupPageOf,
   useKeptSearch: useScheduleSearch,
-  useListNavigate: useScheduleListNavigate,
 } = listSearchIn<ScheduleListSearch>({
   path: schedulesPath,
   paramsOf({ query, archived, page, size, ...options }) {

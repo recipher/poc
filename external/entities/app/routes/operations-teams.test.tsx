@@ -11,6 +11,7 @@ import type { TeamKind } from "../lib/operations-teams";
 import { expectNoSuggestions } from "../test/no-suggestions";
 import { monthlyPayGroup } from "../test/pay-groups";
 import { recipherPayroll } from "../test/payroll-providers";
+import { linksIn, optionsOf, titlesIn, toggleArchived } from "../test/list";
 import { location, renderAt, shownAt } from "../test/render";
 import { networkFailure, serverError } from "../test/server-action";
 import { expectNoToast } from "../test/toasts";
@@ -78,19 +79,11 @@ async function addArchived(name: string, country: "GB" | "IE" = "IE") {
   return id;
 }
 
-const list = () => screen.findByRole("region", { name: "Operations Teams" });
+const list = () => screen.findByRole("region", { name: "Operations teams" });
 
-async function rows() {
-  return within(
-    await within(await list()).findByRole("list", { name: "Operations teams" }),
-  ).getAllByRole("link");
-}
+const rows = () => linksIn("Operations teams");
 
-async function shownNames() {
-  return (await rows()).map(
-    (row) => row.querySelector("[data-name]")!.textContent,
-  );
-}
+const shownNames = () => titlesIn("Operations teams");
 
 const section = async () =>
   within(await screen.findByRole("navigation", { name: "Sections" })).getByRole(
@@ -118,11 +111,6 @@ async function choose(label: string, option: string) {
   await focusReturnsTo(label);
 }
 
-async function pick(label: string, option: string) {
-  fireEvent.click(field(label));
-  fireEvent.click(await screen.findByRole("option", { name: option }));
-}
-
 const save = () =>
   fireEvent.click(form().getByRole("button", { name: /^Save/ }));
 
@@ -145,6 +133,12 @@ function errorFor(label: string) {
   expect(control).toHaveAttribute("aria-invalid", "true");
   return document.getElementById(control.getAttribute("aria-describedby")!)
     ?.textContent;
+}
+
+async function pick(label: string, option: string) {
+  fireEvent.click(field(label));
+  fireEvent.click(await screen.findByRole("option", { name: option }));
+  await focusReturnsTo(label);
 }
 
 async function teamPage(name: string) {
@@ -176,10 +170,10 @@ describe("/teams", () => {
     expect(uk).toHaveAttribute("href", `/teams/${ukPayrollTeam}?size=20`);
   });
 
-  it("asks to select an Operations team beside the list", async () => {
+  it("asks to choose an Operations team beside the list", async () => {
     renderAt("/teams", data);
 
-    expect(await screen.findByText("Select an Operations team")).toBeVisible();
+    expect(await screen.findByText("Choose an Operations team")).toBeVisible();
   });
 
   it("is the last section, current, keeping its query", async () => {
@@ -213,18 +207,15 @@ describe("/teams", () => {
     renderAt("/teams?q=zzz", data);
 
     expect(
-      await within(await list()).findByText(/No Operations teams match/),
+      await within(await list()).findByText("No Operations teams match"),
     ).toBeVisible();
   });
 
   it("offers each Country with a team by name, and filters to one, keeping the rest of the query and starting at the first page", async () => {
     renderAt("/teams?q=payroll&page=2&size=2", data);
 
-    fireEvent.keyDown(
-      within(await list()).getByRole("combobox", { name: "Country" }),
-      { key: "Enter" },
-    );
-    const options = await screen.findAllByRole("option");
+    await list();
+    const options = await optionsOf("Country");
     expect(options.map((option) => option.textContent)).toEqual([
       "All Countries",
       "Netherlands",
@@ -234,7 +225,7 @@ describe("/teams", () => {
     fireEvent.click(options[3]!);
 
     await waitFor(() =>
-      expect(location()).toBe("/teams?q=payroll&country=GB&size=2"),
+      expect(location()).toBe("/teams?q=payroll&size=2&country=GB"),
     );
     await waitFor(async () =>
       expect(await shownNames()).toEqual([
@@ -248,11 +239,8 @@ describe("/teams", () => {
     await add("Leeds Finance Team", "GB", "finance");
     renderAt("/teams?q=team&country=GB&page=2&size=2", data);
 
-    fireEvent.keyDown(
-      within(await list()).getByRole("combobox", { name: "Team kind" }),
-      { key: "Enter" },
-    );
-    const options = await screen.findAllByRole("option");
+    await list();
+    const options = await optionsOf("Team kind");
     expect(options.map((option) => option.textContent)).toEqual([
       "All kinds",
       "Payroll",
@@ -264,7 +252,7 @@ describe("/teams", () => {
     fireEvent.click(options[3]!);
 
     await waitFor(() =>
-      expect(location()).toBe("/teams?q=team&country=GB&kind=finance&size=2"),
+      expect(location()).toBe("/teams?q=team&country=GB&size=2&kind=finance"),
     );
     await waitFor(async () =>
       expect(await shownNames()).toEqual(["Leeds Finance Team"]),
@@ -288,7 +276,7 @@ describe("/teams", () => {
     const pager = within(await list()).getByRole("navigation", {
       name: "Pages",
     });
-    expect(within(pager).getByText("Page 2 of 4")).toBeVisible();
+    expect(within(pager).getByText("2 to 2 of 4")).toBeVisible();
     expect(
       within(pager).getByRole("link", { name: "Previous page" }),
     ).toHaveAttribute("href", `/teams/${ukPayrollTeam}?q=payroll&size=1`);
@@ -305,19 +293,17 @@ describe("/teams", () => {
     renderAt("/teams?country=IE", data);
 
     expect(
-      await within(await list()).findByText("No Operations teams."),
+      await within(await list()).findByText("No Operations teams match"),
     ).toBeVisible();
-    fireEvent.click(
-      within(await list()).getByRole("link", { name: "Show Archived" }),
-    );
+    await toggleArchived();
 
     await waitFor(() => expect(location()).toBe("/teams?country=IE&archived"));
     await waitFor(async () =>
       expect(await shownNames()).toEqual(["Former Payroll Team"]),
     );
-    expect(
-      within(await list()).getByRole("link", { name: "Hide Archived" }),
-    ).toHaveAttribute("href", "/teams?country=IE");
+
+    await toggleArchived();
+    await waitFor(() => expect(location()).toBe("/teams?country=IE"));
   });
 
   it("opens a team beside the list, highlighting its row, keeping the search", async () => {
@@ -381,9 +367,7 @@ describe("/settings, which Entities no longer has", () => {
 describe("/teams/new", () => {
   async function openAdd(search = "") {
     renderAt(`/teams${search}`, data);
-    fireEvent.click(
-      await screen.findByRole("link", { name: "Add Operations team" }),
-    );
+    fireEvent.click(await screen.findByRole("link", { name: "Add team" }));
     await screen.findByRole("heading", { name: "Add an Operations team" });
   }
 
@@ -579,7 +563,7 @@ describe("/teams/new", () => {
 
     fireEvent.click(form().getByRole("link", { name: "Cancel" }));
 
-    expect(await screen.findByText("Select an Operations team")).toBeVisible();
+    expect(await screen.findByText("Choose an Operations team")).toBeVisible();
     expect(location()).toBe("/teams?q=uk");
   });
 });
@@ -697,7 +681,7 @@ describe("/teams/:id", () => {
       ),
     );
     expect(
-      within(page).getByRole("link", { name: "All Operations teams" }),
+      screen.getByRole("link", { name: "Back to Operations teams" }),
     ).toHaveAttribute("href", "/teams?q=uk");
   });
 
@@ -729,7 +713,7 @@ describe("/teams/:id", () => {
         "UK Payroll Team",
       ]);
       expect(
-        screen.getByRole("link", { name: "All Operations teams" }),
+        screen.getByRole("link", { name: "Back to Operations teams" }),
       ).toHaveAttribute("href", "/teams?q=uk");
     },
   );
@@ -1058,11 +1042,7 @@ describe("/teams/:id's Used by", () => {
     const id = await add("Quiet Payroll Team");
     renderAt(`/teams/${id}`, data);
 
-    expect(
-      await screen.findByText(
-        "This Operations team operates no Legal Entity yet.",
-      ),
-    ).toBeVisible();
+    expect(await screen.findByText("No Legal Entities yet")).toBeVisible();
   });
 });
 

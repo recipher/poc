@@ -18,7 +18,7 @@ Import each from `@poc/ui/patterns/<name>`.
 - **`closures-and-holidays`**: a year of Holidays with a record’s own Closures and Worked Holidays, and where they’re edited
 - **`confirm-dialog`**: asks “are you sure?” about one action on one record, with the standard words for archiving
 - **`empty-state`**: the messages where there’s nothing to show: no match, nothing yet, nothing chosen, couldn’t load and not found
-- **`filters`**: a list’s search beside one Filter button, with a chip for each filter in use
+- **`filters`**: a list’s search beside one Filter button, with a chip for each filter in use. Above a table filtered in its column heads, the button is only for a phone
 - **`list-and-detail`**: a list with its search, filters, rows and paging, and the record chosen beside it, or in its place on a phone. Where that record holds a list too, a third column
 - **`notes`**: a record’s Notes, paged, under the form that adds one
 - **`owner-change-dialog`**: asks whether a new Owner email is a New Owner or the Same person

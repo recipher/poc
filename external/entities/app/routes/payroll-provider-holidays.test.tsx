@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
 import { location, renderAt } from "../test/render";
+import { findToast } from "../test/toasts";
 
 const db = await testDb<DB>();
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
@@ -51,13 +52,13 @@ async function addClosure(date: string, name?: string) {
   const form = within(
     await screen.findByRole("form", { name: "Add a Closure" }),
   );
-  await pickDate(form.getByRole("button", { name: "Date" }), date);
+  await pickDate(form.getByRole("button", { name: /^Date/ }), date);
   if (name) {
     fireEvent.change(form.getByRole("textbox", { name: /Name/ }), {
       target: { value: name },
     });
   }
-  fireEvent.click(form.getByRole("button", { name: "Add" }));
+  fireEvent.click(form.getByRole("button", { name: "Add Closure" }));
 }
 
 async function changes() {
@@ -143,7 +144,7 @@ describe("a Payroll provider's Closures and Worked Holidays", () => {
 
     await addClosure("2027-12-24", "Christmas Eve");
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast("status")).toHaveTextContent(
       "Added Closure on 24 Dec 2027",
     );
     await waitFor(() =>
@@ -169,7 +170,7 @@ describe("a Payroll provider's Closures and Worked Holidays", () => {
       }),
     );
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast("status")).toHaveTextContent(
       "Removed Closure on 24 Dec 2026",
     );
     await waitFor(async () =>
@@ -183,7 +184,7 @@ describe("a Payroll provider's Closures and Worked Holidays", () => {
 
     fireEvent.click(
       await screen.findByRole("button", {
-        name: "Remove Holiday on 25 Dec 2026",
+        name: "Remove Christmas Day",
       }),
     );
     await waitFor(async () =>
@@ -196,12 +197,10 @@ describe("a Payroll provider's Closures and Worked Holidays", () => {
     });
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Restore Holiday on 25 Dec 2026" }),
+      screen.getByRole("button", { name: "Restore Christmas Day" }),
     );
 
-    expect(
-      await screen.findByText("Restored Holiday on 25 Dec 2026"),
-    ).toBeVisible();
+    expect(await screen.findByText("Restored Christmas Day")).toBeVisible();
     await waitFor(async () =>
       expect(await rows()).toContain("25 DecChristmas Day"),
     );
@@ -214,8 +213,9 @@ describe("a Payroll provider's Closures and Worked Holidays", () => {
 
     await addClosure("2026-12-25");
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn’t add Closure on 25 Dec 2026: it’s a Worked Holiday",
+    const date = screen.getByRole("button", { name: /^Date/ });
+    await waitFor(() =>
+      expect(date).toHaveAccessibleDescription(/It’s a Worked Holiday$/),
     );
   });
 
@@ -223,14 +223,14 @@ describe("a Payroll provider's Closures and Worked Holidays", () => {
     const id = await addPayrollProvider("Archived Meanwhile Payroll");
     renderAt(`/providers/${id}/holidays/2026`, data);
     const remove = await screen.findByRole("button", {
-      name: "Remove Holiday on 25 Dec 2026",
+      name: "Remove Christmas Day",
     });
     await data.archivePayrollProvider(id);
 
     fireEvent.click(remove);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn’t remove Holiday on 25 Dec 2026: its Payroll provider was Archived",
+      "Couldn’t remove Christmas Day: its Payroll provider was Archived",
     );
   });
 
@@ -254,7 +254,7 @@ describe("a Payroll provider's Closures and Worked Holidays", () => {
 });
 
 describe("/providers/:id/changes, of Closures and Worked Holidays", () => {
-  it("shows a Closure and a Worked Holiday added and removed, by weekday, date and name, or None", async () => {
+  it("shows a Closure and a Worked Holiday added and removed, by weekday, date and name, or a dash", async () => {
     const id = await addPayrollProvider("History Payroll");
     await data.addClosure(partyOf(id), {
       date: "2026-12-24",
@@ -268,16 +268,16 @@ describe("/providers/:id/changes, of Closures and Worked Holidays", () => {
     const [restored, worked, reopened, closed] = await changes();
     expect(closed).toHaveTextContent(/^Edited\s*Alice/);
     expect(fieldsOf(closed!)).toEqual({
-      Closure: "None → Thu 24 Dec 2026 · Christmas Eve",
+      Closure: "— → Thu 24 Dec 2026 · Christmas Eve",
     });
     expect(fieldsOf(reopened!)).toEqual({
-      Closure: "Thu 24 Dec 2026 · Christmas Eve → None",
+      Closure: "Thu 24 Dec 2026 · Christmas Eve → —",
     });
     expect(fieldsOf(worked!)).toEqual({
-      "Worked Holiday": "None → Fri 25 Dec 2026",
+      "Worked Holiday": "— → Fri 25 Dec 2026",
     });
     expect(fieldsOf(restored!)).toEqual({
-      "Worked Holiday": "Fri 25 Dec 2026 → None",
+      "Worked Holiday": "Fri 25 Dec 2026 → —",
     });
   });
 });

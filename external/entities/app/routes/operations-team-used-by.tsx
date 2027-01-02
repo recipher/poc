@@ -1,9 +1,10 @@
-import { InformationCircleIcon } from "@heroicons/react/16/solid";
-import { Alert, AlertTitle } from "@poc/ui/components/alert";
-import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { NothingYet } from "@poc/ui/patterns/empty-state";
+import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
 import { Flag } from "@poc/ui/components/flag";
 import { Link, redirect } from "react-router";
 
+import { LegalEntityIcon } from "../components/record-icons";
+import { legalEntityNoun } from "../lib/nouns";
 import { requireAdministrator } from "../lib/fga.server";
 import { operationsTeamOf } from "../lib/operations-team.server";
 import {
@@ -37,12 +38,11 @@ export default function OperationsTeamUsedBy({
   const { legalEntities } = loaderData;
   if (legalEntities.length === 0) {
     return (
-      <Alert role="note" className="border-0 bg-transparent px-0">
-        <InformationCircleIcon aria-hidden className="size-4" />
-        <AlertTitle>
-          This Operations team operates no Legal Entity yet.
-        </AlertTitle>
-      </Alert>
+      <NothingYet
+        icon={LegalEntityIcon}
+        noun={legalEntityNoun}
+        line="They appear here once this Operations team operates them."
+      />
     );
   }
   return (

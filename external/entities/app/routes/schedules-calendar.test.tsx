@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
+import { chooseYear, expectYear } from "../test/choose-year";
 import { renderAt } from "../test/render";
 import {
   addAccountPayGroup,
@@ -92,13 +93,13 @@ describe("the Schedules tab's views", () => {
     expect(
       shown.getByRole("button", { name: /^Approve 2: 2 new/ }),
     ).toBeInTheDocument();
-    const midwinter = await day("Tue 29 Dec 2026");
+    const midwinter = await day("Tuesday 29 December 2026");
     expect(within(midwinter).getByText("Midwinter")).toBeInTheDocument();
     expect(
-      within(await day("Mon 28 Dec 2026")).getByRole("button", {
+      within(await day("Monday 28 December 2026")).getByRole("button", {
         name: "Funding Dec ’26",
       }),
-    ).toHaveAttribute("data-tone", "draft");
+    ).toHaveAttribute("data-tone", "progress");
   });
 
   it("fades a Draft unchosen in the List", async () => {
@@ -113,7 +114,7 @@ describe("the Schedules tab's views", () => {
     await view("Month");
 
     expect(
-      within(await day("Thu 31 Dec 2026")).getByRole("button", {
+      within(await day("Thursday 31 December 2026")).getByRole("button", {
         name: "Pay date Dec ’26",
       }),
     ).toHaveAttribute("data-faded");
@@ -163,7 +164,7 @@ describe("the Schedules tab's views", () => {
 
     await view("Month");
     fireEvent.click(
-      within(await day("Thu 31 Dec 2026")).getByRole("button", {
+      within(await day("Thursday 31 December 2026")).getByRole("button", {
         name: "Pay date Dec ’26",
       }),
     );
@@ -186,20 +187,15 @@ describe("the Schedules tab's views", () => {
     expect(
       shown.getByRole("button", { name: /^Approve 2: 2 new/ }),
     ).toBeInTheDocument();
-    const years = shown.getByRole("group", { name: "Year" });
+    expectYear("2026");
     expect(
-      within(years)
-        .getAllByRole("button")
-        .map((button) => button.textContent),
-    ).toEqual(["2026", "2027"]);
-    expect(
-      shown.getByRole("button", { name: "Thu 31 Dec 2026" }),
+      shown.getByRole("button", { name: "Thursday 31 December 2026" }),
     ).toHaveAttribute("data-mark", "pay-date");
     expect(
-      shown.getByRole("button", { name: "Mon 28 Dec 2026" }),
+      shown.getByRole("button", { name: "Monday 28 December 2026" }),
     ).toHaveAttribute("data-mark", "milestone");
 
-    fireEvent.click(within(years).getByRole("button", { name: "2027" }));
+    await chooseYear("2027");
     expect(
       within(shown.getByRole("group", { name: "January 2027" })).getByRole(
         "listitem",
@@ -218,7 +214,7 @@ describe("the Schedules tab's views", () => {
 
     await view("Year");
     let shown = await pane();
-    fireEvent.click(shown.getByRole("button", { name: "2027" }));
+    await chooseYear("2027");
     fireEvent.click(
       within(
         within(shown.getByRole("group", { name: "January 2027" })).getByRole(
@@ -236,12 +232,11 @@ describe("the Schedules tab's views", () => {
 
     await view("Year");
     shown = await pane();
-    expect(shown.getByRole("button", { name: "2027" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
+    expectYear("2027");
+    await chooseYear("2026");
+    fireEvent.click(
+      shown.getByRole("button", { name: "Thursday 31 December 2026" }),
     );
-    fireEvent.click(shown.getByRole("button", { name: "2026" }));
-    fireEvent.click(shown.getByRole("button", { name: "Thu 31 Dec 2026" }));
     fireEvent.click(
       within(shown.getByRole("region", { name: "Chosen day" })).getByRole(
         "button",
@@ -287,17 +282,19 @@ describe("the calendars' Operations team", () => {
         { name: new RegExp(`^Operations team${name}`) },
       ),
     ).toHaveAttribute("aria-pressed", "true");
-    const teamDay = within(await day("Tue 29 Dec 2026")).getByText("Team Day");
+    const teamDay = within(await day("Tuesday 29 December 2026")).getByText(
+      "Team Day",
+    );
     expect(teamDay.closest("[data-holiday]")).toHaveAttribute("title", name);
     expect(
-      within(await day("Mon 28 Dec 2026")).getByRole("button", {
+      within(await day("Monday 28 December 2026")).getByRole("button", {
         name: "Funding Dec ’26",
       }),
     ).toBeInTheDocument();
 
     await view("Year");
     fireEvent.click(
-      (await pane()).getByRole("button", { name: "Tue 29 Dec 2026" }),
+      (await pane()).getByRole("button", { name: "Tuesday 29 December 2026" }),
     );
     expect(
       (await pane()).getByRole("region", { name: "Chosen day" }),
@@ -345,20 +342,18 @@ describe("the calendars' Closures and Worked Holidays", () => {
 
     await view("Month");
     expect(
-      await holidayOn("Thu 24 Dec 2026", "Closure, Christmas Eve"),
+      await holidayOn("Thursday 24 December 2026", "Closure, Christmas Eve"),
     ).toHaveAttribute("title", "Legal Entity");
-    expect(await holidayOn("Tue 22 Dec 2026", "Closure")).toHaveAttribute(
-      "title",
-      "Payroll provider",
-    );
-    expect(await holidayOn("Tue 29 Dec 2026", "Midwinter")).toHaveAttribute(
-      "title",
-      "Payroll provider",
-    );
-    expect(await day("Tue 29 Dec 2026")).not.toHaveAttribute(
+    expect(
+      await holidayOn("Tuesday 22 December 2026", "Closure"),
+    ).toHaveAttribute("title", "Payroll provider");
+    expect(
+      await holidayOn("Tuesday 29 December 2026", "Midwinter"),
+    ).toHaveAttribute("title", "Payroll provider");
+    expect(await day("Tuesday 29 December 2026")).not.toHaveAttribute(
       "data-non-working",
     );
-    expect(await day("Thu 24 Dec 2026")).not.toHaveAttribute(
+    expect(await day("Thursday 24 December 2026")).not.toHaveAttribute(
       "data-non-working",
     );
   });
@@ -389,11 +384,10 @@ describe("the calendars' Closures and Worked Holidays", () => {
 
     await view("Month");
     expect(
-      await holidayOn("Wed 23 Dec 2026", "Closure, Stocktake"),
+      await holidayOn("Wednesday 23 December 2026", "Closure, Stocktake"),
     ).toHaveAttribute("title", "Account");
-    expect(await holidayOn("Tue 29 Dec 2026", "Midwinter")).toHaveAttribute(
-      "title",
-      "Legal Entity and Payroll provider",
-    );
+    expect(
+      await holidayOn("Tuesday 29 December 2026", "Midwinter"),
+    ).toHaveAttribute("title", "Legal Entity and Payroll provider");
   });
 });

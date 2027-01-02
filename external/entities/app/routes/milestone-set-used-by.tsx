@@ -1,8 +1,9 @@
-import { InformationCircleIcon } from "@heroicons/react/16/solid";
-import { Alert, AlertTitle } from "@poc/ui/components/alert";
-import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { NothingYet } from "@poc/ui/patterns/empty-state";
+import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
 import { Link } from "react-router";
 
+import { PayGroupIcon } from "../components/record-icons";
+import { payGroupNoun } from "../lib/nouns";
 import { requireAdministrator } from "../lib/fga.server";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import type {
@@ -142,10 +143,11 @@ export default function MilestoneSetUsedBy({
     offCycles.length === 0
   ) {
     return (
-      <Alert role="note" className="border-0 bg-transparent px-0">
-        <InformationCircleIcon aria-hidden className="size-4" />
-        <AlertTitle>No Pay group uses this Milestone set yet.</AlertTitle>
-      </Alert>
+      <NothingYet
+        icon={PayGroupIcon}
+        noun={payGroupNoun}
+        line="They appear here once they use this Milestone set."
+      />
     );
   }
   return (

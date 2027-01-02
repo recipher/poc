@@ -1,7 +1,8 @@
+import { invalidIn } from "@poc/ui/react-router";
 import { data, redirect } from "react-router";
 
 import { requireLegalEntityManager } from "../lib/legal-entity-access.server";
-import { LegalEntityNotFound } from "../components/legal-entity-not-found";
+import { LegalEntityNotFound } from "../components/not-found";
 import { SupplementaryCycleForm } from "../components/supplementary-cycle-form";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { openLegalEntity } from "../data/pay-group-save.server";
@@ -10,7 +11,7 @@ import {
   supplementaryCyclesTabIn,
 } from "../data/supplementary-cycle-save.server";
 import { milestoneSetKindOf } from "../lib/pay-group-milestone-sets";
-import { invalidIn, toastSaveUnlessArchived } from "../lib/submission-toast";
+import { toastSaveUnlessArchived } from "../lib/record-toasts";
 
 import type { Route } from "./+types/supplementary-cycle-edit";
 
@@ -79,7 +80,7 @@ export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  return toastSaveUnlessArchived(serverAction, request, "payGroupName");
+  return toastSaveUnlessArchived(serverAction, request);
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {

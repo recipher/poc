@@ -44,16 +44,35 @@ interface Confirming {
   renderForm: (props: AppFormProps) => React.ReactElement;
 }
 
+type Question =
+  | {
+      /** The rest of the title, before its question mark: "ana@example.com". */
+      record: string;
+      title?: never;
+    }
+  | {
+      record?: never;
+      /**
+       * The whole title, only where the action is the answer to another question:
+       * "Was this meant for Acme?"
+       */
+      title: string;
+    };
+
 type ConfirmDialogProps = Opening &
+  Question &
   Confirming & {
     /** What the action button says, and how the title starts: "Remove". */
     verb: string;
-    /** The rest of the title, before its question mark: "ana@example.com". */
-    record: string;
     /** What will happen, then whether it can be undone. */
     text: React.ReactNode;
     /** The action can't be undone, which makes its button red. */
     irreversible?: boolean;
+    /**
+     * What the button that does nothing says, only where the action is itself a
+     * cancelling, so that one button says "Cancel": "Keep it open".
+     */
+    dismiss?: string;
     /** Anything more to show or fill in, such as a reason: it's in the form. */
     children?: React.ReactNode;
   };
@@ -82,8 +101,10 @@ function ConfirmDialog({
   opener,
   verb,
   record,
+  title = `${verb} ${record}?`,
   text,
   irreversible = false,
+  dismiss = "Cancel",
   running,
   error,
   renderForm,
@@ -142,7 +163,7 @@ function ConfirmDialog({
       >
         <DialogHeader>
           <DialogTitle className="leading-snug wrap-anywhere">
-            {verb} {record}?
+            {title}
           </DialogTitle>
           <DialogDescription asChild>
             <div className="flex flex-col gap-2">{text}</div>
@@ -161,7 +182,7 @@ function ConfirmDialog({
               <DialogFooter>
                 <DialogClose asChild>
                   <Button type="button" variant="outline" disabled={running}>
-                    Cancel
+                    {dismiss}
                   </Button>
                 </DialogClose>
                 <Button
@@ -190,6 +211,8 @@ type ArchiveDialogProps = Confirming &
      * "It leaves the Pay groups tab."
      */
     leaves?: string;
+    /** Show Archived is a switch on the page, as on a record's tab, not under Filter. */
+    switchOnPage?: boolean;
     /** What else it does, in sentences: "It discards its 2 Draft Schedules." */
     effects?: React.ReactNode;
   };
@@ -203,6 +226,7 @@ function ArchiveDialog({
   noun,
   name,
   leaves,
+  switchOnPage = false,
   effects,
   open,
   onOpenChange,
@@ -235,7 +259,8 @@ function ArchiveDialog({
           {leaves ??
             `${It} ${leave} the list of ${noun.many}, but ${its} link still works.`}{" "}
           {effects && <>{effects} </>}
-          To restore {them}, turn on Show Archived under Filter.
+          To restore {them}, turn on Show Archived
+          {switchOnPage ? "" : " under Filter"}.
         </p>
       }
     />

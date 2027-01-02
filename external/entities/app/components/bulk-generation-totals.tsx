@@ -15,7 +15,7 @@ export function BulkGenerationTotals({ totals }: { totals: OutcomeTotals }) {
         ).map(([label, total]) => (
           <div key={label}>
             <dt className="text-muted-foreground">{label}</dt>
-            <dd className="text-lg font-semibold">{total}</dd>
+            <dd className="text-2xl font-semibold">{total}</dd>
           </div>
         ))}
       </dl>

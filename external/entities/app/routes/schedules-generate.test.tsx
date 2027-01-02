@@ -220,7 +220,7 @@ describe("/schedules/generate", () => {
     expect(await (await form()).findByText(/^1 Pay period,/)).toBeVisible();
   });
 
-  it("generates the chosen periods' Drafts, landing on the Generation's result, whose grid shows their dates, striped amber", async () => {
+  it("generates the chosen periods' Drafts, landing on the Generation's result, whose grid shows their dates, each marked Draft", async () => {
     const { payGroupId } = await addSchedulablePayGroup(owner, data, "CZ");
     await holdCountryYears(owner, "CZ", {
       2026: { "Year’s end": "2026-12-31" },
@@ -252,29 +252,29 @@ describe("/schedules/generate", () => {
     expect(location()).toBe(`/schedules/${payGroupId}?q=payroll&unscheduled`);
     for (const row of [december, january]) {
       expect(row).toHaveAttribute("data-status", "draft");
-      expect(within(row!).getAllByRole("cell")[0]).toHaveTextContent("Draft");
+      expect(within(row!).getByText("Draft · New")).toBeVisible();
     }
     expect(
       within(december!)
         .getAllByRole("cell")
-        .slice(2)
+        .slice(1)
         .map((cell) => cell.textContent),
     ).toEqual([
       "Wed 30 Dec",
       "Regular",
-      "Dec 2026New",
-      "Funding Mon 28 Dec→Pay date Wed 30 Dec",
+      "Dec 2026Draft · New",
+      "Funding Mon 28 DecPay date Wed 30 Dec",
     ]);
     expect(
       within(january!)
         .getAllByRole("cell")
-        .slice(2)
+        .slice(1)
         .map((cell) => cell.textContent),
     ).toEqual([
       "Fri 29 Jan",
       "Regular",
-      "Jan 2027New",
-      "Funding Wed 27 Jan→Pay date Fri 29 Jan",
+      "Jan 2027Draft · New",
+      "Funding Wed 27 JanPay date Fri 29 Jan",
     ]);
     expect(february).toHaveAttribute("data-status", "none");
   });
@@ -548,9 +548,9 @@ describe("/schedules/generate", () => {
     await form();
     const listed = within(
       screen.getByRole("region", { name: "Schedules" }),
-    ).getByRole("listitem", { name: legalName });
+    ).getByRole("list", { name: legalName });
     expect(
-      within(listed).getByRole("link", { name: "Monthly" }),
+      within(listed).getByRole("link", { name: /Monthly/ }),
     ).not.toHaveAttribute("aria-current");
   });
 

@@ -17,7 +17,7 @@ test("one with a virus is Refused, and says which file and why", async ({
   await sendTextFile(page, { title: "Not hours", contents: eicar });
 
   await becomes(page, "Refused");
-  const notice = page.getByRole("alert");
+  const notice = page.getByRole("article").getByRole("note");
   await expect(notice).toContainText("These files weren’t accepted");
   await expect(notice).toContainText("hours.txt: It contains malware.");
 });
@@ -31,7 +31,7 @@ test("one the scanner never answers about is Refused in the end", async ({
   });
 
   await becomes(page, "Refused");
-  await expect(page.getByRole("alert")).toContainText(
+  await expect(page.getByRole("article").getByRole("note")).toContainText(
     "We couldn’t check this file. Please send it again.",
   );
 });

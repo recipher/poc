@@ -1,4 +1,5 @@
 import { PlusIcon } from "@heroicons/react/16/solid";
+import { Alert, AlertDescription, AlertTitle } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
 import { DatePicker } from "@poc/ui/components/date-picker";
 import {
@@ -20,17 +21,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@poc/ui/components/select";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
+import { submissionOf } from "@poc/ui/react-router";
+import { useEffect, useState, type ReactNode } from "react";
 import { useFetcher } from "react-router";
 
+import { offCycleErrors, offCycleFields } from "../lib/off-cycle-checks";
 import { schedulesPath, useScheduleSearch } from "../lib/schedule-search";
 import type { UnmadeReason } from "../lib/schedules/schedule";
 import { UnmadeReasons } from "./unmade-reasons";
-import type {
-  action,
-  loader,
-  OffCycleFields,
-} from "../routes/schedules-off-cycle";
+import type { action, loader } from "../routes/schedules-off-cycle";
 
 /** The Milestone set select's value for Default: a Select's item can't be "". */
 const defaultKey = "default";
@@ -116,7 +116,13 @@ function OffCycleForm({
   const offered = offers.data && !offers.data.closed ? offers.data : undefined;
   const result =
     saving.data && "errors" in saving.data ? saving.data : undefined;
-  const errors: Partial<Record<OffCycleFields, string>> = result?.errors ?? {};
+  const { running, error: failed } = submissionOf(saving);
+  const { form, field } = useInlineChecks({
+    fields: offCycleFields,
+    check: offCycleErrors,
+    idPrefix: "off-cycle",
+    server: result,
+  });
   const refusal =
     result?.refusal ??
     (offers.data?.closed
@@ -124,6 +130,7 @@ function OffCycleForm({
         ? "This Pay group is Archived, so its Off-cycles can’t be changed."
         : "This Pay group is Archived, so Off-cycles can’t be added to it."
       : undefined);
+  const failure = running ? undefined : (failed ?? refusal);
   const reasons =
     offered && payDate
       ? offered.unmade[milestoneSetId]?.find(
@@ -143,16 +150,14 @@ function OffCycleForm({
 
   const { load } = offers;
   useEffect(() => void load(route), [load, route]);
-  // Closed once an edit's saved: its redirect leaves no data behind.
-  const submitted = useRef(false);
+  // Saving redirects, which leaves no data behind: any there is says why not.
+  const [sent, setSent] = useState(false);
+  if (saving.state !== "idle" && !sent) setSent(true);
+  const saved = sent && saving.state === "idle" && saving.data === undefined;
   const editing = offCycle !== undefined;
   useEffect(() => {
-    if (saving.state !== "idle") submitted.current = true;
-    else if (submitted.current) {
-      submitted.current = false;
-      if (editing && !(saving.data && "errors" in saving.data)) onSaved();
-    }
-  }, [saving.state, saving.data, editing, onSaved]);
+    if (saved && editing) onSaved();
+  }, [saved, editing, onSaved]);
 
   return (
     <>
@@ -165,10 +170,11 @@ function OffCycleForm({
         <DialogDescription>
           {offCycle
             ? "Saving generates nothing: its Draft Schedule is then Out of date until you generate it again."
-            : "A one-off payment on a Pay date you pick. Adding it generates its Draft Schedule."}
+            : "A one-off payment on a Pay date you choose. Adding it generates its Draft Schedule."}
         </DialogDescription>
       </DialogHeader>
       <saving.Form
+        {...form}
         method="post"
         action={`${route}${search}`}
         className="flex flex-col gap-4"
@@ -177,12 +183,7 @@ function OffCycleForm({
         {offCycle && (
           <input type="hidden" name="offCycleId" value={offCycle.id} />
         )}
-        <FormField
-          name="name"
-          id="off-cycle-name"
-          label="Name"
-          error={errors.name}
-        >
+        <FormField {...field("name")} label="Name">
           {(control) => (
             <Input
               {...control}
@@ -193,11 +194,9 @@ function OffCycleForm({
           )}
         </FormField>
         <FormField
-          name="payDate"
-          id="off-cycle-pay-date"
+          {...field("payDate")}
           label="Pay date"
           hint="Moved to the Working day before, should it fall on a non-working day"
-          error={errors.payDate}
         >
           {(control) => (
             <DatePicker
@@ -212,12 +211,7 @@ function OffCycleForm({
             />
           )}
         </FormField>
-        <FormField
-          name="milestoneSetId"
-          id="off-cycle-milestone-set"
-          label="Milestone set"
-          error={errors.milestoneSetId}
-        >
+        <FormField {...field("milestoneSetId")} label="Milestone set">
           {(control) => (
             <>
               <input
@@ -246,10 +240,10 @@ function OffCycleForm({
           )}
         </FormField>
         {reasons && <Unmade reasons={reasons} editing={!!offCycle} />}
-        {refusal && (
-          <p role="alert" className="text-sm font-medium text-destructive">
-            {refusal}
-          </p>
+        {failure && (
+          <Alert tone="critical">
+            <AlertDescription>{failure}</AlertDescription>
+          </Alert>
         )}
         <DialogFooter>
           <DialogClose asChild>
@@ -257,10 +251,7 @@ function OffCycleForm({
               Cancel
             </Button>
           </DialogClose>
-          <Button
-            type="submit"
-            disabled={!offered || saving.state === "submitting"}
-          >
+          <Button type="submit" disabled={!offered || running || saved}>
             {offCycle ? "Save" : "Add"}
           </Button>
         </DialogFooter>
@@ -277,17 +268,19 @@ function Unmade({
   editing: boolean;
 }) {
   return (
-    <div
+    <Alert
       role="note"
+      tone="warning"
       aria-label={editing ? "Before saving" : "Before adding"}
-      className="flex flex-col gap-1 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-800 dark:bg-amber-950"
     >
-      <p className="font-medium">
+      <AlertTitle>
         {editing
           ? "It can’t be generated for this Pay date:"
           : "It will be added with no Draft for this Pay date:"}
-      </p>
-      <UnmadeReasons reasons={reasons} />
-    </div>
+      </AlertTitle>
+      <AlertDescription>
+        <UnmadeReasons reasons={reasons} />
+      </AlertDescription>
+    </Alert>
   );
 }

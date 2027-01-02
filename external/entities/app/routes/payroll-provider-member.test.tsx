@@ -28,6 +28,7 @@ import { loader as overseasBasis } from "./payroll-provider-overseas-basis";
 import { loader as schedules } from "./schedules";
 import { loader as payGroup } from "./schedules-pay-group";
 import { loader as payGroupSchedules } from "./schedules-pay-group-schedules";
+import { fieldsOf, payGroupsListed, rowsIn } from "../test/list";
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -87,30 +88,8 @@ async function expectNotPermitted() {
   ).toBeInTheDocument();
 }
 
-async function listed() {
-  const column = await screen.findByRole("region", { name: "Legal Entities" });
-  const list = await within(column).findByRole("list", {
-    name: "Legal Entities",
-  });
-  return within(list)
-    .getAllByRole("link")
-    .map((link) =>
-      [...link.querySelectorAll("span span")].map((line) => line.textContent),
-    );
-}
-
-async function listedSchedules() {
-  const list = await screen.findByRole("list", { name: "Legal Entities" });
-  return within(list)
-    .getAllByRole("listitem")
-    .filter((item) => item.parentElement === list)
-    .map((item) => [
-      item.getAttribute("aria-label"),
-      ...within(item)
-        .getAllByRole("link")
-        .map((link) => link.textContent),
-    ]);
-}
+const listed = async () =>
+  (await rowsIn("Legal Entities")).map((row) => fieldsOf(row));
 
 const tabsOf = async (label: string) =>
   within(await screen.findByRole("navigation", { name: label }))
@@ -142,9 +121,7 @@ describe("a Payroll provider's member, in the lists", () => {
       renderAt(`/entities?q=${encodeURIComponent(query)}`, data, {
         grants: member,
       });
-      expect(
-        await screen.findByText("No Legal Entities match", { exact: false }),
-      ).toBeVisible();
+      expect(await screen.findByText("No Legal Entities match")).toBeVisible();
     }
   });
 
@@ -161,16 +138,22 @@ describe("a Payroll provider's member, in the lists", () => {
   it("sees only the Pay groups their provider runs among the Schedules, how far their Live Schedules run, and no Drafts", async () => {
     renderAt("/schedules", data, { grants: member });
 
-    expect(await listedSchedules()).toEqual([
-      [world.ownName, "Monthly", "Old monthly (Archived)"],
+    expect(await payGroupsListed()).toEqual([
+      [world.ownName, "Monthly"],
       [world.partlyName, "Ours alone"],
     ]);
-    const item = screen.getByRole("listitem", { name: world.ownName });
+    const item = screen.getByRole("list", { name: world.ownName });
     expect(item).toHaveTextContent("Live to 31 Dec 2026");
     expect(item).not.toHaveTextContent("Draft");
     expect(
       screen.queryByRole("link", { name: "Generate Schedules" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("sees only the Archived Pay groups their providers run under Show Archived", async () => {
+    renderAt("/schedules?archived", data, { grants: member });
+
+    expect(await payGroupsListed()).toEqual([[world.ownName, "Old monthly"]]);
   });
 
   it("is sent nothing of anything else", async () => {
@@ -231,9 +214,9 @@ describe("a Payroll provider's member, on a Legal Entity", () => {
         (name) => name.textContent,
       ),
     ).toEqual(["Monthly"]);
+    expect(rows).toHaveTextContent("1 Supplementary cycle");
     fireEvent.click(page.getByRole("switch", { name: "Show Archived" }));
     expect(rows).toHaveTextContent("Old monthly");
-    expect(rows).toHaveTextContent("1 Supplementary cycle");
     expect(rows).not.toHaveTextContent(/Rival|Milestone set|Provider:/);
     expect(page.queryByRole("link", { name: /Edit|Add/ })).toBeNull();
     expect(page.queryByRole("button")).toBeNull();

@@ -1,37 +1,22 @@
-import { Flag } from "@poc/ui/components/flag";
-import { SearchInput } from "@poc/ui/components/search-input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectSeparator,
-  SelectTrigger,
-  SelectValue,
-} from "@poc/ui/components/select";
 import {
   byCountryName,
   countryName,
   type Country,
 } from "@poc/ui/lib/countries";
 import { regionName } from "@poc/ui/lib/regions";
-import { cn } from "@poc/ui/lib/utils";
-import { NavLink } from "react-router";
 
-import { ListSection } from "../components/list-section";
-import { requireAdministrator } from "../lib/fga.server";
+import { OperationsTeamIcon } from "../components/record-icons";
+import { RecordList } from "../components/record-list";
 import { entitiesDataContext } from "../data/legal-entities.server";
-import {
-  operationsTeamListSearchOf,
-  operationsTeamSearchFor,
-  operationsTeamsPath,
-  useOperationsTeamListNavigate,
-  useOperationsTeamSearch,
-} from "../lib/operations-team-search";
+import { requireAdministrator } from "../lib/fga.server";
+import { operationsTeamNoun } from "../lib/nouns";
 import { teamKindNames, teamKinds } from "../lib/operations-teams";
+import {
+  operationsTeamsAddress,
+  operationsTeamListSearchOf,
+} from "../lib/operations-team-search";
 
 import type { Route } from "./+types/operations-teams";
-
-const all = "all";
 
 export async function loader({ url, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
@@ -59,111 +44,48 @@ export function meta() {
 }
 
 export default function OperationsTeams({ loaderData }: Route.ComponentProps) {
-  const {
-    query,
-    country,
-    kind,
-    archived,
-    size,
-    countries,
-    operationsTeams,
-    page,
-    pages,
-  } = loaderData;
-  const search = useOperationsTeamSearch();
-  const navigateList = useOperationsTeamListNavigate();
-  const listSearch = { query, country, kind, archived, page, size };
+  const { countries, operationsTeams, pages, total, ...list } = loaderData;
 
   return (
-    <ListSection
-      label="Operations Teams"
-      selectedLabel="Selected Operations team"
-      things="Operations teams"
-      path={operationsTeamsPath}
-      list={listSearch}
+    <RecordList
+      noun={operationsTeamNoun}
+      icon={OperationsTeamIcon}
+      address={operationsTeamsAddress}
+      placeholder="Name"
+      selects={[
+        {
+          kind: "select",
+          name: "country",
+          label: "Country",
+          all: "All Countries",
+          options: countries.map((each) => ({
+            value: each,
+            label: countryName(each),
+          })),
+        },
+        {
+          kind: "select",
+          name: "kind",
+          label: "Team kind",
+          all: "All kinds",
+          options: teamKinds.map((each) => ({
+            value: each,
+            label: teamKindNames[each],
+          })),
+        },
+      ]}
+      list={list}
       pages={pages}
-      searchFor={operationsTeamSearchFor}
-      empty={operationsTeams.length === 0}
-      filters={
-        <>
-          <SearchInput
-            label="Search Operations teams"
-            placeholder="Name"
-            value={query}
-            onSearch={(changed) => navigateList({ query: changed })}
-          />
-          <div className="flex gap-2">
-            <Select
-              value={country ?? all}
-              onValueChange={(picked) =>
-                navigateList({
-                  country: picked === all ? undefined : (picked as Country),
-                })
-              }
-            >
-              <SelectTrigger aria-label="Country" className="w-full min-w-0">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={all}>All Countries</SelectItem>
-                {countries.length > 0 && <SelectSeparator />}
-                {countries.map((each) => (
-                  <SelectItem key={each} value={each}>
-                    {countryName(each)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select
-              value={kind ?? all}
-              onValueChange={(picked) =>
-                navigateList({
-                  kind: teamKinds.find((each) => each === picked),
-                })
-              }
-            >
-              <SelectTrigger aria-label="Team kind" className="w-36 shrink-0">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={all}>All kinds</SelectItem>
-                {teamKinds.map((each) => (
-                  <SelectItem key={each} value={each}>
-                    {teamKindNames[each]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </>
-      }
-    >
-      <ul aria-label="Operations teams" className="flex flex-col gap-1">
-        {operationsTeams.map((team) => (
-          <li key={team.id}>
-            <NavLink
-              to={{ pathname: `${operationsTeamsPath}/${team.id}`, search }}
-              className={({ isActive }) =>
-                cn(
-                  "flex items-center gap-3 rounded-md px-3 py-2 hover:bg-muted",
-                  isActive && "bg-muted",
-                )
-              }
-            >
-              <Flag country={team.country} className="h-4 w-auto shrink-0" />
-              <span className="flex min-w-0 flex-col">
-                <span data-name className="truncate font-medium">
-                  {team.name}
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  {teamKindNames[team.kind]}
-                  {team.region && ` · ${regionName(team.region)}`}
-                </span>
-              </span>
-            </NavLink>
-          </li>
-        ))}
-      </ul>
-    </ListSection>
+      total={total}
+      adds
+      rows={operationsTeams.map(({ id, name, country, kind, region }) => ({
+        id,
+        title: name,
+        country,
+        details: [
+          teamKindNames[kind] + (region ? ` · ${regionName(region)}` : ""),
+        ],
+      }))}
+    />
   );
 }

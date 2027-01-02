@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { filesUrl, recipient, users } from "../config.ts";
 import { pageOf, sendToUs, transfer } from "../counterparty.ts";
 import { becomes, sendTextFile } from "../send.ts";
-import { expect, open, test } from "../test.ts";
+import { expect, expectToast, open, test } from "../test.ts";
 
 /** Recalls the Transfer `where` shows, for `reason`. */
 async function recall(
@@ -14,8 +14,9 @@ async function recall(
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("radio", { name: reason }).check();
   await dialog.getByLabel("Note (optional)").fill("Between us");
-  await dialog.getByRole("button", { name: "Recall Transfer" }).click();
+  await dialog.getByRole("button", { name: "Recall" }).click();
   await expect(dialog).toHaveCount(0);
+  await expectToast(page, "Transfer recalled");
 }
 
 test("one the team recalls while it's Checking is never seen, and one recalled later loses what it held", async ({
@@ -29,7 +30,9 @@ test("one the team recalls while it's Checking is never seen, and one recalled l
   // Checking for the scanner's longest, so there's time to recall it.
   await sendTextFile(olivia, { title: unseen, contents: "Scan: no answer" });
   await recall(olivia, "Wrong file");
-  await expect(olivia.getByRole("alert")).toContainText("never saw it");
+  await expect(olivia.getByRole("article").getByRole("note")).toContainText(
+    "never saw it",
+  );
 
   const seen = "Recalled too late";
   await sendTextFile(olivia, { title: seen, contents: "Made up hours" });
@@ -39,7 +42,9 @@ test("one the team recalls while it's Checking is never seen, and one recalled l
   await expect(paula.getByText(unseen)).toHaveCount(0);
 
   await recall(olivia, "Wrong recipient");
-  await expect(olivia.getByRole("alert")).toContainText("Between us");
+  await expect(olivia.getByRole("article").getByRole("note")).toContainText(
+    "Between us",
+  );
   await expect(
     olivia.getByText(`Recalled by ${users.olivia.name}`),
   ).toBeVisible();
@@ -79,12 +84,12 @@ test("a Worker recalls what they sent, and the team no longer sees what it was",
   await expect(olivia.getByText("hours.txt")).toBeVisible();
 
   await recall(oliver, "Wrong file", transfer(oliver, title));
-  await expect(transfer(oliver, title).getByRole("alert")).toContainText(
+  await expect(transfer(oliver, title).getByRole("note")).toContainText(
     "Between us",
   );
 
   const page = await olivia.reload();
-  await expect(olivia.getByRole("alert")).toContainText(
+  await expect(olivia.getByRole("article").getByRole("note")).toContainText(
     `${recipient.name} recalled this Transfer`,
   );
   const served = await page!.text();

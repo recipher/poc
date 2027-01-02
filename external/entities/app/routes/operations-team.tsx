@@ -1,10 +1,10 @@
-import { InformationCircleIcon, PencilIcon } from "@heroicons/react/16/solid";
-import { Alert, AlertTitle } from "@poc/ui/components/alert";
-import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { PencilIcon } from "@heroicons/react/16/solid";
+import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
 import { Button } from "@poc/ui/components/button";
 import { CountryAndRegion } from "@poc/ui/components/country-and-region";
-import { RecordHeader } from "@poc/ui/components/record-header";
+import { RecordHeader } from "@poc/ui/patterns/record-header";
 import { TabBar } from "@poc/ui/components/tab-bar";
+import { useLeaveUnsaved } from "@poc/ui/react-router";
 import { data, Link, Outlet, redirect, useLocation } from "react-router";
 
 import {
@@ -12,10 +12,7 @@ import {
   requireAdministratorToWrite,
 } from "../lib/fga.server";
 import { ArchiveOperationsTeam } from "../components/archive-operations-team";
-import {
-  BackToOperationsTeams,
-  OperationsTeamNotFound,
-} from "../components/operations-team-not-found";
+import { OperationsTeamNotFound } from "../components/not-found";
 import { RestoreForm } from "../components/restore-form";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import {
@@ -32,11 +29,7 @@ import {
   teamKindNames,
   type OperationsTeam as OperationsTeamRecord,
 } from "../lib/operations-teams";
-import {
-  leaveUnsaved,
-  toastSubmission,
-  useLeaveUnsaved,
-} from "../lib/submission-toast";
+import { toastUnlessRefused } from "../lib/record-toasts";
 
 import type { Route } from "./+types/operations-team";
 
@@ -82,19 +75,7 @@ export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  const form = await request.clone().formData();
-  const written = await toastSubmission(
-    serverAction,
-    request,
-    "operationsTeamName",
-  );
-  if (written && "refused" in written) {
-    return leaveUnsaved(
-      `Couldn’t archive ${String(form.get("operationsTeamName"))}: ${written.refused}`,
-      written.page,
-    );
-  }
-  return written;
+  return toastUnlessRefused(serverAction, request);
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -115,7 +96,6 @@ export default function OperationsTeam({ loaderData }: Route.ComponentProps) {
   return (
     <article className="flex flex-col gap-4">
       <RecordHeader
-        back={<BackToOperationsTeams />}
         title={operationsTeam.name}
         badges={operationsTeam.archived && <ArchivedBadge />}
         actions={
@@ -138,12 +118,7 @@ export default function OperationsTeam({ loaderData }: Route.ComponentProps) {
           },
         ]}
       />
-      {note && (
-        <Alert role="note" className="border-0 bg-transparent px-0">
-          <InformationCircleIcon aria-hidden className="size-4" />
-          <AlertTitle>{note}</AlertTitle>
-        </Alert>
-      )}
+      {note && <p className="text-sm">{note}</p>}
       <TabBar
         label="Operations team"
         tabs={tabsOf(operationsTeam).map((tab) => ({

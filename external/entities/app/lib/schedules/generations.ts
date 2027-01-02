@@ -135,3 +135,13 @@ export function draftedSummary(
     ? "Nothing generated"
     : `Generated ${runs.map(({ first, last }) => shortSpan(first, last, frequency)).join(", ")}`;
 }
+
+/** What archiving takes away for good, as its dialog says. */
+export const discards = (what: string) =>
+  `It discards ${what}, which restoring won’t bring back.`;
+
+/** What archiving does to `drafts`: all its own, or those `across` its Cycles. */
+export const draftsDiscarded = (drafts: number, across?: string) =>
+  discards(
+    `${across ? "" : "its "}${drafts} Draft ${drafts === 1 ? "Schedule" : "Schedules"}${across ? ` across ${across}` : ""}`,
+  );

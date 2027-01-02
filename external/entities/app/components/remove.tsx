@@ -1,73 +1,60 @@
 import { Button } from "@poc/ui/components/button";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@poc/ui/components/dialog";
-import { useState, type ReactNode } from "react";
+import { ConfirmDialog } from "@poc/ui/patterns/confirm-dialog";
+import { useSubmission } from "@poc/ui/react-router";
+import type { ReactNode } from "react";
 import { Form } from "react-router";
 
+import type { NameField } from "../lib/record-toasts";
+
+/**
+ * A button that asks before it takes `record` away: its form submits `intent`, and
+ * `value` as its `field`. Its button is red only when it's `irreversible`: most can
+ * be added again.
+ */
 export function Remove({
   button = "Remove",
-  label,
-  title,
-  value,
+  record,
   field,
+  value = record,
   intent,
-  consequence,
+  text,
+  irreversible,
   className,
 }: {
   button?: string;
-  label?: string;
-  title: string;
-  value: string;
-  field: string;
+  record: string;
+  field: NameField;
+  value?: string;
   intent: string;
-  consequence: ReactNode;
+  text: ReactNode;
+  irreversible?: boolean;
   className?: string;
 }) {
-  const [open, setOpen] = useState(false);
+  const removing = useSubmission({ intent, [field]: value });
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
+    <ConfirmDialog
+      trigger={
         <Button
           variant="outline"
           size="sm"
           className={className}
-          aria-label={label}
+          aria-label={button === "Remove" ? `Remove ${record}` : undefined}
         >
           {button}
         </Button>
-      </DialogTrigger>
-      <DialogContent showCloseButton={false}>
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{consequence}</DialogDescription>
-        </DialogHeader>
-        <Form method="post" onSubmit={() => setOpen(false)}>
+      }
+      verb="Remove"
+      record={record}
+      text={<p>{text}</p>}
+      irreversible={irreversible}
+      {...removing}
+      renderForm={({ children, ...props }) => (
+        <Form method="post" {...props}>
+          <input type="hidden" name="intent" value={intent} />
           <input type="hidden" name={field} value={value} />
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button type="button" variant="outline">
-                Cancel
-              </Button>
-            </DialogClose>
-            <Button
-              type="submit"
-              name="intent"
-              value={intent}
-              variant="destructive"
-            >
-              Remove
-            </Button>
-          </DialogFooter>
+          {children}
         </Form>
-      </DialogContent>
-    </Dialog>
+      )}
+    />
   );
 }

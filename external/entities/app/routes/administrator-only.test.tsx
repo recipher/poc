@@ -43,6 +43,7 @@ import { ukPayrollTeam } from "../test/operations-teams.ts";
 import { recipherPayroll } from "../test/payroll-providers.ts";
 import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules";
 import { regularCycleOf } from "../lib/schedules/schedule-keys";
+import { rowsIn } from "../test/list";
 
 const db = await testDb<DB>();
 const data = createEntitiesData(
@@ -128,7 +129,7 @@ describe("a User who isn't an Administrator", () => {
     ["the Operations teams", "/teams"],
     ["an Operations team's old address", "/settings/operations-teams/new"],
     ["Settings' old address", "/settings"],
-    ["Add Operations team", "/teams/new"],
+    ["Add team", "/teams/new"],
     ["an Operations team", `/teams/${ukPayrollTeam}`],
     ["an Operations team's Members", `/teams/${ukPayrollTeam}/members`],
     ["Edit Operations team", `/teams/${ukPayrollTeam}/edit`],
@@ -322,7 +323,7 @@ describe("the controls", () => {
   it("hide Add Legal Entity from a User who isn't an Administrator", async () => {
     renderAt("/entities", data, { grants: payrollManager });
 
-    await screen.findByRole("list", { name: "Legal Entities" });
+    await rowsIn("Legal Entities");
     expect(
       screen.queryByRole("link", { name: "Add Legal Entity" }),
     ).not.toBeInTheDocument();

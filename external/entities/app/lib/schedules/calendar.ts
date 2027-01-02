@@ -1,10 +1,10 @@
+import type { Tone } from "@poc/ui/lib/tone";
+
 import { partyNameOf, type Party } from "../milestone-sets";
 import { addDays, isoFrom, isoWeekdayOf, monthEnd, partsOf } from "./days";
 import { closureInWords } from "./moves";
 import { whyNotWorkingOn, type Calendar, type PlacedParty } from "./schedule";
 import type { PeriodStatus } from "./status";
-
-export const dateOf = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
 /** A Party of the Pay group, with its role, name and place. */
 export interface CalendarParty extends PlacedParty {
@@ -28,7 +28,15 @@ export interface CalendarCycle {
   name: string;
   /** Its swatch's classes (`cycleSwatchesOf`). */
   swatch: string;
+  archived?: boolean;
 }
+
+/** A Cycle's name where there's no room for an Archived badge. */
+export const cycleNameOf = ({
+  name,
+  archived,
+}: Pick<CalendarCycle, "name" | "archived">) =>
+  archived ? `${name} (Archived)` : name;
 
 /**
  * A Pay period as the calendars show it: its key, which choosing it
@@ -48,52 +56,33 @@ export interface CalendarPeriod {
 }
 
 /**
- * The Parties' colours, fixed by role: none is a status colour
- * (green, amber, red), the moved-date blue or a grey, which would read as
- * a non-working day.
+ * The Parties' Category colours, fixed by role, for a Party's ring and its
+ * piece of the line along the top of a day. They go from the last colour
+ * down and the Cycles' (`cycleSwatches`) from the first up, so the two meet
+ * as late as they can.
  */
-export const partyColours: Record<Party, { dot: string; soft: string }> = {
-  legalEntity: { dot: "bg-violet-500", soft: "border-violet-300 bg-violet-50" },
-  account: { dot: "bg-teal-500", soft: "border-teal-300 bg-teal-50" },
-  payrollProvider: {
-    dot: "bg-pink-500",
-    soft: "border-pink-300 bg-pink-50",
-  },
-  operationsTeam: {
-    dot: "bg-fuchsia-500",
-    soft: "border-fuchsia-300 bg-fuchsia-50",
-  },
+export const partyColours: Record<Party, { ring: string; line: string }> = {
+  legalEntity: { ring: "border-category-6", line: "bg-category-6" },
+  account: { ring: "border-category-5", line: "bg-category-5" },
+  payrollProvider: { ring: "border-category-4", line: "bg-category-4" },
+  operationsTeam: { ring: "border-category-3", line: "bg-category-3" },
 };
-
-/** How a Schedule's chip reads its status: the List's language. */
-export type Tone = "live" | "draft" | "out-of-date";
-
-/** A Schedule's tone, by its period's status (a period with one). */
-export const toneOf = (status: PeriodStatus): Tone =>
-  status.kind === "draft"
-    ? status.outOfDate
-      ? "out-of-date"
-      : "draft"
-    : "live";
 
 /**
- * Each tone's chip and stripe: Live solid green, a Draft dashed amber, an
- * Out of date one dashed red.
+ * The look of a Schedule's chip, by its status's Tone (`statusTone`): Live, Draft
+ * or Out of date. A Draft's border is dashed, as it's not Live.
  */
-export const tones: Record<Tone, { chip: string; stripe: string }> = {
-  live: {
-    chip: "border-emerald-500 bg-emerald-50 text-emerald-900",
-    stripe: "bg-emerald-500",
-  },
-  draft: {
-    chip: "border-dashed border-amber-500 bg-amber-50 text-amber-900",
-    stripe: "bg-amber-500",
-  },
-  "out-of-date": {
-    chip: "border-dashed border-red-500 bg-red-50 text-red-900",
-    stripe: "bg-red-600",
-  },
+export const chipLooks: Partial<Record<Tone, string>> = {
+  success: "border-transparent bg-success-fill text-success-text",
+  progress:
+    "border-dashed border-progress-mark bg-progress-fill text-progress-text",
+  critical:
+    "border-dashed border-critical-mark bg-critical-fill text-critical-text",
 };
+
+/** The Live date a replacing Draft moves. */
+export const ghostLook =
+  "border-dashed border-muted-foreground/40 bg-background text-muted-foreground";
 
 /** A Milestone on a day: its period and date, or the ghost of its Live date. */
 export interface DayMilestone {
@@ -146,8 +135,12 @@ export const partiesInWords = (
  */
 export interface DayHoliday {
   name: string;
+  kind: "holiday" | "closure";
   parties: Party[];
 }
+
+export const hasClosure = (holidays: readonly DayHoliday[]) =>
+  holidays.some(({ kind }) => kind === "closure");
 
 /** A day of the calendar: its Holidays, and the Parties it's non-working for. */
 export interface CalendarDay {
@@ -168,7 +161,7 @@ export function calendarDayOf(
   parties: readonly PlacedParty[],
   date: string,
 ): CalendarDay {
-  const holidays = new Map<string, Party[]>();
+  const holidays = new Map<string, DayHoliday>();
   const off: Party[] = [];
   for (const party of parties) {
     const reasons = whyNotWorkingOn(calendar, [party], date);
@@ -177,13 +170,19 @@ export function calendarDayOf(
       if (reason.kind === "outside-working-week") continue;
       const name =
         reason.kind === "holiday" ? reason.name : closureInWords(reason.name);
-      const keeping = holidays.get(name) ?? [];
-      if (!keeping.includes(party.party)) keeping.push(party.party);
-      holidays.set(name, keeping);
+      const holiday = holidays.get(name) ?? {
+        name,
+        kind: reason.kind,
+        parties: [],
+      };
+      if (!holiday.parties.includes(party.party)) {
+        holiday.parties.push(party.party);
+      }
+      holidays.set(name, holiday);
     }
   }
   return {
-    holidays: [...holidays].map(([name, parties]) => ({ name, parties })),
+    holidays: [...holidays.values()],
     off,
   };
 }
@@ -236,4 +235,4 @@ export const shortPeriodLabel = (label: string) =>
 
 /** A period named by its Cycle, `Quarterly bonus Oct – Dec 2026`. */
 export const periodNameOf = ({ cycle, label }: CalendarPeriod) =>
-  `${cycle.name} ${label}`;
+  `${cycleNameOf(cycle)} ${label}`;

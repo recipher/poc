@@ -8,7 +8,10 @@ import type { Country } from "@poc/ui/lib/countries";
 
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
+import { chooseYear, expectYear } from "../test/choose-year";
 import { location, renderAt } from "../test/render";
+import { serverError } from "../test/server-action";
+import { findToast } from "../test/toasts";
 import {
   addSchedulablePayGroup,
   addSupplementaryCycle,
@@ -102,25 +105,23 @@ async function liveAndReplaced(from: Country, to: Country) {
 }
 
 describe("approving Drafts from the Schedules tab", () => {
-  it("marks each Draft New or Replaces version n, with its changed dates as Live → Draft and its changed inputs named", async () => {
+  it("marks each Draft New or Replaces version n, with its changed dates beside their Live ones and its changed inputs named", async () => {
     const { payGroupId } = await liveAndReplaced("FR", "BE");
 
     renderAt(`/schedules/${payGroupId}`, data);
 
     const december = await row("Dec 2026");
     expect(december).toHaveAttribute("data-status", "draft");
-    expect(within(december).getByText("Replaces version 1")).toBeVisible();
+    expect(within(december).getByText("Draft · Replaces v1")).toBeVisible();
     expect(
       within(december).getByText("Payroll provider’s Country FR → BE"),
     ).toBeVisible();
     const chip = (name: string) =>
       december.querySelector(`[data-milestone="${name}"]`);
-    expect(chip("Funding")).toHaveTextContent(
-      "Funding Tue 29 Dec → Mon 28 Dec",
-    );
+    expect(chip("Funding")).toHaveTextContent("Funding Tue 29 Dec Mon 28 Dec");
     expect(chip("Pay date")).toHaveTextContent("Pay date Thu 31 Dec");
     const january = await row("Jan 2027");
-    expect(within(january).getByText("New")).toBeVisible();
+    expect(within(january).getByText("Draft · New")).toBeVisible();
   });
 
   it("chooses or unchooses every Draft at once from the header, which shows some chosen as mixed", async () => {
@@ -174,8 +175,11 @@ describe("approving Drafts from the Schedules tab", () => {
       }),
     );
     const dialog = await screen.findByRole("dialog", {
-      name: "Approve 2: 1 new, 1 replace Live",
+      name: "Approve 2 Schedules?",
     });
+    expect(dialog).toHaveTextContent(
+      "1 is new, and becomes Live as version 1. 1 replaces its Live Schedule. You can’t undo this. To change one later, generate it again and approve what replaces it.",
+    );
     expect(dialog).toHaveTextContent("Dec 2026 replaces version 1");
     expect(dialog).toHaveTextContent("Funding: Tue 29 Dec → Mon 28 Dec");
     expect(dialog).toHaveTextContent("Payroll provider’s Country SE → NO");
@@ -210,19 +214,17 @@ describe("approving Drafts from the Schedules tab", () => {
       expect.arrayContaining([
         [
           "",
-          "",
           "Thu 31 Dec",
           "",
           "Version 2 LiveApproved by Alice, 11 Dec 2026Pay run",
-          "Funding Mon 28 Dec→Pay date Thu 31 Dec",
+          "Funding Mon 28 DecPay date Thu 31 Dec",
         ],
         [
-          "",
           "",
           "Thu 31 Dec",
           "",
           "Version 1 SupersededApproved by Alice, 11 Dec 2026",
-          "Funding Tue 29 Dec→Pay date Thu 31 Dec",
+          "Funding Tue 29 DecPay date Thu 31 Dec",
         ],
       ]),
     );
@@ -307,7 +309,8 @@ describe("approving Drafts from the Schedules tab", () => {
       );
       const dialog = await screen.findByRole("dialog");
       fireEvent.click(within(dialog).getByRole("button", { name: "Approve" }));
-      return within(await pane()).findByRole("alert");
+      // The dialog stays open to say so.
+      return within(dialog).findByRole("alert");
     }
 
     async function versionsOf(payGroupId: string) {
@@ -403,6 +406,49 @@ describe("Out of date Drafts, and discarding Drafts", () => {
     );
   }
 
+  describe("when the server fails", () => {
+    const openOn = async (path: string, button: RegExp) => {
+      renderAt(path, data, { server: serverError });
+      fireEvent.click(
+        await within(await pane()).findByRole("button", { name: button }),
+      );
+      return screen.findByRole("dialog");
+    };
+
+    it.each([
+      ["Approve", "approve Schedules for", "AT"],
+      ["Discard", "discard Drafts of", "CH"],
+    ] as const)(
+      "keeps the %s dialog open, saying so",
+      async (verb, failed, country) => {
+        const { payGroupId } = await fourDrafts(country);
+        const dialog = await openOn(
+          `/schedules/${payGroupId}`,
+          new RegExp(`^${verb} \\d`),
+        );
+        fireEvent.click(within(dialog).getByRole("button", { name: verb }));
+
+        expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+          `Couldn’t ${failed} Monthly: something went wrong. Try again.`,
+        );
+      },
+    );
+
+    it("says so in a toast for a Generation's Drafts, as it leaves that tab", async () => {
+      const { payGroupId } = await fourDrafts("CZ");
+      const [generation] = await data.listGenerations(payGroupId);
+      const dialog = await openOn(
+        `/schedules/${payGroupId}/generations/${generation!.id}`,
+        /^Approve its/,
+      );
+      fireEvent.click(within(dialog).getByRole("button", { name: "Approve" }));
+
+      expect(await findToast("alert")).toHaveTextContent(
+        "Couldn’t approve Schedules for Monthly: something went wrong. Try again.",
+      );
+    });
+  });
+
   it("marks a Draft Out of date once its inputs change, in red", async () => {
     const { payGroupId } = await fourDrafts("PT");
     await moveJanuaryAndFebruary("PT");
@@ -412,10 +458,9 @@ describe("Out of date Drafts, and discarding Drafts", () => {
     const january = await row("Jan 2027");
     expect(january).toHaveAttribute("data-status", "draft");
     expect(january).toHaveAttribute("data-out-of-date", "true");
-    expect(january.querySelector("td")).toHaveClass("bg-red-600");
     expect(
       within(january).getByText("Draft · New · Out of date"),
-    ).toBeInTheDocument();
+    ).toHaveAttribute("data-tone", "critical");
     expect(await row("Dec 2026")).not.toHaveAttribute("data-out-of-date");
   });
 
@@ -436,7 +481,9 @@ describe("Out of date Drafts, and discarding Drafts", () => {
       }),
     );
 
-    const refusal = await within(await pane()).findByRole("alert");
+    const refusal = await within(screen.getByRole("dialog")).findByRole(
+      "alert",
+    );
     expect(refusal).toHaveTextContent(
       "Jan 2027 and Feb 2027 are Out of date: generate them again to approve them.",
     );
@@ -459,6 +506,49 @@ describe("Out of date Drafts, and discarding Drafts", () => {
     );
   });
 
+  it("says on the page what refused a Generation's Drafts, as it leaves that tab, with Generate again", async () => {
+    const { payGroupId } = await fourDrafts("IS");
+    const [generation] = await data.listGenerations(payGroupId);
+    renderAt(`/schedules/${payGroupId}/generations/${generation!.id}`, data);
+    const approve = await within(await pane()).findByRole("button", {
+      name: /^Approve its/,
+    });
+    await moveJanuaryAndFebruary("IS");
+    fireEvent.click(approve);
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", {
+        name: "Approve",
+      }),
+    );
+
+    const refusal = await within(await pane()).findByRole("alert");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(refusal).toHaveTextContent("Jan 2027 and Feb 2027 are Out of date");
+    expect(
+      within(refusal).getByRole("link", { name: "Generate again" }),
+    ).toBeVisible();
+  });
+
+  it("closes the dialog to show the Drafts as they are now, on Reload", async () => {
+    const { payGroupId } = await fourDrafts("HR");
+    renderAt(`/schedules/${payGroupId}`, data);
+    await row("Jan 2027");
+    await moveJanuaryAndFebruary("HR");
+    await data.generateSchedules(regularCycleOf(payGroupId), {
+      from: "2027-01-01",
+      to: "2027-01-01",
+    });
+    fireEvent.click(
+      await within(await pane()).findByRole("button", { name: /^Discard \d/ }),
+    );
+    const dialog = within(await screen.findByRole("dialog"));
+    fireEvent.click(dialog.getByRole("button", { name: "Discard" }));
+    fireEvent.click(await dialog.findByRole("link", { name: "Reload" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(await row("Jan 2027")).toBeVisible();
+  });
+
   it("discards the chosen Drafts once confirmed", async () => {
     const { payGroupId } = await fourDrafts("NL");
     renderAt(`/schedules/${payGroupId}`, data);
@@ -474,6 +564,9 @@ describe("Out of date Drafts, and discarding Drafts", () => {
     const dialog = await screen.findByRole("dialog", {
       name: "Discard 3 Drafts?",
     });
+    expect(dialog).toHaveAccessibleDescription(
+      "Any Live Schedules for their Pay periods stay. You can’t undo this, but you can generate them again.",
+    );
     fireEvent.click(within(dialog).getByRole("button", { name: "Discard" }));
     fireEvent.click(
       await screen.findByRole("switch", { name: "Periods without a Schedule" }),
@@ -508,7 +601,7 @@ describe("Out of date Drafts, and discarding Drafts", () => {
     fireEvent.click(
       within(await pane()).getByRole("button", { name: "Next month" }),
     );
-    expect(await tonesOn("Fri 29 Jan 2027")).toEqual(["draft"]);
+    expect(await tonesOn("Friday 29 January 2027")).toEqual(["progress"]);
     fireEvent.click(
       await within(await pane()).findByRole("button", {
         name: "Approve 4: 4 new, 0 replace Live",
@@ -521,7 +614,7 @@ describe("Out of date Drafts, and discarding Drafts", () => {
     );
 
     await waitFor(async () =>
-      expect(await tonesOn("Fri 29 Jan 2027")).toEqual(["live"]),
+      expect(await tonesOn("Friday 29 January 2027")).toEqual(["success"]),
     );
     expect(await viewButton("Month")).toHaveAttribute("aria-pressed", "true");
     expect(
@@ -535,15 +628,11 @@ describe("Out of date Drafts, and discarding Drafts", () => {
     await row("Dec 2026");
 
     fireEvent.click(await viewButton("Year"));
-    const years = () =>
-      within(
-        within(
-          screen.getByRole("region", { name: "Selected Pay group" }),
-        ).getByRole("group", { name: "Year" }),
-      );
-    fireEvent.click(years().getByRole("button", { name: "2027" }));
+    await chooseYear("2027");
     const payDay = async () =>
-      within(await pane()).getByRole("button", { name: "Fri 29 Jan 2027" });
+      within(await pane()).getByRole("button", {
+        name: "Friday 29 January 2027",
+      });
     expect(await payDay()).toHaveAttribute("data-mark", "pay-date");
     fireEvent.click(
       await within(await pane()).findByRole("button", { name: "Discard 4" }),
@@ -561,10 +650,7 @@ describe("Out of date Drafts, and discarding Drafts", () => {
       expect(await payDay()).not.toHaveAttribute("data-mark"),
     );
     expect(await viewButton("Year")).toHaveAttribute("aria-pressed", "true");
-    expect(years().getByRole("button", { name: "2027" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    expectYear("2027");
   });
 
   it("counts each Pay group's Drafts and Out of date ones in the list", async () => {
@@ -577,7 +663,7 @@ describe("Out of date Drafts, and discarding Drafts", () => {
       data,
     );
 
-    const listed = await screen.findByRole("listitem", { name: legalName });
+    const listed = await screen.findByRole("list", { name: legalName });
     expect(listed).toHaveTextContent(
       "No Live Schedules · 4 Drafts · 2 Out of date",
     );
@@ -654,7 +740,9 @@ describe("approving Drafts across Cycles", () => {
       }),
     );
 
-    const refusal = await within(await pane()).findByRole("alert");
+    const refusal = await within(screen.getByRole("dialog")).findByRole(
+      "alert",
+    );
     expect(refusal).toHaveTextContent(
       "Dec 2026 and Quarterly bonus Oct – Dec 2026 are Out of date: generate them again to approve them.",
     );

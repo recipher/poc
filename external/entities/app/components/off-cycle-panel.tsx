@@ -1,35 +1,30 @@
 import {
   ArchiveBoxIcon,
   ArrowPathIcon,
-  ArrowUturnLeftIcon,
   Cog6ToothIcon,
   PencilSquareIcon,
 } from "@heroicons/react/16/solid";
-import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
 import { Button } from "@poc/ui/components/button";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@poc/ui/components/dialog";
+import { ArchiveDialog } from "@poc/ui/patterns/confirm-dialog";
+import { RestoreButton } from "@poc/ui/patterns/restore-button";
+import { formatDate } from "@poc/ui/lib/date";
+import { submissionOf } from "@poc/ui/react-router";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@poc/ui/components/popover";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useFetcher } from "react-router";
 
+import { offCycleNoun } from "../lib/nouns";
 import { payDatePastRefusal } from "../lib/off-cycles";
 import { schedulesPath, useScheduleSearch } from "../lib/schedule-search";
-import { dayLabel } from "../lib/schedules/pay-periods";
+import { discards } from "../lib/schedules/generations";
 import { OffCycleDialog, type EditedOffCycle } from "./add-off-cycle";
 
-const dayInWords = (day: string) => `${dayLabel(day)} ${day.slice(0, 4)}`;
+const dayInWords = (day: string) => formatDate(day, { weekday: true });
 
 export interface OffCyclePanelOf extends EditedOffCycle {
   archived: boolean;
@@ -54,14 +49,17 @@ export function OffCyclePanel({
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [archiving, setArchiving] = useState(false);
+  const settings = useRef<HTMLButtonElement>(null);
   const acting = useFetcher();
+  const sending = useFetcher<{ refusal?: string }>();
+  const archived = submissionOf(sending);
   const search = useScheduleSearch();
   const action = `${schedulesPath}/${payGroupId}/off-cycle${search}`;
   const past = offCycle.payDate < today;
-  const submit = (intent: "generate" | "archive" | "restore") => {
+  const generate = () => {
     setOpen(false);
     void acting.submit(
-      { intent, offCycleId: offCycle.id, name: offCycle.name },
+      { intent: "generate", offCycleId: offCycle.id, name: offCycle.name },
       { method: "post", action },
     );
   };
@@ -71,6 +69,7 @@ export function OffCyclePanel({
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <button
+            ref={settings}
             type="button"
             aria-label={`${offCycle.name} settings`}
             className="cursor-pointer rounded-full p-1 pr-2 text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -96,17 +95,10 @@ export function OffCyclePanel({
           )}
           {manages &&
             (offCycle.archived ? (
-              <div className="flex gap-2">
-                <Button
-                  size="xs"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => submit("restore")}
-                >
-                  <ArrowUturnLeftIcon aria-hidden className="size-4" />
-                  Restore
-                </Button>
-              </div>
+              <acting.Form method="post" action={action}>
+                <OffCycleFields offCycle={offCycle} />
+                <RestoreButton saving={busy} />
+              </acting.Form>
             ) : (
               <>
                 <div className="flex flex-wrap gap-2">
@@ -125,7 +117,7 @@ export function OffCyclePanel({
                     size="xs"
                     variant="outline"
                     disabled={past || busy}
-                    onClick={() => submit("generate")}
+                    onClick={() => generate()}
                   >
                     <ArrowPathIcon aria-hidden className="size-4" />
                     Generate again
@@ -160,36 +152,43 @@ export function OffCyclePanel({
           onOpenChange={setEditing}
         />
       )}
-      <Dialog open={archiving} onOpenChange={setArchiving}>
-        <DialogContent showCloseButton={false}>
-          <DialogHeader>
-            <DialogTitle>Archive {offCycle.name}?</DialogTitle>
-            <DialogDescription>
-              It calls the Off-cycle off. Its Live Schedule, if it has one,
-              stays Live, read-only, under Show Archived. You can restore it
-              there.
-              {offCycle.drafted &&
-                " It discards its Draft Schedule, which restoring won’t bring back."}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button type="button" variant="outline">
-                Cancel
-              </Button>
-            </DialogClose>
-            <Button
-              type="button"
-              onClick={() => {
-                setArchiving(false);
-                submit("archive");
-              }}
-            >
-              Archive
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {manages && !offCycle.archived && (
+        <ArchiveDialog
+          noun={offCycleNoun}
+          name={offCycle.name}
+          leaves="It calls the Off-cycle off."
+          effects={`A Live Schedule stays Live, read-only.${offCycle.drafted ? ` ${discards("its Draft Schedule")}` : ""}`}
+          switchOnPage
+          open={archiving}
+          onOpenChange={setArchiving}
+          opener={settings}
+          running={archived.running}
+          error={archived.error ?? sending.data?.refusal}
+          renderForm={({ children, ...props }) => (
+            <sending.Form method="post" action={action} {...props}>
+              <OffCycleFields intent="archive" offCycle={offCycle} />
+              {children}
+            </sending.Form>
+          )}
+        />
+      )}
+    </>
+  );
+}
+
+/** What an Off-cycle's form sends, its `intent` left to the button without one. */
+function OffCycleFields({
+  intent,
+  offCycle: { id, name },
+}: {
+  intent?: string;
+  offCycle: { id: string; name: string };
+}) {
+  return (
+    <>
+      {intent && <input type="hidden" name="intent" value={intent} />}
+      <input type="hidden" name="offCycleId" value={id} />
+      <input type="hidden" name="name" value={name} />
     </>
   );
 }

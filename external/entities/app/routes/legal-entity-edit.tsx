@@ -1,9 +1,10 @@
+import { invalidIn, useLeaveUnsaved } from "@poc/ui/react-router";
 import { data, redirect } from "react-router";
 
 import { isAdministrator, notPermitted } from "../lib/fga.server";
 import { requireLegalEntityManager } from "../lib/legal-entity-access.server";
 import { LegalEntityForm } from "../components/legal-entity-form";
-import { LegalEntityNotFound } from "../components/legal-entity-not-found";
+import { LegalEntityNotFound } from "../components/not-found";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import {
   fieldErrors,
@@ -26,11 +27,9 @@ import {
   useListSearch,
 } from "../lib/search";
 import {
-  invalidIn,
   toastSaveUnlessArchived,
-  useLeaveUnsaved,
   type ArchivedMeanwhile,
-} from "../lib/submission-toast";
+} from "../lib/record-toasts";
 
 import type { Route } from "./+types/legal-entity-edit";
 
@@ -126,7 +125,7 @@ export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  return toastSaveUnlessArchived(serverAction, request, "legalName");
+  return toastSaveUnlessArchived(serverAction, request);
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {

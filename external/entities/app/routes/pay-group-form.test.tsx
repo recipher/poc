@@ -101,8 +101,9 @@ const save = () =>
 function errorFor(label: string) {
   const control = field(label);
   expect(control).toHaveAttribute("aria-invalid", "true");
-  return document.getElementById(control.getAttribute("aria-describedby")!)
-    ?.textContent;
+  // A date picker is described by its value first.
+  const described = control.getAttribute("aria-describedby")!.split(" ");
+  return document.getElementById(described.at(-1)!)?.textContent;
 }
 
 async function openAt(url: string, title: string) {
@@ -172,7 +173,7 @@ describe("/entities/:id/pay-groups/new", () => {
     await choose("Pay frequency", "Four-weekly");
 
     expect(field("Name")).toHaveValue("Four-weekly");
-    expect(field("Period start")).toHaveTextContent("Pick a date");
+    expect(field("Period start")).toHaveTextContent("Choose a date");
   });
 
   it("adds it, going to the Pay groups tab with a toast, keeping the search, with its Added Change", async () => {
@@ -382,6 +383,7 @@ describe("/entities/:id/pay-groups/:payGroupId/edit", () => {
     );
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    fireEvent.click(screen.getByRole("switch", { name: "Show Archived" }));
     const edit = within(
       await openPayGroupActions(await row("Monthly"), "Monthly"),
     ).getByRole("menuitem", { name: "Edit" });
@@ -568,32 +570,29 @@ describe("the Pay groups tab's links to the Pay group form", () => {
     ).toBeNull();
   });
 
-  it("links the empty state, and the header's None, to Add Pay group", async () => {
+  it("links the empty state, and the header's None yet, to Add Pay group", async () => {
     const id = await addLegalEntity();
     renderAt(`/entities/${id}?q=payroll`, data);
 
-    const note = await screen.findByRole("note");
-    expect(note).toHaveTextContent(/^No Pay group yet: add one$/);
-    expect(within(note).getByRole("link", { name: "add one" })).toHaveAttribute(
-      "href",
-      `/entities/${id}/pay-groups/new?q=payroll`,
-    );
-    expect(screen.getByRole("link", { name: "None" })).toHaveAttribute(
+    expect(await screen.findByText("No Pay groups yet")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Add a Pay group" }),
+    ).toHaveAttribute("href", `/entities/${id}/pay-groups/new?q=payroll`);
+    expect(screen.getByRole("link", { name: "None yet" })).toHaveAttribute(
       "href",
       `/entities/${id}/pay-groups/new?q=payroll`,
     );
   });
 
-  it("leaves the header's None unlinked on an Archived Legal Entity", async () => {
+  it("leaves the header's None yet unlinked on an Archived Legal Entity", async () => {
     const id = await addLegalEntity(true);
     renderAt(`/entities/${id}`, data);
 
-    expect(await screen.findByRole("note")).toHaveTextContent(
-      /^No Pay group yet$/,
-    );
-    expect(screen.queryByRole("link", { name: "None" })).toBeNull();
+    expect(await screen.findByText("No Pay groups yet")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Add a Pay group" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "None yet" })).toBeNull();
     const payGroup = screen.getByText("Pay group", { selector: "dt" });
-    expect(payGroup.nextElementSibling).toHaveTextContent(/^None$/);
+    expect(payGroup.nextElementSibling).toHaveTextContent(/^None yet$/);
   });
 });
 

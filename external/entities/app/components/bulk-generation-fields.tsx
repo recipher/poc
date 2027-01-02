@@ -1,4 +1,5 @@
-import { Label } from "@poc/ui/components/label";
+import { Alert, AlertTitle } from "@poc/ui/components/alert";
+import { FormField } from "@poc/ui/components/form-field";
 import {
   Select,
   SelectContent,
@@ -6,8 +7,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@poc/ui/components/select";
+import { useSubmission } from "@poc/ui/react-router";
 import { useState } from "react";
-import { type To, useLocation, useNavigation } from "react-router";
+import { type To, useLocation } from "react-router";
 
 import { useGenerateFormNavigate } from "../lib/generate-form-navigation";
 import { all, type BulkForm } from "../lib/schedules/bulk-generation-form";
@@ -32,7 +34,7 @@ export function BulkGenerationFields({
 }) {
   const location = useLocation();
   const navigateForm = useGenerateFormNavigate();
-  const starting = useNavigation().state === "submitting";
+  const { running: starting } = useSubmission({});
   const [{ from, to }, setMonths] = useState(range);
   // The size is of the months last loaded, so not yet of ones just chosen.
   const counted = from === range.from && to === range.to;
@@ -62,27 +64,33 @@ export function BulkGenerationFields({
             ["to", "To month", to],
           ] as const
         ).map(([field, label, value]) => (
-          <div key={field} className="flex flex-col gap-2">
-            <Label htmlFor={`generate-${field}`}>{label}</Label>
-            <Select
-              name={field}
-              value={value}
-              onValueChange={(next) =>
-                chooseMonths({ from, to, [field]: next })
-              }
-            >
-              <SelectTrigger id={`generate-${field}`} className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {months.map(({ first, label }) => (
-                  <SelectItem key={first} value={first}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <FormField
+            key={field}
+            name={field}
+            id={`generate-${field}`}
+            label={label}
+          >
+            {(control) => (
+              <Select
+                name={field}
+                value={value}
+                onValueChange={(next) =>
+                  chooseMonths({ from, to, [field]: next })
+                }
+              >
+                <SelectTrigger {...control} className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {months.map(({ first, label }) => (
+                    <SelectItem key={first} value={first}>
+                      {label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </FormField>
         ))}
       </div>
       <p aria-live="polite" className="text-sm text-muted-foreground">
@@ -91,9 +99,9 @@ export function BulkGenerationFields({
           : "Counting Cycles…"}
       </p>
       {refusal && (
-        <p role="alert" className="text-sm font-medium text-destructive">
-          {refusal}
-        </p>
+        <Alert tone="critical">
+          <AlertTitle>{refusal}</AlertTitle>
+        </Alert>
       )}
       {runningId && (
         <BulkGenerationRunning bulkGenerationId={runningId}>

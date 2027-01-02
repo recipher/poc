@@ -2,70 +2,66 @@ import { Checkbox } from "@poc/ui/components/checkbox";
 import { DatePicker } from "@poc/ui/components/date-picker";
 import { FormField } from "@poc/ui/components/form-field";
 import { Input } from "@poc/ui/components/input";
-import { useId } from "react";
 
+import type { WantedField } from "../lib/file-request-checks";
 import { fileKindLabel, fileKinds } from "../lib/file-kinds";
 import type { Wanted } from "../lib/file-requests";
 import { maxTitleLength } from "../lib/transfers";
+import type { FieldOf } from "./save-form";
 
 export function FileRequestFields({
+  field,
   wanted,
-  onChange,
 }: {
-  wanted: Wanted;
-  onChange: (wanted: Wanted) => void;
+  field: FieldOf<WantedField>;
+  /** What an edit starts from. */
+  wanted?: Wanted;
 }) {
-  const id = useId();
-  const { title, kinds, dueOn } = wanted;
   return (
     <>
-      <fieldset className="flex flex-col gap-3">
-        <legend className="mb-3 text-sm font-medium">What do you need?</legend>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {fileKinds.map((kind) => (
-            <label key={kind} className="flex items-center gap-2 text-sm">
-              <Checkbox
-                checked={kinds.includes(kind)}
-                onCheckedChange={(on) =>
-                  onChange({
-                    ...wanted,
-                    kinds:
-                      on === true
-                        ? [...kinds, kind]
-                        : kinds.filter((each) => each !== kind),
-                  })
-                }
-              />
-              {fileKindLabel(kind)}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <FormField {...field("kinds")} group label="What do you need?">
+        {({ "aria-labelledby": labelledBy, ...control }) => (
+          <div
+            role="group"
+            aria-labelledby={labelledBy}
+            className="grid gap-3 py-1 sm:grid-cols-2"
+          >
+            {fileKinds.map((kind, i) => (
+              <label key={kind} className="flex items-center gap-2 text-sm">
+                <Checkbox
+                  {...(i === 0 && control)}
+                  name="kinds"
+                  value={kind}
+                  defaultChecked={wanted?.kinds.includes(kind)}
+                />
+                {fileKindLabel(kind)}
+              </label>
+            ))}
+          </div>
+        )}
+      </FormField>
       <FormField
-        name="title"
-        id={`${id}-title`}
+        {...field("title")}
         label="Title"
         hint="Leave out personal details, such as someone’s name. They see this title as it is."
       >
         {(control) => (
           <Input
             {...control}
-            value={title}
+            name="title"
+            required
+            defaultValue={wanted?.title}
             maxLength={maxTitleLength}
-            onChange={(event) =>
-              onChange({ ...wanted, title: event.target.value })
-            }
           />
         )}
       </FormField>
-      <FormField name="due" id={`${id}-due`} label="Due date (optional)">
+      <FormField {...field("due")} label="Due date (optional)">
         {(control) => (
           <DatePicker
             {...control}
             name="due"
             className="self-start"
-            value={dueOn ?? ""}
-            onValueChange={(day) => onChange({ ...wanted, dueOn: day || null })}
+            defaultValue={wanted?.dueOn ?? undefined}
           />
         )}
       </FormField>

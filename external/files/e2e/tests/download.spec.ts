@@ -24,7 +24,7 @@ test("a file is saved under its own name, and its Download listed", async ({
   page,
 }) => {
   await sendHours(page, "Hours to download");
-  await expect(page.getByText("No Downloads yet.")).toBeVisible();
+  await expect(page.getByText("No Downloads yet")).toBeVisible();
 
   const saved = page.waitForEvent("download");
   await press(page);

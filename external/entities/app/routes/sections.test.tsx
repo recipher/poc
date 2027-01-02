@@ -1,7 +1,7 @@
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import type { Grants } from "@poc/fga/testing";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
@@ -116,6 +116,27 @@ describe("the App header", () => {
     ).toHaveAttribute("aria-current", "page");
   });
 
+  it("marks another Section at once, keeping the old page until it loads", async () => {
+    renderAt("/entities", {
+      ...data,
+      searchSchedules: () => new Promise<never>(() => {}),
+    });
+    const link = within(await appHeader()).getByRole("link", {
+      name: "Schedules",
+    });
+
+    fireEvent.click(link);
+
+    await waitFor(() => expect(link).toHaveAttribute("aria-current", "page"));
+    expect(
+      screen.getByRole("region", { name: "Legal Entities" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "Add Legal Entity" }),
+    ).toBeVisible();
+    expect(await screen.findByText("Loading Schedules…")).toBeInTheDocument();
+  });
+
   it("keeps the current Section's search on its link, and none on the others'", async () => {
     renderAt("/providers?q=recipher", data);
 
@@ -132,7 +153,7 @@ describe("the App header", () => {
     ["/entities?q=acme", "Add Legal Entity", "/entities/new?q=acme"],
     ["/providers?q=acme", "Add Payroll provider", "/providers/new?q=acme"],
     ["/milestones?q=acme", "Add Milestone set", "/milestones/new?q=acme"],
-    ["/teams?q=acme", "Add Operations team", "/teams/new?q=acme"],
+    ["/teams?q=acme", "Add team", "/teams/new?q=acme"],
   ])(
     "offers an Administrator on %s its Section's action, %s, keeping the search",
     async (path, label, href) => {
@@ -171,11 +192,11 @@ describe("the App header", () => {
 
   it.each([
     ["/entities", "Legal Entities"],
-    ["/providers", "Payroll Providers"],
-    ["/milestones", "Milestone Sets"],
+    ["/providers", "Payroll providers"],
+    ["/milestones", "Milestone sets"],
     ["/schedules", "Schedules"],
-    ["/teams", "Operations Teams"],
-  ])("still labels %s's column %s", async (path, name) => {
+    ["/teams", "Operations teams"],
+  ])("labels %s's column %s", async (path, name) => {
     renderAt(path, data);
 
     expect(await screen.findByRole("region", { name })).toBeVisible();

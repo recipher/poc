@@ -2,9 +2,10 @@ import { DocumentPlusIcon, PlusIcon } from "@heroicons/react/16/solid";
 import {
   AppHeader,
   type SectionEntry,
-  sectionsAt,
 } from "@poc/chrome/components/app-header";
+import { useSections } from "@poc/chrome/use-sections";
 import { Button } from "@poc/ui/components/button";
+import { WhileLoading } from "@poc/ui/patterns/while-loading";
 import {
   Link,
   Outlet,
@@ -94,7 +95,7 @@ const sectionsFor = (
     path: operationsTeamsPath,
     keep: keepOperationsTeamSearch,
     administrator: true,
-    action: add("Add Operations team", `${operationsTeamsPath}/new`),
+    action: add("Add team", `${operationsTeamsPath}/new`),
   },
 ];
 
@@ -107,13 +108,13 @@ export async function loader({ context }: Route.LoaderArgs) {
 }
 
 export default function Sections({ loaderData }: Route.ComponentProps) {
-  const { pathname, search } = useLocation();
+  const { search } = useLocation();
   const payGroupPage =
     useRouteLoaderData<typeof payGroupPageLoader>(payGroupPageRoute);
   const shown = sectionsFor(
     payGroupPage?.generatable ? payGroupPage.payGroup.id : undefined,
   ).filter((section) => loaderData.administrator || !section.administrator);
-  const { sections: header, current } = sectionsAt(shown, { pathname, search });
+  const { sections: header, current, loading } = useSections(shown);
   const action =
     (loaderData.administrator ||
       (loaderData.generates && current?.actionFor === "managers")) &&
@@ -135,7 +136,13 @@ export default function Sections({ loaderData }: Route.ComponentProps) {
           )
         }
       />
-      <Outlet />
+      <WhileLoading
+        loading={loading !== undefined}
+        label={loading}
+        className="flex flex-1 flex-col"
+      >
+        <Outlet />
+      </WhileLoading>
     </div>
   );
 }

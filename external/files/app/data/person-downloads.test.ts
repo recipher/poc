@@ -203,6 +203,7 @@ describe("a person's Downloads", () => {
       ],
       page: 1,
       pages: 1,
+      total: 2,
     });
   });
 
@@ -243,7 +244,7 @@ describe("a person's Downloads", () => {
     const first = (await lookUp(hal))!;
     const last = (await lookUp(hal, { page: 2 }))!;
 
-    expect(first).toMatchObject({ page: 1, pages: 2 });
+    expect(first).toMatchObject({ page: 1, pages: 2, total: 11 });
     expect(first.downloads).toHaveLength(10);
     expect(last.downloads.map(({ at }) => at)).toEqual([
       new Date("2026-12-01T09:10:00Z"),

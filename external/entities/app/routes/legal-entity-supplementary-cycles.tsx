@@ -1,7 +1,9 @@
 import { PlusIcon } from "@heroicons/react/16/solid";
-import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
+import { NoMatch, NothingYet } from "@poc/ui/patterns/empty-state";
 import { Button } from "@poc/ui/components/button";
 import { useState } from "react";
+import { useLeaveUnsaved } from "@poc/ui/react-router";
 import { data, Link, redirect, useLocation } from "react-router";
 
 import { isAdministrator } from "../lib/fga.server";
@@ -14,10 +16,12 @@ import {
   requireLegalEntityView,
 } from "../lib/legal-entity-access.server";
 import { OptionalLink } from "../components/optional-link";
+import { SupplementaryCycleIcon } from "../components/record-icons";
 import { ShowArchived } from "../components/show-archived";
 import { SupplementaryCycleActions } from "../components/supplementary-cycle-actions";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { milestoneSetsPath } from "../lib/milestone-set-search";
+import { supplementaryCycleNoun } from "../lib/nouns";
 import { payDateStructureInWords } from "../lib/pay-groups";
 import {
   keepListSearch,
@@ -30,11 +34,7 @@ import {
   supplementaryCyclesTabOf,
   supplementaryCycleEditOf,
 } from "../lib/supplementary-cycles";
-import {
-  leaveUnsaved,
-  toastSubmission,
-  useLeaveUnsaved,
-} from "../lib/submission-toast";
+import { toastUnlessRefused } from "../lib/record-toasts";
 
 import type { Route } from "./+types/legal-entity-supplementary-cycles";
 
@@ -113,7 +113,7 @@ export async function action({
   const tab = `${supplementaryCyclesTabOf(params.id)}${keepListSearch(url.search)}`;
   if (!written.ok) {
     if (written.failure === "notFound") throw data(null, { status: 404 });
-    return { refused: refusals[written.failure], tab };
+    return { refused: refusals[written.failure], page: tab };
   }
   return redirect(tab);
 }
@@ -122,16 +122,7 @@ export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  const form = await request.clone().formData();
-  const written = await toastSubmission(serverAction, request, "cycleName");
-  if (written && "refused" in written) {
-    const verb = form.get("intent") === "restore" ? "restore" : "archive";
-    return leaveUnsaved(
-      `Couldn’t ${verb} ${String(form.get("cycleName"))}: ${written.refused}`,
-      written.tab,
-    );
-  }
-  return written;
+  return toastUnlessRefused(serverAction, request);
 }
 
 export default function LegalEntitySupplementaryCycles({
@@ -142,37 +133,70 @@ export default function LegalEntitySupplementaryCycles({
   const search = useListSearch();
   const { hash } = useLocation();
   const [archived, setArchived] = useState(() =>
-    payGroups.some(({ cycles }) =>
-      cycles.some(
-        (cycle) =>
-          cycle.archived && hash === `#${supplementaryCycleAnchor(cycle.id)}`,
-      ),
+    payGroups.some(
+      (payGroup) =>
+        (payGroup.archived &&
+          hash === `#${cyclesOfPayGroupAnchor(payGroup.id)}`) ||
+        payGroup.cycles.some(
+          (cycle) =>
+            (payGroup.archived || cycle.archived) &&
+            hash === `#${supplementaryCycleAnchor(cycle.id)}`,
+        ),
     ),
   );
   useLeaveUnsaved();
+  // An Archived Pay group's Cycles all show with the Archived ones.
+  const shown = payGroups
+    .map((payGroup) => ({
+      ...payGroup,
+      cycles: payGroup.cycles.filter(
+        (cycle) => (payGroup.archived || cycle.archived) === archived,
+      ),
+    }))
+    .filter(({ archived: itself, cycles }) =>
+      archived ? cycles.length > 0 : !itself,
+    );
+  const showArchived = (
+    <ShowArchived checked={archived} onCheckedChange={setArchived} />
+  );
   return (
     <div className="flex flex-col gap-4">
-      <ul aria-label="Supplementary cycles" className="flex flex-col gap-6">
-        {payGroups.map((payGroup, index) => (
-          <li
-            key={payGroup.id}
-            id={cyclesOfPayGroupAnchor(payGroup.id)}
-            className="flex flex-col gap-2"
-          >
-            <div className="flex items-center gap-2 border-b pb-2">
-              <h3 className="font-medium">{payGroup.name}</h3>
-              {payGroup.archived && <ArchivedBadge />}
-            </div>
-            {payGroup.cycles.filter((cycle) => archived || !cycle.archived)
-              .length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                No Supplementary cycle yet.
-              </p>
-            ) : (
-              <ul className="flex flex-col divide-y">
-                {payGroup.cycles
-                  .filter((cycle) => archived || !cycle.archived)
-                  .map((cycle) => (
+      {shown.length === 0 && (
+        <>
+          {archived ? (
+            <NoMatch
+              noun={supplementaryCycleNoun}
+              filters={["Archived"]}
+              onClear={() => setArchived(false)}
+            />
+          ) : (
+            <NothingYet
+              icon={SupplementaryCycleIcon}
+              noun={supplementaryCycleNoun}
+            />
+          )}
+          {showArchived}
+        </>
+      )}
+      {shown.length > 0 && (
+        <ul aria-label="Supplementary cycles" className="flex flex-col gap-6">
+          {shown.map((payGroup, index) => (
+            <li
+              key={payGroup.id}
+              id={cyclesOfPayGroupAnchor(payGroup.id)}
+              className="flex flex-col gap-2"
+            >
+              <div className="flex items-center gap-2 border-b pb-2">
+                <h3 className="font-medium">{payGroup.name}</h3>
+                {payGroup.archived && <ArchivedBadge />}
+              </div>
+              {payGroup.cycles.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  No Supplementary cycles yet
+                </p>
+              ) : (
+                <ul className="flex flex-col divide-y">
+                  {payGroup.cycles.map((cycle) => (
                     <li
                       key={cycle.id}
                       id={supplementaryCycleAnchor(cycle.id)}
@@ -206,7 +230,7 @@ export default function LegalEntitySupplementaryCycles({
                                 {cycle.milestoneSet.archived && " (Archived)"}
                               </>
                             ) : (
-                              "None"
+                              "None yet"
                             )}
                           </span>
                         )}
@@ -229,35 +253,31 @@ export default function LegalEntitySupplementaryCycles({
                       </span>
                     </li>
                   ))}
-              </ul>
-            )}
-            {(index === payGroups.length - 1 ||
-              (editable && !payGroup.archived)) && (
-              <div className="flex items-center gap-3">
-                {editable && !payGroup.archived && (
-                  <Button variant="outline" size="sm" asChild>
-                    <Link
-                      to={{
-                        pathname: `${legalEntitiesPath}/${params.id}/pay-groups/${payGroup.id}/supplementary-cycles/new`,
-                        search,
-                      }}
-                    >
-                      <PlusIcon aria-hidden className="size-4" />
-                      Add Supplementary cycle
-                    </Link>
-                  </Button>
-                )}
-                {index === payGroups.length - 1 && (
-                  <ShowArchived
-                    checked={archived}
-                    onCheckedChange={setArchived}
-                  />
-                )}
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
+                </ul>
+              )}
+              {(index === shown.length - 1 ||
+                (editable && !payGroup.archived)) && (
+                <div className="flex items-center gap-3">
+                  {editable && !payGroup.archived && (
+                    <Button variant="outline" size="sm" asChild>
+                      <Link
+                        to={{
+                          pathname: `${legalEntitiesPath}/${params.id}/pay-groups/${payGroup.id}/supplementary-cycles/new`,
+                          search,
+                        }}
+                      >
+                        <PlusIcon aria-hidden className="size-4" />
+                        Add Supplementary cycle
+                      </Link>
+                    </Button>
+                  )}
+                  {index === shown.length - 1 && showArchived}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

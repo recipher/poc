@@ -8,7 +8,8 @@ import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
 import { location, renderAt } from "../test/render";
 import { networkFailure, serverError } from "../test/server-action";
-import { expectNoToast } from "../test/toasts";
+import { expectNoToast, findToast, queryToast } from "../test/toasts";
+import { fieldsOf as fieldsOfRow } from "../test/list";
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -36,11 +37,11 @@ const header = () =>
 
 async function listed() {
   const column = await screen.findByRole("region", {
-    name: "Payroll Providers",
+    name: "Payroll providers",
   });
   return within(column)
     .queryAllByRole("listitem")
-    .map((row) => row.querySelector("[data-name]")!.textContent);
+    .map((row) => fieldsOfRow(row)[0]);
 }
 
 async function archive() {
@@ -114,7 +115,7 @@ describe("archiving a Payroll provider", () => {
       name: "Archive Recipher Payroll?",
     });
     expect(dialog).toHaveTextContent(
-      /It has no members\. \d+ Legal Entities still use it: it stays on them and their Pay groups\. It can’t be newly chosen\. You can restore it from Show Archived, which brings back memberships that haven’t ended\./,
+      /It has no members\. \d+ Legal Entities still use it: it stays on them and their Pay groups\. It can’t be newly chosen\. Restoring it brings back memberships that haven’t ended\. To restore it, turn on Show Archived under Filter\./,
     );
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await waitFor(() =>
@@ -124,7 +125,7 @@ describe("archiving a Payroll provider", () => {
 
     await archive();
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast("status")).toHaveTextContent(
       "Archived Recipher Payroll",
     );
     await waitFor(() =>
@@ -148,8 +149,11 @@ describe("archiving a Payroll provider", () => {
 
     await archive();
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast("status")).toHaveTextContent(
       "Archived Recipher Payroll",
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
     );
     expect(await within(header()).findByText("Archived")).toBeInTheDocument();
     await waitFor(() =>
@@ -176,7 +180,7 @@ describe("restoring a Payroll provider", () => {
 
     fireEvent.click(within(header()).getByRole("button", { name: "Restore" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast("status")).toHaveTextContent(
       "Restored Recipher Payroll",
     );
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -204,7 +208,7 @@ describe("a Payroll provider's Archive or restore that fails unexpectedly", () =
     ["the network fails", networkFailure],
     ["the server fails", serverError],
   ])(
-    "keeps an Archive's page as it was when %s, with an error toast",
+    "keeps an Archive's dialog open when %s, saying so, to try again",
     async (_, server) => {
       renderAt(`/providers/${recipherPayroll}`, data, { server });
       await screen.findByRole("heading", {
@@ -214,11 +218,16 @@ describe("a Payroll provider's Archive or restore that fails unexpectedly", () =
 
       await archive();
 
-      expect(await screen.findByRole("alert")).toHaveTextContent(
+      const dialog = screen.getByRole("dialog");
+      expect(await within(dialog).findByRole("alert")).toHaveTextContent(
         "Couldn’t archive Recipher Payroll: something went wrong. Try again.",
       );
-      expect(screen.queryByRole("status")).not.toBeInTheDocument();
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(queryToast("status")).not.toBeInTheDocument();
+      expect(queryToast("alert")).not.toBeInTheDocument();
+      fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+      await waitFor(() =>
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+      );
       expect(within(header()).queryByText("Archived")).not.toBeInTheDocument();
     },
   );
@@ -233,7 +242,7 @@ describe("a Payroll provider's Archive or restore that fails unexpectedly", () =
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Couldn’t restore Recipher Payroll: something went wrong. Try again.",
     );
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(queryToast("status")).not.toBeInTheDocument();
     expect(within(header()).getByText("Archived")).toBeInTheDocument();
   });
 });

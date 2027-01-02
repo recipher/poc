@@ -152,6 +152,25 @@ describe("a Payroll provider's Members tab", () => {
     await waitFor(async () => expect(await rows("Members")).toHaveLength(1));
   });
 
+  it.each([
+    ["red", "paytech.test", "with memberships to lose", "destructive"],
+    ["not red", "zed.test", "with none", "default"],
+  ])(
+    "has a button that's %s to remove %s, %s",
+    async (_, domain, __, variant) => {
+      const { url } = await providerOf(["perry@paytech.test"], {
+        domains: ["paytech.test", "zed.test"],
+      });
+      renderAt(url, data);
+
+      const dialog = await openRemove(domain);
+
+      expect(
+        within(dialog).getByRole("button", { name: "Remove" }),
+      ).toHaveAttribute("data-variant", variant);
+    },
+  );
+
   it("refuses a member at another domain, or one already there", async () => {
     const { url } = await providerOf(["perry@paytech.test"]);
     renderAt(url, data);
@@ -227,9 +246,7 @@ describe("a Payroll provider's Members tab", () => {
         "Couldn’t change perry@paytech.test: they’re no longer a member",
       ),
     ).toBeVisible();
-    expect(
-      await screen.findByText("This Payroll provider has no members yet."),
-    ).toBeVisible();
+    expect(await screen.findByText("No members yet")).toBeVisible();
   });
 
   it("only removes an Archived one's members", async () => {

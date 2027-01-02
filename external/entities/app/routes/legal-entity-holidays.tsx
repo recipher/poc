@@ -1,3 +1,4 @@
+import { invalidIn } from "@poc/ui/react-router";
 import { data, redirect } from "react-router";
 
 import { PartyHolidaysTab } from "../components/party-holidays";
@@ -10,11 +11,11 @@ import {
   requireLegalEntityView,
 } from "../lib/legal-entity-access.server";
 import {
-  toastPartyDay,
   writePartyDay,
   yearOf,
   yearsToOffer,
-} from "../lib/party-holidays-form";
+} from "../lib/party-holidays-form.server";
+import { toastPartyDay } from "../lib/party-holidays-toasts";
 import {
   keepListSearch,
   legalEntitiesPath,
@@ -56,8 +57,9 @@ export async function action({
   const written = await writePartyDay(
     context.get(entitiesDataContext),
     partyOf(params.id),
-    await request.formData(),
+    request,
   );
+  if ("invalid" in written) return written.invalid;
   if ("refused" in written) return written;
   return redirect(
     `${legalEntitiesPath}/${params.id}/holidays/${written.year}${keepListSearch(url.search)}`,
@@ -73,12 +75,16 @@ export async function clientAction({
 
 export default function LegalEntityHolidays({
   loaderData,
+  actionData,
   params,
 }: Route.ComponentProps) {
   const { holidays, years, editable } = loaderData;
   const search = useListSearch();
   return (
     <PartyHolidaysTab
+      // A Closure half written is this record's, not the next one opened.
+      key={params.id}
+      invalid={invalidIn(actionData)}
       holidays={holidays}
       years={years}
       editable={editable}

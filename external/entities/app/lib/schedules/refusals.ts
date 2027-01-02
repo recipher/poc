@@ -22,7 +22,7 @@ export const refusalWords: Record<
   offCycleArchived:
     "A chosen Draft’s Off-cycle has been Archived, so its Schedule can’t be approved. Reload to see them as they are now.",
   payDatePast:
-    "A chosen Off-cycle’s Pay date is past now: pick a new one to generate it again.",
+    "A chosen Off-cycle’s Pay date is past now: choose a new one to generate it again.",
   payGroupArchived:
     "This Pay group has been Archived, so its Schedules can’t be approved.",
   legalEntityArchived:

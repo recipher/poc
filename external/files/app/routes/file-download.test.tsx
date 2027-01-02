@@ -47,7 +47,6 @@ beforeEach(() => {
   vi.spyOn(console, "info").mockImplementation(() => {});
 });
 afterEach(() => {
-  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
@@ -224,7 +223,7 @@ describe("a Transfer's page", () => {
       (await screen.findByText("payslip.pdf")).closest("li")!;
     renderAt(`/transfers/${sent.id}`, { db, storage });
     expect(await row()).toHaveTextContent("Not Collected");
-    expect(screen.getByText("No Downloads yet.")).toBeVisible();
+    expect(screen.getByText("No Downloads yet")).toBeVisible();
 
     await act(async () => {
       await db
@@ -243,7 +242,9 @@ describe("a Transfer's page", () => {
     cleanup();
     renderAt(`/transfers/${sent.id}`, { db, storage });
 
-    expect(await row()).toHaveTextContent("Collected 27 Dec 2026, 10:05");
+    expect(await row()).toHaveTextContent(
+      "Collected 27 Dec 2026, 10:05 UK time",
+    );
     expect(screen.getByText("Collected")).toBeVisible();
   });
 });

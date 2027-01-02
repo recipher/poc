@@ -1,3 +1,4 @@
+import { invalidIn, useLeaveUnsaved } from "@poc/ui/react-router";
 import { data, redirect } from "react-router";
 
 import {
@@ -5,7 +6,7 @@ import {
   requireAdministratorToWrite,
 } from "../lib/fga.server";
 import { OperationsTeamForm } from "../components/operations-team-form";
-import { OperationsTeamNotFound } from "../components/operations-team-not-found";
+import { OperationsTeamNotFound } from "../components/not-found";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { fieldErrors } from "../data/legal-entity-input.server";
 import { operationsTeamEdit } from "../data/operations-team-input.server";
@@ -22,11 +23,9 @@ import {
   operationsTeamNameTaken,
 } from "../lib/operations-teams";
 import {
-  invalidIn,
   toastSaveUnlessArchived,
-  useLeaveUnsaved,
   type ArchivedMeanwhile,
-} from "../lib/submission-toast";
+} from "../lib/record-toasts";
 
 import type { Route } from "./+types/operations-team-edit";
 
@@ -85,7 +84,7 @@ export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  return toastSaveUnlessArchived(serverAction, request, "operationsTeamName");
+  return toastSaveUnlessArchived(serverAction, request);
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {

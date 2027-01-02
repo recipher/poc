@@ -88,6 +88,21 @@ export function ArchiveOpenOnAPhone() {
   return <ArchiveOpen />;
 }
 
+export function ArchiveFromATab() {
+  const { confirming } = useAction("works");
+  return (
+    <Opened>
+      <ArchiveDialog
+        noun={payGroup}
+        name="Brightside Monthly"
+        leaves="It leaves the Pay groups tab."
+        switchOnPage
+        {...confirming}
+      />
+    </Opened>
+  );
+}
+
 export function LongName() {
   return (
     <Opened>
@@ -162,6 +177,7 @@ function FromAMenu() {
         noun={payGroup}
         name="Brightside Monthly"
         leaves="It leaves the Pay groups tab."
+        switchOnPage
         effects="It discards its 2 Draft Schedules, which restoring won’t bring back."
         open={asking}
         onOpenChange={setAsking}
@@ -198,6 +214,23 @@ export function IrreversibleWithAReason() {
   return (
     <Opened>
       <Recall />
+    </Opened>
+  );
+}
+
+export function CancellingSomething() {
+  const { confirming } = useAction("works");
+  return (
+    <Opened>
+      <ConfirmDialog
+        trigger={<Button variant="outline">Cancel request</Button>}
+        verb="Cancel"
+        record="this File request"
+        text="They can’t answer it after this. You can’t undo it."
+        irreversible
+        dismiss="Keep it open"
+        {...confirming}
+      />
     </Opened>
   );
 }

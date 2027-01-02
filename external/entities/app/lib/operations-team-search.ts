@@ -16,13 +16,12 @@ export interface OperationsTeamListSearch {
 export const operationsTeamsPath = "/teams";
 
 export const {
-  searchFor: operationsTeamSearchFor,
+  address: operationsTeamsAddress,
   listSearchOf: operationsTeamListSearchOf,
   tabSearchFor: operationsTeamTabSearchFor,
   keepSearch: keepOperationsTeamSearch,
   pageOf: operationsTeamPageOf,
   useKeptSearch: useOperationsTeamSearch,
-  useListNavigate: useOperationsTeamListNavigate,
 } = listSearchIn<OperationsTeamListSearch>({
   path: operationsTeamsPath,
   paramsOf({ query, country, kind, archived, page, size }) {

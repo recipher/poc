@@ -1,10 +1,11 @@
-import { InformationCircleIcon } from "@heroicons/react/16/solid";
-import { Alert, AlertTitle } from "@poc/ui/components/alert";
-import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { NothingYet } from "@poc/ui/patterns/empty-state";
+import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
 import { Badge } from "@poc/ui/components/badge";
 import { Flag } from "@poc/ui/components/flag";
 import { Link } from "react-router";
 
+import { LegalEntityIcon } from "../components/record-icons";
+import { legalEntityNoun } from "../lib/nouns";
 import { requireAdministrator } from "../lib/fga.server";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import type { PayGroupUser } from "../data/payroll-provider-use.server";
@@ -52,12 +53,11 @@ export default function PayrollProviderUsedBy({
   const { legalEntities } = loaderData;
   if (legalEntities.length === 0) {
     return (
-      <Alert role="note" className="border-0 bg-transparent px-0">
-        <InformationCircleIcon aria-hidden className="size-4" />
-        <AlertTitle>
-          No Legal Entity or Pay group uses this Payroll provider yet.
-        </AlertTitle>
-      </Alert>
+      <NothingYet
+        icon={LegalEntityIcon}
+        noun={legalEntityNoun}
+        line="They appear here once they, or any of their Pay groups, use this Payroll provider."
+      />
     );
   }
   return (

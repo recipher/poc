@@ -2,6 +2,7 @@ import { Alert, AlertDescription, AlertTitle } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
 import { Combobox } from "@poc/ui/components/combobox";
 import { FormField } from "@poc/ui/components/form-field";
+import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
 import { useId, useState } from "react";
 import { Link } from "react-router";
 
@@ -9,8 +10,9 @@ import type { OwnFileRequest, ToUsChoice } from "../data/files.server";
 import { fileKinds } from "../lib/file-kinds";
 import { wantedText } from "../lib/file-requests";
 import { type AnswerTo, sendRefusals, type ToUs } from "../lib/sending";
+import { contentsErrors } from "../lib/send-checks";
 import { counterpartyTypes } from "../lib/transfers";
-import { isReadyToSend, sendingText, useSend } from "../lib/use-send";
+import { isChecking, sendingText, useSend } from "../lib/use-send";
 import { ourName, yourFilesPath } from "../lib/your-files";
 import { FilesField } from "./files-field";
 import { WordsFields } from "./words-fields";
@@ -30,7 +32,6 @@ export function SendToUsForm({
   choices?: readonly ToUsChoice[];
   request?: OwnFileRequest;
 }) {
-  const id = useId();
   const [forKey, setFor] = useState(
     choices.length === 1 ? keyOf(choices[0]!) : "",
   );
@@ -38,9 +39,8 @@ export function SendToUsForm({
   const [title, setTitle] = useState(request?.title ?? "");
   const [message, setMessage] = useState("");
   const kinds = request?.kinds ?? fileKinds;
-  const { files, add, remove, setKind, send, sending, problem } = useSend(
-    kinds.length === 1 ? kinds[0] : undefined,
-  );
+  const { files, add, remove, setKind, send, sending, problem, failure } =
+    useSend(kinds.length === 1 ? kinds[0] : undefined);
 
   const choice = choices.find((each) => keyOf(each) === forKey);
   const legalEntities = choice?.legalEntities ?? [];
@@ -55,15 +55,37 @@ export function SendToUsForm({
         team: legalEntity?.operationsTeam ?? null,
         name: legalEntity?.name ?? null,
       };
-  const ready = ends !== undefined && isReadyToSend(title, files);
+  const filesRefused = failure === "fileNotAllowed";
+  const cannot = Boolean(choice?.refusal);
+  const checks = useInlineChecks({
+    fields: ["from", "legal-entity", "files", "title"],
+    check: () => {
+      if (!request && !choice) return { from: "Choose who you’re sending for" };
+      if (cannot) return { from: "Choose someone you can send for" };
+      return {
+        ...(!ends && { "legal-entity": "Choose a Legal Entity" }),
+        ...contentsErrors(title, files),
+      };
+    },
+    idPrefix: useId(),
+  });
+
+  // With one Counterparty there's nobody else to choose: the alert says why not.
+  const waits =
+    sending || isChecking(files) || (cannot && choices.length === 1);
 
   return (
     <form
+      {...checks.form}
+      // Sent before the page's scripts, a GET would put a title in the address (ADR 0117).
+      method="post"
       aria-label="Send files"
       className="flex max-w-2xl flex-col gap-6"
       onSubmit={(event) => {
+        checks.form.onSubmit(event);
+        if (event.defaultPrevented) return;
         event.preventDefault();
-        if (!ready || sending) return;
+        if (!ends || waits) return;
         void send({ ends, title, message });
       }}
     >
@@ -84,14 +106,12 @@ export function SendToUsForm({
         )}
       </div>
       {choices.length > 1 && (
-        <FormField
-          name="from"
-          id={`${id}-from`}
-          label="Who are you sending for?"
-        >
+        <FormField {...checks.field("from")} label="Who are you sending for?">
           {(control) => (
             <Combobox
               {...control}
+              name="from"
+              aria-required
               className="w-full"
               disabled={sending}
               options={choices.map((each) => ({
@@ -119,13 +139,14 @@ export function SendToUsForm({
             <FormField
               // Another Counterparty's are other choices.
               key={forKey}
-              name="legal-entity"
-              id={`${id}-legal-entity`}
+              {...checks.field("legal-entity")}
               label="Legal Entity"
             >
               {(control) => (
                 <Combobox
                   {...control}
+                  name="legal-entity"
+                  aria-required
                   className="w-full"
                   disabled={sending}
                   options={legalEntities.map(({ id, name }) => ({
@@ -140,6 +161,10 @@ export function SendToUsForm({
             </FormField>
           )}
           <FilesField
+            field={{
+              ...checks.field("files"),
+              ...(filesRefused && { error: problem }),
+            }}
             files={files}
             kinds={kinds}
             onAdd={add}
@@ -148,6 +173,7 @@ export function SendToUsForm({
             sending={sending}
           />
           <WordsFields
+            field={checks.field}
             title={title}
             onTitle={setTitle}
             message={message}
@@ -156,8 +182,8 @@ export function SendToUsForm({
           />
         </>
       )}
-      {problem && (
-        <Alert variant="destructive">
+      {problem && !filesRefused && (
+        <Alert tone="critical">
           <AlertTitle>Not sent</AlertTitle>
           <AlertDescription>{problem}</AlertDescription>
         </Alert>
@@ -169,7 +195,7 @@ export function SendToUsForm({
         <p role="status" className="text-sm text-muted-foreground">
           {sending && sendingText(files)}
         </p>
-        <Button type="submit" disabled={!ready || sending}>
+        <Button type="submit" disabled={waits}>
           Send
         </Button>
       </div>

@@ -1,4 +1,3 @@
-import { ExclamationTriangleIcon } from "@heroicons/react/16/solid";
 import { Alert, AlertDescription, AlertTitle } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
 
@@ -22,7 +21,7 @@ export function ReviewWarnings({
 }) {
   if (!answer.ok && answer.failure === "unanswered") {
     return (
-      <Alert variant="destructive">
+      <Alert tone="critical">
         <AlertTitle>Files couldn’t check this</AlertTitle>
         <AlertDescription>
           Nothing has been sent.
@@ -54,8 +53,7 @@ export function ReviewWarnings({
     : [sendRefusals[answer.failure as keyof typeof sendRefusals]];
   if (warnings.length === 0) return null;
   return (
-    <Alert className="border-amber-500/40 bg-amber-500/5">
-      <ExclamationTriangleIcon aria-hidden className="size-4" />
+    <Alert tone={answer.ok ? "warning" : "critical"}>
       <AlertTitle>
         {answer.ok ? "Check before you send" : "You can’t send to them"}
       </AlertTitle>

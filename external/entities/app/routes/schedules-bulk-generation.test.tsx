@@ -165,7 +165,7 @@ describe("/schedules/bulk-generations/:id", () => {
     const shown = await page();
     expect(shown).toHaveTextContent(/Every Cycle of Monthly · Payroll \w+ Ltd/);
     expect(shown).toHaveTextContent("Dec 2026 – Dec 2027");
-    expect(shown).toHaveTextContent("Started by Alice");
+    expect(shown).toHaveTextContent(/Started by\s*Alice, \d/);
     expect(
       within(shown).getByRole("progressbar", { name: "Cycles done" }),
     ).toHaveAttribute("aria-valuenow", "0");

@@ -19,6 +19,7 @@ import {
 } from "../test/schedules";
 import { networkFailure, serverError } from "../test/server-action";
 import { regularCycleOf } from "../lib/schedules/schedule-keys";
+import { expectNoToast, findToast, queryToast } from "../test/toasts";
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -130,6 +131,9 @@ async function closeMenu() {
   await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
 }
 
+const dialogGone = () =>
+  waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
 async function archive(name: string) {
   fireEvent.click(await action(name, "Archive"));
   fireEvent.click(
@@ -146,7 +150,6 @@ describe("the Pay groups tab's actions", () => {
     await addPayGroup(id, "Weekly");
     await addPayGroup(id, "Old", true);
     renderAt(`/entities/${id}`, data);
-    await showArchived();
 
     for (const name of ["Monthly", "Weekly"]) {
       expect(await actions(name)).toEqual([
@@ -160,6 +163,7 @@ describe("the Pay groups tab's actions", () => {
       ).not.toHaveAttribute("aria-disabled");
       await closeMenu();
     }
+    await showArchived();
     expect(await actions("Old")).toEqual(["Edit", "View Schedules", "Restore"]);
   });
 
@@ -212,7 +216,7 @@ describe("the Pay groups tab's actions", () => {
 });
 
 describe("archiving a Pay group", () => {
-  it("asks first, then shows it Archived and last, with the header and a toast, keeping the list's query", async () => {
+  it("asks first, then shows it only under Show Archived, with the header and a toast, keeping the list's query", async () => {
     const id = await addLegalEntity();
     await addPayGroup(id, "Monthly");
     await addPayGroup(id, "Weekly", false, {
@@ -221,7 +225,6 @@ describe("archiving a Pay group", () => {
       rule: { kind: "days-after-end", days: 3 },
     });
     renderAt(`/entities/${id}?q=payroll`, data);
-    await showArchived();
     await row("Monthly");
     expect(headerPayGroups()).toBe("Pay groups: 2: Monthly, Weekly");
 
@@ -229,18 +232,18 @@ describe("archiving a Pay group", () => {
     const dialog = await screen.findByRole("dialog", {
       name: "Archive Monthly?",
     });
+    expect(dialog).toHaveAccessibleDescription(
+      "It leaves the Pay groups tab. To restore it, turn on Show Archived.",
+    );
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(await listed()).toEqual(["Monthly", "Weekly"]);
 
     await archive("Monthly");
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Archived Monthly",
-    );
-    await waitFor(async () =>
-      expect(await listed()).toEqual(["Weekly", "Monthly (Archived)"]),
-    );
+    expect(await findToast("status")).toHaveTextContent("Archived Monthly");
+    await dialogGone();
+    expect(await listed()).toEqual(["Weekly"]);
     expect(headerPayGroups()).toBe(
       "Pay group: Weekly from Mon 5 Jan 2026 · paid 3 days after the period ends",
     );
@@ -249,6 +252,9 @@ describe("archiving a Pay group", () => {
       "aria-disabled",
       "true",
     );
+    await closeMenu();
+    await showArchived();
+    expect(await listed()).toEqual(["Monthly (Archived)"]);
   });
 
   it("refuses the last open Pay group, though the page didn't know, and shows it as it is", async () => {
@@ -256,30 +262,28 @@ describe("archiving a Pay group", () => {
     await addPayGroup(id, "Monthly");
     const weekly = await addPayGroup(id, "Weekly");
     renderAt(`/entities/${id}`, data);
-    await showArchived();
     await row("Monthly");
     await data.archivePayGroup(id, weekly);
 
     await archive("Monthly");
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
+    expect(await findToast("alert")).toHaveTextContent(
       "Couldn’t archive Monthly: a Legal Entity needs at least one Pay group",
     );
-    await waitFor(async () =>
-      expect(await listed()).toEqual(["Monthly", "Weekly (Archived)"]),
-    );
+    await dialogGone();
+    await waitFor(async () => expect(await listed()).toEqual(["Monthly"]));
     expect(await action("Monthly", "Archive")).toHaveAttribute(
       "aria-disabled",
       "true",
     );
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(queryToast("status")).toBeNull();
   });
 
   it.each([
     ["the network fails", networkFailure],
     ["the server fails", serverError],
   ])(
-    "keeps the tab as it was when %s, with an error toast",
+    "stays open when %s, saying so, with the tab as it was",
     async (_, server) => {
       const id = await addLegalEntity();
       await addPayGroup(id, "Monthly");
@@ -288,11 +292,13 @@ describe("archiving a Pay group", () => {
 
       await archive("Monthly");
 
-      expect(await screen.findByRole("alert")).toHaveTextContent(
+      const dialog = await screen.findByRole("dialog");
+      expect(await within(dialog).findByRole("alert")).toHaveTextContent(
         "Couldn’t archive Monthly: something went wrong. Try again.",
       );
-      expect(screen.queryByRole("status")).toBeNull();
-      expect(screen.queryByRole("dialog")).toBeNull();
+      await expectNoToast();
+      fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+      await dialogGone();
       expect(await listed()).toEqual(["Monthly", "Weekly"]);
     },
   );
@@ -312,13 +318,13 @@ describe("restoring a Pay group", () => {
 
     fireEvent.click(await action("Weekly", "Restore"));
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Restored Weekly",
-    );
+    expect(await findToast("status")).toHaveTextContent("Restored Weekly");
     expect(screen.queryByRole("dialog")).toBeNull();
-    await waitFor(async () =>
-      expect(await listed()).toEqual(["Monthly", "Weekly"]),
-    );
+    expect(
+      await screen.findByText("No Archived Pay groups"),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(await listed()).toEqual(["Monthly", "Weekly"]);
     expect(headerPayGroups()).toBe("Pay groups: 2: Monthly, Weekly");
     expect(location()).toBe(`/entities/${id}?q=payroll`);
   });
@@ -344,7 +350,7 @@ describe("restoring a Pay group", () => {
         ).queryAllByRole("button"),
       ).toEqual([]),
     );
-    expect(await listed()).toEqual(["Monthly", "Weekly (Archived)"]);
+    expect(await listed()).toEqual(["Weekly (Archived)"]);
   });
 
   it("keeps the tab as it was when the server fails, with an error toast", async () => {
@@ -359,7 +365,7 @@ describe("restoring a Pay group", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Couldn’t restore Weekly: something went wrong. Try again.",
     );
-    expect(await listed()).toEqual(["Monthly", "Weekly (Archived)"]);
+    expect(await listed()).toEqual(["Weekly (Archived)"]);
   });
 });
 
@@ -371,7 +377,7 @@ describe("restoring a Legal Entity", () => {
     await addPayGroup(id, "Old", true);
     renderAt(`/entities/${id}`, data);
     await showArchived();
-    await row("Monthly");
+    await row("Old");
 
     fireEvent.click(
       within(screen.getByRole("article").querySelector("header")!).getByRole(
@@ -387,9 +393,10 @@ describe("restoring a Legal Entity", () => {
         }),
       ).toBeInTheDocument(),
     );
-    expect(await listed()).toEqual(["Monthly", "Weekly", "Old (Archived)"]);
     expect(await actions("Old")).toEqual(["Edit", "View Schedules", "Restore"]);
     await closeMenu();
+    await showArchived();
+    expect(await listed()).toEqual(["Monthly", "Weekly"]);
     expect(await action("Monthly", "Archive")).not.toHaveAttribute(
       "aria-disabled",
     );

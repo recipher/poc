@@ -20,13 +20,12 @@ export interface MilestoneSetListSearch {
 export const milestoneSetsPath = "/milestones";
 
 export const {
-  searchFor: milestoneSetSearchFor,
+  address: milestoneSetsAddress,
   listSearchOf: milestoneSetListSearchOf,
   tabSearchFor: milestoneSetTabSearchFor,
   keepSearch: keepMilestoneSetSearch,
   pageOf: milestoneSetPageOf,
   useKeptSearch: useMilestoneSetSearch,
-  useListNavigate: useMilestoneSetListNavigate,
 } = listSearchIn<MilestoneSetListSearch>({
   path: milestoneSetsPath,
   paramsOf({ query, frequency, kind, archived, page, size }) {

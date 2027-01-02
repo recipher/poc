@@ -63,9 +63,9 @@ async function tooltipOf(trigger: Element) {
   const tooltip = await screen.findByRole("tooltip");
   const shown = {
     text: tooltip.textContent,
-    colour: document
+    tone: document
       .querySelector("[data-slot=tooltip-content]")
-      ?.getAttribute("data-colour"),
+      ?.getAttribute("data-tone"),
   };
   await act(async () => {
     fireEvent.blur(trigger);
@@ -111,7 +111,7 @@ async function movePayrollProvider(id: string, country: Country) {
 }
 
 describe("a Pay period's status tooltip", () => {
-  it("gives each period's status in words, coloured by it", async () => {
+  it("gives each period's status in words, with its Tone", async () => {
     const added = await addSchedulablePayGroup(owner, data, "HU");
     await holdCountryYears(owner, "HU", { 2026: {}, 2027: {} });
     await holdCountryYears(owner, "SK", {
@@ -129,23 +129,23 @@ describe("a Pay period's status tooltip", () => {
 
     expect(await statusOf("Dec 2026")).toEqual({
       text: "Draft · Replaces v1",
-      colour: "amber",
+      tone: "progress",
     });
     expect(await statusOf("Jan 2027")).toEqual({
       text: "Live v1",
-      colour: "green",
+      tone: "success",
     });
     expect(await statusOf("Feb 2027")).toEqual({
       text: "Draft · New",
-      colour: "amber",
+      tone: "progress",
     });
     expect(await statusOf("Mar 2027")).toEqual({
       text: "No Schedule",
-      colour: "plain",
+      tone: "neutral",
     });
   });
 
-  it("stripes each period as the calendars colour it: Live green, a Draft amber", async () => {
+  it("badges each period in the Tone the calendars tint it", async () => {
     const added = await addSchedulablePayGroup(owner, data, "MT");
     await holdCountryYears(owner, "MT", { 2026: {}, 2027: {} });
     await generate(added.payGroupId, "2026-12-01", "2026-12-01");
@@ -155,13 +155,19 @@ describe("a Pay period's status tooltip", () => {
     renderAt(`/schedules/${added.payGroupId}`, data);
     await showPeriodsWithoutASchedule();
 
-    const stripe = async (label: string) =>
-      (await row(label)).querySelector("td")!;
-    expect(await stripe("Dec 2026")).toHaveClass("bg-emerald-500");
-    expect(await stripe("Jan 2027")).toHaveClass("bg-amber-500");
-    expect(await stripe("Feb 2027")).not.toHaveClass(
-      "bg-emerald-500",
-      "bg-amber-500",
+    const badge = async (label: string, status: string) =>
+      within(await row(label)).getByText(status);
+    expect(await badge("Dec 2026", "Live v1")).toHaveAttribute(
+      "data-tone",
+      "success",
+    );
+    expect(await badge("Jan 2027", "Draft · New")).toHaveAttribute(
+      "data-tone",
+      "progress",
+    );
+    expect(await badge("Feb 2027", "No Schedule")).toHaveAttribute(
+      "data-tone",
+      "neutral",
     );
   });
 
@@ -182,11 +188,11 @@ describe("a Pay period's status tooltip", () => {
 
     expect(await statusOf("Dec 2026")).toEqual({
       text: "Live v2",
-      colour: "green",
+      tone: "success",
     });
   });
 
-  it("is red, saying so, for an Out of date Draft", async () => {
+  it("is critical, saying so, for an Out of date Draft", async () => {
     const added = await addSchedulablePayGroup(owner, data, "HR");
     await holdCountryYears(owner, "HR", { 2026: {}, 2027: {} });
     await generate(added.payGroupId, "2026-12-01", "2027-01-01");
@@ -201,11 +207,11 @@ describe("a Pay period's status tooltip", () => {
 
     expect(await statusOf("Jan 2027")).toEqual({
       text: "Draft · New · Out of date",
-      colour: "red",
+      tone: "critical",
     });
     expect(await statusOf("Dec 2026")).toEqual({
       text: "Draft · New",
-      colour: "amber",
+      tone: "progress",
     });
   });
 });

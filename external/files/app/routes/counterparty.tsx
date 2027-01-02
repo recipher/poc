@@ -1,17 +1,23 @@
+import { UserIcon } from "@heroicons/react/20/solid";
 import { useNudges } from "@poc/nudge/react-router";
-import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
 import { Pager } from "@poc/ui/components/pager";
+import { EmptyState } from "@poc/ui/patterns/empty-state";
+import { RecordHeader } from "@poc/ui/patterns/record-header";
 import { data, Link, useLocation } from "react-router";
 
+import { BackToList } from "../components/back-to";
 import { EntriesTable } from "../components/entries-table";
+import { ListLoading } from "../components/list-loading";
 import { NewWith } from "../components/new-with";
+import { CounterpartyNotFound } from "../components/not-found";
 import { OtherAppLink } from "../components/other-app-link";
 import type { CounterpartyPage } from "../data/files.server";
 import { detailOf } from "../lib/counterparties";
 import { exchangedParam } from "../lib/everything";
 import { newFileRequestPath } from "../lib/file-requests";
 import { askFiles } from "../lib/files-data.server";
-import { askedPageOf, listPageHref } from "../lib/list-page";
+import { askedPageOf, listPageHref, pageSize } from "../lib/list-page";
 import { counterpartyPage } from "../lib/other-apps";
 import {
   type CounterpartyType,
@@ -41,6 +47,8 @@ export async function loader({ params, url, context }: Route.LoaderArgs) {
 /** Never its name: the Shell passes the page's title on (ADR 0117). */
 export const meta = () => [{ title: "Counterparty" }];
 
+export const ErrorBoundary = CounterpartyNotFound;
+
 export default function Counterparty({ loaderData }: Route.ComponentProps) {
   // A Nudge never says whose it is (ADR 0117).
   useNudges({ kinds: ["transfer", "file-request"] });
@@ -50,62 +58,66 @@ export default function Counterparty({ loaderData }: Route.ComponentProps) {
   const starts = counterparty.type !== "payroll_provider" || openers.length > 0;
   return (
     <article className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="min-w-0 text-xl font-semibold break-words">
-              <OtherAppLink
-                page={counterpartyPage(counterparty)}
-                name={counterparty.name}
+      <BackToList />
+      <RecordHeader
+        title={
+          <span className="wrap-anywhere">
+            <OtherAppLink
+              page={counterpartyPage(counterparty)}
+              name={counterparty.name}
+            />
+          </span>
+        }
+        badges={counterparty.archived && <ArchivedBadge />}
+        summary={[counterpartyTypes[counterparty.type], detailOf(counterparty)]
+          .filter(Boolean)
+          .join(" · ")}
+        actions={
+          starts && (
+            <div className="flex gap-2">
+              <NewWith
+                label="Ask for files"
+                path={newFileRequestPath}
+                newWith={newWith}
+                variant="outline"
               />
-            </h2>
-            {counterparty.archived && <ArchivedBadge />}
-          </div>
-          <p className="text-sm break-words text-muted-foreground">
-            {[counterpartyTypes[counterparty.type], detailOf(counterparty)]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
-        </div>
-        {starts && (
-          <div className="flex flex-wrap gap-2">
-            <NewWith
-              label="Ask for files"
-              path={newFileRequestPath}
-              newWith={newWith}
-              variant="outline"
-            />
-            <NewWith
-              label="Send files"
-              path={newTransferPath}
-              newWith={newWith}
-            />
-          </div>
-        )}
-      </header>
+              <NewWith
+                label="Send files"
+                path={newTransferPath}
+                newWith={newWith}
+              />
+            </div>
+          )
+        }
+        details={[]}
+      />
       <CanOpen openers={openers} />
       <section aria-labelledby="exchanged" className="flex flex-col gap-2">
         <h3 id="exchanged" className="font-medium">
           Everything exchanged
         </h3>
-        <EntriesTable
-          label="Everything exchanged"
-          entries={exchanged.entries}
-          who={false}
-        />
-        <Pager
-          page={exchanged.page}
-          pages={exchanged.pages}
-          href={(to) =>
-            listPageHref(
-              pathname,
-              new URLSearchParams(search),
-              exchangedParam,
-              to,
-            )
-          }
-          renderLink={({ href, ...props }) => <Link to={href} {...props} />}
-        />
+        <ListLoading label="Everything exchanged" params={[exchangedParam]}>
+          <EntriesTable
+            label="Everything exchanged"
+            entries={exchanged.entries}
+            who={false}
+          />
+          <Pager
+            page={exchanged.page}
+            pages={exchanged.pages}
+            size={pageSize}
+            total={exchanged.found}
+            href={(to) =>
+              listPageHref(
+                pathname,
+                new URLSearchParams(search),
+                exchangedParam,
+                to,
+              )
+            }
+            renderLink={({ href, ...props }) => <Link to={href} {...props} />}
+          />
+        </ListLoading>
       </section>
     </article>
   );
@@ -118,9 +130,7 @@ function CanOpen({ openers }: Pick<CounterpartyPage, "openers">) {
         Who can open files
       </h3>
       {openers.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          Nobody there can open files yet.
-        </p>
+        <EmptyState icon={UserIcon}>Nobody there can open files yet</EmptyState>
       ) : (
         <ul className="max-w-xl divide-y rounded-md border text-sm">
           {openers.map(({ name, email, role }) => (

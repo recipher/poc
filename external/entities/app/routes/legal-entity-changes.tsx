@@ -3,11 +3,11 @@ import {
   countryValue,
   isOneOf,
   rawValue,
+  regionValue,
   yesNo,
   type ChangeField,
-} from "@poc/ui/components/changes-tab";
-import { regionValue } from "@poc/ui/components/country-and-region";
-import { isDate } from "@poc/ui/lib/date";
+} from "@poc/ui/patterns/changes-tab";
+import { formatDate, isDate } from "@poc/ui/lib/date";
 import { Link, useLocation } from "react-router";
 
 import { requireLegalEntityManager } from "../lib/legal-entity-access.server";
@@ -20,7 +20,6 @@ import type { OperationsTeam } from "../lib/operations-teams";
 import type { PayrollProvider } from "../lib/payroll-providers";
 import {
   followsLegalEntity,
-  formatWeekdayDate,
   payDateRuleInWords,
   payDateRuleKinds,
   payFrequencies,
@@ -68,14 +67,14 @@ function fieldsOf(
       label: "Operations team",
       format: (value) =>
         value === null
-          ? "None"
+          ? rawValue(value)
           : typeof value === "string"
             ? (operationsTeams.find(({ id }) => id === value)?.name ?? value)
             : rawValue(value),
     },
     registrationNumber: {
       label: "Registration number",
-      format: (value) => (value === null ? "None" : rawValue(value)),
+      format: (value) => rawValue(value),
     },
     name: { label: "Name" },
     frequency: {
@@ -89,9 +88,9 @@ function fieldsOf(
       label: "Period start",
       format: (value) =>
         value === null
-          ? "None"
+          ? rawValue(value)
           : typeof value === "string" && isDate(value)
-            ? formatWeekdayDate(value)
+            ? formatDate(value, { weekday: true })
             : rawValue(value),
     },
     rule: {
@@ -184,8 +183,16 @@ function withoutOwner(fields: Record<string, unknown>) {
 export default function LegalEntityChanges({
   loaderData,
 }: Route.ComponentProps) {
-  const { changes, page, pages, accounts, payrollProviders, operationsTeams } =
-    loaderData;
+  const {
+    changes,
+    page,
+    pages,
+    size,
+    total,
+    accounts,
+    payrollProviders,
+    operationsTeams,
+  } = loaderData;
   const { pathname, search } = useLocation();
 
   return (
@@ -193,6 +200,8 @@ export default function LegalEntityChanges({
       changes={changes}
       page={page}
       pages={pages}
+      size={size}
+      total={total}
       fields={fieldsOf(accounts, payrollProviders, operationsTeams)}
       showArchiveFields
       // Previous and Next keep the list's search, so it doesn't reset.

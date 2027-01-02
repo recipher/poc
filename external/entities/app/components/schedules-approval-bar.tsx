@@ -1,91 +1,64 @@
 import { TrashIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@poc/ui/components/dialog";
-import { useState } from "react";
-import { Form, useNavigation } from "react-router";
+import { ConfirmDialog } from "@poc/ui/patterns/confirm-dialog";
+import { useSubmission } from "@poc/ui/react-router";
+import type { ReactNode } from "react";
+import { Form } from "react-router";
 
-import { ApproveSchedules, type DraftToApprove } from "./approve-schedules";
+import {
+  ApproveSchedules,
+  ChosenDrafts,
+  type DraftToApprove,
+} from "./approve-schedules";
 
 export function SchedulesApprovalBar({
   chosen,
   payGroupName,
+  refusal,
 }: {
   chosen: readonly DraftToApprove[];
   payGroupName: string;
+  /** Why the last approved or discarded were refused, for the dialog that asked. */
+  refusal: ReactNode;
 }) {
-  const approving = useNavigation().state === "submitting";
-  return (
-    <div className="flex items-center gap-3">
-      <ApproveSchedules chosen={chosen} payGroupName={payGroupName} />
-      <DiscardButton
-        chosen={chosen}
-        payGroupName={payGroupName}
-        busy={approving}
-      />
-    </div>
-  );
-}
-
-function DiscardButton({
-  chosen,
-  payGroupName,
-  busy,
-}: {
-  chosen: readonly { draft: { id: string } }[];
-  payGroupName: string;
-  busy: boolean;
-}) {
-  const [open, setOpen] = useState(false);
+  const discarding = useSubmission({ intent: "discard" });
   const count = chosen.length;
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button size="sm" variant="outline" disabled={count === 0 || busy}>
-          <TrashIcon aria-hidden className="size-4" />
-          Discard {count}
-        </Button>
-      </DialogTrigger>
-      <DialogContent showCloseButton={false}>
-        <DialogHeader>
-          <DialogTitle>
-            Discard {count} {count === 1 ? "Draft" : "Drafts"}?
-          </DialogTitle>
-          <DialogDescription>
-            Their periods keep any Live Schedules. Generate again to draft them
-            anew.
-          </DialogDescription>
-        </DialogHeader>
-        <Form method="post" onSubmit={() => setOpen(false)}>
-          <input type="hidden" name="payGroupName" value={payGroupName} />
-          {chosen.map(({ draft }) => (
-            <input key={draft.id} type="hidden" name="draft" value={draft.id} />
-          ))}
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button type="button" variant="outline">
-                Cancel
-              </Button>
-            </DialogClose>
-            <Button
-              type="submit"
-              name="intent"
-              value="discard"
-              variant="destructive"
-            >
-              Discard
-            </Button>
-          </DialogFooter>
-        </Form>
-      </DialogContent>
-    </Dialog>
+    <div className="flex flex-wrap items-center gap-3">
+      <ApproveSchedules
+        chosen={chosen}
+        payGroupName={payGroupName}
+        refusal={refusal}
+      />
+      <ConfirmDialog
+        trigger={
+          <Button size="sm" variant="outline" disabled={count === 0}>
+            <TrashIcon aria-hidden className="size-4" />
+            Discard {count}
+          </Button>
+        }
+        verb="Discard"
+        record={count === 1 ? "1 Draft" : `${count} Drafts`}
+        text={
+          <p>
+            Any Live Schedules for their Pay periods stay. You can’t undo this,
+            but you can generate them again.
+          </p>
+        }
+        irreversible
+        running={discarding.running}
+        error={discarding.error ?? refusal}
+        renderForm={({ children, ...props }) => (
+          <Form method="post" {...props}>
+            <ChosenDrafts
+              intent="discard"
+              payGroupName={payGroupName}
+              chosen={chosen}
+            />
+            {children}
+          </Form>
+        )}
+      />
+    </div>
   );
 }

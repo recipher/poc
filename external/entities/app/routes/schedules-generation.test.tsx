@@ -195,7 +195,7 @@ describe("/schedules/:payGroupId/generations/:generationId", () => {
       (await result()).getByRole("button", { name: "Approve its 2 Drafts…" }),
     );
     const dialog = await screen.findByRole("dialog", {
-      name: "Approve 2: 2 new, 0 replace Live",
+      name: "Approve 2 Schedules?",
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Approve" }));
 
@@ -250,7 +250,7 @@ describe("/schedules/:payGroupId/generations/:generationId", () => {
     fireEvent.click(
       within(
         await screen.findByRole("dialog", {
-          name: "Approve 2: 2 new, 0 replace Live",
+          name: "Approve 2 Schedules?",
         }),
       ).getByRole("button", { name: "Approve" }),
     );
@@ -330,7 +330,7 @@ describe("/schedules/:payGroupId/generations", () => {
     renderAt(`/schedules/${payGroupId}/generations`, data);
 
     expect(
-      await within(await pane()).findByText("No Generations yet."),
+      await within(await pane()).findByText("No Generations yet"),
     ).toBeVisible();
   });
 });

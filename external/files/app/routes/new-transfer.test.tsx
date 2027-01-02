@@ -50,7 +50,6 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
-  vi.unstubAllGlobals();
 });
 
 const file = (
@@ -86,6 +85,8 @@ async function press(name: string) {
   await waitFor(() => expect(button(name)).toBeEnabled());
   fireEvent.click(button(name));
 }
+
+const whoTo = () => screen.getByRole("radiogroup", { name: "Who to" });
 
 const send = () => button("Send to Oliver Bennett");
 
@@ -132,18 +133,19 @@ describe("whom the send form offers", () => {
 
     const offered = screen.getAllByRole("radio");
     expect(offered.map((each) => each.closest("label")!.textContent)).toEqual([
-      "Brightside Homestomhughes@recipher.co.uk · United StatesAccount",
-      "Callum Reidcallumreid@recipher.co.uk · Brightside Homes · United KingdomWorker",
-      "Northgate Payroll ServicesUnited KingdomPayroll provider",
-      "Recipher PayrollUnited KingdomPayroll provider",
+      "Brightside HomesAccount · tomhughes@recipher.co.uk · United States",
+      "Callum ReidWorker · callumreid@recipher.co.uk · Brightside Homes · United Kingdom",
+      "Northgate Payroll ServicesPayroll provider · United Kingdom",
+      "Recipher PayrollPayroll provider · United Kingdom",
     ]);
     for (const each of offered) expect(each).not.toBeChecked();
-    expect(button("Next")).toBeDisabled();
+    fireEvent.click(button("Next"));
+    expect(whoTo()).toHaveAccessibleDescription("Choose who to send to");
   });
 
   it("is found by name or email, and never hides the one chosen", async () => {
     await opened();
-    fireEvent.change(screen.getByRole("searchbox", { name: "Who to" }), {
+    fireEvent.change(screen.getByRole("searchbox", { name: /^Who to/ }), {
       target: { value: "PRIYASHAH@" },
     });
 
@@ -163,7 +165,6 @@ describe("whom the send form offers", () => {
     for (const each of screen.getAllByRole("radio")) {
       expect(each).not.toBeChecked();
     }
-    expect(button("Next")).toBeDisabled();
   });
 
   it("goes by one of the sender's teams for someone with no Legal Entity", async () => {
@@ -176,7 +177,10 @@ describe("whom the send form offers", () => {
     fireEvent.click(await person(/^Hannah Price/));
     expect(screen.queryByRole("radio", { name: /^Oliver/ })).toBeNull();
     // Whose team is never assumed.
-    expect(button("Next")).toBeDisabled();
+    fireEvent.click(button("Next"));
+    expect(
+      screen.getByRole("combobox", { name: "Your Operations team" }),
+    ).toHaveAccessibleDescription("Choose an Operations team");
     await pick("Your Operations team", "UK Payroll Team");
     await press("Next");
     titled("Your contract");
@@ -200,7 +204,7 @@ describe("whom the send form offers", () => {
     });
 
     expect(
-      await screen.findByText("Only members of a Payroll team can send files."),
+      await screen.findByText("Only members of a Payroll team can send files"),
     ).toBeVisible();
   });
 });
@@ -216,7 +220,10 @@ describe("checking whom it's to", () => {
 
     expect(await screen.findByText("You can’t send to them")).toBeVisible();
     expect(screen.getByText(/^Nobody there can open files yet/)).toBeVisible();
-    expect(button("Next")).toBeDisabled();
+    await press("Next");
+    expect(whoTo()).toHaveAccessibleDescription(
+      "Choose someone you can send to",
+    );
   });
 
   describe("a Payroll provider with no Overseas basis", () => {
@@ -236,7 +243,8 @@ describe("checking whom it's to", () => {
       expect(
         screen.getByText(/no Overseas basis.*An Administrator can record one/),
       ).toBeVisible();
-      expect(button("Next")).toBeDisabled();
+      await press("Next");
+      expect(whoTo()).toBeVisible();
     }
     const record = { name: "Record an Overseas basis" };
 
@@ -286,28 +294,60 @@ describe("checking whom it's to", () => {
 describe("the files step", () => {
   it("goes no further until each part is there", async () => {
     await choosingFiles();
-    expect(button("Next")).toBeDisabled();
+    titled(" ");
+    await press("Next");
+    const choose = button(/^Choose files/);
+    expect(choose).toHaveAccessibleDescription(/Choose at least one file$/);
+    expect(choose).toHaveFocus();
+    expect(screen.getByLabelText("Title")).toHaveAccessibleDescription(
+      "Enter a title",
+    );
+    titled("November pay");
+
     add(file("payslip.pdf"));
-    expect(button("Next")).toBeDisabled();
+    await press("Next");
+    await waitFor(() =>
+      expect(
+        screen.getByRole("combobox", { name: "What payslip.pdf is" }),
+      ).toHaveAccessibleDescription("Choose what each file is"),
+    );
     expect(screen.queryByText(/^Available until/)).toBeNull();
     await kind("payslip.pdf", "Payslip");
     expect(screen.getByText(/^Available until/)).toBeVisible();
-    expect(button("Next")).toBeEnabled();
+    await press("Next");
+    expect(
+      await screen.findByRole("heading", { name: "Is this right?" }),
+    ).toBeVisible();
   });
 
   it("says at once which files can't be sent, until they're removed", async () => {
     await choosingFiles();
     add(file("payslip.pdf"), file("macro.xlsm"));
+    await press("Next");
+    await waitFor(() =>
+      expect(
+        screen.getByRole("combobox", { name: "What payslip.pdf is" }),
+      ).toHaveAccessibleDescription(
+        "Remove each file that can’t be sent, and choose what the others are",
+      ),
+    );
+    expect(
+      screen.getByRole("combobox", { name: "What macro.xlsm is" }),
+    ).not.toBeInvalid();
     await kind("payslip.pdf", "Payslip");
 
     const row = screen.getByText("macro.xlsm").closest("li")!;
     expect(
       within(row).getByText(/Files doesn’t take this format/),
     ).toBeVisible();
-    expect(button("Next")).toBeDisabled();
+    await press("Next");
+    expect(button(/^Choose files/)).toHaveAccessibleDescription(
+      /Remove each file that can’t be sent$/,
+    );
 
     fireEvent.click(button("Remove macro.xlsm"));
-    expect(button("Next")).toBeEnabled();
+    await press("Next");
+    await screen.findByRole("heading", { name: "Is this right?" });
   });
 
   it("says to remove passwords, and which files have one, before uploading", async () => {
@@ -335,7 +375,6 @@ describe("the files step", () => {
       ),
     ).toBeVisible();
     expect(await within(row("good.xlsx")).findByText("5 KB")).toBeVisible();
-    expect(button("Next")).toBeDisabled();
     expect(asked[uploadsPath]).toBe(0);
   });
 
@@ -367,7 +406,6 @@ describe("the files step", () => {
     titled("Inputs");
     add(file("inputs.csv"));
     await kind("inputs.csv", "Payroll input");
-    expect(button("Next")).toBeEnabled();
 
     fireEvent.click(button("Back"));
     fireEvent.click(await person(/^Oliver Bennett/));
@@ -375,7 +413,10 @@ describe("the files step", () => {
 
     const picker = screen.getByRole("combobox", { name: "What inputs.csv is" });
     expect(picker).toHaveTextContent("What is it?");
-    expect(button("Next")).toBeDisabled();
+    await press("Next");
+    await waitFor(() =>
+      expect(picker).toHaveAccessibleDescription("Choose what each file is"),
+    );
     fireEvent.keyDown(picker, { key: "Enter" });
     expect(
       (await screen.findAllByRole("option")).map(

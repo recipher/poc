@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { TimelineRow, type TimelineEntry } from "./schedules-timeline";
 
-const regular = { id: "regular", name: "Regular", swatch: "bg-indigo-600" };
+const regular = { id: "regular", name: "Regular", swatch: "bg-category-1" };
 const milestones = [
   { name: "Cutoff", payDate: false },
   { name: "Funding", payDate: false },
@@ -41,7 +41,8 @@ const replacing: TimelineEntry = {
     {
       number: 1,
       state: "Live",
-      approved: "Approved by Alice, 1 Dec 2026",
+      approvedBy: "Alice",
+      approvedAt: new Date("2026-12-01T23:30:00Z"),
       cells: {
         Cutoff: { date: "Fri 25 Dec", on: "2026-12-25" },
         Funding: { date: "Tue 29 Dec", on: "2026-12-29" },
@@ -84,26 +85,48 @@ async function tooltipOf(trigger: Element) {
 }
 
 describe("TimelineRow", () => {
-  it("reads as its status, Pay date, Cycle, Schedule with its review, and its Milestones as a chain", () => {
+  it("reads as its Pay date, Cycle, Schedule with its status, and its Milestones in order", () => {
     const [row] = renderRow(replacing);
 
     const cells = within(row!)
       .getAllByRole("cell")
       .map((cell) => cell.textContent);
     expect(cells).toEqual([
-      "Draft · Replaces v1",
       "",
       "Thu 31 Dec",
       "Regular",
-      "Dec 2026Replaces version 1Payroll provider’s Country LU → SI",
-      "Cutoff Fri 25 Dec→Funding Tue 29 Dec → Mon 28 Dec→Pay date Thu 31 Dec",
+      "Dec 2026Draft · Replaces v1Payroll provider’s Country LU → SI",
+      "Cutoff Fri 25 DecFunding Tue 29 Dec Mon 28 DecPay date Thu 31 Dec",
     ]);
     expect(row).toHaveAttribute("data-status", "draft");
-    expect(row!.querySelector("td")).toHaveClass("bg-amber-500");
-    expect(row!.querySelector("[data-swatch]")).toHaveClass("bg-indigo-600");
+    expect(within(row!).getByText("Draft · Replaces v1")).toHaveAttribute(
+      "data-tone",
+      "progress",
+    );
+    expect(row!.querySelector("[data-swatch]")).toHaveClass("bg-category-1");
   });
 
-  it("bolds the Pay date's chip, and a changed date within its chip, a moved one dotted", () => {
+  it("says who approved a version, and on which day in the reader's zone", () => {
+    vi.stubEnv("TZ", "Pacific/Auckland");
+    const [, version] = renderRow(replacing, { opened: true });
+    vi.unstubAllEnvs();
+
+    expect(version).toHaveTextContent("Approved by Alice, 2 Dec 2026");
+  });
+
+  it("names no approver to a Payroll provider's members", () => {
+    const [, version] = renderRow(
+      {
+        ...replacing,
+        versions: [{ ...replacing.versions[0]!, approvedBy: undefined }],
+      },
+      { opened: true },
+    );
+
+    expect(version).toHaveTextContent(/Approved \d/);
+  });
+
+  it("bolds the Pay date's chip, and a changed date within its chip, a moved one marked with the only arrow", () => {
     const [row] = renderRow(replacing);
     const chip = (name: string) =>
       row!.querySelector(`[data-milestone="${name}"]`)!;
@@ -114,7 +137,7 @@ describe("TimelineRow", () => {
       within(chip("Funding") as HTMLElement).getByText("Mon 28 Dec").tagName,
     ).toBe("STRONG");
     expect(chip("Funding").querySelector("s")).toHaveTextContent("Tue 29 Dec");
-    expect(chip("Funding").querySelector("[data-moved]")).not.toBeNull();
+    expect(chip("Funding").querySelector("svg[data-moved]")).not.toBeNull();
     expect(chip("Pay date").querySelector("[data-moved]")).toBeNull();
     expect(chip("Pay date").querySelector("strong")).toBeNull();
   });
@@ -162,15 +185,14 @@ describe("TimelineRow", () => {
         .map((cell) => cell.textContent),
     ).toEqual([
       "",
-      "",
       "Thu 31 Dec",
       "",
       "Version 1 LiveApproved by Alice, 1 Dec 2026",
-      "Cutoff Fri 25 Dec→Funding Tue 29 Dec→Pay date Thu 31 Dec",
+      "Cutoff Fri 25 DecFunding Tue 29 DecPay date Thu 31 Dec",
     ]);
   });
 
-  it("is greyed with no Pay date, no chain and no checkbox for a period without a Schedule", () => {
+  it("is greyed with no Pay date, no Milestones and no checkbox for a period without a Schedule", () => {
     const [row] = renderRow({
       key: "2027-01-01",
       cycle: regular,
@@ -186,11 +208,26 @@ describe("TimelineRow", () => {
       within(row!)
         .getAllByRole("cell")
         .map((cell) => cell.textContent),
-    ).toEqual(["No Schedule", "", "", "Regular", "Jan 2027No Schedule", ""]);
+    ).toEqual(["", "", "Regular", "Jan 2027No Schedule", ""]);
     expect(row).toHaveClass("text-muted-foreground");
     expect(within(row!).queryByRole("checkbox")).toBeNull();
     expect(within(row!).queryByRole("button")).toBeNull();
   });
+
+  it.each([
+    [{ kind: "live", number: 1 }, "success"],
+    [{ kind: "draft", replaces: 1 }, "progress"],
+    [{ kind: "none" }, undefined],
+  ] as const)(
+    "is edged in the Tone of its status: %o",
+    (periodStatus, tone) => {
+      const [row] = renderRow({ ...replacing, periodStatus });
+
+      expect(
+        row!.querySelector<HTMLElement>("[data-stripe]")?.dataset.stripe,
+      ).toBe(tone);
+    },
+  );
 
   it("rings itself when focused", () => {
     const [row] = renderRow(replacing, { focused: true });

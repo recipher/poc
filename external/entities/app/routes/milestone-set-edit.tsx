@@ -1,3 +1,4 @@
+import { invalidIn, useLeaveUnsaved } from "@poc/ui/react-router";
 import { data, redirect } from "react-router";
 
 import {
@@ -5,7 +6,7 @@ import {
   requireAdministratorToWrite,
 } from "../lib/fga.server";
 import { MilestoneSetForm } from "../components/milestone-set-form";
-import { MilestoneSetNotFound } from "../components/milestone-set-not-found";
+import { MilestoneSetNotFound } from "../components/not-found";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import {
   milestoneSetErrors,
@@ -20,11 +21,9 @@ import {
 } from "../lib/milestone-set-search";
 import { poolOf } from "../lib/milestone-sets";
 import {
-  invalidIn,
   toastSaveUnlessArchived,
-  useLeaveUnsaved,
   type ArchivedMeanwhile,
-} from "../lib/submission-toast";
+} from "../lib/record-toasts";
 
 import type { Route } from "./+types/milestone-set-edit";
 
@@ -87,7 +86,7 @@ export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  return toastSaveUnlessArchived(serverAction, request, "milestoneSetName");
+  return toastSaveUnlessArchived(serverAction, request);
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {

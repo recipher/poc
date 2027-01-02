@@ -225,6 +225,25 @@ it.each([
   ).toHaveAccessibleDescription(text);
 });
 
+it("leaves out Filter where Show Archived is on the page itself", () => {
+  render(
+    <ArchiveDialog
+      noun={{ one: "Pay group", many: "Pay groups", a: "a", it: "it" }}
+      name="Monthly"
+      leaves="It leaves the Pay groups tab."
+      switchOnPage
+      running={false}
+      renderForm={(props) => <form {...props} />}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+  expect(
+    screen.getByRole("dialog", { name: "Archive Monthly?" }),
+  ).toHaveAccessibleDescription(
+    "It leaves the Pay groups tab. To restore it, turn on Show Archived.",
+  );
+});
+
 it("takes another first sentence and more effects, opened from elsewhere", async () => {
   function PayGroup() {
     const [asking, setAsking] = useState(false);
@@ -262,4 +281,47 @@ it("takes another first sentence and more effects, opened from elsewhere", async
   await vi.waitFor(() =>
     expect(screen.getByRole("button", { name: "Actions" })).toHaveFocus(),
   );
+});
+
+it("says what not doing it leaves, where Cancel is the action", () => {
+  render(
+    <ConfirmDialog
+      trigger={<Button>Cancel request</Button>}
+      verb="Cancel"
+      record="this File request"
+      text="You can’t undo this."
+      dismiss="Keep it open"
+      running={false}
+      renderForm={(props) => <form {...props} />}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Cancel request" }));
+  expect(
+    screen.getByRole("dialog", { name: "Cancel this File request?" }),
+  ).toBeVisible();
+  expect(screen.getAllByRole("button", { name: "Cancel" })).toHaveLength(1);
+
+  fireEvent.click(screen.getByRole("button", { name: "Keep it open" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("asks in the App's own question, where its verb and record don't make one", () => {
+  render(
+    <ConfirmDialog
+      trigger={<Button>Answer</Button>}
+      verb="Recall Transfer"
+      title="Was this meant for Acme?"
+      text="You can’t undo this."
+      running={false}
+      renderForm={(props) => <form {...props} />}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Answer" }));
+
+  expect(
+    screen.getByRole("dialog", { name: "Was this meant for Acme?" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Recall Transfer" }),
+  ).toBeInTheDocument();
 });

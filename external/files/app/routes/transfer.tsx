@@ -1,16 +1,15 @@
-import {
-  ArrowUturnLeftIcon,
-  CheckCircleIcon,
-  ClockIcon,
-  DocumentIcon,
-  ExclamationTriangleIcon,
-  TrashIcon,
-} from "@heroicons/react/16/solid";
+import { DocumentIcon } from "@heroicons/react/16/solid";
+import { ArrowDownTrayIcon } from "@heroicons/react/20/solid";
 import { useNudges } from "@poc/nudge/react-router";
 import { Alert, AlertDescription, AlertTitle } from "@poc/ui/components/alert";
+import { DetailList } from "@poc/ui/components/detail-list";
+import { Moment } from "@poc/ui/components/moment";
 import { formatDate } from "@poc/ui/lib/date";
+import { NothingYet } from "@poc/ui/patterns/empty-state";
+import { RecordHeader } from "@poc/ui/patterns/record-header";
 import { data } from "react-router";
 
+import { BackToList } from "../components/back-to";
 import { CopiesList } from "../components/copies-list";
 import { EraseTransfer } from "../components/erase";
 import {
@@ -19,9 +18,9 @@ import {
   MarkMisdelivery,
   ReportTransfer,
 } from "../components/mistakes";
-import { Fact } from "../components/fact";
 import { FileDownload } from "../components/file-download";
 import { GiveTeam } from "../components/give-team";
+import { TransferNotFound } from "../components/not-found";
 import { RecordBasisLink } from "../components/record-basis-link";
 import { RecallTransfer } from "../components/recall-transfer";
 import {
@@ -36,6 +35,7 @@ import { fileRequestPath } from "../lib/file-requests";
 import { askFiles } from "../lib/files-data.server";
 import { type GiveTeamAnswer, giveTeamSchema } from "../lib/giving-team";
 import { jsonOf } from "../lib/json-request.server";
+import { downloadNoun } from "../lib/nouns";
 import { recallReasons } from "../lib/recalling";
 import { useAdministrator } from "../lib/staff-pages";
 import {
@@ -45,7 +45,8 @@ import {
   type TransferStatus,
   transferStatuses,
 } from "../lib/transfers";
-import { ukTimeText } from "../lib/uk-time";
+import { givenToast } from "../lib/files-toasts";
+import { toastSave } from "../lib/toast-save";
 
 import type { Route } from "./+types/transfer";
 
@@ -69,11 +70,17 @@ export async function action({
   return { failure: given.ok ? undefined : given.failure };
 }
 
+export async function clientAction({ serverAction }: Route.ClientActionArgs) {
+  return toastSave(serverAction, givenToast);
+}
+
 /**
  * Never the Transfer's own title: the Shell gives the page's to the
  * Assistant and to Trails (ADR 0117).
  */
 export const meta = () => [{ title: "Transfer" }];
+
+export const ErrorBoundary = TransferNotFound;
 
 export default function Transfer({ loaderData }: Route.ComponentProps) {
   const { transfer } = loaderData;
@@ -82,48 +89,57 @@ export default function Transfer({ loaderData }: Route.ComponentProps) {
   const { counterparty, operationsTeam } = transfer;
   return (
     <article className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-center gap-2">
-        <h2 className="text-xl font-semibold">
-          {transfer.title ?? kindsText(transfer.files.map(({ kind }) => kind))}
-        </h2>
-        <TransferStatusBadge
-          status={transfer.status}
-          collected={transfer.collected}
-          reported={transfer.reported}
-          misdelivery={transfer.misdelivery !== null}
-        />
-        <div className="ml-auto flex flex-wrap gap-2">
-          {transfer.erasable && (
-            <EraseTransfer
-              id={transfer.id}
-              answers={transfer.fileRequest !== null}
-              misdelivery={transfer.misdelivery !== null}
-            />
-          )}
-          {transfer.recallable && (
-            <RecallTransfer
-              id={transfer.id}
-              side="operations_team"
-              to={counterparty.name}
-            />
-          )}
-          {transfer.reportable && (
-            <ReportTransfer
-              id={transfer.id}
-              side="operations_team"
-              from={counterparty.name}
-            />
-          )}
-          {transfer.markable && (
-            <MarkMisdelivery
-              id={transfer.id}
-              side="operations_team"
-              to={counterparty.name}
-              erased={transfer.status === "erased"}
-            />
-          )}
-        </div>
-      </header>
+      <BackToList />
+      <RecordHeader
+        title={
+          <span className="wrap-anywhere">
+            {transfer.title ??
+              kindsText(transfer.files.map(({ kind }) => kind))}
+          </span>
+        }
+        badges={
+          <TransferStatusBadge
+            status={transfer.status}
+            collected={transfer.collected}
+            reported={transfer.reported}
+            misdelivery={transfer.misdelivery !== null}
+          />
+        }
+        actions={
+          <div className="flex gap-2">
+            {transfer.erasable && (
+              <EraseTransfer
+                id={transfer.id}
+                answers={transfer.fileRequest !== null}
+                misdelivery={transfer.misdelivery !== null}
+              />
+            )}
+            {transfer.recallable && (
+              <RecallTransfer
+                id={transfer.id}
+                side="operations_team"
+                to={counterparty.name}
+              />
+            )}
+            {transfer.reportable && (
+              <ReportTransfer
+                id={transfer.id}
+                side="operations_team"
+                from={counterparty.name}
+              />
+            )}
+            {transfer.markable && (
+              <MarkMisdelivery
+                id={transfer.id}
+                side="operations_team"
+                to={counterparty.name}
+                erased={transfer.status === "erased"}
+              />
+            )}
+          </div>
+        }
+        details={[]}
+      />
       <div className="grid items-start gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="flex min-w-0 flex-col gap-6">
           {transfer.ownCopies && (
@@ -147,41 +163,68 @@ export default function Transfer({ loaderData }: Route.ComponentProps) {
           <Downloads transfer={transfer} />
           <WhatHappened transfer={transfer} />
         </div>
-        <dl className="flex flex-col gap-4 text-sm lg:border-l lg:pl-6">
-          <Fact label={transfer.direction === "out" ? "To" : "From"}>
-            <CounterpartyLink counterparty={counterparty} />
-            <span className="block text-muted-foreground">
-              {counterpartyTypes[counterparty.type]}
-            </span>
-          </Fact>
-          <Fact label="Sent">
-            {ukTimeText(transfer.sentAt)} by {transfer.sentBy.name}
-          </Fact>
-          {transfer.fileRequest && (
-            <Fact label="Answers">
-              <RecordLink to={fileRequestPath(transfer.fileRequest.id)}>
-                {transfer.fileRequest.title ?? "A File request"}
-              </RecordLink>
-            </Fact>
-          )}
-          <Fact label="Legal Entity">
-            <LegalEntityName legalEntity={transfer.legalEntity} />
-          </Fact>
-          <Fact label="Operations team">
-            <OperationsTeamName operationsTeam={operationsTeam} />
-            {transfer.teamChoices && (
-              <GiveTeam
-                // Starts again once it has been given.
-                key={operationsTeam?.id}
-                teams={transfer.teamChoices.filter(
-                  ({ id }) => id !== operationsTeam?.id,
-                )}
-                moves={operationsTeam !== null}
-              />
-            )}
-          </Fact>
-          <Fact label="Expires">{formatDate(transfer.expiresOn)}</Fact>
-        </dl>
+        <div className="lg:border-l lg:pl-6">
+          <DetailList
+            details={[
+              {
+                label: transfer.direction === "out" ? "To" : "From",
+                value: (
+                  <>
+                    <CounterpartyLink counterparty={counterparty} />
+                    <span className="block text-muted-foreground">
+                      {counterpartyTypes[counterparty.type]}
+                    </span>
+                  </>
+                ),
+              },
+              {
+                label: "Sent",
+                value: (
+                  <>
+                    <Moment at={transfer.sentAt} uk /> by {transfer.sentBy.name}
+                  </>
+                ),
+              },
+              ...(transfer.fileRequest
+                ? [
+                    {
+                      label: "Answers",
+                      value: (
+                        <RecordLink
+                          to={fileRequestPath(transfer.fileRequest.id)}
+                        >
+                          {transfer.fileRequest.title ?? "A File request"}
+                        </RecordLink>
+                      ),
+                    },
+                  ]
+                : []),
+              {
+                label: "Legal Entity",
+                value: <LegalEntityName legalEntity={transfer.legalEntity} />,
+              },
+              {
+                label: "Operations team",
+                value: (
+                  <>
+                    <OperationsTeamName operationsTeam={operationsTeam} />
+                    {transfer.teamChoices && (
+                      <GiveTeam
+                        // Starts again once it has been given.
+                        key={operationsTeam?.id}
+                        teams={transfer.teamChoices.filter(
+                          ({ id }) => id !== operationsTeam?.id,
+                        )}
+                        moves={operationsTeam !== null}
+                      />
+                    )}
+                  </>
+                ),
+              },
+              { label: "Expires", value: formatDate(transfer.expiresOn) },
+            ]}
+          />
+        </div>
       </div>
     </article>
   );
@@ -193,8 +236,7 @@ function Notice({ transfer }: { transfer: TransferRecord }) {
   switch (status) {
     case "checking":
       return (
-        <Alert>
-          <ClockIcon aria-hidden className="size-4" />
+        <Alert role="note">
           <AlertTitle>We’re checking these files</AlertTitle>
           <AlertDescription>
             This takes a few minutes, and you can leave this page.
@@ -205,8 +247,7 @@ function Notice({ transfer }: { transfer: TransferRecord }) {
     case "available":
       return (
         transfer.needsOverseasBasis && (
-          <Alert>
-            <ExclamationTriangleIcon aria-hidden className="size-4" />
+          <Alert tone="warning" role="note">
             <AlertTitle>
               {counterparty.name} can’t download these files for now
             </AlertTitle>
@@ -244,8 +285,7 @@ function Reported({
   if (reported) {
     const { answerable } = transfer;
     return (
-      <Alert variant={answerable ? "destructive" : "default"}>
-        <ExclamationTriangleIcon aria-hidden className="size-4" />
+      <Alert tone={answerable ? "critical" : "warning"} role="note">
         <AlertTitle>
           {direction === "out"
             ? `${report.by.name} says this isn’t for them`
@@ -254,9 +294,11 @@ function Reported({
         <AlertDescription>
           <Written note={report.note} />
           <p>
+            {direction === "out" ? "Reported" : `${report.by.name} reported it`}{" "}
+            <Moment at={report.at} uk />.{" "}
             {direction === "out"
-              ? `Reported ${ukTimeText(report.at)}. ${counterparty.name} can’t download it until it’s answered. A mistake may have to be reported within 72 hours.`
-              : `${report.by.name} reported it ${ukTimeText(report.at)}. Our side can’t download it until ${counterparty.name} answers.`}
+              ? `${counterparty.name} can’t download it until it’s answered. A mistake may have to be reported within 72 hours.`
+              : `Our side can’t download it until ${counterparty.name} answers.`}
           </p>
           {answerable && (
             <div className="mt-2 text-foreground">
@@ -274,13 +316,12 @@ function Reported({
   }
   if (report.answer?.said !== "right") return null;
   return (
-    <Alert>
-      <CheckCircleIcon aria-hidden className="size-4" />
+    <Alert role="note">
       <AlertTitle>{report.answer.by.name} says this is right</AlertTitle>
       <AlertDescription>
         <Written note={report.answer.note} />
         <p>
-          {report.by.name} had reported it {ukTimeText(report.at)}.
+          {report.by.name} had reported it <Moment at={report.at} uk />.
         </p>
         <Written note={report.note} />
       </AlertDescription>
@@ -296,8 +337,7 @@ function Marked({
   // Hidden from its receiving side, and not by a recall.
   if (title === null && status === "expired") {
     return (
-      <Alert>
-        <ArrowUturnLeftIcon aria-hidden className="size-4" />
+      <Alert role="note">
         <AlertTitle>{counterparty.name} has taken this back</AlertTitle>
         <AlertDescription>
           Its title and file names are hidden.
@@ -308,8 +348,7 @@ function Marked({
   // One recalled as no longer needed may be marked since.
   if (!misdelivery || recall?.reason === misdelivery.reason) return null;
   return (
-    <Alert>
-      <ExclamationTriangleIcon aria-hidden className="size-4" />
+    <Alert tone="warning" role="note">
       <AlertTitle>
         {direction === "out"
           ? "This was a mistake"
@@ -319,7 +358,7 @@ function Marked({
         <p>{recallReasons[misdelivery.reason]}</p>
         <Written note={misdelivery.note} />
         <p>
-          Marked {ukTimeText(misdelivery.at)} by {misdelivery.by.name}.
+          Marked <Moment at={misdelivery.at} uk /> by {misdelivery.by.name}.
         </p>
       </AlertDescription>
     </Alert>
@@ -359,8 +398,7 @@ function Recalled({
     ({ after }) => after.status === "available",
   );
   return (
-    <Alert>
-      <ArrowUturnLeftIcon aria-hidden className="size-4" />
+    <Alert role="note">
       <AlertTitle>
         {direction === "out"
           ? "This Transfer was Recalled"
@@ -396,8 +434,7 @@ function Erased({
   transfer: TransferRecord;
 }) {
   return (
-    <Alert>
-      <TrashIcon aria-hidden className="size-4" />
+    <Alert role="note">
       <AlertTitle>This Transfer was Erased</AlertTitle>
       <AlertDescription>
         <p className="break-words whitespace-pre-wrap">{eraseReason}</p>
@@ -419,8 +456,7 @@ function Refused({
   transfer: TransferRecord;
 }) {
   return (
-    <Alert variant="destructive">
-      <ExclamationTriangleIcon aria-hidden className="size-4" />
+    <Alert tone="critical" role="note">
       <AlertTitle>These files weren’t accepted</AlertTitle>
       <AlertDescription>
         <ul className="flex flex-col gap-1">
@@ -501,7 +537,14 @@ function collectedText(
   { status }: TransferRecord,
   { collectedAt }: TransferRecord["files"][number],
 ) {
-  if (collectedAt) return ` · Collected ${ukTimeText(collectedAt)}`;
+  if (collectedAt) {
+    return (
+      <>
+        {" "}
+        · Collected <Moment at={collectedAt} uk />
+      </>
+    );
+  }
   return status === "available" || status === "expired"
     ? " · Not Collected"
     : "";
@@ -517,7 +560,7 @@ function Downloads({ transfer }: { transfer: TransferRecord }) {
         Downloads
       </h3>
       {downloads.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No Downloads yet.</p>
+        <NothingYet icon={ArrowDownTrayIcon} noun={downloadNoun} />
       ) : (
         <ul className="divide-y rounded-md border text-sm">
           {downloads.map(({ id, fileId, at, side, by, from }) => (
@@ -526,7 +569,7 @@ function Downloads({ transfer }: { transfer: TransferRecord }) {
                 <span className="min-w-0 break-words">
                   {by.name} downloaded {names.get(fileId) ?? "a file"}
                 </span>
-                <span className="text-muted-foreground">{ukTimeText(at)}</span>
+                <Moment at={at} uk className="text-muted-foreground" />
               </span>
               <span className="block text-muted-foreground">
                 {by.email} ·{" "}
@@ -557,9 +600,7 @@ function WhatHappened({ transfer }: { transfer: TransferRecord }) {
       <ol className="flex flex-col gap-2 border-l pl-4 text-sm">
         {[...transfer.changes].reverse().map((change) => (
           <li key={change.id} className="flex flex-wrap gap-x-3">
-            <span className="w-40 text-muted-foreground">
-              {ukTimeText(change.at)}
-            </span>
+            <Moment at={change.at} uk className="w-52 text-muted-foreground" />
             {whatChanged(change)}
           </li>
         ))}

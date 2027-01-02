@@ -671,7 +671,7 @@ describe("a page of them", () => {
     }
 
     const first = await worker().listOwnTransfers("in");
-    expect(first).toMatchObject({ page: 1, pages: 2 });
+    expect(first).toMatchObject({ page: 1, pages: 2, total: 11 });
     expect(first.transfers.map(({ title }) => title)).toEqual(
       Array.from({ length: 10 }, (_, i) => `No. ${11 - i}`),
     );

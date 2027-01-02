@@ -1,6 +1,8 @@
+import { Moment } from "@poc/ui/components/moment";
 import { scheduledPayRunPage } from "@poc/chrome/record-pages";
 import { ShellLink } from "@poc/frame/react-router";
-import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
+import { Badge } from "@poc/ui/components/badge";
 import { Checkbox } from "@poc/ui/components/checkbox";
 import {
   Table,
@@ -16,15 +18,16 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@poc/ui/components/tooltip";
+import { formatMonth } from "@poc/ui/lib/date";
+import type { Tone } from "@poc/ui/lib/tone";
 import { cn } from "@poc/ui/lib/utils";
 import { Fragment, useEffect, useRef, useState, type Ref } from "react";
 
-import { dateOf, toneOf, tones } from "../lib/schedules/calendar";
 import { clashInWords } from "../lib/schedules/clashes";
 import { dayLabel } from "../lib/schedules/pay-periods";
-import { ClashMark } from "./schedules-calendar";
+import { ClashMark, CycleSwatch, MovedMark } from "./schedules-calendar";
 import {
-  statusColour,
+  statusTone,
   statusInWords,
   type PeriodStatus,
 } from "../lib/schedules/status";
@@ -77,7 +80,9 @@ export interface TimelineEntry {
     number: number;
     payRun?: string | undefined;
     state: string;
-    approved: string;
+    /** Left out for a Payroll provider's members. */
+    approvedBy: string | undefined;
+    approvedAt: Date;
     cells: Record<string, TimelineCell>;
   }[];
 }
@@ -92,12 +97,6 @@ const payOnOf = (
 
 const placeOf = (entry: TimelineEntry) =>
   payOnOf(entry.milestones, entry.cells) ?? entry.last;
-
-const monthHeading = new Intl.DateTimeFormat("en-GB", {
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-});
 
 function timelineMonths(
   entries: readonly TimelineEntry[],
@@ -157,9 +156,6 @@ export function SchedulesTimeline({
       <Table aria-label="Schedules" className="rounded-md border">
         <TableHeader>
           <TableRow>
-            <TableHead className="w-1 p-0">
-              <span className="sr-only">Status</span>
-            </TableHead>
             <TableHead className="w-8 px-2">
               {choosable.size > 0 ? (
                 <Checkbox
@@ -186,10 +182,10 @@ export function SchedulesTimeline({
             <Fragment key={month}>
               <TableRow data-month className="bg-muted/60 hover:bg-muted/60">
                 <TableCell
-                  colSpan={6}
+                  colSpan={5}
                   className="py-1 text-xs font-semibold text-muted-foreground uppercase"
                 >
-                  {monthHeading.format(dateOf(month))}
+                  {formatMonth(month)}
                 </TableCell>
               </TableRow>
               {inMonth.map((entry) => {
@@ -242,10 +238,6 @@ export function TimelineRow({
   const status = statusInWords(entry.periodStatus);
   const opens = entry.versions.length > 0;
   const payOn = payOnOf(entry.milestones, entry.cells);
-  const stripe =
-    entry.periodStatus.kind === "none"
-      ? undefined
-      : tones[toneOf(entry.periodStatus)].stripe;
   return (
     <>
       <TableRow
@@ -256,16 +248,13 @@ export function TimelineRow({
         className={cn(
           entry.status === "none" && "bg-muted/40 text-muted-foreground",
           opened && "bg-muted",
-          focused && "ring-2 ring-sky-400 ring-inset",
+          focused && "ring-2 ring-ring ring-inset",
         )}
       >
-        <TableCell className={cn("w-1 p-0", stripe)}>
-          {/* A table cell's width is only a hint: something 4px wide keeps
-              a wide row from squeezing the stripe away. */}
-          <div aria-hidden className="w-1" />
-          <span className="sr-only">{status}</span>
-        </TableCell>
-        <TableCell className="w-8 px-2 align-top">
+        <TableCell className="relative w-8 px-2 align-top">
+          {entry.periodStatus.kind !== "none" && (
+            <StatusStripe tone={statusTone(entry.periodStatus)} />
+          )}
           {choice && (
             <Checkbox
               className="mt-0.5"
@@ -308,30 +297,27 @@ export function TimelineRow({
               </TooltipTrigger>
               <TooltipContent
                 side="right"
-                colour={statusColour(entry.periodStatus)}
+                tone={statusTone(entry.periodStatus)}
               >
                 {status}
               </TooltipContent>
             </Tooltip>
-            <span className="block text-xs text-muted-foreground">
-              {entry.draft ? (
-                <>
-                  <span>{entry.draft.review}</span>
-                  {entry.draft.inputs.map((input) => (
-                    <span key={input} className="block">
-                      {input}
-                    </span>
-                  ))}
-                </>
-              ) : (
-                status
-              )}
-            </span>
+            <Badge tone={statusTone(entry.periodStatus)} className="mt-1">
+              {status}
+            </Badge>
+            {entry.draft?.inputs.map((input) => (
+              <span
+                key={input}
+                className="mt-1 block text-xs text-muted-foreground"
+              >
+                {input}
+              </span>
+            ))}
             {entry.payRun && <PayRunLink scheduleId={entry.payRun} />}
           </div>
         </TableCell>
         <TableCell className="align-top">
-          <Chain
+          <Dates
             milestones={entry.milestones}
             cells={entry.cells}
             clashes={clashes}
@@ -347,7 +333,6 @@ export function TimelineRow({
               data-version={version.number}
               className="bg-muted/30 text-sm hover:bg-muted/30"
             >
-              <TableCell className="w-1 p-0" />
               <TableCell className="w-8 px-2" />
               <TableCell className="align-top whitespace-nowrap">
                 {versionPayOn && dayLabel(versionPayOn)}
@@ -358,13 +343,15 @@ export function TimelineRow({
                   Version {version.number}{" "}
                   <span className="text-muted-foreground">{version.state}</span>
                   <span className="block text-xs text-muted-foreground">
-                    {version.approved}
+                    Approved{" "}
+                    {version.approvedBy && `by ${version.approvedBy}, `}
+                    <Moment at={version.approvedAt} show="day" />
                   </span>
                   {version.payRun && <PayRunLink scheduleId={version.payRun} />}
                 </div>
               </TableCell>
               <TableCell className="align-top">
-                <Chain milestones={entry.milestones} cells={version.cells} />
+                <Dates milestones={entry.milestones} cells={version.cells} />
               </TableCell>
             </TableRow>
           );
@@ -377,31 +364,43 @@ function PayRunLink({ scheduleId }: { scheduleId: string }) {
   return (
     <ShellLink
       {...scheduledPayRunPage(scheduleId)}
-      className="block text-xs underline"
+      className="mt-1 block text-xs underline"
     >
       Pay run
     </ShellLink>
   );
 }
 
+const stripes: Record<Tone, string> = {
+  neutral: "bg-neutral-mark",
+  progress: "bg-progress-mark",
+  success: "bg-success-mark",
+  warning: "bg-warning-mark",
+  critical: "bg-critical-mark",
+};
+
+/** A row's left edge, so a long list can be read by status. Its badge says it in words. */
+function StatusStripe({ tone }: { tone: Tone }) {
+  return (
+    <span
+      aria-hidden
+      data-stripe={tone}
+      className={cn("absolute inset-y-0 left-0 w-1", stripes[tone])}
+    />
+  );
+}
+
 function CycleTag({ cycle }: { cycle: TimelineCycle }) {
   return (
     <span className="flex items-center gap-2">
-      <span
-        aria-hidden
-        data-swatch
-        className={cn(
-          "inline-block size-2.5 shrink-0 rounded-full",
-          cycle.swatch,
-        )}
-      />
+      <CycleSwatch cycle={cycle} />
       {cycle.name}
       {cycle.archived && <ArchivedBadge />}
     </span>
   );
 }
 
-function Chain({
+function Dates({
   milestones,
   cells,
   clashes = new Set(),
@@ -415,20 +414,17 @@ function Chain({
     return cell ? [{ milestone, cell }] : [];
   });
   return (
-    <span data-milestones className="flex flex-wrap items-center gap-1 text-xs">
-      {dated.map(({ milestone, cell }, index) => (
-        <Fragment key={milestone.name}>
-          {index > 0 && (
-            <span aria-hidden className="text-muted-foreground">
-              →
-            </span>
-          )}
-          <Chip
-            milestone={milestone}
-            cell={cell}
-            clash={clashes.has(cell.on)}
-          />
-        </Fragment>
+    <span
+      data-milestones
+      className="flex flex-wrap items-center gap-1.5 text-xs"
+    >
+      {dated.map(({ milestone, cell }) => (
+        <Chip
+          key={milestone.name}
+          milestone={milestone}
+          cell={cell}
+          clash={clashes.has(cell.on)}
+        />
       ))}
     </span>
   );
@@ -452,13 +448,7 @@ function Chip({
       ) : (
         cell.date
       )}
-      {cell.moved && (
-        <span
-          data-moved
-          aria-hidden
-          className="ml-1 inline-block size-1.5 rounded-full bg-sky-500 align-middle"
-        />
-      )}
+      {cell.moved && <MovedMark className="ml-1 inline-block align-[-2px]" />}
       {clash && <ClashMark className="ml-1 inline-block align-[-2px]" />}
     </span>
   );
@@ -470,14 +460,13 @@ function Chip({
       className={cn(
         "rounded border px-1.5 py-0.5 whitespace-nowrap",
         milestone.payDate && "bg-muted/50 font-semibold",
-        clash && "border-amber-500",
+        clash && "border-warning-mark",
       )}
     >
       {milestone.name}{" "}
       {cell.live && (
         <>
-          <s className="text-muted-foreground">{cell.live}</s>
-          {" → "}
+          <s className="font-normal text-muted-foreground">{cell.live}</s>{" "}
         </>
       )}
       {explained ? (

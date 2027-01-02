@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
+import { expectNoToast } from "../test/toasts";
 import { location, renderAt } from "../test/render";
 import {
   addSchedulablePayGroup,
@@ -169,6 +170,28 @@ describe("adding an Off-cycle from the Schedules tab", () => {
 
     expect(await dialog.findByText("Enter a name")).toBeVisible();
   });
+
+  it("checks its name and Pay date before it's sent", async () => {
+    const { payGroupId } = await addSchedulablePayGroup(owner, data, "VA");
+    renderAt(`/schedules/${payGroupId}`, data);
+
+    const dialog = await openAdd();
+    const name = dialog.getByLabelText("Name");
+    fireEvent.change(name, { target: { value: "x".repeat(101) } });
+    fireEvent.blur(name);
+    expect(name).toHaveAccessibleDescription(
+      "Keep the name to 100 characters or fewer",
+    );
+
+    fireEvent.change(name, { target: { value: "" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Add" }));
+    // At once, with no answer to wait for.
+    expect(name).toHaveAccessibleDescription("Enter a name");
+    expect(name).toHaveFocus();
+    expect(dialog.getByLabelText("Pay date")).toHaveAccessibleDescription(
+      /Choose a Pay date$/,
+    );
+  });
 });
 
 describe("an Off-cycle on the Schedules tab", () => {
@@ -203,7 +226,7 @@ describe("an Off-cycle on the Schedules tab", () => {
       }),
     );
     const dialog = await screen.findByRole("dialog", {
-      name: "Approve 2: 2 new, 0 replace Live",
+      name: "Approve 2 Schedules?",
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Approve" }));
 
@@ -339,6 +362,30 @@ describe("an Off-cycle's panel", () => {
     expect((await data.listOffCycleSchedules(key)).draft?.outOfDate).toBe(true);
   });
 
+  it("stays open with what was typed when it couldn't be saved", async () => {
+    const { payGroupId } = await withOffCycle("LI");
+    vi.spyOn(data, "editOffCycle").mockRejectedValueOnce(new Error("down"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    renderAt(`/schedules/${payGroupId}`, data);
+
+    fireEvent.click((await openPanel()).getByRole("button", { name: "Edit" }));
+    const dialog = within(
+      await screen.findByRole("dialog", { name: "Edit Retention payment" }),
+    );
+    const save = dialog.getByRole("button", { name: "Save" });
+    await waitFor(() => expect(save).toBeEnabled());
+    fireEvent.change(dialog.getByLabelText("Name"), {
+      target: { value: "Retention bonus" },
+    });
+    fireEvent.click(save);
+
+    expect(await dialog.findByRole("alert")).toHaveTextContent(
+      "Couldn’t save Retention bonus: something went wrong. Try again.",
+    );
+    await waitFor(() => expect(save).toBeEnabled());
+    expect(dialog.getByLabelText("Name")).toHaveValue("Retention bonus");
+  });
+
   it("renames one whose picked Pay date has passed, keeping that date", async () => {
     const { payGroupId } = await withOffCycle("SK");
     vi.setSystemTime(new Date("2027-01-17T12:00:00Z"));
@@ -388,7 +435,7 @@ describe("an Off-cycle's panel", () => {
       panel.getByRole("button", { name: "Generate again" }),
     ).toBeDisabled();
     expect(
-      panel.getByText("Its Pay date has passed: pick a new one to generate"),
+      panel.getByText("Its Pay date has passed: choose a new one to generate"),
     ).toBeVisible();
   });
 
@@ -405,6 +452,9 @@ describe("an Off-cycle's panel", () => {
       await screen.findByRole("dialog", {
         name: "Archive Retention payment?",
       }),
+    );
+    expect(screen.getByRole("dialog")).toHaveAccessibleDescription(
+      "It calls the Off-cycle off. A Live Schedule stays Live, read-only. To restore it, turn on Show Archived.",
     );
     fireEvent.click(confirm.getByRole("button", { name: "Archive" }));
 
@@ -440,6 +490,27 @@ describe("an Off-cycle's panel", () => {
     );
   });
 
+  it("says in the dialog why it couldn't be Archived, and that it discards its Draft", async () => {
+    const { payGroupId, legalEntityId } = await withOffCycle("MD");
+    renderAt(`/schedules/${payGroupId}`, data);
+    fireEvent.click(
+      (await openPanel()).getByRole("button", { name: "Archive" }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Archive Retention payment?",
+    });
+    expect(dialog).toHaveTextContent(
+      "It discards its Draft Schedule, which restoring won’t bring back.",
+    );
+    await data.archiveLegalEntity(legalEntityId);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Archive" }));
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "This Pay group’s Legal Entity has been Archived, so its Off-cycles can’t be changed.",
+    );
+    await expectNoToast();
+  });
+
   it("is offered to generate again when approving refuses its Out of date Draft", async () => {
     const { payGroupId, offCycleId } = await withOffCycle("KZ");
     await data.editOffCycle(payGroupId, offCycleId, {
@@ -457,11 +528,13 @@ describe("an Off-cycle's panel", () => {
     fireEvent.click(
       within(
         await screen.findByRole("dialog", {
-          name: "Approve 1: 1 new, 0 replace Live",
+          name: "Approve 1 Schedule?",
         }),
       ).getByRole("button", { name: "Approve" }),
     );
-    const refusal = await within(await pane()).findByRole("alert");
+    const refusal = await within(screen.getByRole("dialog")).findByRole(
+      "alert",
+    );
     expect(refusal).toHaveTextContent(
       "Off-cycle Retention payment is Out of date: generate it again to approve it.",
     );

@@ -93,8 +93,9 @@ function saveUnchecked() {
 function errorFor(label: string) {
   const control = field(label);
   expect(control).toHaveAttribute("aria-invalid", "true");
-  return document.getElementById(control.getAttribute("aria-describedby")!)
-    ?.textContent;
+  // A date picker is described by its value first.
+  const described = control.getAttribute("aria-describedby")!.split(" ");
+  return document.getElementById(described.at(-1)!)?.textContent;
 }
 
 async function openAdd(url = "/entities/new") {
@@ -319,7 +320,7 @@ describe("/entities/new", () => {
       "Annually",
     ]) {
       await choose("Pay frequency", counted);
-      expect(field("Period start")).toHaveTextContent("Pick a date");
+      expect(field("Period start")).toHaveTextContent("Choose a date");
     }
     for (const calendar of ["Semi-monthly", "Monthly"]) {
       await choose("Pay frequency", calendar);
@@ -451,7 +452,7 @@ describe("/entities/new", () => {
     expect(
       within(header()).getByText("Registration number", { selector: "dt" })
         .nextElementSibling,
-    ).toHaveTextContent(/^None$/);
+    ).toHaveTextContent(/^None yet$/);
     expect(
       within(header()).getByRole("link", { name: "Acme Construction" }),
     ).toBeVisible();

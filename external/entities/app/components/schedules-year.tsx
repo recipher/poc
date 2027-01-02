@@ -1,24 +1,24 @@
-import { Button } from "@poc/ui/components/button";
+import { StatusDot } from "@poc/ui/components/status-dot";
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from "@poc/ui/components/tooltip";
+import { YearSelect } from "@poc/ui/components/year-select";
+import { formatDateInFull, formatMonth } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
 import { useState, type ReactElement } from "react";
 
 import { partyNames, type Party } from "../lib/milestone-sets";
 import {
   calendarDayOf,
-  dateOf,
+  hasClosure,
+  chipLooks,
   milestonesByDay,
   monthsOn,
   partiesInWords,
-  partyColours,
   periodNameOf,
-  toneOf,
-  tones,
   type CalendarParty,
   type CalendarPeriod,
   type DayHoliday,
@@ -34,30 +34,20 @@ import {
 import { clashInWords } from "../lib/schedules/clashes";
 import { dayLabel } from "../lib/schedules/pay-periods";
 import type { Calendar } from "../lib/schedules/schedule";
-import { statusColour, statusInWords } from "../lib/schedules/status";
+import { statusTone, statusInWords } from "../lib/schedules/status";
 
 import {
   CalendarKey,
   ClashMark,
   CycleSwatch,
-  PartyDots,
+  HolidayLine,
+  MovedMark,
+  PartyRings,
   PartyToggles,
+  ScheduleChip,
 } from "./schedules-calendar";
 
 const weekdays = ["M", "T", "W", "T", "F", "S", "S"];
-
-const monthFormat = new Intl.DateTimeFormat("en-GB", {
-  month: "long",
-  timeZone: "UTC",
-});
-
-const fullDayFormat = new Intl.DateTimeFormat("en-GB", {
-  weekday: "long",
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-});
 
 export function SchedulesYear({
   parties,
@@ -88,7 +78,6 @@ export function SchedulesYear({
   const [chosen, setChosen] = useState(today);
   const shown = parties.filter(({ party }) => !hidden.has(party));
   const milestones = milestonesByDay(periods);
-  const years = yearsOf(span);
 
   function toggle(party: Party) {
     const next = new Set(hidden);
@@ -99,48 +88,40 @@ export function SchedulesYear({
   return (
     <TooltipProvider>
       <div className="flex flex-col gap-3">
-        <div
-          role="group"
-          aria-label="Year"
-          className="flex flex-wrap items-center gap-2"
-        >
-          {years.map((each) => (
-            <Button
-              key={each}
-              size="sm"
-              variant={each === year ? "default" : "outline"}
-              aria-pressed={each === year}
-              onClick={() => onYear(each)}
-            >
-              {each}
-            </Button>
-          ))}
-        </div>
+        <YearSelect year={year} years={yearsOf(span)} onChoose={onYear} />
         <PartyToggles parties={parties} hidden={hidden} onToggle={toggle} />
         <div className="flex flex-col gap-6 xl:flex-row">
-          <div className="grid flex-1 grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 lg:grid-cols-4">
-            {Array.from({ length: 12 }, (_, index) => (
-              <Month
-                key={index}
-                month={isoFrom(year, index + 1, 1)}
-                periods={periods}
-                today={today}
-                chosen={chosen}
-                onChosen={setChosen}
-                onPeriod={onPeriod}
-                dayOf={(day) => {
-                  const { holidays, off } = calendarDayOf(calendar, shown, day);
-                  return {
-                    holidays,
-                    parties,
-                    milestones: milestones.get(day) ?? [],
-                    clash: clashes.has(day),
-                    // Greyed only when nobody shown works.
-                    nonWorking: shown.length > 0 && off.length === shown.length,
-                  };
-                }}
-              />
-            ))}
+          {/* As many months to a row as leave room for a day's marks. */}
+          <div className="@container flex-1">
+            <div className="grid grid-cols-1 gap-x-6 gap-y-5 @sm:grid-cols-2 @2xl:grid-cols-3 @4xl:grid-cols-4">
+              {Array.from({ length: 12 }, (_, index) => (
+                <Month
+                  key={index}
+                  month={isoFrom(year, index + 1, 1)}
+                  periods={periods}
+                  today={today}
+                  chosen={chosen}
+                  onChosen={setChosen}
+                  onPeriod={onPeriod}
+                  dayOf={(day) => {
+                    const { holidays, off } = calendarDayOf(
+                      calendar,
+                      shown,
+                      day,
+                    );
+                    return {
+                      holidays,
+                      parties,
+                      milestones: milestones.get(day) ?? [],
+                      clash: clashes.has(day),
+                      // Greyed only when nobody shown works.
+                      nonWorking:
+                        shown.length > 0 && off.length === shown.length,
+                    };
+                  }}
+                />
+              ))}
+            </div>
           </div>
           <ChosenDay
             day={chosen}
@@ -153,8 +134,9 @@ export function SchedulesYear({
         </div>
         <CalendarKey />
         <p className="text-xs text-muted-foreground">
-          Filled: a Pay date. Ringed: another Milestone. Underlined: a Holiday
-          or Closure, in the colours of the Parties keeping it.
+          Tinted by status: a Pay date, in bold, or another Milestone. Along the
+          bottom: its Cycles. Along the top: a Holiday or Closure, in the
+          colours of the Parties keeping it.
         </p>
       </div>
     </TooltipProvider>
@@ -197,7 +179,7 @@ function Month({
   onPeriod: (key: string) => void;
   dayOf: (day: string) => YearDay;
 }) {
-  const name = monthFormat.format(dateOf(month));
+  const label = formatMonth(month);
   const days: string[] = [];
   for (let day = month; day <= monthEnd(month); day = addDays(day, 1))
     days.push(day);
@@ -206,13 +188,9 @@ function Month({
     ({ first }) => first >= month && first < next,
   );
   return (
-    <section
-      role="group"
-      aria-label={`${name} ${partsOf(month).year}`}
-      className="flex flex-col gap-1"
-    >
-      <h4 className="text-sm font-medium">{name}</h4>
-      <div className="grid grid-cols-7 gap-px text-center text-[11px]">
+    <section role="group" aria-label={label} className="flex flex-col gap-1">
+      <h4 className="text-sm font-medium">{label.split(" ")[0]}</h4>
+      <div className="grid grid-cols-7 gap-0.5 text-center text-2xs">
         {weekdays.map((weekday, index) => (
           <span key={index} aria-hidden className="text-muted-foreground">
             {weekday}
@@ -232,25 +210,23 @@ function Month({
           />
         ))}
       </div>
-      <ul className="mt-1 flex flex-col gap-0.5 text-[11px]">
+      <ul className="mt-1 flex flex-col gap-0.5 text-2xs">
         {starting.map((period) => (
           <li key={period.key}>
             <button
               type="button"
               onClick={() => onPeriod(period.key)}
-              className="flex w-full cursor-pointer items-center gap-1.5 rounded px-1 text-left hover:bg-muted"
+              className="flex w-full cursor-pointer flex-wrap items-center gap-x-1.5 rounded px-1 text-left hover:bg-muted"
             >
-              <span
-                aria-hidden
-                className={cn(
-                  "inline-block h-3 w-1 shrink-0 rounded-sm",
-                  period.status.kind === "none"
-                    ? "bg-muted-foreground/30"
-                    : tones[toneOf(period.status)].stripe,
+              <span className="flex min-w-0 items-center gap-1.5">
+                <CycleSwatch cycle={period.cycle} />
+                {period.status.kind === "none" ? (
+                  <span aria-hidden className="size-2 shrink-0" />
+                ) : (
+                  <StatusDot tone={statusTone(period.status)} />
                 )}
-              />
-              <CycleSwatch cycle={period.cycle} />
-              <span className="truncate">{periodNameOf(period)}</span>
+                <span className="truncate">{periodNameOf(period)}</span>
+              </span>
               <span className="ml-auto shrink-0 text-muted-foreground">
                 {statusInWords(period.status)}
               </span>
@@ -281,7 +257,7 @@ function Day({
   const on = milestones.filter(({ ghost }) => !ghost);
   const payDate = on.find(({ date }) => date.payDate);
   const lead = payDate ?? on[0];
-  const tone = lead && toneOf(lead.period.status);
+  const tone = lead && statusTone(lead.period.status);
   const mark = payDate
     ? "pay-date"
     : lead
@@ -297,73 +273,68 @@ function Day({
       ]),
     ).values(),
   ];
-  const underline = [
-    ...new Set(holidays.flatMap(({ parties: keeping }) => keeping)),
-  ] as Party[];
   const button = (
     <button
       type="button"
-      aria-label={`${dayLabel(day)} ${day.slice(0, 4)}`}
+      aria-label={formatDateInFull(day)}
       aria-pressed={chosen}
       onClick={onChosen}
       data-mark={mark}
       data-tone={tone}
       data-faded={lead?.period.unchosen || undefined}
       data-non-working={nonWorking || undefined}
+      data-closure={hasClosure(holidays) || undefined}
       data-clash={clash || undefined}
       className={cn(
-        "relative flex h-6 cursor-pointer items-center justify-center rounded-sm",
-        nonWorking && "bg-muted/60 text-muted-foreground",
-        tone && cn("border", tones[tone].chip),
+        "relative flex h-7 cursor-pointer items-center justify-center rounded-sm",
+        nonWorking && !tone && "day-non-working",
+        hasClosure(holidays) && "day-closure",
+        tone && cn("border", chipLooks[tone]),
         payDate && "font-semibold",
         mark === "ghost" &&
           "outline-1 outline-offset-[-2px] outline-muted-foreground/60 outline-dashed",
         lead?.period.unchosen && "opacity-50",
-        today && "underline decoration-2 underline-offset-2",
-        chosen && "outline-2 outline-offset-1 outline-sky-500",
+        chosen && "outline-2 outline-offset-1 outline-ring",
       )}
     >
-      {Number(day.slice(8))}
-      {underline.length > 0 && (
-        <span
-          aria-hidden
-          className="absolute inset-x-0.5 bottom-0 flex h-0.5 gap-px"
-        >
-          {underline.map((party) => (
-            <span
-              key={party}
-              data-underline={party}
-              className={cn("flex-1", partyColours[party].dot)}
-            />
-          ))}
-        </span>
-      )}
-      {cycles.length > 0 && (
-        <span aria-hidden className="absolute top-0.5 left-0.5 flex gap-px">
-          {cycles.map((cycle) => (
-            <CycleSwatch
-              key={cycle.swatch + cycle.name}
-              cycle={cycle}
-              className="size-1"
-            />
-          ))}
-        </span>
+      {/* Cut to the day's rounded corners, which the clash's mark is outside. */}
+      <span
+        aria-hidden
+        className="absolute inset-0 overflow-hidden rounded-[inherit]"
+      >
+        <HolidayLine holidays={holidays} />
+        {cycles.length > 0 && (
+          <span className="absolute inset-x-0 bottom-0 flex h-1.5 gap-px border-t-2 border-background bg-background">
+            {cycles.map((cycle) => (
+              <span
+                key={cycle.swatch + cycle.name}
+                data-swatch
+                className={cn("flex-1", cycle.swatch)}
+              />
+            ))}
+          </span>
+        )}
+      </span>
+      <span
+        className={cn(
+          "relative",
+          today && "day-today text-foreground",
+          hasClosure(holidays) && "rounded-sm bg-background px-0.5",
+        )}
+      >
+        {Number(day.slice(8))}
+      </span>
+      {on.some(({ date }) => date.moved) && (
+        <MovedMark className="absolute top-0.5 left-0.5 size-2" />
       )}
       {clash && <ClashMark className="absolute -top-1 -right-1 size-2.5" />}
-      {on.some(({ date }) => date.moved) && (
-        <span
-          aria-hidden
-          data-moved
-          className="absolute top-0.5 right-0.5 size-1 rounded-full bg-sky-500"
-        />
-      )}
     </button>
   );
   if (holidays.length === 0 && milestones.length === 0) return button;
   return (
     <Tooltip>
       <TooltipTrigger asChild>{button}</TooltipTrigger>
-      <TooltipContent colour={lead && statusColour(lead.period.status)}>
+      <TooltipContent tone={tone}>
         <DayInWords
           day={day}
           holidays={holidays}
@@ -400,7 +371,7 @@ function DayInWords({
       {milestones.map(({ period, date, ghost }) => (
         <span key={`${period.key} ${date.milestone} ${ghost}`}>
           {date.milestone} · {periodNameOf(period)}
-          {ghost ? " (Live, moving)" : ""}
+          {ghost ? " (Live, moving)" : `: ${statusInWords(period.status)}`}
         </span>
       ))}
       {clash && <span>{clashInWords}</span>}
@@ -430,82 +401,77 @@ function ChosenDay({
   return (
     <section
       aria-label="Chosen day"
-      className="flex flex-col gap-3 text-sm xl:w-72 xl:shrink-0 xl:border-l xl:pl-6"
+      className="text-sm xl:w-72 xl:shrink-0 xl:border-l xl:pl-6"
     >
-      <h4 className="font-semibold">
-        {fullDayFormat.format(dateOf(day)).replace(",", "")}
-      </h4>
-      {off.length > 0 && holidays.length === 0 && (
-        <p className="text-muted-foreground">
-          Not a Working day for {partiesInWords(off, parties)}
-        </p>
-      )}
-      {holidays.map(({ name, parties: keeping }) => (
-        <p key={name} className="flex flex-col">
-          <span className="flex items-center gap-1.5">
-            <PartyDots parties={keeping} />
-            <span>{name}</span>
-          </span>
-          <span className="pl-5 text-xs text-muted-foreground">
-            {keeping
-              .map((party) => `${partyNames[party]}, ${nameOf(party)}`)
-              .join("; ")}
-          </span>
-        </p>
-      ))}
-      {holidays.length === 0 && milestones.length === 0 && (
-        <p className="text-muted-foreground">Nothing on this day.</p>
-      )}
-      {clash && (
-        <p className="flex items-center gap-1.5 text-amber-900">
-          <ClashMark className="size-4" />
-          {clashInWords}
-        </p>
-      )}
-      {milestones.length > 0 && (
-        <ul className="flex flex-col gap-2">
-          {milestones.map(({ period, date, ghost }) => (
-            <li key={`${period.key} ${date.milestone} ${ghost}`}>
-              <button
-                type="button"
-                onClick={() => onPeriod(period.key)}
-                className={cn(
-                  "flex w-full cursor-pointer flex-col rounded border px-2 py-1 text-left text-xs",
-                  ghost
-                    ? "border-dashed border-muted-foreground/40 text-muted-foreground"
-                    : tones[toneOf(period.status)].chip,
-                  date.payDate && !ghost && "font-semibold",
-                  period.unchosen && "opacity-50",
-                )}
-              >
-                <span className="flex items-center gap-1.5">
-                  <CycleSwatch cycle={period.cycle} />
+      <div className="flex flex-col gap-3 xl:sticky xl:top-4">
+        <h4 className="font-semibold">{formatDateInFull(day)}</h4>
+        {off.length > 0 && holidays.length === 0 && (
+          <p className="text-muted-foreground">
+            Not a Working day for {partiesInWords(off, parties)}
+          </p>
+        )}
+        {holidays.map(({ name, parties: keeping }) => (
+          <p key={name} className="flex flex-col">
+            <span className="flex items-center gap-1.5">
+              <PartyRings parties={keeping} />
+              <span>{name}</span>
+            </span>
+            <span className="pl-5 text-xs text-muted-foreground">
+              {keeping
+                .map((party) => `${partyNames[party]}, ${nameOf(party)}`)
+                .join("; ")}
+            </span>
+          </p>
+        ))}
+        {holidays.length === 0 && milestones.length === 0 && (
+          <p className="text-muted-foreground">Nothing on this day.</p>
+        )}
+        {clash && (
+          <p className="flex items-center gap-1.5 text-warning-text">
+            <ClashMark className="size-4" />
+            {clashInWords}
+          </p>
+        )}
+        {milestones.length > 0 && (
+          <ul className="flex flex-col gap-2">
+            {milestones.map(({ period, date, ghost }) => (
+              <li key={`${period.key} ${date.milestone} ${ghost}`}>
+                <ScheduleChip
+                  milestone={{ period, date, ghost }}
+                  onClick={() => onPeriod(period.key)}
+                  className="flex-col px-2 py-1 text-xs"
+                >
                   {ghost ? (
                     <s>
                       {date.milestone} · {periodNameOf(period)}
                     </s>
                   ) : (
-                    `${date.milestone} · ${periodNameOf(period)}`
+                    <span>
+                      {date.milestone} · {periodNameOf(period)}
+                    </span>
                   )}
-                </span>
-                <span className="font-normal">
-                  {ghost
-                    ? `Live, moving to ${dayLabel(date.on)} if approved`
-                    : statusInWords(period.status)}
-                </span>
-                {!ghost && date.live && (
                   <span className="font-normal">
-                    Live: {dayLabel(date.live)}
+                    {ghost
+                      ? `Live, moving to ${dayLabel(date.on)} if approved`
+                      : statusInWords(period.status)}
                   </span>
-                )}
-                {!ghost && date.moved && (
-                  <span className="font-normal">{date.moved}</span>
-                )}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+                  {!ghost && date.live && (
+                    <span className="font-normal">
+                      Live: {dayLabel(date.live)}
+                    </span>
+                  )}
+                  {!ghost && date.moved && (
+                    <span className="flex items-start gap-1 font-normal">
+                      <MovedMark className="mt-0.5" />
+                      {date.moved}
+                    </span>
+                  )}
+                </ScheduleChip>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </section>
   );
 }

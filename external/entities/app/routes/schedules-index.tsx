@@ -1,5 +1,8 @@
+import { NothingChosen } from "@poc/ui/patterns/empty-state";
+
+import { PayGroupIcon } from "../components/record-icons";
+import { payGroupNoun } from "../lib/nouns";
+
 export default function SchedulesIndex() {
-  return (
-    <div className="text-sm text-muted-foreground">Select a Pay group</div>
-  );
+  return <NothingChosen icon={PayGroupIcon} noun={payGroupNoun} />;
 }

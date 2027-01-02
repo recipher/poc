@@ -105,6 +105,21 @@ const isWho = (value: string) => {
   return Object.hasOwn(counterpartyTypes, type) && isId(id) && !rest.length;
 };
 
+/** What in the address chooses which entries the table shows. */
+export const everythingParams = [...Object.values(params), "page"];
+
+/** What a column's filter says in one line: "Who: Oliver Bennett and 2 more". */
+export function filterText(
+  column: FilteredColumn,
+  chosen: readonly string[],
+): string | undefined {
+  const [first, ...rest] = chosen;
+  if (first === undefined) return undefined;
+  const said =
+    rest.length > 1 ? `${first} and ${rest.length} more` : chosen.join(", ");
+  return `${columnNames[column]}: ${said}`;
+}
+
 export function filtersOf(search: URLSearchParams): Filters {
   const chosen = (column: FilteredColumn) => [
     ...new Set(search.get(params[column])?.split(",") ?? []),
@@ -149,6 +164,15 @@ export const keptByEverything = (search: string) => {
 export const isFromEverything = (search: string) =>
   new URLSearchParams(search).get(listParam) === everythingList;
 
+/** The list a record with this address was opened from, as it was. */
+export const listBehind = (search: string) =>
+  isFromEverything(search)
+    ? {
+        place: "Everything",
+        to: `${everythingPath}${keptByEverything(search)}`,
+      }
+    : { place: "To do", to: "/" };
+
 /**
  * What a link to a record adds to its address, on the page at `pathname` and
  * `search`, so that the table's filters last while one record leads to
@@ -191,6 +215,6 @@ export const entryPath = ({
 }) => (kind === "transfer" ? transferPath(id) : fileRequestPath(id));
 
 export const isRecordPage = (pathname: string) =>
-  /^\/((transfers|requests)\/(?!new$)[^/]+|counterparties\/[^/]+\/[^/]+)\/?$/.test(
+  /^\/(transfers\/(?!new$)[^/]+|requests\/(?!new$)[^/]+(\/edit)?|counterparties\/[^/]+\/[^/]+)\/?$/.test(
     pathname,
   );

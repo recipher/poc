@@ -389,6 +389,17 @@ test("removing a filter’s chip moves focus to the next, then to the Filter but
   ).toBeFocused();
 });
 
+test("removing the last chip over a table filtered in its heads moves focus to the search box", async ({
+  mount,
+  page,
+}) => {
+  await mount("filters/InTableHeads");
+  await expect(page.locator("[data-filter-button]")).toBeHidden();
+  await page.getByRole("button", { name: "Clear filters" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("searchbox")).toBeFocused();
+});
+
 test("an old row opens from the keys while the list loads, and the rest is in reach", async ({
   mount,
   page,

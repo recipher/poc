@@ -8,25 +8,19 @@ import {
 } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
 import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@poc/ui/components/dialog";
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@poc/ui/components/dropdown-menu";
-import { useId, useState } from "react";
-import { Form, Link, useSubmit, type To } from "react-router";
+import { useId, useRef, useState } from "react";
+import { Link, useSubmit, type To } from "react-router";
 
+import { payGroupNoun } from "../lib/nouns";
 import type { PayGroup } from "../lib/pay-groups";
+import { ArchiveRecord } from "./archive-record";
+import { draftsDiscarded } from "../lib/schedules/generations";
 import { generateFormAt, schedulesPath } from "../lib/schedule-search";
 
 export function PayGroupActions({
@@ -44,6 +38,7 @@ export function PayGroupActions({
 }) {
   const [archiving, setArchiving] = useState(false);
   const why = useId();
+  const menu = useRef<HTMLButtonElement>(null);
   const submit = useSubmit();
   const restore = () =>
     void submit(
@@ -60,6 +55,7 @@ export function PayGroupActions({
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
+            ref={menu}
             variant="ghost"
             size="icon-sm"
             aria-label={`Actions for ${payGroup.name}`}
@@ -98,7 +94,6 @@ export function PayGroupActions({
           ) : (
             <>
               <DropdownMenuItem
-                variant="destructive"
                 disabled={last}
                 aria-describedby={last ? why : undefined}
                 onSelect={() => setArchiving(true)}
@@ -118,35 +113,21 @@ export function PayGroupActions({
           )}
         </DropdownMenuContent>
       </DropdownMenu>
-      <Dialog open={archiving} onOpenChange={setArchiving}>
-        <DialogContent showCloseButton={false}>
-          <DialogHeader>
-            <DialogTitle>Archive {payGroup.name}?</DialogTitle>
-            <DialogDescription>
-              It leaves the Pay groups tab, which shows it, marked Archived,
-              under Show Archived. You can restore it there.
-              {drafts > 0 &&
-                (cycles > 1
-                  ? ` It discards ${drafts} Draft Schedules across ${cycles} Cycles, which restoring won’t bring back.`
-                  : ` It discards its ${drafts} Draft ${drafts === 1 ? "Schedule" : "Schedules"}, which restoring won’t bring back.`)}
-            </DialogDescription>
-          </DialogHeader>
-          <Form method="post" onSubmit={() => setArchiving(false)}>
-            <input type="hidden" name="payGroupId" value={payGroup.id} />
-            <input type="hidden" name="payGroupName" value={payGroup.name} />
-            <DialogFooter>
-              <DialogClose asChild>
-                <Button type="button" variant="outline">
-                  Cancel
-                </Button>
-              </DialogClose>
-              <Button type="submit" name="intent" value="archive">
-                Archive
-              </Button>
-            </DialogFooter>
-          </Form>
-        </DialogContent>
-      </Dialog>
+      <ArchiveRecord
+        noun={payGroupNoun}
+        nameField="payGroupName"
+        name={payGroup.name}
+        fields={{ payGroupId: payGroup.id }}
+        leaves="It leaves the Pay groups tab."
+        switchOnPage
+        effects={
+          drafts > 0 &&
+          draftsDiscarded(drafts, cycles > 1 ? `${cycles} Cycles` : undefined)
+        }
+        open={archiving}
+        onOpenChange={setArchiving}
+        opener={menu}
+      />
     </>
   );
 }

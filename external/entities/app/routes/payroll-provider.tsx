@@ -1,11 +1,12 @@
 import { PencilIcon } from "@heroicons/react/16/solid";
-import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
 import { Badge } from "@poc/ui/components/badge";
 import { Button } from "@poc/ui/components/button";
 import { CountryAndRegion } from "@poc/ui/components/country-and-region";
-import { RecordHeader } from "@poc/ui/components/record-header";
+import { RecordHeader } from "@poc/ui/patterns/record-header";
 import { TabBar } from "@poc/ui/components/tab-bar";
 import { formatDate } from "@poc/ui/lib/date";
+import { toastSubmission } from "@poc/ui/react-router";
 import { data, Link, Outlet, redirect, useLocation } from "react-router";
 
 import {
@@ -13,10 +14,7 @@ import {
   requireAdministratorToWrite,
 } from "../lib/fga.server";
 import { ArchivePayrollProvider } from "../components/archive-payroll-provider";
-import {
-  BackToPayrollProviders,
-  PayrollProviderNotFound,
-} from "../components/payroll-provider-not-found";
+import { PayrollProviderNotFound } from "../components/not-found";
 import { RestoreForm } from "../components/restore-form";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import {
@@ -29,7 +27,7 @@ import {
   payrollProviderKindNames,
   type PayrollProvider as PayrollProviderRecord,
 } from "../lib/payroll-providers";
-import { toastSubmission } from "../lib/submission-toast";
+import { recordToasts } from "../lib/record-toasts";
 import { todayInUk } from "../lib/uk-days";
 
 import type { Route } from "./+types/payroll-provider";
@@ -88,7 +86,7 @@ export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  return toastSubmission(serverAction, request, "payrollProviderName");
+  return toastSubmission(serverAction, request, recordToasts);
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -106,7 +104,6 @@ export default function PayrollProvider({ loaderData }: Route.ComponentProps) {
   return (
     <article className="flex flex-col gap-4">
       <RecordHeader
-        back={<BackToPayrollProviders />}
         title={payrollProvider.name}
         badges={
           <>
@@ -139,7 +136,7 @@ export default function PayrollProvider({ loaderData }: Route.ComponentProps) {
                 {
                   label: "Overseas basis",
                   value: !overseasBasis
-                    ? "None"
+                    ? "None yet"
                     : `${overseasBasis.inForce ? "Until" : "Ended"} ${formatDate(overseasBasis.reviewDate)}`,
                 },
               ]

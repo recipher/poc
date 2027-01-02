@@ -61,8 +61,8 @@ const parties: CalendarParty[] = [
   },
 ];
 
-const regular = { name: "Regular", swatch: "bg-indigo-600" };
-const bonus = { name: "Quarterly bonus", swatch: "bg-orange-500" };
+const regular = { name: "Regular", swatch: "bg-category-1" };
+const bonus = { name: "Quarterly bonus", swatch: "bg-category-2" };
 
 const periods: CalendarPeriod[] = [
   {
@@ -128,9 +128,9 @@ async function tooltipOf(trigger: Element) {
   const tooltip = await screen.findByRole("tooltip");
   const shown = {
     text: tooltip.textContent,
-    colour: document
+    tone: document
       .querySelector("[data-slot=tooltip-content]")
-      ?.getAttribute("data-colour"),
+      ?.getAttribute("data-tone"),
   };
   await act(async () => {
     fireEvent.blur(trigger);
@@ -146,10 +146,10 @@ describe("the Month calendar", () => {
       screen.getByRole("heading", { name: "December 2026" }),
     ).toBeInTheDocument();
     const days = screen.getAllByRole("group", {
-      name: /^\w{3} \d+ \w{3} \d{4}$/,
+      name: /^\w+day \d+ \w+ \d{4}$/,
     });
-    expect(days[0]).toHaveAccessibleName("Mon 30 Nov 2026");
-    expect(days.at(-1)).toHaveAccessibleName("Sun 3 Jan 2027");
+    expect(days[0]).toHaveAccessibleName("Monday 30 November 2026");
+    expect(days.at(-1)).toHaveAccessibleName("Sunday 3 January 2027");
 
     fireEvent.click(screen.getByRole("button", { name: "Next month" }));
     expect(
@@ -172,9 +172,9 @@ describe("the Month calendar", () => {
 
   it("lists each day's Milestones as chips, the Pay date bold", () => {
     renderMonth();
-    const [funding] = chipsOn("Tue 29 Dec 2026");
+    const [funding] = chipsOn("Tuesday 29 December 2026");
     expect(funding).toHaveTextContent("Funding Dec ’26");
-    const [payDate] = chipsOn("Thu 31 Dec 2026");
+    const [payDate] = chipsOn("Thursday 31 December 2026");
     expect(payDate).toHaveTextContent("Pay date Dec ’26");
     expect(payDate).toHaveAttribute("data-pay-date");
     expect(funding).not.toHaveAttribute("data-pay-date");
@@ -194,22 +194,30 @@ describe("the Month calendar", () => {
         },
       ],
     });
-    expect(chipsOn("Thu 31 Dec 2026")[0]).toHaveAttribute("data-tone", "live");
-    expect(chipsOn("Tue 1 Dec 2026")[0]).toHaveAttribute(
+    expect(chipsOn("Thursday 31 December 2026")[0]).toHaveAttribute(
       "data-tone",
-      "out-of-date",
+      "success",
+    );
+    expect(chipsOn("Tuesday 1 December 2026")[0]).toHaveAttribute(
+      "data-tone",
+      "critical",
     );
     fireEvent.click(screen.getByRole("button", { name: "Next month" }));
-    expect(chipsOn("Fri 29 Jan 2027")[0]).toHaveAttribute("data-tone", "draft");
+    expect(chipsOn("Friday 29 January 2027")[0]).toHaveAttribute(
+      "data-tone",
+      "progress",
+    );
   });
 
   it("fades the Drafts not chosen", () => {
     renderMonth({
       periods: [periods[0]!, { ...periods[1]!, unchosen: true }],
     });
-    expect(chipsOn("Thu 31 Dec 2026")[0]).not.toHaveAttribute("data-faded");
+    expect(chipsOn("Thursday 31 December 2026")[0]).not.toHaveAttribute(
+      "data-faded",
+    );
     fireEvent.click(screen.getByRole("button", { name: "Next month" }));
-    expect(chipsOn("Fri 29 Jan 2027")[0]).toHaveAttribute("data-faded");
+    expect(chipsOn("Friday 29 January 2027")[0]).toHaveAttribute("data-faded");
   });
 
   it("leaves a struck-through ghost on the Live date a replacing Draft moves", async () => {
@@ -228,10 +236,10 @@ describe("the Month calendar", () => {
         },
       ],
     });
-    const [draft] = chipsOn("Thu 24 Dec 2026");
-    expect(draft).toHaveAttribute("data-tone", "draft");
+    const [draft] = chipsOn("Thursday 24 December 2026");
+    expect(draft).toHaveAttribute("data-tone", "progress");
     expect(draft).not.toHaveAttribute("data-ghost");
-    const [ghost] = chipsOn("Tue 29 Dec 2026");
+    const [ghost] = chipsOn("Tuesday 29 December 2026");
     expect(ghost).toHaveTextContent("Funding Dec ’26");
     expect(ghost).toHaveAttribute("data-ghost");
     expect(ghost!.querySelector("s")).not.toBeNull();
@@ -239,10 +247,10 @@ describe("the Month calendar", () => {
       "Live, moving to Thu 24 Dec if approved",
     );
     expect((await tooltipOf(draft!)).text).toContain("Live: Tue 29 Dec");
-    expect(chipsOn("Thu 31 Dec 2026")).toHaveLength(1);
+    expect(chipsOn("Thursday 31 December 2026")).toHaveLength(1);
   });
 
-  it("marks a moved Milestone with a dot and says why", async () => {
+  it("marks a moved Milestone with an arrow and says why", async () => {
     renderMonth({
       periods: [
         {
@@ -257,8 +265,8 @@ describe("the Month calendar", () => {
         },
       ],
     });
-    const [chip] = chipsOn("Thu 24 Dec 2026");
-    expect(chip!.querySelector("[data-moved]")).not.toBeNull();
+    const [chip] = chipsOn("Thursday 24 December 2026");
+    expect(chip!.querySelector("svg[data-moved]")).not.toBeNull();
     expect((await tooltipOf(chip!)).text).toContain(
       "Moved from Fri 25 Dec (Christmas Day: Legal Entity, GB)",
     );
@@ -266,31 +274,73 @@ describe("the Month calendar", () => {
 
   it("opens the period of a chip chosen", () => {
     const { onPeriod } = renderMonth();
-    fireEvent.click(chipsOn("Thu 31 Dec 2026")[0]!);
+    fireEvent.click(chipsOn("Thursday 31 December 2026")[0]!);
     expect(onPeriod).toHaveBeenCalledWith("regular/2026-12-01");
   });
 
   it("flags each period's first day with its status, its Cycle shown by its swatch", async () => {
     const { onPeriod } = renderMonth();
-    const flag = within(day("Tue 1 Dec 2026")).getByRole("button", {
-      name: "Regular Dec ’26 starts",
+    const flag = within(day("Tuesday 1 December 2026")).getByRole("button", {
+      name: "Starts Dec ’26, Regular, Live v1",
     });
-    // The swatch shows the Cycle; its name is only read out.
-    expect(flag).toHaveTextContent(/^Dec ’26 starts$/);
+    // The bar shows the Cycle and the dot its status; their names are read out.
+    expect(flag.querySelectorAll("[data-swatch]")).toHaveLength(1);
+    expect(flag.querySelector("[data-slot=status-dot]")).toHaveAttribute(
+      "data-tone",
+      "success",
+    );
+    expect(flag).toHaveTextContent(/^Starts Dec ’26$/);
     expect(await tooltipOf(flag)).toEqual({
       text: expect.stringContaining("Live v1"),
-      colour: "green",
+      tone: "success",
     });
     expect(
-      within(day("Wed 2 Dec 2026")).queryByRole("button", { name: /starts/ }),
+      within(day("Wednesday 2 December 2026")).queryByRole("button", {
+        name: /^Starts/,
+      }),
     ).toBeNull();
     fireEvent.click(flag);
     expect(onPeriod).toHaveBeenCalledWith("regular/2026-12-01");
   });
 
+  it("flags a period with no Schedule with no status dot, saying so", () => {
+    renderMonth({
+      periods: [{ ...periods[0]!, status: { kind: "none" }, dates: [] }],
+    });
+    const flag = within(day("Tuesday 1 December 2026")).getByRole("button", {
+      name: "Starts Dec ’26, Regular, No Schedule",
+    });
+    expect(flag.querySelector("[data-slot=status-dot]")).toBeNull();
+  });
+
+  it("hatches a Closure, and draws a line along the top of a Holiday or Closure for each Party keeping it", () => {
+    renderMonth({
+      parties: [
+        {
+          ...parties[0]!,
+          closures: [{ date: "2026-12-24", name: "Christmas Eve" }],
+        },
+        ...parties.slice(1),
+      ],
+    });
+    const keeping = (label: string) =>
+      [...day(label).querySelectorAll("[data-keeping]")].map((line) =>
+        line.getAttribute("data-keeping"),
+      );
+    expect(day("Thursday 24 December 2026")).toHaveAttribute("data-closure");
+    expect(keeping("Thursday 24 December 2026")).toEqual(["legalEntity"]);
+    expect(day("Friday 25 December 2026")).not.toHaveAttribute("data-closure");
+    expect(keeping("Friday 25 December 2026")).toEqual([
+      "legalEntity",
+      "account",
+      "payrollProvider",
+    ]);
+    expect(keeping("Tuesday 29 December 2026")).toEqual([]);
+  });
+
   it("shows a Holiday once, with whose it is", () => {
     renderMonth();
-    const christmas = within(day("Fri 25 Dec 2026")).getAllByText(
+    const christmas = within(day("Friday 25 December 2026")).getAllByText(
       "Christmas Day",
     );
     expect(christmas).toHaveLength(1);
@@ -317,29 +367,37 @@ describe("the Month calendar", () => {
     expect(
       within(toggles).getByRole("button", { name: /Legal Entity/ }),
     ).toHaveAttribute("aria-pressed", "false");
-    expect(within(day("Mon 28 Dec 2026")).queryByText("Boxing Day")).toBeNull();
     expect(
-      within(day("Fri 25 Dec 2026"))
+      within(day("Monday 28 December 2026")).queryByText("Boxing Day"),
+    ).toBeNull();
+    expect(
+      within(day("Friday 25 December 2026"))
         .getByText("Christmas Day")
         .closest("[data-holiday]"),
     ).toHaveAccessibleDescription("Payroll provider");
     expect(
-      within(day("Mon 30 Nov 2026")).queryByText("St Andrew’s Day"),
+      within(day("Monday 30 November 2026")).queryByText("St Andrew’s Day"),
     ).toBeNull();
   });
 
   it("greys a day only when it's non-working for every Party shown", () => {
     renderMonth();
-    expect(day("Sat 26 Dec 2026")).toHaveAttribute("data-non-working");
-    expect(day("Fri 25 Dec 2026")).toHaveAttribute("data-non-working");
-    expect(day("Mon 28 Dec 2026")).not.toHaveAttribute("data-non-working");
-    expect(day("Tue 29 Dec 2026")).not.toHaveAttribute("data-non-working");
+    expect(day("Saturday 26 December 2026")).toHaveAttribute(
+      "data-non-working",
+    );
+    expect(day("Friday 25 December 2026")).toHaveAttribute("data-non-working");
+    expect(day("Monday 28 December 2026")).not.toHaveAttribute(
+      "data-non-working",
+    );
+    expect(day("Tuesday 29 December 2026")).not.toHaveAttribute(
+      "data-non-working",
+    );
 
     const toggles = screen.getByRole("group", { name: "Holidays of" });
     fireEvent.click(
       within(toggles).getByRole("button", { name: /Payroll provider/ }),
     );
-    expect(day("Mon 28 Dec 2026")).toHaveAttribute("data-non-working");
+    expect(day("Monday 28 December 2026")).toHaveAttribute("data-non-working");
   });
 });
 
@@ -361,12 +419,12 @@ describe("the Month calendar, by Cycle", () => {
 
   it("labels each Schedule's chips by its Cycle: its swatch, and its name in the tooltip", async () => {
     renderMonth({ periods: byCycle });
-    const [regularPayDate, bonusPayDate] = chipsOn("Thu 31 Dec 2026");
+    const [regularPayDate, bonusPayDate] = chipsOn("Thursday 31 December 2026");
     expect(regularPayDate!.querySelector("[data-swatch]")).toHaveClass(
-      "bg-indigo-600",
+      "bg-category-1",
     );
     expect(bonusPayDate!.querySelector("[data-swatch]")).toHaveClass(
-      "bg-orange-500",
+      "bg-category-2",
     );
     expect(bonusPayDate).toHaveTextContent("Pay date Oct – Dec ’26");
     expect((await tooltipOf(bonusPayDate!)).text).toContain(
@@ -382,23 +440,25 @@ describe("the Month calendar, by Cycle", () => {
       periods: byCycle,
       span: { from: "2026-10-01", to: "2027-12-01" },
     });
-    fireEvent.click(chipsOn("Thu 31 Dec 2026")[1]!);
+    fireEvent.click(chipsOn("Thursday 31 December 2026")[1]!);
     expect(onPeriod).toHaveBeenCalledWith("bonus/2026-10-01");
 
     fireEvent.click(screen.getByRole("button", { name: "Previous month" }));
     fireEvent.click(screen.getByRole("button", { name: "Previous month" }));
-    const flag = within(day("Thu 1 Oct 2026")).getByRole("button", {
-      name: "Quarterly bonus Oct – Dec ’26 starts",
+    const flag = within(day("Thursday 1 October 2026")).getByRole("button", {
+      name: "Starts Oct – Dec ’26, Quarterly bonus, Draft · New",
     });
-    expect(flag.querySelector("[data-swatch]")).toHaveClass("bg-orange-500");
+    expect(flag.querySelector("[data-swatch]")).toHaveClass("bg-category-2");
   });
 
   it("marks the chips on a day with dates from more than one Cycle, saying so", async () => {
     renderMonth({ periods: byCycle, clashes: new Set(["2026-12-31"]) });
-    const onClash = chipsOn("Thu 31 Dec 2026");
+    const onClash = chipsOn("Thursday 31 December 2026");
     expect(onClash).toHaveLength(2);
     for (const chip of onClash) expect(chip).toHaveAttribute("data-clash");
-    expect(chipsOn("Tue 22 Dec 2026")[0]).not.toHaveAttribute("data-clash");
+    expect(chipsOn("Tuesday 22 December 2026")[0]).not.toHaveAttribute(
+      "data-clash",
+    );
     expect((await tooltipOf(onClash[0]!)).text).toContain(
       "Dates from more than one Cycle on this day",
     );

@@ -1,8 +1,9 @@
-import { InformationCircleIcon, PlusIcon } from "@heroicons/react/16/solid";
-import { Alert, AlertTitle } from "@poc/ui/components/alert";
-import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { PlusIcon } from "@heroicons/react/16/solid";
+import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
+import { NoMatch, NothingYet } from "@poc/ui/patterns/empty-state";
 import { Button } from "@poc/ui/components/button";
 import { useState } from "react";
+import { useLeaveUnsaved } from "@poc/ui/react-router";
 import { data, Link, redirect, useLocation } from "react-router";
 
 import { isAdministrator } from "../lib/fga.server";
@@ -18,9 +19,11 @@ import {
 } from "../lib/legal-entity-access.server";
 import { OptionalLink } from "../components/optional-link";
 import { PayGroupActions } from "../components/pay-group-actions";
+import { PayGroupIcon } from "../components/record-icons";
 import { ShowArchived } from "../components/show-archived";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { milestoneSetsPath } from "../lib/milestone-set-search";
+import { payGroupNoun } from "../lib/nouns";
 import {
   payGroupAnchor,
   payDateStructureInWords,
@@ -36,11 +39,7 @@ import {
   supplementaryCyclesInWords,
   supplementaryCyclesTabOf,
 } from "../lib/supplementary-cycles";
-import {
-  leaveUnsaved,
-  toastSubmission,
-  useLeaveUnsaved,
-} from "../lib/submission-toast";
+import { toastUnlessRefused } from "../lib/record-toasts";
 
 import type { Route } from "./+types/legal-entity-pay-groups";
 
@@ -185,9 +184,12 @@ export async function action({
       case "notFound":
         throw data(null, { status: 404 });
       case "lastOpenPayGroup":
-        return { refused: "a Legal Entity needs at least one Pay group", tab };
+        return {
+          refused: "a Legal Entity needs at least one Pay group",
+          page: tab,
+        };
       case "archived":
-        return { refused: "its Legal Entity was Archived", tab };
+        return { refused: "its Legal Entity was Archived", page: tab };
     }
   }
   return redirect(tab);
@@ -197,16 +199,7 @@ export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  const form = await request.clone().formData();
-  const written = await toastSubmission(serverAction, request, "payGroupName");
-  if (written && "refused" in written) {
-    const verb = form.get("intent") === "restore" ? "restore" : "archive";
-    return leaveUnsaved(
-      `Couldn’t ${verb} ${String(form.get("payGroupName"))}: ${written.refused}`,
-      written.tab,
-    );
-  }
-  return written;
+  return toastUnlessRefused(serverAction, request);
 }
 
 export default function LegalEntityPayGroups({
@@ -228,30 +221,33 @@ export default function LegalEntityPayGroups({
 
   if (payGroups.length === 0) {
     return (
-      <Alert role="note" className="border-0 bg-transparent px-0">
-        <InformationCircleIcon aria-hidden className="size-4" />
-        <AlertTitle>
-          No Pay group yet
-          {editable && (
-            <>
-              :{" "}
-              <Link to={addTo} className="underline">
-                add one
-              </Link>
-            </>
-          )}
-        </AlertTitle>
-      </Alert>
+      <NothingYet
+        icon={PayGroupIcon}
+        noun={payGroupNoun}
+        renderAdd={
+          editable ? (props) => <Link to={addTo} {...props} /> : undefined
+        }
+      />
     );
   }
 
+  const shown = payGroups.filter((payGroup) => payGroup.archived === archived);
   const open = payGroups.filter((payGroup) => !payGroup.archived).length;
   return (
     <div className="flex flex-col gap-3">
-      <ul aria-label="Pay groups" className="flex flex-col divide-y">
-        {payGroups
-          .filter((payGroup) => archived || !payGroup.archived)
-          .map((payGroup) => (
+      {shown.length === 0 &&
+        (archived ? (
+          <NoMatch
+            noun={payGroupNoun}
+            filters={["Archived"]}
+            onClear={() => setArchived(false)}
+          />
+        ) : (
+          <NothingYet icon={PayGroupIcon} noun={payGroupNoun} />
+        ))}
+      {shown.length > 0 && (
+        <ul aria-label="Pay groups" className="flex flex-col divide-y">
+          {shown.map((payGroup) => (
             <li
               key={payGroup.id}
               id={payGroupAnchor(payGroup.id)}
@@ -332,7 +328,8 @@ export default function LegalEntityPayGroups({
               </span>
             </li>
           ))}
-      </ul>
+        </ul>
+      )}
       <div className="flex items-center gap-3">
         {editable && (
           <Button variant="outline" size="sm" asChild>

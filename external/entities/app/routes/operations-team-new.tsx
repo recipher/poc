@@ -1,3 +1,4 @@
+import { invalidIn, toastSubmission } from "@poc/ui/react-router";
 import { redirect } from "react-router";
 
 import {
@@ -19,7 +20,7 @@ import {
   operationsTeamFields,
   operationsTeamNameTaken,
 } from "../lib/operations-teams";
-import { invalidIn, toastSubmission } from "../lib/submission-toast";
+import { recordToasts } from "../lib/record-toasts";
 
 import type { Route } from "./+types/operations-team-new";
 
@@ -51,7 +52,7 @@ export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  return toastSubmission(serverAction, request, "operationsTeamName");
+  return toastSubmission(serverAction, request, recordToasts);
 }
 
 export function meta() {

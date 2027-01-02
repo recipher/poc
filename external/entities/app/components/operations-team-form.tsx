@@ -1,4 +1,3 @@
-import { ExclamationTriangleIcon } from "@heroicons/react/16/solid";
 import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
 import { Combobox } from "@poc/ui/components/combobox";
@@ -17,8 +16,9 @@ import {
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
 import { isCountry, type Country } from "@poc/ui/lib/countries";
 import { regionNoun, regionsOf } from "@poc/ui/lib/regions";
+import { useSubmission } from "@poc/ui/react-router";
 import { useState, type ComponentProps } from "react";
-import { Form, Link, useNavigation, type To } from "react-router";
+import { Form, Link, type To } from "react-router";
 
 import {
   checkOperationsTeam,
@@ -86,7 +86,7 @@ export function OperationsTeamForm({
   invalid,
   cancelTo,
 }: OperationsTeamFormProps) {
-  const saving = useNavigation().state === "submitting";
+  const { running: saving } = useSubmission({});
   const checks = useInlineChecks<Field>({
     fields: operationsTeamFields,
     check: operationsTeam ? checkOperationsTeamEdit : checkOperationsTeam,
@@ -199,8 +199,7 @@ export function OperationsTeamForm({
           )}
         </FormField>
         {moved && legalEntities > 0 && (
-          <Alert role="status">
-            <ExclamationTriangleIcon aria-hidden className="size-4" />
+          <Alert role="status" tone="warning">
             <AlertTitle>
               {operationsTeam.name} operates {legalEntityCount(legalEntities)},
               whose Schedules follow its Country and Region.

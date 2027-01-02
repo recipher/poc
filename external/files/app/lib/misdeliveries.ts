@@ -1,13 +1,16 @@
 // The Administrators' page of every Misdelivery, and the timeline of each
 // that they download as evidence for a breach report (ADR 0115).
 import type { Author } from "@poc/db";
+import { formatMoment, ukZone } from "@poc/ui/lib/moment";
 
 import type { Misdelivery } from "../data/files.server.ts";
 import { copiesStateOf, copiesStates } from "./copies.ts";
 import { fileKindLabel } from "./file-kinds.ts";
 import { mistakeReasons } from "./mistakes.ts";
 import { counterpartyTypes, sizeText } from "./transfers.ts";
-import { ukTimeText } from "./uk-time.ts";
+
+/** Its timeline says once, at the top, that every time is UK time. */
+const ukTimeText = (at: Date) => formatMoment(at, { zone: ukZone });
 
 export const misdeliveriesPath = "/misdeliveries";
 

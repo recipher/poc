@@ -19,13 +19,12 @@ export interface PayrollProviderListSearch {
 export const payrollProvidersPath = "/providers";
 
 export const {
-  searchFor: payrollProviderSearchFor,
+  address: payrollProvidersAddress,
   listSearchOf: payrollProviderListSearchOf,
   tabSearchFor: payrollProviderTabSearchFor,
   keepSearch: keepPayrollProviderSearch,
   pageOf: payrollProviderPageOf,
   useKeptSearch: usePayrollProviderSearch,
-  useListNavigate: usePayrollProviderListNavigate,
 } = listSearchIn<PayrollProviderListSearch>({
   path: payrollProvidersPath,
   paramsOf({ query, country, kind, archived, page, size }) {

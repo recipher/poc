@@ -40,6 +40,7 @@ export interface PersonDownloads {
   downloads: PersonDownload[];
   page: number;
   pages: number;
+  total: number;
 }
 
 export interface PersonDownloadsRequest {
@@ -170,6 +171,7 @@ export async function personDownloads(
       }),
       page: shown,
       pages,
+      total: Number(count),
     },
   };
 }

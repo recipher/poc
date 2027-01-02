@@ -1,5 +1,12 @@
 import { entitiesUrl, stubUrl, users } from "../config.ts";
-import { expect, open, test } from "../test.ts";
+import {
+  expect,
+  open,
+  openFilters,
+  rowsIn,
+  startingWith,
+  test,
+} from "../test.ts";
 
 // An Account team member's access from the form to the end of it (ADR 0123):
 // ines, whose team covers GB, and so Acme Construction, by the links
@@ -40,6 +47,7 @@ test("an Administrator adds an Account team, whose member reads its Accounts' Le
   ).toBeVisible();
 
   await open(page, `${entitiesUrl}/teams`);
+  await openFilters(page);
   await page.getByRole("combobox", { name: "Team kind" }).click();
   await page.getByRole("option", { name: "Account", exact: true }).click();
   await expect(page).toHaveURL(/kind=account/);
@@ -53,18 +61,16 @@ test("an Administrator adds an Account team, whose member reads its Accounts' Le
     data: { user: "ines" },
   });
   const theirs = await context.newPage();
-  const names = theirs
-    .getByRole("list", { name: "Legal Entities" })
-    .locator("[data-legal-name]");
+  const rows = rowsIn(theirs, "Legal Entities");
   await open(theirs, `${entitiesUrl}/entities`);
-  await expect(names).toHaveText(acmes);
+  await expect(rows).toHaveText(startingWith(acmes));
   await expect(
     theirs.getByRole("navigation", { name: "Sections" }).getByRole("link"),
   ).toHaveText(["Legal Entities", "Schedules"]);
   await expect(
     theirs.getByRole("link", { name: "Add Legal Entity" }),
   ).toHaveCount(0);
-  await names.getByText("Acme Construction Ltd", { exact: true }).click();
+  await rows.filter({ hasText: /^Acme Construction Ltd/ }).click();
   const selected = theirs.getByRole("region", {
     name: "Selected Legal Entity",
   });
@@ -104,7 +110,7 @@ test("an Administrator adds an Account team, whose member reads its Accounts' Le
   ).toBeVisible();
   await expect(async () => {
     await theirs.goto(`${entitiesUrl}/entities`);
-    await expect(names).toHaveText(acmes, { timeout: 1000 });
+    await expect(rows).toHaveText(startingWith(acmes), { timeout: 1000 });
   }).toPass({ timeout: 30_000 });
   await context.close();
 });

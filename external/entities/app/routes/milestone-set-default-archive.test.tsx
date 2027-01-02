@@ -12,7 +12,8 @@ import {
 } from "../test/milestone-sets";
 import { location, renderAt } from "../test/render";
 import { networkFailure, serverError } from "../test/server-action";
-import { expectNoToast } from "../test/toasts";
+import { expectNoToast, findToast, queryToast } from "../test/toasts";
+import { fieldsOf, rowsIn } from "../test/list";
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -52,16 +53,12 @@ async function header(name: string) {
   return heading.closest("header")!;
 }
 
-async function listed() {
-  const list = await screen.findByRole("list", { name: "Milestone sets" });
-  return within(list)
-    .getAllByRole("listitem")
-    .map(
-      (row) =>
-        row.querySelector("[data-name]")!.textContent +
-        (within(row).queryByText("Default") ? " (default)" : ""),
-    );
-}
+const listed = async () =>
+  (await rowsIn("Milestone sets")).map(
+    (row) =>
+      fieldsOf(row)[0] +
+      (within(row).queryByText("Default") ? " (default)" : ""),
+  );
 
 async function archive(name: string) {
   fireEvent.click(
@@ -177,7 +174,7 @@ describe("making a Milestone set the default", () => {
       }),
     );
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    expect(await findToast("status")).toHaveTextContent(
       "Spare is now the default",
     );
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -243,7 +240,7 @@ describe("making a Milestone set the default", () => {
     expect(
       await within(pane()).findByRole("button", { name: "Restore" }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(queryToast("status")).toBeNull();
   });
 
   it.each([
@@ -264,7 +261,7 @@ describe("making a Milestone set the default", () => {
       expect(await screen.findByRole("alert")).toHaveTextContent(
         "Couldn’t make default Spare: something went wrong. Try again.",
       );
-      expect(screen.queryByRole("status")).toBeNull();
+      expect(queryToast("status")).toBeNull();
       expect(
         within(await header("Spare")).getByRole("button", {
           name: "Make default",
@@ -287,7 +284,7 @@ describe("archiving a Milestone set", () => {
       name: "Archive Spare?",
     });
     expect(dialog).toHaveTextContent(
-      "Pay groups that name it keep it, but it can’t be newly chosen. You can restore it from Show Archived.",
+      "Pay groups that name it keep it, but it can’t be newly chosen. To restore it, turn on Show Archived under Filter.",
     );
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await waitFor(() =>
@@ -296,9 +293,7 @@ describe("archiving a Milestone set", () => {
 
     await archive("Spare");
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Archived Spare",
-    );
+    expect(await findToast("status")).toHaveTextContent("Archived Spare");
     await waitFor(async () =>
       expect(
         within(await header("Spare")).getByText("Archived"),
@@ -310,7 +305,7 @@ describe("archiving a Milestone set", () => {
     ).toBeInTheDocument();
     expect(actions).toHaveTextContent("Version 3");
     await waitFor(() =>
-      expect(screen.queryByRole("list", { name: "Milestone sets" })).toBeNull(),
+      expect(screen.getByText("No Milestone sets match")).toBeVisible(),
     );
     expect(location()).toBe(`/milestones/${id}?q=spare`);
 
@@ -335,25 +330,28 @@ describe("archiving a Milestone set", () => {
         within(await header("Spare")).getByRole("button", { name: "Archive" }),
       ).toBeDisabled(),
     );
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(queryToast("status")).toBeNull();
   });
 
   it.each([
     ["the network fails", networkFailure],
     ["the server fails", serverError],
   ])(
-    "keeps the page as it was when %s, with an error toast",
+    "keeps the dialog open when %s, saying so, to try again",
     async (_, server) => {
       const id = await addSpare();
       renderAt(`/milestones/${id}`, data, { server });
 
       await archive("Spare");
 
-      expect(await screen.findByRole("alert")).toHaveTextContent(
+      const dialog = screen.getByRole("dialog");
+      expect(await within(dialog).findByRole("alert")).toHaveTextContent(
         "Couldn’t archive Spare: something went wrong. Try again.",
       );
-      expect(screen.queryByRole("status")).toBeNull();
-      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(queryToast("status")).toBeNull();
+      expect(queryToast("alert")).toBeNull();
+      fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
       expect(within(await header("Spare")).queryByText("Archived")).toBeNull();
     },
   );
@@ -368,9 +366,7 @@ describe("restoring a Milestone set", () => {
       within(await header("Spare")).getByRole("button", { name: "Restore" }),
     );
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Restored Spare",
-    );
+    expect(await findToast("status")).toHaveTextContent("Restored Spare");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     await waitFor(async () =>
       expect(within(await header("Spare")).queryByText("Archived")).toBeNull(),
@@ -398,7 +394,7 @@ describe("restoring a Milestone set", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Couldn’t restore Spare: something went wrong. Try again.",
     );
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(queryToast("status")).toBeNull();
     expect(
       within(await header("Spare")).getByText("Archived"),
     ).toBeInTheDocument();

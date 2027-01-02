@@ -6,6 +6,17 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
+import {
+  chips,
+  fieldsOf,
+  linksIn,
+  openFilters,
+  optionsOf,
+  pick,
+  rowsIn,
+  titlesIn,
+  toggleArchived,
+} from "../test/list";
 import { recipherPayroll } from "../test/payroll-providers";
 import { location, renderAt, shownAt } from "../test/render";
 
@@ -36,19 +47,9 @@ afterEach(async () => {
 
 const list = () => screen.findByRole("region", { name: "Legal Entities" });
 
-async function rows() {
-  const column = await list();
-  const links = within(
-    await within(column).findByRole("list", { name: "Legal Entities" }),
-  ).getAllByRole("link");
-  return links;
-}
+const rows = () => linksIn("Legal Entities");
 
-async function shownNames() {
-  return (await rows()).map(
-    (row) => row.querySelector("[data-legal-name]")!.textContent,
-  );
-}
+const shownNames = () => titlesIn("Legal Entities");
 
 function detailsOf(heading: HTMLElement) {
   const header = heading.closest("header")!;
@@ -60,13 +61,7 @@ function detailsOf(heading: HTMLElement) {
   );
 }
 
-async function pickBelongsTo(option: string) {
-  fireEvent.keyDown(
-    within(await list()).getByRole("combobox", { name: "Belongs to" }),
-    { key: "Enter" },
-  );
-  fireEvent.click(await screen.findByRole("option", { name: option }));
-}
+const pickBelongsTo = (option: string) => pick("Belongs to", option);
 
 describe("/", () => {
   it("redirects to the Legal Entities, keeping the search", async () => {
@@ -102,8 +97,8 @@ describe("/entities", () => {
   it("shows each one's Operations team, with no filter for it", async () => {
     renderAt("/entities?size=20", data);
 
-    const teams = (await rows()).map(
-      (row) => row.querySelector("[data-operations-team]")?.textContent,
+    const teams = (await rowsIn("Legal Entities")).map(
+      (row) => fieldsOf(row)[2],
     );
     expect(teams).toEqual([
       "UK Payroll Team",
@@ -119,17 +114,20 @@ describe("/entities", () => {
       "Netherlands Payroll Team",
       "UK Payroll Team",
     ]);
+    await openFilters();
     expect(
-      within(await list()).queryByRole("combobox", {
-        name: /Operations team/i,
-      }),
-    ).toBeNull();
+      screen
+        .getAllByRole("combobox")
+        .map(
+          (control) => (control as HTMLButtonElement).labels[0]!.textContent,
+        ),
+    ).toEqual(["Belongs to"]);
   });
 
-  it("asks to select a Legal Entity beside the list", async () => {
+  it("asks to choose a Legal Entity beside the list", async () => {
     renderAt("/entities", data);
 
-    expect(await screen.findByText("Select a Legal Entity")).toBeVisible();
+    expect(await screen.findByText("Choose a Legal Entity")).toBeVisible();
   });
 
   it("has Add Legal Entity in the App header", async () => {
@@ -155,15 +153,25 @@ describe("/entities", () => {
     ).toHaveValue("509123456");
   });
 
-  it("says when nothing matches the search", async () => {
-    renderAt("/entities?q=zzz", data);
+  it("says when nothing matches, naming the search and filters, and clears them", async () => {
+    renderAt("/entities?q=zzz&belongs-to=internal&size=20", data);
 
+    const column = within(await list());
+    expect(await column.findByText("No Legal Entities match")).toBeVisible();
     expect(
-      await within(await list()).findByText(/No Legal Entities match/),
+      column.getByText("You searched for “zzz”, with these filters: Internal."),
     ).toBeVisible();
+    expect(screen.queryByText("Choose a Legal Entity")).toBeNull();
+
+    fireEvent.click(
+      column.getByRole("button", { name: "Clear search and filters" }),
+    );
+
+    await waitFor(() => expect(location()).toBe("/entities?size=20"));
+    expect(await shownNames()).toHaveLength(12);
   });
 
-  it("offers All, Internal, then each Account by name, marking Archived ones", async () => {
+  it("offers Anyone, Internal, then each Account by name, marking Archived ones", async () => {
     await owner
       .updateTable("accountCopies")
       .set({ archived: true })
@@ -171,13 +179,10 @@ describe("/entities", () => {
       .execute();
     renderAt("/entities", data);
 
-    fireEvent.keyDown(
-      within(await list()).getByRole("combobox", { name: "Belongs to" }),
-      { key: "Enter" },
-    );
-    const options = await screen.findAllByRole("option");
+    await list();
+    const options = await optionsOf("Belongs to");
     expect(options.map((option) => option.textContent)).toEqual([
-      "All",
+      "Anyone",
       "Internal",
       "Acme Construction",
       "Brightside Homes",
@@ -206,15 +211,13 @@ describe("/entities", () => {
     );
   });
 
-  it("filters to the Internal ones, and back to All", async () => {
+  it("filters to the Internal ones, and back to Anyone", async () => {
     renderAt("/entities?belongs-to=internal", data);
 
     expect(await shownNames()).toEqual(["Recipher B.V.", "Recipher Ltd"]);
-    expect(
-      within(await list()).getByRole("combobox", { name: "Belongs to" }),
-    ).toHaveTextContent("Internal");
+    expect(chips()).toEqual(["Internal"]);
 
-    await pickBelongsTo("All");
+    await pickBelongsTo("Anyone");
 
     await waitFor(() => expect(location()).toBe("/entities"));
   });
@@ -233,14 +236,14 @@ describe("/entities", () => {
     ]);
   });
 
-  it("falls back to All for a belongs-to it doesn't know", async () => {
+  it("falls back to Anyone for a belongs-to it doesn't know", async () => {
     renderAt(`/entities?q=recipher&belongs-to=${newId()}`, data);
 
     await waitFor(() => expect(location()).toBe("/entities?q=recipher"));
     expect(await shownNames()).toEqual(["Recipher B.V.", "Recipher Ltd"]);
   });
 
-  it("falls back to All for a malformed belongs-to", async () => {
+  it("falls back to Anyone for a malformed belongs-to", async () => {
     renderAt("/entities?belongs-to=acme&size=20", data);
 
     expect(await shownNames()).toHaveLength(12);
@@ -253,13 +256,15 @@ describe("/entities", () => {
 
   it("falls back to the first page for a malformed one", async () => {
     renderAt("/entities?page=x&size=5", data);
-    expect(await within(await list()).findByText("Page 1 of 3")).toBeVisible();
+    expect(await within(await list()).findByText("1 to 5 of 12")).toBeVisible();
   });
 
   it("shows the last page for one past the end", async () => {
     renderAt("/entities?page=9&size=5", data);
 
-    expect(await within(await list()).findByText("Page 3 of 3")).toBeVisible();
+    expect(
+      await within(await list()).findByText("11 to 12 of 12"),
+    ).toBeVisible();
     expect(await shownNames()).toEqual(["Recipher B.V.", "Recipher Ltd"]);
   });
 
@@ -269,7 +274,7 @@ describe("/entities", () => {
     const pager = within(await list()).getByRole("navigation", {
       name: "Pages",
     });
-    expect(within(pager).getByText("Page 2 of 2")).toBeVisible();
+    expect(within(pager).getByText("3 to 3 of 3")).toBeVisible();
     expect(
       within(pager).getByRole("link", { name: "Previous page" }),
     ).toHaveAttribute("href", `/entities?q=a&size=2&belongs-to=${acme}`);
@@ -293,21 +298,63 @@ describe("/entities", () => {
     renderAt("/entities?q=recipher&belongs-to=internal", data);
 
     expect(await shownNames()).toEqual(["Recipher B.V.", "Recipher Ltd"]);
-    fireEvent.click(
-      within(await list()).getByRole("link", { name: "Show Archived" }),
-    );
+    await toggleArchived();
 
     await waitFor(() =>
       expect(location()).toBe(
-        "/entities?q=recipher&archived&belongs-to=internal",
+        "/entities?q=recipher&belongs-to=internal&archived",
       ),
     );
     await waitFor(async () =>
       expect(await shownNames()).toEqual(["Recipher GmbH"]),
     );
+    expect(chips()).toEqual(["Internal", "Archived"]);
+
+    await toggleArchived();
+
+    await waitFor(() =>
+      expect(location()).toBe("/entities?q=recipher&belongs-to=internal"),
+    );
+  });
+
+  it("keeps the old rows while a search loads, which open with the new search", async () => {
+    let arrive = () => {};
+    let waits = false;
+    renderAt("/entities?belongs-to=internal", {
+      ...data,
+      async searchLegalEntities(...asked) {
+        if (waits) await new Promise<void>((resolve) => (arrive = resolve));
+        return data.searchLegalEntities(...asked);
+      },
+    });
+    expect(await shownNames()).toEqual(["Recipher B.V.", "Recipher Ltd"]);
+
+    waits = true;
+    const column = within(await list());
+    fireEvent.change(column.getByRole("searchbox"), {
+      target: { value: "ltd" },
+    });
+    fireEvent.submit(column.getByRole("search"));
+
+    expect(await screen.findByText("Loading Legal Entities…")).toBeVisible();
+    expect(await shownNames()).toEqual(["Recipher B.V.", "Recipher Ltd"]);
+    expect((await rows())[1]).toHaveAttribute(
+      "href",
+      "/entities/01KJ4M8Z2B3W5Q6R7T8V9XYZA1?q=ltd&belongs-to=internal",
+    );
+
+    arrive();
+    await waitFor(async () =>
+      expect(await shownNames()).toEqual(["Recipher Ltd"]),
+    );
+  });
+
+  it("says when there are no Archived ones", async () => {
+    renderAt("/entities?archived", data);
+
     expect(
-      within(await list()).getByRole("link", { name: "Hide Archived" }),
-    ).toHaveAttribute("href", "/entities?q=recipher&belongs-to=internal");
+      await within(await list()).findByText("No Archived Legal Entities"),
+    ).toBeVisible();
   });
 
   it("never says owner", async () => {
@@ -344,7 +391,7 @@ describe("/entities/:id", () => {
       Country: "Brazil",
       "Payroll provider": "Recipher Payroll",
       "Operations team": "Portugal Payroll Team",
-      "Registration number": "None",
+      "Registration number": "None yet",
       "Pay group": "Monthly · paid 5 days after the period ends",
     });
     expect(heading.parentElement).toHaveTextContent(
@@ -386,7 +433,7 @@ describe("/entities/:id", () => {
     ).toHaveAttribute("href", "/teams/01KJ4M8Z2B3W5Q6R7T8V9TM004");
   });
 
-  it("shows None for the Operations team of one from before Operations teams", async () => {
+  it("shows None yet for the Operations team of one from before Operations teams", async () => {
     const id = newId();
     await owner
       .insertInto("legalEntities")
@@ -405,7 +452,7 @@ describe("/entities/:id", () => {
 
     const page = await screen.findByRole("article");
     const heading = within(page).getByRole("heading", { level: 2 });
-    expect(detailsOf(heading)).toMatchObject({ "Operations team": "None" });
+    expect(detailsOf(heading)).toMatchObject({ "Operations team": "None yet" });
   });
 
   it("shows an Internal one's details, Internal not a link", async () => {
@@ -489,7 +536,7 @@ describe("/entities/:id", () => {
       await screen.findByRole("heading", { name: "Legal Entity not found" }),
     ).toBeVisible();
     expect(
-      screen.getByRole("link", { name: "All Legal Entities" }),
+      screen.getByRole("link", { name: "Back to Legal Entities" }),
     ).toHaveAttribute("href", "/entities?q=x");
   });
 

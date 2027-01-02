@@ -1,6 +1,6 @@
 import { filesUrl, operationsTeam, recipient, users } from "../config.ts";
 import { pageOf } from "../counterparty.ts";
-import { expect, open, test } from "../test.ts";
+import { expect, expectToast, open, test } from "../test.ts";
 
 test("a Worker answers what the team asked for, and the team completes it", async ({
   browser,
@@ -15,10 +15,19 @@ test("a Worker answers what the team asked for, and the team completes it", asyn
     .getByRole("radio", { name: new RegExp(`^${recipient.name}`) })
     .check();
   await olivia.getByRole("checkbox", { name: "Payroll input" }).check();
-  await olivia.getByLabel("Title").fill(title);
+  await olivia.getByLabel("Title").fill("Hours");
   await olivia.getByRole("button", { name: `Ask ${recipient.name}` }).click();
   await olivia.waitForURL(/\/requests\/[0-9A-Z]{26}$/);
   await expect(olivia).toHaveTitle("File request");
+  await expectToast(olivia, "File request sent");
+
+  await olivia.getByRole("link", { name: "Edit" }).click();
+  await olivia.waitForURL(/\/edit$/);
+  await expect(olivia).toHaveTitle("Edit File request");
+  await olivia.getByLabel("Title").fill(title);
+  await olivia.getByRole("button", { name: "Save" }).click();
+  await olivia.waitForURL(/\/requests\/[0-9A-Z]{26}$/);
+  await expectToast(olivia, "File request saved");
 
   const oliver = await pageOf(browser, "oliver");
   await open(oliver, filesUrl);

@@ -38,15 +38,22 @@ function type(label: string, value: string) {
 
 const leave = (label: string) => fireEvent.focusOut(field(label));
 
+// Radix returns focus to a list's trigger just after it closes, which would
+// dismiss another list opened before then.
+const focusReturnsTo = (label: string) =>
+  waitFor(() => expect(field(label)).toHaveFocus());
+
 async function choose(label: string, option: string) {
   fireEvent.click(field(label));
   fireEvent.keyDown(field(label), { key: "Enter" });
   fireEvent.click(await screen.findByRole("option", { name: option }));
+  await focusReturnsTo(label);
 }
 
 async function pick(label: string, option: string) {
   fireEvent.click(field(label));
   fireEvent.click(await screen.findByRole("option", { name: option }));
+  await focusReturnsTo(label);
 }
 
 const save = () =>
@@ -186,6 +193,20 @@ describe("/providers/new", () => {
     ).toBeVisible();
     expect(errorFor("Kind")).toBe("Choose Internal or External");
     expect(errorFor("Country")).toBe("Choose a Country");
+  });
+
+  it("goes to Kind when it's the first left out, and reads its error there", async () => {
+    await openAdd();
+    type("Name", "Kindless Payroll");
+
+    save();
+
+    const first = within(field("Kind")).getAllByRole("radio")[0]!;
+    expect(first).toHaveFocus();
+    fireEvent.click(first);
+    await waitFor(() =>
+      expect(field("Kind")).not.toHaveAttribute("aria-invalid"),
+    );
   });
 
   it("shows the server's errors when the browser doesn't check", async () => {

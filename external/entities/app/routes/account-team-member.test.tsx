@@ -101,9 +101,7 @@ describe("an Account team member", () => {
           grants: accountTeamMember,
         });
         if (listed) {
-          expect(
-            await screen.findByRole("list", { name: "Legal Entities" }),
-          ).toHaveTextContent(`Payroll ${id} Ltd`);
+          expect(await screen.findByText(`Payroll ${id} Ltd`)).toBeVisible();
         } else {
           expect(await screen.findByText(/^No /)).toBeVisible();
           expect(screen.queryByText(`Payroll ${id} Ltd`)).toBeNull();
