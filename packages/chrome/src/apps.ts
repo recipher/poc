@@ -30,7 +30,7 @@ import type { ComponentType } from "react";
  * An App with `tools` offers the Assistant Tools: the Shell asks it for them
  * at the start of each reply (ADR 0092), and one that serves none
  * counts as offering none.
- * An External App (Holidays, Entities, Time, Track, Files) is listed like any other: only the infra
+ * An External App (Holidays, Entities, Time, Track, Files, Payroll) is listed like any other: only the infra
  * differs, and adding it is its Admission (ADR 0023).
  */
 export const apps = [
@@ -58,6 +58,12 @@ export const apps = [
     gated: true,
     notifies: true,
     tools: true,
+  },
+  {
+    slug: "payroll",
+    label: "Payroll",
+    icon: CurrencyDollarIcon,
+    gated: true,
   },
   {
     slug: "files",
@@ -137,18 +143,15 @@ export interface UnmigratedApplication<Slug extends string = UnmigratedSlug> {
   after: AppSlug;
 }
 
-/** Adding one: "Adding an Unmigrated Application" in `docs/development/apps.md`. */
-export const unmigratedApplications = [
-  {
-    slug: "payroll",
-    label: "Payroll",
-    icon: CurrencyDollarIcon,
-    gated: true,
-    after: "account",
-  },
-] as const satisfies readonly UnmigratedApplication<string>[];
+/**
+ * None since Payroll's Admission (ADR 0041). Adding one: "Adding an Unmigrated
+ * Application" in `docs/development/apps.md`.
+ */
+const listed = [] as const satisfies readonly UnmigratedApplication<string>[];
 
-export type UnmigratedSlug = (typeof unmigratedApplications)[number]["slug"];
+export type UnmigratedSlug = (typeof listed)[number]["slug"];
+
+export const unmigratedApplications: readonly UnmigratedApplication[] = listed;
 
 export type NotifyingApp = Extract<App, { notifies: true }>;
 

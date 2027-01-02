@@ -8,7 +8,6 @@ import {
   urls,
 } from "../playwright.config";
 import { users } from "../stub/config.ts";
-import { devPayrollUrl } from "../../../infra/unmigrated.ts";
 import { addAccount, addMember, membersIn } from "./accounts";
 import { choose, chooseCountry, pickDate } from "./forms";
 import { appIn, apps, bridged, open } from "./frames";
@@ -18,7 +17,7 @@ import { within } from "./timeouts.ts";
 import { addWorker } from "./workers";
 
 // FGA decides which Apps a User sees (ADR 0036): the Shell's sidebar shows
-// the gated Apps (Worker, Account, Holidays, Entities, Time, Track, Files, Access and Service) a User may
+// the gated Apps (Worker, Account, Holidays, Entities, Time, Track, Files, Payroll, Access and Service) a User may
 // view (`can_view` on `app:<slug>`), and Home, Inbox and Settings always.
 // Each gated App checks the same in its root: "Not permitted" on a no, and
 // the Shell answers 404 for it. alice is an Administrator, by the tuple
@@ -178,22 +177,6 @@ test.describe("an Account Owner", () => {
       "Legal Entities",
       "Track",
     ]);
-  });
-
-  // Payroll, an Unmigrated Application (ADR 0041), right after Account: it
-  // leaves the Shell, in the same tab, for its address on this stage.
-  test("sees Payroll right after Account, leaving the Shell for it", async ({
-    page,
-  }) => {
-    await page.goto(`${urls.shell}/home`);
-    const payroll = apps(page).getByRole("link", { name: "Payroll" });
-
-    await expect(payroll).toHaveAttribute("href", devPayrollUrl);
-    await expect(payroll).toHaveAttribute("target", "_top");
-    await expect(payroll).toHaveAttribute(
-      "title",
-      "Opens outside the platform",
-    );
   });
 
   test("opens Account, going straight to his one Account, and Worker", async ({

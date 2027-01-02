@@ -43,7 +43,6 @@ import {
   timeUrl,
   urls,
 } from "./stub/config.ts";
-import { devPayrollUrl } from "../../infra/unmigrated.ts";
 import { localAssistantEnvironment } from "../../infra/local-assistant.ts";
 import { DYNAMODB_ENDPOINT } from "@poc/db/local/constants";
 import { fgaLinkName as gatewayFgaLinkName } from "@poc/gateway/contract";
@@ -234,8 +233,8 @@ const shellEnv = {
   SST_RESOURCE_Home: resource(urls.home),
   SST_RESOURCE_Worker: resource(urls.worker),
   SST_RESOURCE_Account: resource(urls.account),
-  // Holidays, Entities, Time, Track and Files are External Apps, which the suite
-  // doesn't run: with no URL, the Shell leaves them out, as on a stage
+  // Holidays, Entities, Time, Track, Files and Payroll are External Apps, which
+  // the suite doesn't run: with no URL, the Shell leaves them out, as on a stage
   // without a domain. Time's is its stand-in's (`stub/time-app.ts`), which
   // serves the Shell only its Tools, for the Assistant.
   SST_RESOURCE_Holidays: resource(""),
@@ -243,13 +242,11 @@ const shellEnv = {
   SST_RESOURCE_Time: resource(timeUrl),
   SST_RESOURCE_Track: resource(""),
   SST_RESOURCE_Files: resource(""),
+  SST_RESOURCE_Payroll: resource(""),
   SST_RESOURCE_Access: resource(urls.access),
   SST_RESOURCE_Service: resource(urls.service),
   SST_RESOURCE_Inbox: resource(urls.inbox),
   SST_RESOURCE_Settings: resource(urls.settings),
-  // Payroll, an Unmigrated Application, at its address under `sst dev`.
-  // The suite never follows it, so Payroll needn't be running.
-  SST_RESOURCE_Payroll: link({ url: devPayrollUrl }),
   ...authLinks("shell"),
   // For the bell: the local Novu's e2e organisation.
   ...novuLink(),

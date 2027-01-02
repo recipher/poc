@@ -1,6 +1,7 @@
 import { AppLayout } from "@poc/chrome/components/app-layout";
-import { appSlugs, unmigratedApplications } from "@poc/chrome/apps";
-import type { AppSlug } from "@poc/chrome/apps";
+import { appSlugs } from "@poc/chrome/apps";
+import type { AppSlug, UnmigratedSlug } from "@poc/chrome/apps";
+import { BuildingLibraryIcon } from "@heroicons/react/20/solid";
 import type { ComponentProps } from "react";
 import { Opened } from "../../src/opened.tsx";
 
@@ -8,7 +9,14 @@ const links = Object.fromEntries(
   appSlugs.map((slug) => [slug, { href: `#${slug}` }]),
 ) as Record<AppSlug, { href: string }>;
 
-const payroll = { ...unmigratedApplications[0], href: "#payroll" };
+/** A stand-in Unmigrated Application, as none is listed. */
+const pensions = {
+  slug: "pensions" as UnmigratedSlug,
+  label: "Pensions",
+  icon: BuildingLibraryIcon,
+  after: "account",
+  href: "#pensions",
+} as const;
 
 function nothing() {}
 
@@ -19,10 +27,10 @@ function Shell(props: Partial<ComponentProps<typeof AppLayout>>) {
       <AppLayout
         sidebarOpen
         user={{ id: "kenji", name: "Kenji Tanaka", email: "kenji@example.com" }}
-        visibleApps={[...appSlugs, "payroll"]}
+        visibleApps={appSlugs}
         current="worker"
         links={links}
-        unmigrated={[payroll]}
+        unmigrated={[pensions]}
         onRetry={nothing}
         {...props}
       >
@@ -48,10 +56,7 @@ export function Maintenance() {
 /** In Isolation: only the current App leads anywhere. */
 export function LinksThatGoNowhere() {
   return (
-    <Shell
-      links={{ worker: { href: "#worker" } }}
-      unmigrated={unmigratedApplications}
-    />
+    <Shell links={{ worker: { href: "#worker" } }} unmigrated={[pensions]} />
   );
 }
 

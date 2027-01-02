@@ -290,26 +290,6 @@ describe("fgaAsker", () => {
       ]);
     });
 
-    it("answers for a gated Unmigrated Application too, in the same BatchCheck", async () => {
-      fga.grant("can_view", "app:account");
-      fga.grant("can_view", "app:payroll");
-
-      expect(await asker().visibleApps()).toEqual(["account", "payroll"]);
-      expect(fga.calls).toHaveLength(1);
-      expect(fga.calls[0]?.checks.map((check) => check.object)).toEqual([
-        "app:worker",
-        "app:account",
-        "app:access",
-        "app:service",
-        "app:holidays",
-        "app:entities",
-        "app:time",
-        "app:track",
-        "app:files",
-        "app:payroll",
-      ]);
-    });
-
     it("answers for Time, gated like any other App", async () => {
       fga.grant("can_view", "app:worker");
       fga.grant("can_view", "app:time");

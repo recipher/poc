@@ -18,8 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import App, { ErrorBoundary, Layout, loader, middleware } from "./root";
 
-// Service under Maintenance, which Ada doesn't see unless a test says so,
-// and Payroll, an Unmigrated Application, which Maintenance leaves alone.
+// Service under Maintenance, which Ada doesn't see unless a test says so.
 // The whole suite's Maintenance is planned (ADR 0054), and Worker's.
 // Read as the Shell's sign-in is made, so set before.
 const { planned } = vi.hoisted(() => {
@@ -34,7 +33,6 @@ const { planned } = vi.hoisted(() => {
   process.env.POC_MAINTENANCE = JSON.stringify({
     apps: {
       service: { since: "2026-12-10T09:00:00Z" },
-      payroll: { since: "2026-12-10T09:00:00Z" },
     },
     planned,
   });
@@ -56,7 +54,7 @@ const { resource, novu } = vi.hoisted(() => ({
     Service: { url: "https://poc-service.example" },
     Inbox: { url: "https://poc-inbox.example" },
     Settings: { url: "https://poc-settings.example" },
-    Payroll: { url: "https://payroll.example" },
+    Payroll: { url: "https://poc-payroll.example" },
   } as Record<string, unknown>,
   novu: {
     fake: undefined as
@@ -213,7 +211,7 @@ describe("the root middleware", () => {
     )) as Response;
 
     expect(response.headers.get("Content-Security-Policy")).toBe(
-      "frame-ancestors 'self' https://poc-home.example https://poc-worker.example https://poc-time.example https://poc-account.example https://poc-files.example https://poc-holidays.example https://poc-entities.example https://poc-track.example https://poc-access.example https://poc-service.example https://poc-inbox.example https://poc-settings.example",
+      "frame-ancestors 'self' https://poc-home.example https://poc-worker.example https://poc-time.example https://poc-account.example https://poc-payroll.example https://poc-files.example https://poc-holidays.example https://poc-entities.example https://poc-track.example https://poc-access.example https://poc-service.example https://poc-inbox.example https://poc-settings.example",
     );
   });
 
@@ -228,7 +226,7 @@ describe("the root middleware", () => {
       )) as Response;
 
       expect(response.headers.get("Content-Security-Policy")).toBe(
-        "frame-ancestors 'self' https://poc-home.example https://poc-worker.example https://poc-time.example https://poc-account.example https://poc-files.example https://poc-entities.example https://poc-track.example https://poc-access.example https://poc-service.example https://poc-inbox.example https://poc-settings.example",
+        "frame-ancestors 'self' https://poc-home.example https://poc-worker.example https://poc-time.example https://poc-account.example https://poc-payroll.example https://poc-files.example https://poc-entities.example https://poc-track.example https://poc-access.example https://poc-service.example https://poc-inbox.example https://poc-settings.example",
       );
     } finally {
       resource.Holidays = holidays;
@@ -256,8 +254,8 @@ describe("the root loader", () => {
         apiUrl: "http://localhost:3000",
         socketUrl: "http://localhost:3002",
       },
-      // Each Unmigrated Application's address on this stage, from its link.
-      unmigratedHrefs: { payroll: "https://payroll.example" },
+      // No Unmigrated Application is listed.
+      unmigratedHrefs: {},
       // The Apps under Maintenance, for the sidebar to mark.
       maintenance: ["service"],
       // What's planned, for the banner, as of when it rendered.
@@ -355,6 +353,7 @@ describe("the root loader", () => {
       entities: "https://poc-entities.example",
       time: "https://poc-time.example",
       track: "https://poc-track.example",
+      payroll: "https://poc-payroll.example",
       files: "https://poc-files.example",
       access: "https://poc-access.example",
       service: "https://poc-service.example",
@@ -377,19 +376,15 @@ describe("the root route", () => {
     ).toEqual(["Home", "Worker (Maintenance planned)", "Account"]);
   });
 
-  it("marks each App under Maintenance in the sidebar, and no Unmigrated Application", async () => {
+  it("marks each App under Maintenance in the sidebar", async () => {
     renderRoot({
-      fga: fakeAsker({
-        "app:service": ["can_view"],
-        "app:payroll": ["can_view"],
-      }),
+      fga: fakeAsker({ "app:service": ["can_view"] }),
     });
 
     const nav = await screen.findByRole("navigation", { name: "Apps" });
     expect(
       within(nav).getByRole("link", { name: "Service (under Maintenance)" }),
     ).toHaveAttribute("href", "/service");
-    expect(within(nav).getByRole("link", { name: "Payroll" })).toBeVisible();
   });
 
   it("falls back to Home with a retry while FGA is unavailable, then shows the Apps once it answers", async () => {

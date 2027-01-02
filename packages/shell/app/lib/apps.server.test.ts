@@ -1,35 +1,36 @@
-import { describe, expect, it } from "vitest";
+import type { UnmigratedSlug } from "@poc/chrome/apps";
+import { describe, expect, it, vi } from "vitest";
 
 import { unmigratedHrefs } from "./apps.server";
+
+// A stand-in Unmigrated Application, as none is listed.
+vi.mock("@poc/chrome/apps", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@poc/chrome/apps")>()),
+  unmigratedApplications: [
+    {
+      slug: "pensions",
+      label: "Pensions",
+      icon: () => null,
+      after: "account",
+    },
+  ],
+}));
+
+/** The stand-in's link, whose slug `UnmigratedSlug` doesn't know. */
+const pensions = (link: { url?: string }) =>
+  ({ pensions: () => link }) as Record<UnmigratedSlug, () => typeof link>;
 
 describe("unmigratedHrefs", () => {
   it("resolves an Unmigrated Application's address from its link's url", () => {
     expect(
-      unmigratedHrefs({
-        payroll: () => ({ url: "https://payroll.example/home" }),
-      }),
-    ).toEqual({ payroll: "https://payroll.example/home" });
+      unmigratedHrefs(pensions({ url: "https://pensions.example/home" })),
+    ).toEqual({ pensions: "https://pensions.example/home" });
   });
 
   it.each([{ url: undefined }, { url: "" }, {}])(
     "resolves none for one whose link has no url on this stage (%j)",
     (link) => {
-      expect(unmigratedHrefs({ payroll: () => link })).toEqual({});
+      expect(unmigratedHrefs(pensions(link))).toEqual({});
     },
   );
-
-  // The `@ts-expect-error` lines are the test: `npm run typecheck` fails if
-  // either compiles.
-  it("takes a link for each Unmigrated Application, by its slug", () => {
-    expect(
-      unmigratedHrefs({
-        payroll: () => ({ url: "https://payroll.example/home" }),
-        // @ts-expect-error: no Unmigrated Application is "pensions".
-        pensions: () => ({ url: "https://pensions.example/" }),
-      }),
-    ).toEqual({ payroll: "https://payroll.example/home" });
-    // @ts-expect-error: Payroll's link is missing.
-    const missing: Parameters<typeof unmigratedHrefs>[0] = {};
-    expect(missing).toEqual({});
-  });
 });

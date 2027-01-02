@@ -32,8 +32,6 @@ export const shell = new sst.aws.React("Shell", {
   // Novu's, for the bell: its server hashes the User's subscriber id. The
   // Bus, for its Page views and the `Session ended` a sign-out puts there
   // (ADR 0037): the Shell stays out of the VPC, as EventBridge is public.
-  // Payroll's, an Unmigrated Application's, for its sidebar entry's address
-  // (ADR 0041): only the Shell's.
   // The Assistant's grants on its table and Bedrock (ADR 0040).
   link: [
     home,

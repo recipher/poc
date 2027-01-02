@@ -138,7 +138,13 @@ function TabLanes({ pageViews }: { pageViews: PageView[] }) {
   );
 }
 
-/** Non-Platform Apps are Unmigrated Applications whose Location is an external URL. */
+/**
+ * A Location that's a whole URL is one the User left the Shell for, an
+ * Unmigrated Application's (ADR 0041). It stays one after that application's
+ * Admission makes its slug an App's.
+ */
+const leftTheShell = (view: PageView) => URL.canParse(view.location);
+
 function PageViewCard({
   view,
   lane,
@@ -150,7 +156,7 @@ function PageViewCard({
   lineAbove: boolean;
   last: boolean;
 }) {
-  const app = findApp(view.app);
+  const app = leftTheShell(view) ? undefined : findApp(view.app);
   return (
     <div
       role="group"
@@ -167,7 +173,8 @@ function PageViewCard({
             app.label
           ) : (
             <>
-              {findUnmigrated(view.app)?.label ?? view.app}{" "}
+              {(findApp(view.app) ?? findUnmigrated(view.app))?.label ??
+                view.app}{" "}
               <span className="inline-flex items-center gap-0.5 text-xs font-normal text-muted-foreground">
                 <ArrowTopRightOnSquareIcon aria-hidden className="size-4" />
                 left the Shell

@@ -32,6 +32,7 @@ describe("apps", () => {
       "Worker",
       "Time",
       "Account",
+      "Payroll",
       "Files",
       "Holidays",
       "Legal Entities",
@@ -98,6 +99,18 @@ describe("apps", () => {
     expect(notifyingApps).toContain(files);
   });
 
+  it("shows Payroll after Account, gated, with the dollar icon, no Inbox folder and no Tools yet", () => {
+    const payroll = findApp("payroll");
+    expect(payroll).toEqual({
+      slug: "payroll",
+      label: "Payroll",
+      icon: CurrencyDollarIcon,
+      gated: true,
+    });
+    expect(notifyingApps).not.toContain(payroll);
+    expect(toolApps).not.toContain("payroll");
+  });
+
   it("reaches Settings from the Shell header, with the user icon", () => {
     const settings = findApp("settings");
     expect(settings).toMatchObject({
@@ -116,6 +129,7 @@ describe("appSlugs", () => {
       "worker",
       "time",
       "account",
+      "payroll",
       "files",
       "holidays",
       "entities",
@@ -198,23 +212,15 @@ describe("findUnmigrated", () => {
 });
 
 describe("unmigratedApplications", () => {
-  it("lists Payroll, gated, right after Account", () => {
-    expect(unmigratedApplications).toEqual([
-      {
-        slug: "payroll",
-        label: "Payroll",
-        icon: CurrencyDollarIcon,
-        gated: true,
-        after: "account",
-      },
-    ]);
-    expect(findUnmigrated("payroll")?.label).toBe("Payroll");
+  it("lists none, since Payroll's Admission", () => {
+    expect(unmigratedApplications).toEqual([]);
+    expect(findUnmigrated("payroll")).toBeUndefined();
   });
 
   // The `@ts-expect-error` line is the test: `npm run typecheck` fails if it
   // compiles.
   it("knows each by its slug, so the slugs a User sees are checked", () => {
-    expectTypeOf<UnmigratedSlug>().toEqualTypeOf<"payroll">();
+    expectTypeOf<UnmigratedSlug>().toEqualTypeOf<never>();
     const seen: VisibleApps = ["worker", "payroll"];
     // @ts-expect-error: no App or Unmigrated Application is "payrol".
     const misspelt: VisibleApps = ["payrol"];
@@ -238,13 +244,14 @@ describe("unmigratedApplications", () => {
 });
 
 describe("gated Apps", () => {
-  it("are those FGA decides: Worker, Time, Account, Files, Holidays, Entities, Track, Access and Service", () => {
+  it("are those FGA decides: Worker, Time, Account, Payroll, Files, Holidays, Entities, Track, Access and Service", () => {
     expect(
       apps.filter((app) => "gated" in app && app.gated).map((app) => app.slug),
     ).toEqual([
       "worker",
       "time",
       "account",
+      "payroll",
       "files",
       "holidays",
       "entities",
@@ -273,17 +280,18 @@ describe("isVisible", () => {
   });
 
   describe("for an Unmigrated Application", () => {
-    const gated = findUnmigrated("payroll")!;
-    // A stand-in: Payroll, the only one listed, is gated.
+    // Stand-ins, as none is listed.
+    const pensions = "pensions" as UnmigratedSlug;
     const ungated: UnmigratedApplication = {
-      slug: "pensions" as UnmigratedSlug,
+      slug: pensions,
       label: "Pensions",
       icon: () => null,
       after: "account",
     };
+    const gated: UnmigratedApplication = { ...ungated, gated: true };
 
     it("shows a gated one only when it's among those the User sees", () => {
-      expect(isVisible(gated, ["worker", "payroll"])).toBe(true);
+      expect(isVisible(gated, ["worker", pensions])).toBe(true);
       expect(isVisible(gated, ["worker", "account"])).toBe(false);
       expect(isVisible(gated, "unavailable")).toBe(false);
     });

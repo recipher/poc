@@ -34,6 +34,7 @@ describe("the Apps a reply's links may go into", () => {
     expect(navigable(["worker", "payroll"])).toEqual([
       "home",
       "worker",
+      "payroll",
       "inbox",
       "settings",
     ]);

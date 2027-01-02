@@ -132,7 +132,7 @@ describe("reconcileTuples, for Account", () => {
     expect(store.tuples).toContainEqual(elsewhere);
   });
 
-  // Payroll, an Unmigrated Application, has only fixed tuples: its viewers
+  // Payroll's other viewers than Administrators and Payroll managers
   // are the Account App's members, through its `account_app`.
   it("leaves Payroll's fixed tuples alone", async () => {
     const payroll = [

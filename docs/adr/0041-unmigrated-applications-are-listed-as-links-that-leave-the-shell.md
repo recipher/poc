@@ -25,3 +25,9 @@ Some of the product's applications haven't moved into the **Shell** yet, startin
 - Adding another Unmigrated Application touches chrome, infra, the Shell, the e2e and, if it's gated, `@poc/fga`: [Adding an Unmigrated Application](../development/apps.md#adding-an-unmigrated-application) lists each step.
 - `VisibleApps`, `isVisible` and `visibleApps()` cover a gated Unmigrated Application's slug as well as the Apps'.
 - The fixed tuple incidentally grants `can_create` on `app:payroll`. Nothing asks it.
+
+## Update: Payroll is admitted before it does anything (2027-01-02, #1727)
+
+Payroll, the only Unmigrated Application, is now an **External App** under the same slug, and the list is empty. It was admitted while its page was still empty, rather than once it could replace the old application, so that it's built in place, in the Shell. Until it does, **its page links to the old application**, in the same tab, at the address on that stage, which `external/payroll/infra/` now holds. Following that link isn't a Page view. On a stage without a domain the Shell lists Payroll but has no address to frame, as for any External App.
+
+The code for Unmigrated Applications stays, for the next one. The Trail tells a Page view that left the Shell by its Location being a whole URL, not by its slug, so Payroll's from before its Admission still show as leaving.

@@ -24,6 +24,7 @@ jobs:
       time: ${{ steps.detect.outputs.time }}
       track: ${{ steps.detect.outputs.track }}
       files: ${{ steps.detect.outputs.files }}
+      payroll: ${{ steps.detect.outputs.payroll }}
     steps:
       - uses: actions/checkout@v4
         if: github.event_name == 'pull_request'
@@ -31,7 +32,7 @@ jobs:
           fetch-depth: 0
       - id: detect
         run: |
-          apps=(holidays entities time track files)
+          apps=(holidays entities time track files payroll)
           if [ "${{ github.event_name }}" != "pull_request" ]; then
             for app in "${apps[@]}"; do echo "$app=true" >> "$GITHUB_OUTPUT"; done
             exit 0
@@ -276,6 +277,35 @@ jobs:
       - name: Pull Postgres image
         run: docker pull --quiet postgres:17 > /dev/null 2>&1 &
       # Files alone, as its own checks would run without the platform.
+      # Its postinstall runs `sst install`, which the typecheck needs.
+      - run: npm ci
+      - name: Lockfile matches package.json
+        run: |
+          npm install --package-lock-only --ignore-scripts
+          git diff --exit-code package-lock.json
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm test
+
+  payroll:
+    needs: changes
+    if: needs.changes.outputs.payroll == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: external/payroll
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: external/payroll/package-lock.json
+      - name: Pull Postgres image
+        run: docker pull --quiet postgres:17 > /dev/null 2>&1 &
+      # Payroll alone, as its own checks would run without the platform.
       # Its postinstall runs `sst install`, which the typecheck needs.
       - run: npm ci
       - name: Lockfile matches package.json
