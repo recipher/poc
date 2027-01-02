@@ -33,7 +33,11 @@ const said = ({ dayCount }: DayCountSlice, unit: Unit) =>
 const isWeekday = (value: unknown): value is IsoWeekday =>
   isoWeekdays.some((known) => known === value);
 
-export const dayCountSetting: Setting<DayCountSlice, DayCountRow> = {
+export const dayCountSetting: Setting<
+  DayCountSlice,
+  DayCountRow,
+  "dayCount" | "restDay"
+> = {
   form: {
     write(slice, unit) {
       const dayCount = said(slice, unit);

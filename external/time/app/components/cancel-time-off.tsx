@@ -8,10 +8,11 @@ import {
 } from "react";
 
 import type { WorkerMay } from "../lib/own-time-off";
-import { timeOffName, toastFields } from "../lib/time-off-toasts";
+import { timeOffName } from "../lib/time-off-toasts";
+import { toastFields } from "../lib/worker-toasts";
 import { useSavingFetcher } from "../lib/use-saving-fetcher";
 import { ReasonField } from "./field";
-import { FormError, HiddenFields } from "./policy-dialogs/dialog-parts";
+import { FormError, HiddenFields } from "./form-parts";
 
 interface Cancelled {
   id: string;

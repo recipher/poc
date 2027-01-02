@@ -11,7 +11,11 @@ import type { Unit } from "../unit-facts.ts";
 
 export type Fields = Readonly<Record<string, string | undefined>>;
 
-export type Issue = (field: string, message: string) => void;
+/** Says what's wrong with one of the `Field`s a form sends. */
+export type Issue<Field extends string> = (
+  field: Field,
+  message: string,
+) => void;
 
 export interface FormContext {
   unit: Unit | undefined;
@@ -19,10 +23,11 @@ export interface FormContext {
   newId: () => string;
 }
 
-export interface Setting<Slice, Row> {
+/** `Field` is what its form sends that can be wrong, nothing unless given. */
+export interface Setting<Slice, Row, Field extends string = never> {
   form: {
     write: (slice: Slice, unit: Unit) => Record<string, string>;
-    read: (sent: Fields, context: FormContext, issue: Issue) => Slice;
+    read: (sent: Fields, context: FormContext, issue: Issue<Field>) => Slice;
   };
   rows: {
     none: Row;
@@ -36,3 +41,12 @@ export interface Setting<Slice, Row> {
     read: (change: Readonly<Record<string, unknown>>) => Slice;
   };
 }
+
+/** The fields of each of `Settings` that can be wrong. */
+export type FieldOfSetting<Settings> = Settings extends {
+  form: {
+    read: (sent: never, context: never, issue: Issue<infer Field>) => unknown;
+  };
+}
+  ? Field
+  : never;

@@ -26,4 +26,4 @@ export const stepValuesOf = (
 });
 
 /** The field an error of the Step at `index` comes back under. */
-export const stepField = (index: number) => `steps.${index}`;
+export const stepField = (index: number) => `steps.${index}` as const;

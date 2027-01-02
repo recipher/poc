@@ -43,14 +43,8 @@ import { waitingPeriodNoteOf } from "../../lib/waiting-period-note";
 import { cn } from "@poc/ui/lib/utils";
 import { useDialogForm, type FormCheck } from "../../lib/dialog-form";
 import { fieldsOf } from "../../lib/form-fields";
-import {
-  AmountInput,
-  Buttons,
-  FormError,
-  StickyFoot,
-  HiddenFields,
-  Suggestion,
-} from "./dialog-parts";
+import { AmountInput, Suggestion } from "./dialog-parts";
+import { Buttons, FormError, StickyFoot, HiddenFields } from "../form-parts";
 import {
   amountOf,
   countsPerYear,
@@ -87,7 +81,7 @@ import { CanBeTakenField, type CanBeTakenChoice } from "./can-be-taken-field";
 import { PausedByFields } from "./paused-by-fields";
 import { RestatingNote } from "./restating-note";
 import { RollingFields } from "./rolling-fields";
-import { Tick } from "./tick";
+import { Tick } from "../tick";
 import { typeSettingsFields } from "./type-settings-fields";
 import { WithdrawDialog } from "./withdraw-dialog";
 import { WaitingPeriodFields } from "./waiting-period-fields";
@@ -282,7 +276,9 @@ export function TypeSettingsForm({
   const { field } = checks;
   // What no field here says, such as of Steps it keeps.
   const elsewhere = Object.entries(errors).flatMap(([name, message]) =>
-    message === undefined || typeSettingsFields.includes(name) ? [] : [message],
+    message === undefined || typeSettingsFields.some((drawn) => drawn === name)
+      ? []
+      : [message],
   );
   const { form, isTyped } = usePageForm({
     saving,

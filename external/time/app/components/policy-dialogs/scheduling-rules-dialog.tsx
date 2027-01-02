@@ -56,15 +56,11 @@ import {
 import { useDialogForm } from "../../lib/dialog-form";
 import { checkPart } from "../../lib/policy-checks";
 import { partFields, type Standing } from "../../lib/type-settings/parts";
-import {
-  Buttons,
-  type FieldOf,
-  FormDialog,
-  FormError,
-  HiddenFields,
-} from "./dialog-parts";
+import { Buttons, FormError, HiddenFields } from "../form-parts";
+import { type FieldOf } from "./dialog-parts";
+import { FormDialog } from "../form-dialog";
 import { type NamedPolicy, standingOf, titleName } from "./dialog-values";
-import { Tick } from "./tick";
+import { Tick } from "../tick";
 import { inText, possessive } from "../../lib/place-names";
 
 /**

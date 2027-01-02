@@ -15,7 +15,7 @@ import { deciderOf, timeAccessOf } from "../lib/decider";
 import { rereadUnlessPreviewed } from "../lib/previews";
 import { sectionPaths } from "../lib/sections";
 import { notPermitted, sectionsOf } from "../lib/sections.server";
-import { timeOffToasts } from "../lib/time-off-toasts";
+import { workerToasts } from "../lib/worker-toasts";
 import { todayContext } from "../lib/today.server";
 import type { PatternFormResult } from "../lib/working-pattern-saving";
 import { workingPatternTabOf } from "../lib/working-pattern-tab.server";
@@ -132,7 +132,7 @@ export function clientAction({
   return toastSubmission(
     serverAction,
     request,
-    timeOffToasts,
+    workerToasts,
     (answer) => "ok" in answer && answer.ok,
   );
 }

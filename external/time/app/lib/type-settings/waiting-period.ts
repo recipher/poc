@@ -32,7 +32,8 @@ const none: WaitingPeriodRow = {
 
 export const waitingPeriodSetting: Setting<
   WaitingPeriodSlice,
-  WaitingPeriodRow
+  WaitingPeriodRow,
+  "waitingPeriod" | "waitingPeriodLength" | "waitingPeriodVariant"
 > = {
   form: {
     write: ({ waitingPeriod }): Record<string, string> =>

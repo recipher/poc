@@ -57,7 +57,7 @@ import {
 import { timeOffText } from "../lib/timesheet-export";
 import { useGoToWrong } from "../lib/use-saving-fetcher";
 import { PlainCell, PlainHead, PlainRow } from "./plain-table";
-import { FormError } from "./policy-dialogs/dialog-parts";
+import { FormError } from "./form-parts";
 
 const deviceToday = () => isoDay(new Date());
 

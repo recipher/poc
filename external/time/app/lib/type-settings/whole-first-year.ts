@@ -20,6 +20,8 @@ export type FirstYearSlice = Pick<
   "wholeFirstYear" | "firstYearByMonth"
 >;
 
+type ByMonthField = "firstYearMonthAmount" | "firstYearMost";
+
 export interface FirstYearByMonthRow {
   firstYearMonthAmount: string | null;
   firstYearMonthMinutes: number | null;
@@ -78,9 +80,9 @@ const monthAmountMessage = (unit: Unit | undefined) =>
 function byMonthSent(
   sent: Fields,
   unit: Unit | undefined,
-  issue: Issue,
+  issue: Issue<ByMonthField>,
 ): FirstYearByMonth {
-  const typed = (field: string) => {
+  const typed = (field: ByMonthField) => {
     const amount = typedAmount(sent, field, unit);
     if (!isAmount(amount, unit) || amount === 0) {
       issue(field, monthAmountMessage(unit));
@@ -93,71 +95,74 @@ function byMonthSent(
   return { amount, most };
 }
 
-export const wholeFirstYearSetting: Setting<FirstYearSlice, WholeFirstYearRow> =
-  {
-    form: {
-      write: (slice, unit) => ({
-        ...write(slice),
-        ...(slice.firstYearByMonth && {
-          firstYearByMonth: "on",
-          ...amountValues(
-            "firstYearMonthAmount",
-            slice.firstYearByMonth.amount,
-            unit,
-          ),
-          ...amountValues("firstYearMost", slice.firstYearByMonth.most, unit),
-        }),
+export const wholeFirstYearSetting: Setting<
+  FirstYearSlice,
+  WholeFirstYearRow,
+  "wholeFirstYear" | ByMonthField
+> = {
+  form: {
+    write: (slice, unit) => ({
+      ...write(slice),
+      ...(slice.firstYearByMonth && {
+        firstYearByMonth: "on",
+        ...amountValues(
+          "firstYearMonthAmount",
+          slice.firstYearByMonth.amount,
+          unit,
+        ),
+        ...amountValues("firstYearMost", slice.firstYearByMonth.most, unit),
       }),
-      read(sent, { unit }, issue) {
-        if (!shown(sent)) return {};
-        const wholeFirstYear = ticked(sent, "wholeFirstYear");
-        const byMonth = ticked(sent, "firstYearByMonth");
-        if (wholeFirstYear && byMonth) {
-          issue("wholeFirstYear", messages.firstYearChoice);
-        }
-        if (sent.accrual === "monthly" && (wholeFirstYear || byMonth)) {
-          issue(
-            "wholeFirstYear",
-            byMonth
-              ? messages.firstYearByMonthMonthly
-              : messages.wholeFirstYearMonthly,
-          );
-        }
-        return {
-          wholeFirstYear,
-          ...(byMonth && { firstYearByMonth: byMonthSent(sent, unit, issue) }),
-        };
-      },
+    }),
+    read(sent, { unit }, issue) {
+      if (!shown(sent)) return {};
+      const wholeFirstYear = ticked(sent, "wholeFirstYear");
+      const byMonth = ticked(sent, "firstYearByMonth");
+      if (wholeFirstYear && byMonth) {
+        issue("wholeFirstYear", messages.firstYearChoice);
+      }
+      if (sent.accrual === "monthly" && (wholeFirstYear || byMonth)) {
+        issue(
+          "wholeFirstYear",
+          byMonth
+            ? messages.firstYearByMonthMonthly
+            : messages.wholeFirstYearMonthly,
+        );
+      }
+      return {
+        wholeFirstYear,
+        ...(byMonth && { firstYearByMonth: byMonthSent(sent, unit, issue) }),
+      };
     },
-    rows: {
-      none: { ...rows.none, ...firstYearByMonthColumns(undefined, "days") },
-      write: (slice, unit) => ({
-        ...rows.write(slice),
-        ...firstYearByMonthColumns(slice.firstYearByMonth, unit),
+  },
+  rows: {
+    none: { ...rows.none, ...firstYearByMonthColumns(undefined, "days") },
+    write: (slice, unit) => ({
+      ...rows.write(slice),
+      ...firstYearByMonthColumns(slice.firstYearByMonth, unit),
+    }),
+    read: (row, unit) => ({
+      ...rows.read(row),
+      ...(row.wholeFirstYear === false && firstYearByMonthFrom(row, unit)),
+    }),
+  },
+  change: {
+    write: (slice) => ({
+      ...change.write(slice),
+      ...(slice.firstYearByMonth && {
+        firstYearByMonth: slice.firstYearByMonth,
       }),
-      read: (row, unit) => ({
-        ...rows.read(row),
-        ...(row.wholeFirstYear === false && firstYearByMonthFrom(row, unit)),
-      }),
+    }),
+    read(of) {
+      const { firstYearByMonth: byMonth } = of;
+      const { amount, most } =
+        typeof byMonth === "object" && byMonth !== null
+          ? (byMonth as Record<string, unknown>)
+          : {};
+      return {
+        ...change.read(of),
+        ...(typeof amount === "number" &&
+          typeof most === "number" && { firstYearByMonth: { amount, most } }),
+      };
     },
-    change: {
-      write: (slice) => ({
-        ...change.write(slice),
-        ...(slice.firstYearByMonth && {
-          firstYearByMonth: slice.firstYearByMonth,
-        }),
-      }),
-      read(of) {
-        const { firstYearByMonth: byMonth } = of;
-        const { amount, most } =
-          typeof byMonth === "object" && byMonth !== null
-            ? (byMonth as Record<string, unknown>)
-            : {};
-        return {
-          ...change.read(of),
-          ...(typeof amount === "number" &&
-            typeof most === "number" && { firstYearByMonth: { amount, most } }),
-        };
-      },
-    },
-  };
+  },
+};

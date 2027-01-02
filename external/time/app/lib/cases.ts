@@ -97,8 +97,8 @@ export const casesValues = (cases: readonly CaseValues[]) => ({
 });
 
 /** The field an error of `field` of the Case at `index` comes back under. */
-export const caseField = (index: number, field: string) =>
-  `cases.${index}.${field}`;
+export const caseField = <Field extends string>(index: number, field: Field) =>
+  `cases.${index}.${field}` as const;
 
 /** Whether `gives` says any amount, which another unit would say afresh. */
 export const saysAnAmount = (gives: OccasionAmount | OccasionCases) =>

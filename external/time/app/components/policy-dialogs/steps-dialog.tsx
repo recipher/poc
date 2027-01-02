@@ -4,14 +4,10 @@ import { FormField } from "@poc/ui/components/form-field";
 import { Input } from "@poc/ui/components/input";
 import { RadioGroup, RadioGroupItem } from "@poc/ui/components/radio-group";
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
-import { useId, useMemo, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import type { DayCount } from "../../lib/day-counts";
-import {
-  type FormCheck,
-  refusedAs,
-  useDialogForm,
-} from "../../lib/dialog-form";
+import { type FormCheck, useDialogForm } from "../../lib/dialog-form";
 import type { Resolved } from "../../lib/effective-policy";
 import {
   amountText,
@@ -36,15 +32,9 @@ import {
 import { stepField, type StepValues, stepValuesOf } from "../../lib/steps-form";
 import { stepText } from "../../lib/steps-text";
 import { AboveGives, AddedTag } from "../case-marks";
-import {
-  AmountInput,
-  Buttons,
-  FormDialog,
-  FormError,
-  StickyFoot,
-  HiddenFields,
-  LessThanNote,
-} from "./dialog-parts";
+import { AmountInput, LessThanNote } from "./dialog-parts";
+import { Buttons, FormError, StickyFoot, HiddenFields } from "../form-parts";
+import { FormDialog } from "../form-dialog";
 import {
   givenOf,
   type NamedPolicy,
@@ -53,6 +43,7 @@ import {
 } from "./dialog-values";
 import { usePageForm } from "./page-form";
 import { StepsRule } from "./steps-rule";
+import { type LineFields, useErrorsByLine } from "./use-errors-by-line";
 import { atStart, inText, possessive } from "../../lib/place-names";
 import { heldInMinutes } from "../../lib/unit-facts";
 
@@ -157,17 +148,9 @@ const countFromChoices = [
 
 const lineOf = (key: number) => `step-${key}`;
 
-/** `errors` of Steps in the order of their `keys`, each by its line, wherever that has moved to. */
-const byLine = (
-  errors: Partial<Record<string, string>>,
-  keys: readonly number[],
-) =>
-  Object.fromEntries(
-    Object.entries(errors).map(([field, message]) => {
-      const key = keys.find((_, index) => stepField(index) === field);
-      return [key === undefined ? field : lineOf(key), message];
-    }),
-  ) as Record<string, string>;
+const fieldsOfLine: LineFields = (index, key) => [
+  [stepField(index), lineOf(key)],
+];
 
 function StepsForm({
   type,
@@ -212,24 +195,16 @@ function StepsForm({
       field === "key" ? undefined : value,
     ),
   };
-  // The keys in the order last sent, which the server's errors are in.
-  const [sent, setSent] = useState<readonly number[]>([]);
-  const server = useMemo(
-    () =>
-      invalid &&
-      refusedAs({ ...invalid, errors: byLine(invalid.errors, sent) }),
-    [invalid, sent],
-  );
   const keys = edited.map(({ key }) => key);
+  const lines = useErrorsByLine(keys, invalid, fieldsOfLine);
   const checks = useInlineChecks<string>({
     fields: [...keys.map(lineOf), "stepsCountFrom"],
     idPrefix: "steps",
     check: (values) =>
-      byLine(
+      lines.byDrawnLine(
         checkPart(type.id, "steps", { ...values, ...sends }, standing),
-        keys,
       ),
-    server,
+    server: lines.server,
   });
   const { form } = usePageForm({
     saving,
@@ -292,7 +267,7 @@ function StepsForm({
         checks.form.onSubmit(event);
         if (event.defaultPrevented) return;
         event.preventDefault();
-        setSent(keys);
+        lines.onSent();
         void fetcher.submit(
           {
             ...sends,

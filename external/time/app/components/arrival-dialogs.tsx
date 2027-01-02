@@ -15,15 +15,11 @@ import {
 import { isIsoDate } from "../lib/days";
 import type { HistoryLine } from "../lib/time-off-history";
 import { arrivalDraftOf, arrivalFactsOf } from "../lib/time-off-forms";
-import { toastFields } from "../lib/time-off-toasts";
+import { toastFields } from "../lib/worker-toasts";
 import { useSavingFetcher } from "../lib/use-saving-fetcher";
 import { NewArrivalFields } from "./arrival-fields";
-import {
-  Buttons,
-  FormDialog,
-  FormError,
-  HiddenFields,
-} from "./policy-dialogs/dialog-parts";
+import { Buttons, FormError, HiddenFields } from "./form-parts";
+import { FormDialog } from "./form-dialog";
 import type { ArrivalEditing } from "../lib/arrival-opening";
 import { SaidHistory } from "./said";
 

@@ -42,7 +42,8 @@ import {
   type TimeOffState,
 } from "../lib/time-off";
 import { useCalendarFor } from "../lib/use-calendar-for";
-import { timeOffName, toastFields } from "../lib/time-off-toasts";
+import { timeOffName } from "../lib/time-off-toasts";
+import { toastFields } from "../lib/worker-toasts";
 import { useEditPreview } from "../lib/use-edit-preview";
 import { useFocusKept } from "../lib/use-focus-kept";
 import { useSavingFetcher } from "../lib/use-saving-fetcher";
@@ -64,7 +65,7 @@ import { Said } from "./said";
 import { type OpenedWhatFor, WhatForDetail } from "./what-for-detail";
 import { HalfDays, ReasonField } from "./field";
 import { CorrectOpenStart, EndAbsence } from "./open-absence-forms";
-import { FormError, HiddenFields } from "./policy-dialogs/dialog-parts";
+import { FormError, HiddenFields } from "./form-parts";
 
 export interface OpenedTimeOff {
   id: string;

@@ -1,5 +1,5 @@
 import type { LeaveYearsMoving } from "../../lib/use-leave-years-moving";
-import { WarningNote } from "./dialog-parts";
+import { WarningNote } from "../form-parts";
 
 export function LeaveYearsMovingNote({ counting, workers }: LeaveYearsMoving) {
   if (counting) {

@@ -15,13 +15,8 @@ import {
 import { useDialogForm } from "../../lib/dialog-form";
 import { checkPart } from "../../lib/policy-checks";
 import { type Standing, partFields } from "../../lib/type-settings/parts";
-import {
-  Buttons,
-  FormDialog,
-  FormError,
-  HiddenFields,
-  StickyFoot,
-} from "./dialog-parts";
+import { Buttons, FormError, HiddenFields, StickyFoot } from "../form-parts";
+import { FormDialog } from "../form-dialog";
 import {
   type NamedPolicy,
   sentProtectors,
@@ -29,7 +24,7 @@ import {
   titleName,
 } from "./dialog-values";
 import { KeptForChoices } from "./kept-for-choices";
-import { Tick } from "./tick";
+import { Tick } from "../tick";
 import { inText, possessive } from "../../lib/place-names";
 
 export function ProtectedDaysDialog({

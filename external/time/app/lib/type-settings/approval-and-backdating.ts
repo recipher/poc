@@ -38,7 +38,8 @@ const heldBackdating = (backdating: Backdating) =>
 
 export const approvalAndBackdating: Setting<
   ApprovalAndBackdating,
-  ApprovalAndBackdatingRow
+  ApprovalAndBackdatingRow,
+  "backdating" | "backdatingDays"
 > = {
   form: {
     write: ({ approval, backdating }) => ({

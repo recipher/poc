@@ -27,7 +27,7 @@ import {
   Suggestion,
 } from "./dialog-parts";
 import { amountOf, typedOf, type Typed } from "./dialog-values";
-import { Tick } from "./tick";
+import { Tick } from "../tick";
 
 const windowCloseUnitNames = {
   weeks: "weeks",

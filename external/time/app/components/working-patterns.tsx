@@ -16,7 +16,7 @@ import { useFetcher } from "react-router";
 import { addDays, isoWeekdayOf } from "../lib/days";
 import { patternToneOf } from "../lib/pattern-tones";
 import { sentenceCase } from "../lib/policies";
-import { toastFields } from "../lib/time-off-toasts";
+import { toastFields } from "../lib/worker-toasts";
 import { durationText } from "../lib/timesheet";
 import {
   type PatternFormResult,
@@ -40,7 +40,7 @@ import {
 } from "../lib/working-patterns";
 import { dayHead, weekHead, weekName, weekTotal } from "./pattern-grid";
 import { PlainCell, PlainHead, PlainRow } from "./plain-table";
-import { HiddenFields } from "./policy-dialogs/dialog-parts";
+import { HiddenFields } from "./form-parts";
 import { Said } from "./said";
 import { WorkingPatternDialog } from "./working-pattern-dialog";
 import { WorkingPatternEffect } from "./working-pattern-effect";

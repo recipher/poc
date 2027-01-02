@@ -35,7 +35,11 @@ export const storedUnitOf = ({
       : ("days" as const)
     : leaveYearUnitOf(unit);
 
-export const allowanceSetting: Setting<AllowanceSlice, AllowanceRow> = {
+export const allowanceSetting: Setting<
+  AllowanceSlice,
+  AllowanceRow,
+  "allowance"
+> = {
   form: {
     write: ({ allowance }, unit) => amountValues("allowance", allowance, unit),
     read(sent, { unit }, issue) {

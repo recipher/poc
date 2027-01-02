@@ -28,7 +28,8 @@ import {
 import { leaveYearFields } from "../../lib/policies";
 import { checkLeaveYear } from "../../lib/policy-checks";
 import { waitingPeriodNotesOf } from "../../lib/waiting-period-note";
-import { Buttons, FormDialog, FormError } from "./dialog-parts";
+import { Buttons, FormError } from "../form-parts";
+import { FormDialog } from "../form-dialog";
 import { titleName, type NamedPolicy } from "./dialog-values";
 import { usePageForm } from "./page-form";
 import { LeaveYearPreview } from "./leave-year-preview";

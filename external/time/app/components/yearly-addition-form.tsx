@@ -10,7 +10,7 @@ import {
   type WorkerLeaveYears,
 } from "../lib/leave-year";
 import { leaveYearDatesText } from "../lib/leave-year-names";
-import { toastFields } from "../lib/time-off-toasts";
+import { toastFields } from "../lib/worker-toasts";
 import { inText } from "../lib/place-names";
 import type { LeaveYearUnit } from "../lib/policies";
 import {
@@ -20,11 +20,7 @@ import {
   useYearlyPreview,
   yearsFrom,
 } from "../lib/yearly-addition-form";
-import {
-  Buttons,
-  FormError,
-  HiddenFields,
-} from "./policy-dialogs/dialog-parts";
+import { Buttons, FormError, HiddenFields } from "./form-parts";
 import { YearlyFields, YearSoFar } from "./yearly-addition-fields";
 
 /** What giving a Worker a Yearly addition needs beyond an Adjustment. */

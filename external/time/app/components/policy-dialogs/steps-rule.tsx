@@ -5,7 +5,8 @@ import { type ReactNode, useId, useState } from "react";
 import { amountText, type LeaveYearUnit } from "../../lib/policies";
 import { mostStepYears, type Step, stepsFromRule } from "../../lib/steps";
 import { heldInMinutes } from "../../lib/unit-facts";
-import { AmountInput, FormError } from "./dialog-parts";
+import { AmountInput } from "./dialog-parts";
+import { FormError } from "../form-parts";
 import { givenOf, typedOf } from "./dialog-values";
 
 export function StepsRule({

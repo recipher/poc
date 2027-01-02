@@ -5,25 +5,41 @@ import { useId } from "react";
 
 type Typed = [value: string, setValue: (value: string) => void];
 
-/** One amount typed as several numbers, each named above it, with one error. */
-function NumberParts({
+/**
+ * One setting typed as several numbers, each named above it, with one hint and
+ * one error. Each keeps what's typed in state, as `typed`. Give `id` where the
+ * form's `useInlineChecks` says it, to go to the first. `inputClassName` sets
+ * how wide each is.
+ */
+export function NumberParts({
+  id: givenId,
   legend,
   name,
   parts,
   hint,
   error,
+  inputClassName = "w-24",
 }: {
+  id?: string;
   legend: string;
   name: string;
-  parts: readonly { label: string; name: string; typed: Typed; step: number }[];
+  parts: readonly {
+    label: string;
+    name: string;
+    typed: Typed;
+    step?: number;
+    min?: number;
+    max?: number;
+  }[];
   hint: string;
   error: string | undefined;
+  inputClassName?: string;
 }) {
-  const id = useId();
+  const ownId = useId();
   return (
     <FormField
       name={name}
-      id={id}
+      id={givenId ?? ownId}
       group
       label={legend}
       hint={hint}
@@ -32,7 +48,7 @@ function NumberParts({
       {({ id, "aria-labelledby": labelledBy, ...control }) => (
         <div role="group" aria-labelledby={labelledBy} className="flex gap-3">
           {parts.map(
-            ({ label, name, typed: [value, setValue], step }, index) => {
+            ({ label, name, typed: [value, setValue], ...limits }, index) => {
               const inputId = index === 0 ? id : `${id}-${name}`;
               return (
                 <div key={name} className="flex flex-col gap-1.5">
@@ -44,8 +60,8 @@ function NumberParts({
                     id={inputId}
                     name={name}
                     type="number"
-                    step={step}
-                    className="w-24"
+                    {...limits}
+                    className={inputClassName}
                     value={value}
                     onChange={(event) => setValue(event.target.value)}
                   />

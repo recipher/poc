@@ -13,7 +13,7 @@ import { mostCaseNameCharacters, type OccasionUnit } from "../../lib/policies";
 import { type EditedCase, caseLineText } from "./case-values";
 import { DeadlineFields } from "./deadline-fields";
 import { AmountInput, type FieldOf } from "./dialog-parts";
-import { Tick } from "./tick";
+import { Tick } from "../tick";
 
 export function CaseLine({
   one,

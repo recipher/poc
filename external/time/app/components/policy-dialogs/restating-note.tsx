@@ -11,7 +11,7 @@ import {
   unlimited,
 } from "../../lib/policies";
 import type { Unit } from "../../lib/unit-facts";
-import { WarningNote } from "./dialog-parts";
+import { WarningNote } from "../form-parts";
 import {
   lowerFirst,
   perArrivalOf,

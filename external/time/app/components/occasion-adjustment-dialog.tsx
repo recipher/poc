@@ -5,7 +5,7 @@ import { Textarea } from "@poc/ui/components/textarea";
 import { useId, useState } from "react";
 
 import { useDialogForm } from "../lib/dialog-form";
-import { toastFields } from "../lib/time-off-toasts";
+import { toastFields } from "../lib/worker-toasts";
 import type { OccasionEntitlement } from "../lib/occasion-figures";
 import {
   type OccasionAdjustment,
@@ -23,12 +23,8 @@ import {
 import { Entry } from "./adjustment-dialog";
 import { AdjustmentEntry } from "./adjustment-entry";
 import { HoursAndMinutes, WeeksAndDays } from "./number-parts";
-import {
-  Buttons,
-  FormDialog,
-  FormError,
-  HiddenFields,
-} from "./policy-dialogs/dialog-parts";
+import { Buttons, FormError, HiddenFields } from "./form-parts";
+import { FormDialog } from "./form-dialog";
 
 export interface AdjustedOccasion {
   worker: { id: string; name: string };

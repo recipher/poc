@@ -17,7 +17,7 @@ import { carryOverExample } from "../../lib/carry-over-example";
 import { AmountInput, type FieldOf, Suggestion } from "./dialog-parts";
 import { amountOf, typedOf, type Typed } from "./dialog-values";
 import { KeptForChoices } from "./kept-for-choices";
-import { Tick } from "./tick";
+import { Tick } from "../tick";
 
 export function CarryOverFields({
   initial,

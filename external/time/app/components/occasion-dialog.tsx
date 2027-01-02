@@ -13,15 +13,11 @@ import {
   occasionKeptText,
 } from "../lib/occasions";
 import type { HistoryLine } from "../lib/time-off-history";
-import { toastFields } from "../lib/time-off-toasts";
+import { toastFields } from "../lib/worker-toasts";
 import { useSavingFetcher } from "../lib/use-saving-fetcher";
 import { CaseField, OccasionDate } from "./occasion-choice";
-import {
-  Buttons,
-  FormDialog,
-  FormError,
-  HiddenFields,
-} from "./policy-dialogs/dialog-parts";
+import { Buttons, FormError, HiddenFields } from "./form-parts";
+import { FormDialog } from "./form-dialog";
 import { SaidHistory } from "./said";
 
 function WhatItDoes({

@@ -117,7 +117,8 @@ function rulesSent(
 
 export const schedulingRulesSetting: Setting<
   SchedulingRulesSlice,
-  SchedulingRulesRow
+  SchedulingRulesRow,
+  "schedulingRules"
 > = {
   form: {
     write: ({ schedulingRules = [] }) => schedulingRulesValues(schedulingRules),

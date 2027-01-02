@@ -5,7 +5,7 @@ import type { RefObject } from "react";
 import { useDialogForm } from "../../lib/dialog-form";
 import { inText } from "../../lib/place-names";
 import type { Type } from "../../lib/policies";
-import { HiddenFields } from "./dialog-parts";
+import { HiddenFields } from "../form-parts";
 import type { NamedPolicy } from "./dialog-values";
 
 /**

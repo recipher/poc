@@ -1,5 +1,5 @@
 import type { WaitingPeriodNote } from "../../lib/waiting-period-note";
-import { WarningNote } from "./dialog-parts";
+import { WarningNote } from "../form-parts";
 
 export function WaitingPeriodNotes({
   notes,

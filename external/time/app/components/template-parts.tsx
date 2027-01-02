@@ -5,7 +5,7 @@ import type {
   CountryTemplate,
   TemplateSource,
 } from "../lib/country-templates/template";
-import { WarningNote } from "./policy-dialogs/dialog-parts";
+import { WarningNote } from "./form-parts";
 
 export function NotReviewed({ children }: { children?: ReactNode }) {
   return (

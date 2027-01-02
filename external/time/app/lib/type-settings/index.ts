@@ -40,7 +40,7 @@ import {
   type SchedulingRulesRow,
 } from "./scheduling-rules.ts";
 import { chosen, typedAmount } from "./sent.ts";
-import type { Fields, Issue, Setting } from "./setting.ts";
+import type { FieldOfSetting, Fields, Issue, Setting } from "./setting.ts";
 import { stepsSetting, type StepsRow } from "./steps.ts";
 import {
   waitingPeriodSetting,
@@ -89,7 +89,7 @@ export interface TypeRows {
   beside: BesideRows;
 }
 
-const yearlySettings = [
+const everyYearlySetting = [
   dayCountSetting,
   allowanceSetting,
   stepsSetting,
@@ -102,7 +102,24 @@ const yearlySettings = [
   wholeFirstYearSetting,
   wholeLastYearSetting,
   carryOverSetting,
-] as unknown as readonly Setting<PerLeaveYear, YearlyRow>[];
+] as const;
+
+const yearlySettings = everyYearlySetting as unknown as readonly Setting<
+  PerLeaveYear,
+  YearlyRow
+>[];
+
+/** What a form of a Type's settings sends that can be wrong. */
+export type TypeSettingsField =
+  | "counts"
+  | "unit"
+  | FieldOfSetting<
+      | (typeof everyYearlySetting)[number]
+      | typeof approvalAndBackdating
+      | typeof rolling
+      | typeof occasion
+      | typeof arrival
+    >;
 
 const yearly = <Whole>(
   says: (setting: Setting<PerLeaveYear, YearlyRow>) => object,
@@ -171,7 +188,7 @@ export const inheritedUnitSent = (sent: Fields): LeaveYearUnit =>
 function countingSent(
   sent: Fields,
   newId: () => string,
-  issue: Issue,
+  issue: Issue<TypeSettingsField>,
 ): Counting | undefined {
   const per = chosen(sent, "counts", countingPers, messages.counts, issue);
   if (per === undefined) {
@@ -238,7 +255,7 @@ function countingSent(
 
 export function readSettings(sent: Fields, newId: () => string): SettingsRead {
   const errors: Partial<Record<string, string>> = {};
-  const issue: Issue = (field, message) => {
+  const issue: Issue<TypeSettingsField> = (field, message) => {
     errors[field] ??= message;
   };
   const counting = countingSent(sent, newId, issue);

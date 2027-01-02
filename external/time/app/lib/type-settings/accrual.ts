@@ -38,7 +38,7 @@ const said = (
   ...(pausedBy.length > 0 && { pausedBy: [...pausedBy].sort() }),
 });
 
-export const accrualSetting: Setting<AccrualSlice, AccrualRow> = {
+export const accrualSetting: Setting<AccrualSlice, AccrualRow, "accrual"> = {
   form: {
     write: ({ accrual, pausedBy = [] }) => ({
       ...(accrual && { accrual }),

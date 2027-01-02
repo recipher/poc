@@ -86,7 +86,19 @@ const amountFields = [
   "mostBlocks",
 ];
 
-function deadlineSent(sent: Fields, issue: Issue): Deadline | null {
+type DeadlineField = "deadlineBy" | "deadlineCount" | "deadlineUnit";
+
+/** What an amount has that can be wrong, a Case's too. */
+type AmountField = "occasionAllowance" | DeadlineField | "mostBlocks";
+
+type CaseField = "name" | AmountField;
+
+type CasesField = "cases" | ReturnType<typeof caseField<CaseField>>;
+
+function deadlineSent(
+  sent: Fields,
+  issue: Issue<DeadlineField>,
+): Deadline | null {
   const by = chosen(
     sent,
     "deadlineBy",
@@ -113,7 +125,7 @@ function deadlineSent(sent: Fields, issue: Issue): Deadline | null {
 function amountSent(
   sent: Fields,
   unit: Unit | undefined,
-  issue: Issue,
+  issue: Issue<AmountField>,
 ): OccasionAmount {
   const allowance = ticked(sent, "noFixedAmount")
     ? null
@@ -162,7 +174,7 @@ function listSent({ cases }: Fields): CaseValues[] | undefined {
 function casesSent(
   sent: Fields,
   unit: Unit | undefined,
-  issue: Issue,
+  issue: Issue<CasesField>,
 ): OccasionCase[] {
   const list = listSent(sent);
   if (!list || list.length < 1 || list.length > mostCases) {
@@ -171,7 +183,7 @@ function casesSent(
   }
   const cases: OccasionCase[] = [];
   list.forEach((one, index) => {
-    const wrong: Issue = (field, message) =>
+    const wrong: Issue<CaseField> = (field, message) =>
       issue(caseField(index, field), message);
     const name = one.name.trim();
     if (name === "") wrong("name", messages.caseName);
@@ -239,7 +251,11 @@ const none: OccasionRow = {
 };
 
 /** Never pro-rated in weeks or calendar days, which count days off too. */
-export const occasion: Setting<PerOccasion, OccasionRow> = {
+export const occasion: Setting<
+  PerOccasion,
+  OccasionRow,
+  "unit" | "occasionGives" | AmountField | CasesField
+> = {
   form: {
     write: ({ proRate, gives }, unit) => ({
       ...(listsCases(gives)

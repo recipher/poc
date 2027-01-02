@@ -2,7 +2,7 @@ import { PlusIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
 import { cn } from "@poc/ui/lib/utils";
-import { useId, useMemo, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import type { DayCount } from "../../lib/day-counts";
@@ -16,11 +16,7 @@ import {
   casesValues,
   type OccasionCase,
 } from "../../lib/cases";
-import {
-  type FormCheck,
-  refusedAs,
-  useDialogForm,
-} from "../../lib/dialog-form";
+import { type FormCheck, useDialogForm } from "../../lib/dialog-form";
 import type { Resolved } from "../../lib/effective-policy";
 import {
   mostCases,
@@ -46,16 +42,12 @@ import {
   newCase,
   typedCaseOf,
 } from "./case-values";
-import {
-  Buttons,
-  FormDialog,
-  FormError,
-  StickyFoot,
-  HiddenFields,
-  LessThanNote,
-} from "./dialog-parts";
+import { Buttons, FormError, StickyFoot, HiddenFields } from "../form-parts";
+import { FormDialog } from "../form-dialog";
+import { LessThanNote } from "./dialog-parts";
 import { type NamedPolicy, standingOf } from "./dialog-values";
 import { useDialogScroll, useInPage, usePageForm } from "./page-form";
+import { type LineFields, useErrorsByLine } from "./use-errors-by-line";
 import { inText, possessive } from "../../lib/place-names";
 
 export function CasesDialog({
@@ -118,24 +110,8 @@ const caseFields = [
 
 const lineOf = (key: number, field: string) => `case-${key}-${field}`;
 
-/** `errors` of Cases in the order of their `keys`, each by its line, wherever that has moved to. */
-const byLine = (
-  errors: Partial<Record<string, string>>,
-  keys: readonly number[],
-) =>
-  Object.fromEntries(
-    Object.entries(errors).map(([field, message]) => {
-      const at = keys.findIndex((_, index) =>
-        field.startsWith(caseField(index, "")),
-      );
-      return [
-        at < 0
-          ? field
-          : lineOf(keys[at]!, field.slice(caseField(at, "").length)),
-        message,
-      ];
-    }),
-  ) as Record<string, string>;
+const fieldsOfLine: LineFields = (index, key) =>
+  caseFields.map((field) => [caseField(index, field), lineOf(key, field)]);
 
 export function CasesForm({
   type,
@@ -180,33 +156,25 @@ export function CasesForm({
   );
   const typed = casesValues(edited.map(caseValuesOf));
   const inPage = useInPage();
-  // The keys in the order last sent, which the server's errors are in.
-  const [sent, setSent] = useState<readonly number[]>([]);
-  const server = useMemo(
-    () =>
-      invalid &&
-      refusedAs({ ...invalid, errors: byLine(invalid.errors, sent) }),
-    [invalid, sent],
-  );
   const keys = edited.map(({ key }) => key);
+  const lines = useErrorsByLine(keys, invalid, fieldsOfLine);
   const fieldsIn = (key: number) =>
     caseFields.map((field) => lineOf(key, field));
   const part = isPart(sends.part) ? sends.part : "cases";
   const check = ({ cases = "" }: Record<string, string>) =>
-    byLine(
+    lines.byDrawnLine(
       checkPart(
         type.id,
         part,
         { ...sends, occasionGives: "cases", cases },
         standing,
       ),
-      keys,
     );
   const checks = useInlineChecks<string>({
     fields: keys.flatMap(fieldsIn),
     idPrefix: "cases",
     check,
-    server,
+    server: lines.server,
   });
   const { form } = usePageForm({
     saving,
@@ -290,7 +258,7 @@ export function CasesForm({
         checks.form.onSubmit(event);
         if (event.defaultPrevented) return goToWrong();
         event.preventDefault();
-        setSent(keys);
+        lines.onSent();
         void fetcher.submit(
           {
             ...sends,

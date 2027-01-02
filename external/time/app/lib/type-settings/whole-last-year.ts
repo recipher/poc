@@ -20,7 +20,8 @@ const said = ({
 
 export const wholeLastYearSetting: Setting<
   WholeLastYearSlice,
-  WholeLastYearRow
+  WholeLastYearRow,
+  "wholeLastYearFrom"
 > = {
   form: {
     write: (slice) => said(slice) as Record<string, string>,

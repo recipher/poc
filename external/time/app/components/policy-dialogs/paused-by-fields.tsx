@@ -1,7 +1,7 @@
 import { useId } from "react";
 
 import { pauserField, pauserValues, type Type } from "../../lib/policies";
-import { Tick } from "./tick";
+import { Tick } from "../tick";
 
 export function PausedByFields({
   type,

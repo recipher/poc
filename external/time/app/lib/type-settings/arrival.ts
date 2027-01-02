@@ -41,7 +41,17 @@ export interface ArrivalRow {
   mostBlocks: number | null;
 }
 
-export const arrival: Setting<PerArrival, ArrivalRow> = {
+export const arrival: Setting<
+  PerArrival,
+  ArrivalRow,
+  | "arrivalUnit"
+  | "arrivalAllowance"
+  | "arrivalAllowanceForSeveral"
+  | "windowOpensWeeks"
+  | "windowCloses"
+  | "windowClosesUnit"
+  | "mostBlocks"
+> = {
   form: {
     write: ({ allowance, allowanceForSeveral, window, mostBlocks }, unit) => ({
       arrivalUnit: unit,
@@ -75,7 +85,10 @@ export const arrival: Setting<PerArrival, ArrivalRow> = {
       );
       const unit = context.unit ?? ownUnit;
       if (unit === undefined) issue("arrivalUnit", messages.arrivalUnit);
-      const allowanceIn = (field: string, given: boolean) => {
+      const allowanceIn = (
+        field: "arrivalAllowance" | "arrivalAllowanceForSeveral",
+        given: boolean,
+      ) => {
         if (!given) return null;
         const amount = typedAmount(sent, field, unit);
         if (!isAmount(amount, unit)) issue(field, amountMessage(unit));
