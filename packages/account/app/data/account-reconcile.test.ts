@@ -203,7 +203,7 @@ describe("reconcileTuples, for Account", () => {
       expect.arrayContaining([
         payroll,
         accountMember("pam@orla.test"),
-        ...["app:entities", "app:payroll"].map((object) => ({
+        ...["app:entities", "app:payroll", "app:files"].map((object) => ({
           user: "user:pam@orla.test",
           relation: "payroll_manager",
           object,

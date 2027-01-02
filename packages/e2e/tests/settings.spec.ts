@@ -424,9 +424,9 @@ test.describe("Notification preferences", () => {
     const saved = app.getByRole("status").filter({ hasText: /./ });
 
     // Alice makes Dana an Account's Owner, so FGA lets her see Worker and
-    // Account, Legal Entities (ADR 0062), and Time, which whoever views
-    // Worker views (ADR 0036). She has their rows only, enabled once her preferences load, In-app on
-    // until she chooses.
+    // Account, Legal Entities (ADR 0062), Files (ADR 0111), and Time, which
+    // whoever views Worker views (ADR 0036). She has their rows only, enabled
+    // once her preferences load, In-app on until she chooses.
     await addAccountFor(browser, unique("Dana's Ltd"), dana.email);
     await openNotificationsTab(page);
     await expect(worker).toBeEnabled(novuDelivery);
@@ -445,7 +445,10 @@ test.describe("Notification preferences", () => {
     await expect(
       app.getByRole("switch", { name: "Time off requests: In-app" }),
     ).toBeChecked();
-    await expect(app.getByRole("switch")).toHaveCount(10);
+    await expect(
+      app.getByRole("switch", { name: "Files: In-app" }),
+    ).toBeChecked();
+    await expect(app.getByRole("switch")).toHaveCount(12);
 
     await worker.click();
     await expect(saved).toHaveText("Saved");

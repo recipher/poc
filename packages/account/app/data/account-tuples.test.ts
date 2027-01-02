@@ -664,13 +664,14 @@ const appRole = (object: string, relation: string, email: string) => ({
 const payrollApps = (email: string) => [
   appRole("app:entities", "payroll_manager", email),
   appRole("app:payroll", "payroll_manager", email),
+  appRole("app:files", "payroll_manager", email),
 ];
 
 describe("HR managers' membership of the Worker App", () => {
   const hrManager = (email: string) =>
     appRole("app:worker", "hr_manager", email);
 
-  it("is written beside their role on the Account, never as a Workforce manager's, and opens neither Entities nor Payroll", async () => {
+  it("is written beside their role on the Account, never as a Workforce manager's, and opens none of Entities, Payroll and Files", async () => {
     const { id } = await added({ ownerEmail: "mia@hr.test" });
     writer.clear();
 
@@ -715,8 +716,8 @@ describe("HR managers' membership of the Worker App", () => {
   });
 });
 
-describe("Payroll managers' Entities and Payroll", () => {
-  it("gives a new Payroll manager Entities and Payroll, and a Workforce manager neither", async () => {
+describe("Payroll managers' Entities, Payroll and Files", () => {
+  it("gives a new Payroll manager Entities, Payroll and Files, and a Workforce manager none of them", async () => {
     const { id } = await added({ ownerEmail: "mia@apps.test" });
     writer.clear();
 

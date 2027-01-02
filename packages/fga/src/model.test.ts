@@ -30,7 +30,7 @@ describe("gated", () => {
 });
 
 describe("fixedTuples", () => {
-  it("links each gated App and Unmigrated Application to the platform, the Account App to the Worker App, Payroll and Entities, the Worker App's viewers to Time and Entities' to Track, and makes every User a tool_user of Holidays", () => {
+  it("links each gated App and Unmigrated Application to the platform, the Account App to the Worker App, Payroll and Entities, the Worker App's viewers to Time and Entities' to Track, the Worker App's members to Files, and makes every User a tool_user of Holidays", () => {
     expect(fixedTuples).toEqual(
       expect.arrayContaining([
         { user: "platform:poc", relation: "platform", object: "app:worker" },
@@ -52,15 +52,18 @@ describe("fixedTuples", () => {
         },
         { user: "app:worker", relation: "viewers_of", object: "app:time" },
         { user: "app:entities", relation: "viewers_of", object: "app:track" },
+        { user: "app:worker", relation: "viewer_app", object: "app:files" },
         { user: "user:*", relation: "tool_user", object: "app:holidays" },
       ]),
     );
-    expect(fixedTuples).toHaveLength(16);
+    expect(fixedTuples).toHaveLength(17);
   });
 
-  it("gives Files its platform alone, so only Administrators view it", () => {
+  // Not `viewers_of`, which would pass on Workforce managers too (ADR 0111).
+  it("opens Files to the Worker App's members, Workers and Account Owners, and not to its other viewers", () => {
     expect(fixedTuples.filter(({ object }) => object === "app:files")).toEqual([
       { user: "platform:poc", relation: "platform", object: "app:files" },
+      { user: "app:worker", relation: "viewer_app", object: "app:files" },
     ]);
   });
 

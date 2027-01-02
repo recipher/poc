@@ -1,7 +1,5 @@
 # Counterparties exchange files by a permission of their own, so an Account never sees its Workers' files
 
-Status: Proposed
-
 A **Transfer** or **File request** has two sides: an **Operations team** and one **Counterparty**, which is a **Payroll provider**, an **Account** or a **Worker**. Everywhere else an **Account Owner** sees whatever belongs to their **Workers**, so asking `can_view` on the Worker would show them that Worker's payslips, passport and bank details. So **who exchanges a Counterparty's files is a relation of its own, `can_exchange_files`, on the Counterparty's record. Nobody outside the two sides learns that a Transfer exists, except an Administrator.**
 
 ```fga

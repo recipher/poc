@@ -21,13 +21,15 @@ type app
     define account_app: [app]
     define member: [user] or member from account_app
     # An App whose members view this one and create nothing in it: the
-    # Account App on app:entities, so Account Owners see Entities (ADR 0062).
+    # Account App on app:entities, so Account Owners see Entities (ADR 0062),
+    # and the Worker App on app:files, so Workers and Account Owners see Files
+    # (ADR 0111).
     define viewer_app: [app]
     # On app:account, written by the Account App while a User is an Account
     # member of any Account (ADR 0062).
     define account_member: [user]
-    # On app:entities and app:payroll, written by the Account App while a
-    # User is a Payroll manager of any Account (ADR 0062).
+    # On app:entities, app:payroll and app:files, written by the Account App
+    # while a User is a Payroll manager of any Account (ADRs 0062, 0111).
     define payroll_manager: [user]
     # On app:worker, written by the Account App while a User is a Workforce
     # manager of any Account, or an HR manager of one (ADR 0062).

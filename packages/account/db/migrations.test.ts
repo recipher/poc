@@ -233,6 +233,73 @@ describe("the coverage backfill", () => {
   });
 });
 
+describe("the backfill of Payroll managers' Files", () => {
+  it("has a drain write Files for every existing Payroll manager, an Archived Account's too, and enqueues no other Account", async () => {
+    const [acme, brightside, ...others] = seeded;
+    await downTo("2026122800_allow_hr_managers");
+    // What the App a deploy behind left: members whose tuples it drained
+    // with no word of Files.
+    await owner
+      .insertInto("accountMembers")
+      .values([
+        {
+          accountId: acme.id,
+          email: "pam@files.test",
+          roles: ["payroll_manager", "workforce_manager"],
+        },
+        {
+          accountId: brightside.id,
+          email: "pat@files.test",
+          roles: ["payroll_manager"],
+        },
+        {
+          accountId: others[0].id,
+          email: "wes@files.test",
+          roles: ["workforce_manager"],
+        },
+        // Removed since, so holding no role.
+        { accountId: others[1].id, email: "gone@files.test", roles: [] },
+      ])
+      .execute();
+    await owner
+      .updateTable("accounts")
+      .set({ archived: true })
+      .where("id", "=", brightside.id)
+      .execute();
+    await owner.deleteFrom("tupleOutbox").execute();
+
+    await migrate(owner, options);
+
+    const queued = await app
+      .selectFrom("tupleOutbox")
+      .select(["recordId", "before"])
+      .execute();
+    expect(queued).toHaveLength(2);
+    expect(queued).toEqual(
+      expect.arrayContaining([
+        { recordId: acme.id, before: null },
+        { recordId: brightside.id, before: null },
+      ]),
+    );
+
+    const writer = fakeWriter();
+    await drainTupleOutbox(app, writer, accountTuples);
+    const onFiles = writer.written.filter(
+      ({ object }) => object === "app:files",
+    );
+    expect(onFiles).toHaveLength(2);
+    expect(onFiles).toEqual(
+      expect.arrayContaining(
+        ["pam@files.test", "pat@files.test"].map((email) => ({
+          user: `user:${email}`,
+          relation: "payroll_manager",
+          object: "app:files",
+        })),
+      ),
+    );
+  });
+});
+
 describe("announcing every Account's Owner", () => {
   it("bumps each Account's version and announces it changed, by System, with its Owner email", async () => {
     const acme = seeded.find(

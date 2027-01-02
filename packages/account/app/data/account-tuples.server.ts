@@ -3,10 +3,10 @@
 // `coverage` (ADR 0123), its Account members' roles on it, its
 // Owners' membership of the Account App, `app:account#member`, and its
 // members', `app:account#account_member`, its Payroll managers' of
-// Entities and Payroll, `app:entities#payroll_manager` and
-// `app:payroll#payroll_manager`, and its Workforce managers' and HR
+// Entities, Payroll and Files, `payroll_manager` on `app:entities`,
+// `app:payroll` and `app:files`, and its Workforce managers' and HR
 // managers' of Worker, `app:worker#workforce_manager` and
-// `app:worker#hr_manager` (ADR 0062). It also clears the
+// `app:worker#hr_manager` (ADRs 0062, 0111). It also clears the
 // cached Account lists (ADR 0035) of the Owners and members it touches.
 import {
   linkedOnlyTo,
@@ -159,6 +159,7 @@ export const accountTuples: TupleSource<DB, AccountOwnership> = {
     },
     roleHolderOf("app:entities", "payroll_manager"),
     roleHolderOf("app:payroll", "payroll_manager"),
+    roleHolderOf("app:files", "payroll_manager"),
     roleHolderOf("app:worker", "workforce_manager"),
     roleHolderOf("app:worker", "hr_manager"),
   ],

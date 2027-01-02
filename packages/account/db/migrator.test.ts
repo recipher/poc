@@ -42,7 +42,7 @@ afterEach(() => {
 describe("Account's migrator", () => {
   it("migrates Account's database and returns its latest migration", async () => {
     expect(await handler()).toEqual({
-      migration: "2026122800_allow_hr_managers",
+      migration: "2026122900_backfill_payroll_managers_files",
     });
   });
 
@@ -98,7 +98,7 @@ describe("Account's migrator", () => {
 
     // FGA doesn't answer here, so the drain fails.
     expect(await handler()).toEqual({
-      migration: "2026122800_allow_hr_managers",
+      migration: "2026122900_backfill_payroll_managers_files",
     });
 
     expect(logged).toHaveBeenCalledWith(
