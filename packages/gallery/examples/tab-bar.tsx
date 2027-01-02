@@ -50,21 +50,21 @@ export function OnAPhone() {
   return <TabBar label="Worker" tabs={tabs} renderLink={link} />;
 }
 
-const record = [
-  "Profile",
-  "Pay groups",
-  "Schedules",
+const entities = [
+  "Legal Entities",
+  "Payroll Providers",
   "Milestones",
-  "Operations teams",
+  "Schedules",
+  "Operations Teams",
 ];
 
 /** The last is current, so the strip has scrolled to it. */
 export function LateOnAPhone() {
-  const [current, setCurrent] = useState("Operations teams");
+  const [current, setCurrent] = useState("Operations Teams");
   return (
     <TabBar
-      label="Legal entity"
-      tabs={record.map((label) => ({
+      label="Entities"
+      tabs={entities.map((label) => ({
         label,
         href: `#${label}`,
         current: label === current,

@@ -53,16 +53,16 @@ export function OnAPhone() {
 }
 
 const entities = [
-  "Legal entities",
-  "Providers",
-  "Pay groups",
+  "Legal Entities",
+  "Payroll Providers",
+  "Milestones",
   "Schedules",
-  "Operations teams",
+  "Operations Teams",
 ];
 
 /** The last Section is current, so the strip has scrolled to it. */
 export function LateOnAPhone() {
-  const [current, setCurrent] = useState("Operations teams");
+  const [current, setCurrent] = useState("Operations Teams");
   return (
     <div className="-mx-6">
       <AppHeader

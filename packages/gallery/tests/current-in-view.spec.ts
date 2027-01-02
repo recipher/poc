@@ -4,7 +4,8 @@ import type { Locator, Page } from "@playwright/test";
 
 import { viewportOf } from "./examples.ts";
 
-const last = "Operations teams";
+const first = "Legal Entities";
+const last = "Operations Teams";
 
 /** Draws an example again where it is, as a page redraws. */
 async function redraw(page: Page, story: string) {
@@ -42,10 +43,7 @@ async function holdFont(page: Page) {
   };
 }
 
-for (const { id, first } of [
-  { id: "tab-bar/LateOnAPhone", first: "Profile" },
-  { id: "chrome/app-header/LateOnAPhone", first: "Legal entities" },
-]) {
+for (const id of ["tab-bar/LateOnAPhone", "chrome/app-header/LateOnAPhone"]) {
   test.describe(id, () => {
     test.beforeEach(({ page }) => page.setViewportSize(viewportOf(id)));
 
@@ -137,7 +135,7 @@ for (const { id, first } of [
       page,
     }) => {
       await mount(id);
-      await page.addStyleTag({ content: "nav { max-width: 60px; }" });
+      await page.addStyleTag({ content: "nav { max-width: 40px; }" });
       const link = page.getByRole("link").nth(-2);
       await link.dispatchEvent("click");
       await expect(link).toHaveAttribute("aria-current", "page");

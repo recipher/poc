@@ -44,6 +44,7 @@ export function sectionsAt<Entry extends SectionEntry>(
  * `md:pr-6`, transparent `md:border-r`) so the action ends where the column's
  * Filter button does, below it, and Sections start directly above the second column. Heading type and
  * row padding come from `status-page.ts` to match loading and error pages.
+ * Sections too many to fit scroll, to the current one first.
  */
 export function AppHeader({
   label,
