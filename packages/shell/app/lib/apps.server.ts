@@ -30,6 +30,8 @@ export function appUrl(slug: AppSlug): string | undefined {
       return Resource.Track.url || undefined;
     case "files":
       return Resource.Files.url || undefined;
+    case "expenses":
+      return Resource.Expenses.url || undefined;
     case "payroll":
       return Resource.Payroll.url || undefined;
     case "access":

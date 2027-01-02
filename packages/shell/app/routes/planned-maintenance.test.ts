@@ -20,6 +20,7 @@ vi.mock("sst", () => ({
       "Inbox",
       "Settings",
       "Payroll",
+      "Expenses",
     ].map((name) => [
       name,
       { url: `https://poc-${name.toLowerCase()}.example` },

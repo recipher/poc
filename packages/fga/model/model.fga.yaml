@@ -37,6 +37,7 @@ tuples:
   - { user: platform:poc, relation: platform, object: app:track }
   - { user: platform:poc, relation: platform, object: app:files }
   - { user: platform:poc, relation: platform, object: app:payroll }
+  - { user: platform:poc, relation: platform, object: app:expenses }
   - { user: app:account, relation: account_app, object: app:worker }
   - { user: app:account, relation: account_app, object: app:payroll }
   - { user: app:account, relation: viewer_app, object: app:entities }
@@ -253,6 +254,9 @@ tests:
         assertions: { can_view: true, can_create: true }
       - user: user:ada@example.com
         object: app:payroll
+        assertions: { can_view: true }
+      - user: user:ada@example.com
+        object: app:expenses
         assertions: { can_view: true }
       - user: user:ada@example.com
         object: account:acme
@@ -1252,6 +1256,15 @@ tests:
       - user: user:ada@example.com
         object: app:files
         assertions: { can_view: true, can_use_tools: true }
+      - user: user:owen@example.com
+        object: app:expenses
+        assertions: { can_view: false }
+      - user: user:pam@example.com
+        object: app:expenses
+        assertions: { can_view: false }
+      - user: user:will@example.com
+        object: app:expenses
+        assertions: { can_view: false }
       - user: user:owen@example.com
         object: app:files
         assertions: { can_view: false, can_create: false, can_use_tools: false }

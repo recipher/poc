@@ -280,6 +280,7 @@ describe("fgaAsker", () => {
             "track",
             "files",
             "payroll",
+            "expenses",
           ].map((app) => ({
             user: "user:alice@example.com",
             relation: "can_view",
@@ -393,6 +394,7 @@ describe("fgaAsker", () => {
         "app:track",
         "app:files",
         "app:payroll",
+        "app:expenses",
       ]);
     });
 

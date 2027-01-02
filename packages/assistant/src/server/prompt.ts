@@ -18,6 +18,8 @@ const descriptions: Partial<Record<string, string>> = {
     "the Accounts, each with its Owner, Account members, Closures and Worked Holidays, its Notes and its History.",
   payroll:
     "being built, and holds no records: what Workers are paid is not in it yet.",
+  expenses:
+    "being built, and holds no records: what Workers claim back is not in it yet.",
   files:
     "the Transfers of files between our Operations teams and Payroll providers, Accounts and Workers, and the File requests asking for them.",
   holidays: "the Holidays of every Country and Region.",

@@ -30,7 +30,7 @@ export type Package =
  * in `external/<slug>/`, and computes its URLs by the same convention.
  */
 export type ExternalApp =
-  "holidays" | "entities" | "time" | "track" | "files" | "payroll";
+  "holidays" | "entities" | "time" | "track" | "files" | "payroll" | "expenses";
 
 export type Host = Package | ExternalApp;
 
@@ -55,6 +55,7 @@ const hosts: Record<Host, { label: string; port: number }> = {
   // 5185 is the local gateway's stub (packages/gateway/src/local.ts).
   files: { label: "files", port: 5186 },
   payroll: { label: "payroll", port: 5187 },
+  expenses: { label: "expenses", port: 5188 },
 };
 
 /**
