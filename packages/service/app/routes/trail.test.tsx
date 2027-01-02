@@ -335,6 +335,8 @@ describe("a Session's Trail", () => {
     expect(within(header).queryByText(/Impersonated/)).toBeNull();
   });
 
+  // Payroll was one until its Admission gave an App its slug (ADR 0041), and
+  // the Trail keeps the Page views from before.
   it("shows leaving for an Unmigrated Application as leaving the Shell, its address a plain link", async () => {
     const address = "https://payroll.example.com/runs?month=12";
     renderTrail("sid-1", {

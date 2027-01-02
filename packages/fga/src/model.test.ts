@@ -13,7 +13,7 @@ import {
 } from "./model.ts";
 
 describe("gated", () => {
-  it("lists every gated App and Unmigrated Application", () => {
+  it("lists every gated App", () => {
     expect(gated).toEqual([
       "worker",
       "account",
@@ -30,7 +30,7 @@ describe("gated", () => {
 });
 
 describe("fixedTuples", () => {
-  it("links each gated App and Unmigrated Application to the platform, the Account App to the Worker App, Payroll and Entities, the Worker App's viewers to Time and Entities' to Track, and makes every User a tool_user of Holidays", () => {
+  it("links each gated App to the platform, the Account App to the Worker App, Payroll and Entities, the Worker App's viewers to Time and Entities' to Track, and makes every User a tool_user of Holidays", () => {
     expect(fixedTuples).toEqual(
       expect.arrayContaining([
         { user: "platform:poc", relation: "platform", object: "app:worker" },

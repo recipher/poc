@@ -8,7 +8,7 @@ import {
 } from "react-router";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import type { AppSlug, VisibleApps } from "../apps";
+import type { AppSlug, UnmigratedSlug, VisibleApps } from "../apps";
 import { type AppLinks, AppLayout, type UnmigratedEntry } from "./app-layout";
 
 const everyApp: VisibleApps = [
@@ -476,21 +476,23 @@ describe("AppLayout", () => {
   });
 
   it("leaves Unmigrated Applications unmarked", () => {
+    // A stand-in's slug, as none is listed.
+    const pensions = "pensions" as UnmigratedSlug;
     renderLayout({
-      maintenance: ["payroll"],
+      maintenance: [pensions],
       unmigrated: [
         {
-          slug: "payroll",
-          label: "Payroll",
+          slug: pensions,
+          label: "Pensions",
           icon: () => null,
           after: "account",
-          href: "https://payroll.example",
+          href: "https://pensions.example",
         },
       ],
     });
 
     expect(
-      within(appsNav()).getByRole("link", { name: "Payroll" }),
+      within(appsNav()).getByRole("link", { name: "Pensions" }),
     ).not.toHaveAttribute("title", "Under Maintenance");
   });
 

@@ -14,6 +14,8 @@ One product made of separately built and deployed web apps, shown to the user in
 - [Time](docs/glossary/time.md): the **Leave** and **Absence** of **Workers**, their **Types**, and the **Policies** that decide them
 - [Track](docs/glossary/track.md): the **Pay runs** that track progress against **Live** **Schedules**, their **Milestones**, and whether they are **Overdue**
 - [Files](docs/glossary/files.md): the **Transfers** and **File requests** by which our **Operations teams** exchange files with **Counterparties**
+- [Payroll](docs/glossary/payroll.md): the **Pay** of **Workers** in each **Pay run**
+- [Expenses](docs/glossary/expenses.md): the **Expenses** **Workers** claim back, and their approval
 - [Design](docs/glossary/design.md): how the **Shell** and every **App** look and are put together: **Tones**, **Category colours**, **Foundations** and **Patterns**
 
 ## Relationships
@@ -48,3 +50,7 @@ One product made of separately built and deployed web apps, shown to the user in
 - **Records → Files**: a **Worker** or an **Account** may be the **Counterparty** of a **Transfer** or **File request**, and a **Worker** exchanges only their own
 - **Files → Notifications**: each person on the receiving side of a **Transfer** or **File request** is told of it, and **Administrators** of every one **Reported** or a **Misdelivery**
 - **Files → Assistant**: a **User** may ask the **Assistant**, or an **External agent**, about the **Transfers** and **File requests** they can see, but is never told a title, message or file name
+- **Track → Payroll**: a **Worker**'s **Pay** is for one **Pay run**, whose progress stays in Track
+- **Expenses → Payroll**: an approved **Expense** is paid in the **Worker**'s **Pay**
+- **Identity → Payroll**: **Administrators**, **Account Owners** and **Payroll managers** see the Payroll **App**
+- **Identity → Expenses**: only **Administrators** see the Expenses **App**

@@ -30,6 +30,8 @@ export function appUrl(slug: AppSlug): string | undefined {
       return Resource.Track.url || undefined;
     case "files":
       return Resource.Files.url || undefined;
+    case "payroll":
+      return Resource.Payroll.url || undefined;
     case "access":
       return Resource.Access.url;
     case "service":
@@ -52,15 +54,17 @@ export function appUrls(): Partial<Record<AppSlug, string>> {
 type UnmigratedLink = () => { url?: string };
 
 /** Reads `Resource` lazily when `unmigratedHrefs` asks, not at module load. */
-const unmigratedLinks: Record<UnmigratedSlug, UnmigratedLink> = {
-  payroll: () => Resource.Payroll,
-};
+const unmigratedLinks: Record<UnmigratedSlug, UnmigratedLink> = {};
 
 export function unmigratedHrefs(
   links: Record<UnmigratedSlug, UnmigratedLink> = unmigratedLinks,
 ): Partial<Record<UnmigratedSlug, string>> {
   return withUrls(
-    unmigratedApplications.map(({ slug }) => [slug, links[slug]().url]),
+    unmigratedApplications.map(({ slug }) => {
+      // Typed, as with none listed `links` has no keys.
+      const link: UnmigratedLink = links[slug];
+      return [slug, link().url] as const;
+    }),
   );
 }
 

@@ -244,7 +244,7 @@ describe("app frame loader", () => {
     await expectStatus("/worker", 503, fakeAsker({}, { unavailable: true }));
   });
 
-  // As if Holidays, Entities, Time, Track, Files, Access and Service didn't exist, with no frame. A Bridged Shell asks
+  // As if Holidays, Entities, Time, Track, Files, Payroll, Access and Service didn't exist, with no frame. A Bridged Shell asks
   // the same loader, so their Own URLs answer the same.
   it("responds 404 for a gated app FGA says the User may not view", async () => {
     for (const path of [
@@ -266,6 +266,7 @@ describe("app frame loader", () => {
       "/track/pay-runs",
       "/files",
       "/files/anything",
+      "/payroll",
     ]) {
       await expectStatus(path, 404, ownsNothing());
     }

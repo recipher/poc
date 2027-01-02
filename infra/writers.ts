@@ -97,4 +97,6 @@ export const writers = {
     jobs: ["FilesOutboxSweep", "FilesHourlyJob"],
     external: true,
   },
+  // None yet.
+  payroll: { subscribers: [], jobs: [], external: true },
 } as const satisfies Record<WriterOwner, Writers>;

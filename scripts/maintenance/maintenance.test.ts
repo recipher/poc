@@ -985,7 +985,7 @@ describe("a command", () => {
     ["pause worker --stage qa", /usage/i],
     ["on worker", /--stage/],
     ["on --stage qa", /usage/i],
-    ["on payroll --stage qa", /no App `payroll`/],
+    ["on pensions --stage qa", /no App `pensions`/],
     ["on shell --stage qa", /no App `shell`/],
     ["on worker --stage qa --until soon", /--until/],
     ["on worker --stage qa --until 2026-12-10", /--until/],

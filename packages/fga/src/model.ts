@@ -56,6 +56,7 @@ export const gatedApps = [
   "time",
   "track",
   "files",
+  "payroll",
 ] as const;
 
 export type GatedApp = (typeof gatedApps)[number];
@@ -65,9 +66,9 @@ export type GatedApp = (typeof gatedApps)[number];
  * `app:<slug>` like a gated App's, so the Shell's sidebar lists one only to
  * the Users who may view it. Nothing frames one, so no App's gate names it,
  * and no App writes its tuples, nor does the reconcile: it has only fixed
- * ones.
+ * ones. None since Payroll's Admission (ADR 0041).
  */
-export const gatedUnmigratedApplications = ["payroll"] as const;
+export const gatedUnmigratedApplications = [] as const;
 
 export type GatedUnmigratedApplication =
   (typeof gatedUnmigratedApplications)[number];
