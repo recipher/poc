@@ -15,7 +15,11 @@ import {
   inUse,
 } from "@poc/ui/patterns/filters";
 import { WhileLoading } from "@poc/ui/patterns/while-loading";
-import { toastSubmission, useAddressFilters } from "@poc/ui/react-router";
+import {
+  toastSubmission,
+  useAddressFilters,
+  useListLoading,
+} from "@poc/ui/react-router";
 import { useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 
@@ -307,9 +311,11 @@ function RollingCell({
   return <div className="flex flex-col">{row.rolling.map(button)}</div>;
 }
 
-/** What an address asks the rows for, to tell one list from another. */
-const listed = ({ query, page, view, filter, coming }: EntitlementsSearch) =>
-  JSON.stringify([query.trim(), page, view, filter, coming]);
+/** What an address asks the list for, to tell one list from another. */
+const listed = (search: string) => {
+  const { query, page, view, filter, coming } = entitlementsSearchOf(search);
+  return [query.trim(), page, view, filter, coming];
+};
 
 const cellClass = "border-b px-3 py-2";
 const heading = cn(cellClass, "text-sm whitespace-nowrap");
@@ -368,7 +374,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
     href({ view: to, filter: undefined, page: 1, coming: undefined });
   // Ahead of the rows while they load.
   const asked = entitlementsSearchOf(address.search);
-  const loading = listed(asked) !== listed(search);
+  const loading = useListLoading(address.search, listed);
   const narrow = (changed: FilterValues) =>
     address.change({
       ...changed,

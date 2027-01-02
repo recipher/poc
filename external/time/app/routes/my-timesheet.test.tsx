@@ -4,6 +4,7 @@ import { memoryPublisher } from "@poc/events/server";
 import type { Grants } from "@poc/fga/testing";
 import { useNudges } from "@poc/nudge/react-router";
 import type { Country } from "@poc/ui/lib/countries";
+import { findToast } from "@poc/ui/testing";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -17,7 +18,6 @@ import { noCarryOver, type Timesheet } from "../lib/policies";
 import { location, renderAt } from "../test/render";
 import { enterTime } from "../test/time-picker";
 import { setUpDay } from "../test/set-up-day.ts";
-import { findToast } from "../test/toasts";
 import { worker } from "../test/worker.ts";
 
 // My timesheet (ADR 0077): who has it, the Week sheet, and recording a

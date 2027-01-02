@@ -1,15 +1,15 @@
 import { newId, SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import type { IsoWeekday } from "@poc/ui/lib/working-weeks";
+import { networkFailure, serverError } from "@poc/ui/react-router.testing";
+import { queryToast, findToast } from "@poc/ui/testing";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createHolidaysData } from "../data/holidays.server";
 import { location, renderAt } from "../test/render";
-import { expectNoSavedToast, findToast } from "../test/toasts";
 import { listedWeek } from "../test/working-weeks";
-import { networkFailure, serverError } from "../test/server-action";
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -319,7 +319,7 @@ describe("a Working week's day toggles", () => {
       }),
     );
 
-    expect(await findToast()).toHaveTextContent(
+    expect(await findToast("status")).toHaveTextContent(
       "Saturday is now a Working day in United Kingdom",
     );
     expect(await listedWeek(data, "GB")).toEqual({
@@ -344,7 +344,7 @@ describe("a Working week's day toggles", () => {
       }),
     );
 
-    expect(await findToast()).toHaveTextContent(
+    expect(await findToast("status")).toHaveTextContent(
       "Friday is no longer a Working day in United Kingdom",
     );
     expect(await listedWeek(data, "GB")).toEqual({
@@ -391,7 +391,7 @@ describe("a Working week's day toggles", () => {
 
     fireEvent.click(saturday);
 
-    expect(await findToast()).toHaveTextContent(
+    expect(await findToast("status")).toHaveTextContent(
       "Saturday is now a Working day in United Kingdom",
     );
     expect(await listedWeek(data, "GB")).toEqual({
@@ -443,7 +443,7 @@ describe("a Working week's day toggles", () => {
       expect(await screen.findByRole("alert")).toHaveTextContent(
         "Couldn’t save Saudi Arabia: something went wrong. Try again.",
       );
-      expectNoSavedToast();
+      expect(queryToast("status")).not.toBeInTheDocument();
       await waitFor(async () =>
         expect(
           within(await rowOf("Saudi Arabia")).getByRole("button", {

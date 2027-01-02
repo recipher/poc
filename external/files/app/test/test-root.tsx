@@ -1,3 +1,4 @@
+import { Toasts } from "@poc/chrome/components/toasts";
 import {
   isRouteErrorResponse,
   Outlet,
@@ -5,8 +6,6 @@ import {
   useNavigationType,
   useRouteError,
 } from "react-router";
-
-import { Toasts } from "../components/toasts";
 
 export function TestRoot() {
   const { pathname, search } = useLocation();

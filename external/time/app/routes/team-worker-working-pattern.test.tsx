@@ -1,6 +1,7 @@
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import type { Grants } from "@poc/fga/testing";
+import { findToast } from "@poc/ui/testing";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -14,7 +15,6 @@ import { createWorkingPatternsData } from "../data/working-patterns.server";
 import { contextOf, renderAt } from "../test/render";
 import { setUpDay } from "../test/set-up-day.ts";
 import { reading } from "../test/said";
-import { findToast } from "../test/toasts";
 import { action } from "./team-worker-working-pattern";
 
 // A Worker's Working pattern tab in Team: what an Approver sees and

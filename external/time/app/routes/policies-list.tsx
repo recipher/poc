@@ -5,7 +5,7 @@ import { isCountry } from "@poc/ui/lib/countries";
 import { regionNoun } from "@poc/ui/lib/regions";
 import { NoMatch } from "@poc/ui/patterns/empty-state";
 import { ListAndDetail, type ListRow } from "@poc/ui/patterns/list-and-detail";
-import { useAddressFilters } from "@poc/ui/react-router";
+import { useAddressFilters, useListLoading } from "@poc/ui/react-router";
 import { useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 
@@ -94,13 +94,15 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
     search: shown,
     list,
   } = loaderData;
-  const { pathname, search: current } = useLocation();
+  const { pathname } = useLocation();
   const address = useAddressFilters();
   const [adding, setAdding] = useState(false);
   // Ahead of the rows while they load, which `shown` says.
   const asked = policiesSearchOf(address.search);
   const kept = policiesSearchFor(asked);
-  const loading = kept !== policiesSearchFor(policiesSearchOf(current));
+  const loading = useListLoading(address.search, (search) =>
+    policiesSearchFor(policiesSearchOf(search)),
+  );
   const at = withoutSlash(pathname);
 
   return (

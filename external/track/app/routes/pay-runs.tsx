@@ -10,6 +10,7 @@ import { messageIn, NoMatch, NothingYet } from "@poc/ui/patterns/empty-state";
 import { cleared, Filters, inUse } from "@poc/ui/patterns/filters";
 import { ListAndDetail, type ListRow } from "@poc/ui/patterns/list-and-detail";
 import { WhileLoading } from "@poc/ui/patterns/while-loading";
+import { useListLoading } from "@poc/ui/react-router";
 import { useRef } from "react";
 import {
   Link,
@@ -117,10 +118,8 @@ function NoneHeld() {
 
 /** Whether another list than the one on show is on its way, `asked` its query. */
 function useIsLoading(asked: string) {
-  const { pathname, search } = useLocation();
-  const listed = (search: string) =>
-    JSON.stringify(askedOf({ pathname, search }));
-  return listed(asked) !== listed(search);
+  const { pathname } = useLocation();
+  return useListLoading(asked, (search) => askedOf({ pathname, search }));
 }
 
 function Progress({

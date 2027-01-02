@@ -1,5 +1,6 @@
 import { testDb } from "@poc/db/testing";
 import { administratorGrants } from "@poc/fga/testing";
+import { findToast } from "@poc/ui/testing";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -19,7 +20,6 @@ import {
 } from "../test/data";
 import { sample, zip } from "../test/made-up";
 import { renderAt } from "../test/render";
-import { findToast } from "../test/toasts";
 import { findNote, noteNow } from "../test/notes";
 import { testStorage } from "../test/storage";
 import { meta } from "./transfer";

@@ -1,14 +1,13 @@
 import { testDb } from "@poc/db/testing";
-import { pickDate } from "@poc/ui/testing";
+import { networkFailure, serverError } from "@poc/ui/react-router.testing";
+import { expectNoToast, findToast, pickDate } from "@poc/ui/testing";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createHolidaysData } from "../data/holidays.server";
 import { location, renderAt, watchEnabledAgain } from "../test/render";
-import { expectNoToast, findToast } from "../test/toasts";
 import { snapshotsOf } from "../test/outbox";
-import { networkFailure, serverError } from "../test/server-action";
 
 // The tests add Holidays, so they get their own database.
 const db = await testDb<DB>();
@@ -109,7 +108,7 @@ describe("adding a Holiday", () => {
     await pickDate(field(/Observed date/), "2026-12-28");
     saveUnchecked();
 
-    expect(await findToast()).toHaveTextContent("Added Christmas Day");
+    expect(await findToast("status")).toHaveTextContent("Added Christmas Day");
     expect(await openHoliday("Christmas Day")).toEqual({
       Name: "Christmas Day",
       Date: "25 Dec 2026",
@@ -253,6 +252,7 @@ describe("Add's validation", () => {
       expect(field(label)).toHaveValue(value);
       expect(location()).toBe("/countries/gb/2026/holidays/new?q=uni");
       await expectNoToast();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     },
   );
 
@@ -266,6 +266,7 @@ describe("Add's validation", () => {
     expect(field("Date")).toHaveTextContent("Choose a date");
     expect(location()).toBe("/countries/gb/2026/holidays/new?q=uni");
     await expectNoToast();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("shows an Observed date more than 7 days from the date inline, keeping what was picked, with no toast", async () => {
@@ -284,6 +285,7 @@ describe("Add's validation", () => {
     expect(field(/Observed date/)).toHaveTextContent("15 Dec 2026");
     expect(location()).toBe("/countries/gb/2026/holidays/new?q=uni");
     await expectNoToast();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("allows a name of exactly 100 characters", async () => {
@@ -367,6 +369,7 @@ describe("Add's inline errors", () => {
     ).toBeInTheDocument();
     expect(location()).toBe("/countries/gb/2026/holidays/new?q=uni");
     await expectNoToast();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("gives the Name an id and autocomplete a browser wouldn't fill with the Administrator's own name", async () => {

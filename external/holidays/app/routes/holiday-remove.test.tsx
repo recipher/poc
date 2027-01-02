@@ -1,4 +1,6 @@
 import { testDb } from "@poc/db/testing";
+import { networkFailure, serverError } from "@poc/ui/react-router.testing";
+import { queryToast, findToast } from "@poc/ui/testing";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -12,8 +14,6 @@ import {
   renderAt,
   rows,
 } from "../test/render";
-import { expectNoSavedToast, findToast } from "../test/toasts";
-import { networkFailure, serverError } from "../test/server-action";
 
 // The tests Remove and restore Holidays, so they get their own database.
 const db = await testDb<DB>();
@@ -140,7 +140,9 @@ describe("removing a Holiday", () => {
       ).toHaveFocus(),
     );
     await waitFor(() => expect(rows().join()).not.toContain("Christmas Day"));
-    expect(await findToast()).toHaveTextContent("Removed Christmas Day");
+    expect(await findToast("status")).toHaveTextContent(
+      "Removed Christmas Day",
+    );
     expect(location()).toBe(
       `/countries/gb/2026/holidays/${christmas.id}?q=uni`,
     );
@@ -177,7 +179,7 @@ describe("removing a Holiday", () => {
 
     await remove("Boxing Day");
 
-    expect(await findToast()).toHaveTextContent("Removed Boxing Day");
+    expect(await findToast("status")).toHaveTextContent("Removed Boxing Day");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect((await changes(boxing.id)).map(({ change }) => change)).toEqual([
       "edited by Bob",
@@ -198,7 +200,9 @@ describe("restoring a Holiday", () => {
       holiday("Easter Monday").getByRole("button", { name: "Restore" }),
     );
 
-    expect(await findToast()).toHaveTextContent("Restored Easter Monday");
+    expect(await findToast("status")).toHaveTextContent(
+      "Restored Easter Monday",
+    );
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     await waitFor(() =>
       expect(
@@ -228,7 +232,7 @@ describe("restoring a Holiday", () => {
       holiday("Good Friday").getByRole("button", { name: "Restore" }),
     );
 
-    expect(await findToast()).toHaveTextContent("Restored Good Friday");
+    expect(await findToast("status")).toHaveTextContent("Restored Good Friday");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect((await changes(goodFriday.id)).map(({ change }) => change)).toEqual([
       "edited by Bob",
@@ -321,7 +325,7 @@ describe("a Remove or restore that fails unexpectedly", () => {
       expect(await dialog.findByRole("alert")).toHaveTextContent(
         "Couldn’t remove Burns Night: something went wrong. Try again.",
       );
-      expectNoSavedToast();
+      expect(queryToast("status")).not.toBeInTheDocument();
       expect(dialog.getByRole("button", { name: "Remove" })).toBeEnabled();
 
       fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));

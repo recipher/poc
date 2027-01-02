@@ -1,6 +1,5 @@
+import { Toasts } from "@poc/chrome/components/toasts";
 import { Outlet, useLocation, useNavigate } from "react-router";
-
-import { Toasts } from "../components/toasts";
 
 /**
  * The root as route tests stub it: the page, the root's toasts, and the

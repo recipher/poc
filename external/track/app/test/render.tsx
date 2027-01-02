@@ -4,6 +4,7 @@ import type { TrackEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
 import type { Asker } from "@poc/fga";
 import { administratorGrants, fakeAsker, type Grants } from "@poc/fga/testing";
+import { withServer } from "@poc/ui/react-router.testing";
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { Kysely } from "kysely";
 import { createRoutesStub, RouterContextProvider } from "react-router";
@@ -59,7 +60,6 @@ import ScheduledPayRun, {
 import Sections from "../routes/sections";
 import { groupCountsOf } from "../lib/pay-run-progress";
 import { todayUtc } from "../lib/pay-runs";
-import { withServer } from "./server-action";
 import { TestRoot, TestRootError } from "./test-root";
 
 export interface RenderOptions {

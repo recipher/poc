@@ -1,3 +1,4 @@
+import { expectNoToast, findToast } from "@poc/ui/testing";
 import { fireEvent, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -5,7 +6,6 @@ import type { TypeSettings } from "../lib/policies";
 import { dialog, grid, perYear, policyPages } from "../test/policy-page";
 import { type } from "../test/policy-setup";
 import { press } from "../test/press";
-import { expectNoToast, findToast } from "../test/toasts";
 
 // A Policy's dialogs say what's wrong beside each field, in the browser.
 // Each case uses its own Countries and Types, so none clashes with another's.

@@ -1,3 +1,5 @@
+import { Toasts } from "@poc/chrome/components/toasts";
+import { expectNoToast, findToast } from "@poc/ui/testing";
 import { render, screen } from "@testing-library/react";
 import {
   createRoutesStub,
@@ -6,8 +8,6 @@ import {
 } from "react-router";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { Toasts } from "../components/toasts";
-import { expectNoToast, findToast } from "../test/toasts";
 import {
   askedToast,
   closedToasts,

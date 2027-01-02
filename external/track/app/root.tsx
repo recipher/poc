@@ -1,3 +1,4 @@
+import { Toasts } from "@poc/chrome/components/toasts";
 import { Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
 
 import { useRevalidateOnVisible } from "@poc/auth/react-router";
@@ -34,7 +35,6 @@ import { isolated } from "@poc/frame/isolation.server";
 
 import type { Route } from "./+types/root";
 import "@poc/ui/globals.css";
-import { Toasts } from "./components/toasts";
 import { createTrackData, trackDataContext } from "./data/track.server";
 import { publisher } from "./lib/publisher.server";
 import { auth } from "./lib/auth.server";

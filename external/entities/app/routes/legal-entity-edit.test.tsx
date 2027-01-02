@@ -1,5 +1,6 @@
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
+import { networkFailure } from "@poc/ui/react-router.testing";
 import {
   act,
   fireEvent,
@@ -15,7 +16,6 @@ import type { TeamKind } from "../lib/operations-teams";
 import { expectNoSuggestions } from "../test/no-suggestions";
 import { monthlyPayGroup } from "../test/pay-groups";
 import { location, renderAt } from "../test/render";
-import { networkFailure } from "../test/server-action";
 import { ukPayrollTeam } from "../test/operations-teams.ts";
 
 const db = await testDb<DB>();

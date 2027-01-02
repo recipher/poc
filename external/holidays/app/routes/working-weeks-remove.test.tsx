@@ -1,15 +1,15 @@
 import { newId, SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import { readHistory } from "@poc/history";
+import { networkFailure } from "@poc/ui/react-router.testing";
+import { findToast } from "@poc/ui/testing";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createHolidaysData } from "../data/holidays.server";
 import { renderAt } from "../test/render";
-import { findToast } from "../test/toasts";
 import { listedWeek } from "../test/working-weeks";
-import { networkFailure } from "../test/server-action";
 
 // The cases add and remove Working weeks, so they get their own database.
 const db = await testDb<DB>();
@@ -109,7 +109,9 @@ describe("Remove, at the end of each Working weeks row", () => {
 
     await remove("United Kingdom");
 
-    expect(await findToast()).toHaveTextContent("Removed United Kingdom");
+    expect(await findToast("status")).toHaveTextContent(
+      "Removed United Kingdom",
+    );
     await waitFor(async () =>
       expect(await listed()).not.toContain("United Kingdom"),
     );
@@ -122,7 +124,7 @@ describe("Remove, at the end of each Working weeks row", () => {
 
     await remove("France");
 
-    await findToast();
+    await findToast("status");
     expect((await changesOf("FR"))[0]).toEqual(
       expect.objectContaining({
         kind: "edited",

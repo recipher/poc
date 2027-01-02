@@ -2,6 +2,7 @@ import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import { FgaUnavailable } from "@poc/fga";
 import { administratorGrants, type Grants } from "@poc/fga/testing";
+import { findToast } from "@poc/ui/testing";
 import {
   cleanup,
   fireEvent,
@@ -21,7 +22,6 @@ import { doesNotCount } from "../lib/policies";
 import { setApprovalWorkflow } from "../test/approval-workflow.ts";
 import { filterSwitch, openFilters } from "../test/list";
 import { contextOf, location, renderAt } from "../test/render";
-import { findToast } from "../test/toasts";
 import { setUpDay } from "../test/set-up-day.ts";
 import { worker } from "../test/worker.ts";
 import { action as teamAction } from "./team";

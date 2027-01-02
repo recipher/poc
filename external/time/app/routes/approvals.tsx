@@ -2,7 +2,7 @@ import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
 import { NoMatch, NothingYet } from "@poc/ui/patterns/empty-state";
 import { inUse, showArchived } from "@poc/ui/patterns/filters";
 import { ListAndDetail } from "@poc/ui/patterns/list-and-detail";
-import { useAddressFilters } from "@poc/ui/react-router";
+import { useAddressFilters, useListLoading } from "@poc/ui/react-router";
 import { BuildingOffice2Icon } from "@heroicons/react/20/solid";
 import { Link, Outlet, useLocation, useParams } from "react-router";
 
@@ -64,13 +64,15 @@ export default function Approvals({ loaderData }: Route.ComponentProps) {
     size,
     total,
   } = loaderData;
-  const { pathname, search: current } = useLocation();
+  const { pathname } = useLocation();
   const { accountId } = useParams();
   const address = useAddressFilters();
   // Ahead of the rows while they load, which `list` says.
   const asked = approvalsSearchOf(address.search);
   const kept = approvalsSearchFor(asked);
-  const loading = kept !== approvalsSearchFor(approvalsSearchOf(current));
+  const loading = useListLoading(address.search, (search) =>
+    approvalsSearchFor(approvalsSearchOf(search)),
+  );
   const offered = anyArchived || asked.archived ? [showArchived] : [];
 
   if (!several) {

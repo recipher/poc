@@ -1,5 +1,5 @@
 import { testDb } from "@poc/db/testing";
-import { pickDate } from "@poc/ui/testing";
+import { findToast, pickDate } from "@poc/ui/testing";
 import {
   cleanup,
   fireEvent,
@@ -25,7 +25,6 @@ import { policyRow, policyRows } from "../test/list";
 import { press } from "../test/press";
 import { chooseOption } from "../test/select";
 import { setUpDay } from "../test/set-up-day.ts";
-import { findToast } from "../test/toasts";
 
 // Country and Account Policies' pages. Each case uses its own
 // Countries and Types, so none clashes with another's.

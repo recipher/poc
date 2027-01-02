@@ -1,5 +1,6 @@
 import { testDb } from "@poc/db/testing";
-import { pickDate } from "@poc/ui/testing";
+import { networkFailure, serverError } from "@poc/ui/react-router.testing";
+import { expectNoToast, findToast, pickDate } from "@poc/ui/testing";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -8,8 +9,6 @@ import { createHolidaysData } from "../data/holidays.server";
 import { loadAsNavigation } from "../test/loader";
 import { snapshotsOf } from "../test/outbox";
 import { location, renderAt } from "../test/render";
-import { expectNoToast, findToast } from "../test/toasts";
-import { networkFailure, serverError } from "../test/server-action";
 import { loader as editLoader } from "./holiday-edit";
 
 // The tests edit Holidays, so they get their own database.
@@ -124,7 +123,9 @@ describe("editing a Holiday", () => {
     );
     save("Boxing Day");
 
-    expect(await findToast()).toHaveTextContent("Saved St Stephen's Day");
+    expect(await findToast("status")).toHaveTextContent(
+      "Saved St Stephen's Day",
+    );
     expect(await details("St Stephen's Day")).toEqual({
       Name: "St Stephen's Day",
       Date: "26 Dec 2026",
@@ -152,7 +153,7 @@ describe("editing a Holiday", () => {
     type("Easter Monday", "Name", "  Easter Monday ");
     save("Easter Monday");
 
-    expect(await findToast()).toHaveTextContent("Saved Easter Monday");
+    expect(await findToast("status")).toHaveTextContent("Saved Easter Monday");
     await screen.findByRole("article", { name: "Easter Monday" });
     expect(await changes(holiday.id)).toEqual(["added by Alice"]);
   });
@@ -175,6 +176,7 @@ describe("editing a Holiday", () => {
     expect(observed).toHaveTextContent("20 Apr 2026");
     expect(location()).toBe(`/countries/gb/2026/holidays/${holiday.id}/edit`);
     await expectNoToast();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(await changes(holiday.id)).toEqual(["added by Alice"]);
   });
 

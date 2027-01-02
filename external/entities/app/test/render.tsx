@@ -1,5 +1,6 @@
 import { withFga } from "@poc/fga/react-router.testing";
 import type { Grants } from "@poc/fga/testing";
+import { overTheNetwork, withServer } from "@poc/ui/react-router.testing";
 import { render, screen } from "@testing-library/react";
 import {
   createRoutesStub,
@@ -237,7 +238,6 @@ import OperationsTeamNew, {
 import SettingsRedirect, {
   loader as settingsRedirectLoader,
 } from "../routes/settings-redirect";
-import { overTheNetwork, withServer } from "./server-action";
 import { TestRoot, TestRootError } from "./test-root";
 
 /**

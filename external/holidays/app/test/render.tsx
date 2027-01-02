@@ -1,3 +1,4 @@
+import { overTheNetwork, withServer } from "@poc/ui/react-router.testing";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { createRoutesStub, RouterContextProvider } from "react-router";
 
@@ -47,7 +48,6 @@ import WorkingWeeksTab, {
   clientAction as workingWeeksClientAction,
   loader as workingWeeksLoader,
 } from "../routes/working-weeks-grid";
-import { overTheNetwork, withServer } from "./server-action";
 import { TestRoot } from "./test-root";
 
 /**

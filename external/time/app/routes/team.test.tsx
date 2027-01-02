@@ -2,6 +2,7 @@ import { testDb } from "@poc/db/testing";
 import { SYSTEM } from "@poc/db";
 import { memoryPublisher } from "@poc/events/server";
 import { administratorGrants, type Grants } from "@poc/fga/testing";
+import { findToast } from "@poc/ui/testing";
 import {
   cleanup,
   fireEvent,
@@ -36,7 +37,6 @@ import { dialogClosed, dialogOpened } from "../test/dialog";
 import { contextOf, location, renderAt as renderPage } from "../test/render";
 import { chooseOption } from "../test/select";
 import { setUpDay } from "../test/set-up-day.ts";
-import { findToast } from "../test/toasts";
 import { worker } from "../test/worker.ts";
 import { reading } from "../test/said";
 import { action as teamWorkerAction } from "./team-worker-time-off";
