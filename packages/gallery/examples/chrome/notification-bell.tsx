@@ -35,7 +35,7 @@ const notifications: BellNotification[] = [
     id: "4",
     subject: "From an App it doesn’t know",
     body: "It leads nowhere.",
-    app: "expenses",
+    app: "pensions",
     read: true,
     createdAt: "2027-03-01T09:00:00Z",
   },
