@@ -1,6 +1,6 @@
 # @poc/ui
 
-The shared shadcn components, patterns, hooks, styles, flags and Regions every package draws with (see `package.json` for subpath exports). The package knows no framework: nothing here imports React Router or Next.js, and lint refuses it. Only the `@poc/ui/react-router` entry point is exempt, for behaviour that needs the router. React Router is an optional peer dependency, so Access, on Next.js, goes without it and passes its own callbacks.
+The shared shadcn components, patterns, hooks, styles, flags and Regions every package draws with (see `package.json` for subpath exports). The package knows no framework: nothing here imports React Router or Next.js, and lint refuses it. Only the `@poc/ui/react-router` entry point, and `@poc/ui/react-router.testing` beside it, are exempt, for behaviour that needs the router. React Router is an optional peer dependency, so Access, on Next.js, goes without it and passes its own callbacks.
 
 Any package with a `components.json` routes `npx shadcn add` into `packages/ui` (see root `AGENTS.md` for the icon and coverage steps).
 
@@ -18,6 +18,17 @@ Patterns draw what they’re given and hand back what the User did: loading, sav
 How to use a component or pattern, and when to pick another, is in its doc comment. Choices that span several, such as a page or a dialog, are in [the design system guide](../../docs/design-system.md), with the list of patterns.
 
 **Each part of our own has a doc comment, and each pattern a line in the guide’s list.** `npm run gallery:check` fails without either, or without [an example](../gallery/README.md). A shadcn component used as it comes needs no comment: name it in `plainShadcn`, in the gallery’s `tests/exceptions.ts`.
+
+## On React Router
+
+`@poc/ui/react-router` holds what needs the router. For a list whose search and filters are in the address, `useAddressFilters` keeps them there, and `useListLoading` says whether another list than the one on show is loading, from the App’s own function of what a search string asks its list for.
+
+## Testing an App
+
+Two entry points hold what Apps’ tests share, and nothing outside a test imports them:
+
+- **`@poc/ui/testing`** works the shared parts (`pickDate`, `toggleFilter`) and finds the toasts (`findToast`, `queryToast`, `expectNoToast`). It needs only `@testing-library/dom`, so a Next.js App can use it.
+- **`@poc/ui/react-router.testing`** runs a route’s `clientAction` with a stand-in for its server action (`withServer`), as React Router’s single fetch runs it, which can fail as a network, a server or a permission does (`networkFailure`, `serverError`, `notPermitted`). `overTheNetwork` slows a loader down.
 
 ## Lint rules
 

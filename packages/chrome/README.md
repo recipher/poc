@@ -48,6 +48,10 @@ A gated App shows `NotPermitted`, in place of any page, to a User FGA says may n
 - **Sections are top-level only**: one Section, or none, draws no nav. The action sits beside the heading, lined up above a list column’s right edge, and the Sections start above the App’s second column. Second-level tabs stay in the page, below the line.
 - **The App’s list columns start at the line**: an App drops its column’s heading and button, keeps the column’s region labelled, and lets its divider run from the line down.
 
+## Toasts
+
+`components/toasts`’s `Toasts` is where every App shows its toasts, once in its root: `@poc/ui`’s `Toaster` in the theme `<html>` shows. It’s here and not in `@poc/ui`, which doesn’t depend on chrome, because it reads `useTheme`.
+
 ## The loading page
 
 `components/loading-page`’s `LoadingPage` is what the Shell shows while it replaces an App’s frame: the status page’s heading with a “Loading” pill. It draws `status-page.ts`’s strings as the error pages do, in the framed layout, so a load that ends in an App’s error page changes only the pill and what’s below it. The heading is hidden from assistive technology, which hears “Loading `<App>`…” instead: the App’s own heading follows.

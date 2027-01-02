@@ -16,6 +16,7 @@
     "./hooks/*": "./src/hooks/*.ts",
     "./flags/*": "./src/flags/*.tsx",
     "./react-router": "./src/react-router/index.ts",
+    "./react-router.testing": "./src/react-router/testing.ts",
     "./testing": "./src/testing.ts",
     "./eslint": "./src/eslint/index.js"
   },

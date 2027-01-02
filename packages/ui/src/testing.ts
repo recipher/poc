@@ -45,3 +45,32 @@ export async function toggleFilter(name: string) {
   fireEvent.keyDown(panel, { key: "Escape" });
   await focusHandedBack();
 }
+
+/** The Toaster's region, where every toast shows. */
+const toasterName = /^Notifications/;
+
+/**
+ * The toast showing, once it shows: a success's or a notice's `status`, or an
+ * error's `alert`. Asked of the Toaster's region alone, as the page may have other
+ * live regions, and once it can be read out, as an open dialog hides it.
+ */
+export async function findToast(role: "status" | "alert") {
+  const region = await screen.findByRole("region", { name: toasterName });
+  return within(region).findByRole(role);
+}
+
+/** The toast of `role` showing now, or none, as on a page with no Toaster. */
+export function queryToast(role: "status" | "alert") {
+  const region = screen.queryByRole("region", { name: toasterName });
+  return region && within(region).queryByRole(role);
+}
+
+/**
+ * Waits long enough for a toast to have shown, then checks none has. The Toaster
+ * draws a toast a tick after it's asked to.
+ */
+export async function expectNoToast() {
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  const toast = queryToast("status") ?? queryToast("alert");
+  if (toast) throw new Error(`A toast shows: ${toast.textContent}`);
+}

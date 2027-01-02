@@ -47,7 +47,7 @@ FGA knows a User by email ([ADR 0033](../../docs/adr/0033-fga-knows-a-user-by-em
 - **Access’s paging helpers (`app/lib/users.ts`) aren’t `@poc/db/paging`’s**, so Access stays independent of `@poc/db` (they’re laxer: any integer `Number` reads counts).
 - **No page imports `@poc/ui/react-router`**, which a Next.js App can’t use: `app/lib/search.ts` keeps the list’s search in the address, and `app/lib/confirmed.tsx` runs what a `ConfirmDialog` asks about.
 - **Only a 409 tells the User why**, as only Access sends one, in its own words. Auth0’s and FGA’s reasons stay in the logs (`app/api/administrators.server.ts`).
-- **Toasts are drawn in Access’s own frame**, never the Shell’s, so they work in Isolation too.
+- **Toasts are drawn in Access’s own frame** (`Toasts` from `@poc/chrome/components/toasts`), never the Shell’s, so they work in Isolation too.
 - **`openNextVersion` is pinned** (`infra/access.ts` says why).
 - **`next.config.ts` reads `distDir` from `NEXT_DIST_DIR`**, since `next dev` locks its own and the e2e suite runs others beside `sst dev`’s.
 - **Tests**: pages and components render in jsdom against `testing/`’s stand-ins; server code runs on Node (`// @vitest-environment node`). The subscriber runs against `testing/auth0.ts`’s fake tenant and `testing/fga.ts`’s fake store. The adapters’ tests are in `@poc/frame` and `@poc/auth`.

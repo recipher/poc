@@ -4,6 +4,7 @@ import { memoryPublisher } from "@poc/events/server";
 import { administratorGrants, type Grants, fakeWriter } from "@poc/fga/testing";
 import { newId } from "@poc/db";
 import { testDb } from "@poc/db/testing";
+import { withServer } from "@poc/ui/react-router.testing";
 import {
   fireEvent,
   render,
@@ -30,7 +31,6 @@ import {
   workforceManagerOf,
 } from "../test/fga";
 import { TestRoot } from "../test/test-root";
-import { withServer } from "../test/server-action";
 import Worker, {
   action as workerAction,
   clientAction as workerClientAction,

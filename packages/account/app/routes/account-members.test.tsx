@@ -2,6 +2,7 @@ import { memoryPublisher } from "@poc/events/server";
 import { withFga } from "@poc/fga/react-router.testing";
 import { fakeAsker, fakeWriter, type Grants } from "@poc/fga/testing";
 import { testDb } from "@poc/db/testing";
+import { networkFailure, withServer } from "@poc/ui/react-router.testing";
 import {
   fireEvent,
   render,
@@ -21,7 +22,6 @@ import {
 } from "../data/accounts.server";
 import { accountTeamMemberOf, memberOf, ownerOf } from "../test/fga";
 import { TestRoot } from "../test/test-root";
-import { networkFailure, withServer } from "../test/server-action";
 import Account, { loader as accountLoader } from "./account";
 import AccountMembers, {
   action as membersAction,

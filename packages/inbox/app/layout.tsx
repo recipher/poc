@@ -1,6 +1,7 @@
 import { getImpersonation, getUser } from "@poc/auth/next.server";
 import { ChromeInIsolation } from "@poc/chrome/components/isolated-layout";
 import { ThemeScript } from "@poc/chrome/components/theme-script";
+import { Toasts } from "@poc/chrome/components/toasts";
 import { isolationData } from "@poc/chrome/isolation";
 import { appsVisibleTo } from "@poc/fga";
 import { isolated } from "@poc/frame/isolation.server";
@@ -13,7 +14,6 @@ import "@poc/ui/globals.css";
 import { InboxSetup } from "./components/inbox-setup";
 import { Providers } from "./components/providers";
 import { ShellContract } from "./components/shell-contract";
-import { Toasts } from "./components/toasts";
 import { slug } from "./app";
 import { frame } from "./frame";
 import { auth } from "./lib/auth.server";

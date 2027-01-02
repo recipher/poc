@@ -1,3 +1,4 @@
+import { Toasts } from "@poc/chrome/components/toasts";
 import {
   Links,
   Meta,
@@ -37,7 +38,6 @@ import { notificationsSettingsFor } from "@poc/notifications/server";
 
 import type { Route } from "./+types/root";
 import "@poc/ui/globals.css";
-import { Toasts } from "./components/toasts";
 import {
   createSettingsData,
   settingsDataContext,
