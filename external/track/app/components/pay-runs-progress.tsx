@@ -195,7 +195,33 @@ function Row({
   );
 }
 
-function Summary({ counts, nextPay }: PayRunsProgress) {
+function NextPayOf({
+  nextPay: { payGroups, only },
+  search,
+}: {
+  nextPay: NonNullable<PayRunsProgress["nextPay"]>;
+  search: string;
+}) {
+  if (!only) return `${payGroups} Pay groups`;
+  const name = [only.legalEntity, only.payGroup].filter(Boolean).join(" · ");
+  if (!only.payRunId) return name;
+  return (
+    <Link
+      to={{ pathname: `/pay-runs/${only.payRunId}`, search }}
+      className="text-foreground underline underline-offset-4"
+    >
+      {name}
+    </Link>
+  );
+}
+
+function Summary({
+  progress: { counts, nextPay },
+  search,
+}: {
+  progress: PayRunsProgress;
+  search: string;
+}) {
   return (
     <p className="max-w-2xl text-xl text-balance">
       {counts.attention > 0 ? (
@@ -211,7 +237,7 @@ function Summary({ counts, nextPay }: PayRunsProgress) {
         <span className="text-muted-foreground">
           {" "}
           Next Pay date {formatDate(nextPay.payDate)}:{" "}
-          {nextPay.payGroupName ?? `${nextPay.payGroups} Pay groups`}.
+          <NextPayOf nextPay={nextPay} search={search} />.
         </span>
       )}
     </p>
@@ -274,7 +300,7 @@ export function PayRunsProgressView({
     });
   return (
     <div className="flex max-w-5xl flex-col gap-8">
-      {matched && <Summary {...progress} />}
+      {matched && <Summary progress={progress} search={search} />}
       {payRuns.length === 0 &&
         (narrowed ? (
           <NoMatch noun={payRunNoun} {...narrowed} />

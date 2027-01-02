@@ -90,12 +90,17 @@ export interface PayRunsProgress {
   later: number;
   /**
    * The first Pay date from today of any active Pay run, later ones
-   * included, and how many Pay groups it pays, with the name of an only one.
+   * included, and how many Pay groups it pays, with an only one's name and
+   * Legal Entity, and its Pay run unless it has several that day.
    */
   nextPay: {
     payDate: string;
     payGroups: number;
-    payGroupName: string | null;
+    only: {
+      payGroup: string;
+      legalEntity: string | null;
+      payRunId: string | null;
+    } | null;
   } | null;
   /** The Accounts of every Pay run the User may see, matching or not. */
   accounts: Named[];
