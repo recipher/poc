@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import type { TabLinkProps } from "@poc/ui/components/tab-bar";
+import { useCurrentInView } from "@poc/ui/hooks/use-current-in-view";
 import { cn } from "@poc/ui/lib/utils";
 
 import { statusHeadingPadding, statusHeadingType } from "../status-page";
@@ -60,6 +61,9 @@ export function AppHeader({
     }
 )) {
   const nav = sections && sections.length > 1;
+  const strip = useCurrentInView(
+    sections?.find((section) => section.current)?.label,
+  );
   return (
     <header
       className="flex flex-wrap items-end gap-x-6 border-b md:flex-nowrap"
@@ -85,6 +89,7 @@ export function AppHeader({
       </div>
       {nav && (
         <nav
+          ref={strip}
           aria-label="Sections"
           className="-mb-px flex basis-full gap-6 self-stretch overflow-x-auto md:basis-auto"
         >
