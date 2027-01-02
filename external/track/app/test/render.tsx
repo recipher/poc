@@ -4,7 +4,7 @@ import type { TrackEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
 import type { Asker } from "@poc/fga";
 import { administratorGrants, fakeAsker, type Grants } from "@poc/fga/testing";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import type { Kysely } from "kysely";
 import { createRoutesStub, RouterContextProvider } from "react-router";
 
@@ -32,6 +32,7 @@ import PayRunChanges, {
 } from "../routes/pay-run-changes";
 import PayRunMilestones, {
   action as payRunMilestonesAction,
+  clientAction as payRunMilestonesClientAction,
   loader as payRunMilestonesLoader,
 } from "../routes/pay-run-milestones";
 import PayRunVersion, {
@@ -43,6 +44,7 @@ import PayRunVersions, {
 } from "../routes/pay-run-versions";
 import PayRunNotes, {
   action as payRunNotesAction,
+  clientAction as payRunNotesClientAction,
   loader as payRunNotesLoader,
 } from "../routes/pay-run-notes";
 import PayRuns, {
@@ -57,6 +59,7 @@ import ScheduledPayRun, {
 import Sections from "../routes/sections";
 import { groupCountsOf } from "../lib/pay-run-progress";
 import { todayUtc } from "../lib/pay-runs";
+import { withServer } from "./server-action";
 import { TestRoot, TestRootError } from "./test-root";
 
 export interface RenderOptions {
@@ -66,6 +69,8 @@ export interface RenderOptions {
   asker?: Asker;
   db?: Kysely<DB>;
   shellOrigin?: string;
+  /** What the server does to an action in place of running it, such as fail. */
+  onAction?: () => unknown;
 }
 
 const noPayRuns: TrackData = {
@@ -81,10 +86,13 @@ const noPayRuns: TrackData = {
     nextPay: null,
     page: 1,
     pages: 1,
+    size: 10,
+    total: 0,
     accounts: [],
     operationsTeams: [],
   }),
   listPayGroups: async () => ({
+    held: false,
     payGroups: [],
     accounts: [],
     legalEntities: [],
@@ -133,6 +141,8 @@ export function contextOf({
 
 export function renderAt(url: string, options: RenderOptions = {}) {
   const context = contextOf(options);
+  const server = (action: unknown) =>
+    options.onAction ?? (action as () => unknown);
   const Stub = createRoutesStub(
     [
       {
@@ -163,7 +173,10 @@ export function renderAt(url: string, options: RenderOptions = {}) {
                         index: true,
                         Component: PayRunMilestones,
                         loader: payRunMilestonesLoader,
-                        action: payRunMilestonesAction,
+                        action: withServer(
+                          payRunMilestonesClientAction,
+                          server(payRunMilestonesAction),
+                        ),
                       },
                       {
                         path: "changes",
@@ -174,7 +187,10 @@ export function renderAt(url: string, options: RenderOptions = {}) {
                         path: "notes",
                         Component: PayRunNotes,
                         loader: payRunNotesLoader,
-                        action: payRunNotesAction,
+                        action: withServer(
+                          payRunNotesClientAction,
+                          server(payRunNotesAction),
+                        ),
                       },
                       {
                         path: "versions",
@@ -221,5 +237,8 @@ export function renderAt(url: string, options: RenderOptions = {}) {
   );
   render(<Stub initialEntries={[url]} />);
 }
+
+/** As the browser's own button does. */
+export const goBack = () => fireEvent.click(screen.getByTestId("back"));
 
 export const location = () => screen.getByTestId("location").textContent;

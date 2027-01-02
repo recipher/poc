@@ -1,14 +1,12 @@
 import { useNudges } from "@poc/nudge/react-router";
-import { ArchivedBadge } from "@poc/ui/components/archived-badge";
-import { RecordHeader } from "@poc/ui/components/record-header";
+import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
+import { PayRunStatusBadge } from "@poc/ui/patterns/pay-run-status-badge";
+import { RecordHeader } from "@poc/ui/patterns/record-header";
 import { formatDate } from "@poc/ui/lib/date";
 import { data, Link } from "react-router";
 
-import { OverdueBadge, PayRunStatusBadge } from "../components/pay-run-badges";
-import {
-  BackToPayGroups,
-  PayGroupNotFound,
-} from "../components/pay-group-not-found";
+import { OverdueBadge } from "../components/overdue-badge";
+import { PayGroupNotFound } from "../components/not-found";
 import {
   AccountLink,
   LegalEntityLink,
@@ -40,7 +38,6 @@ export default function PayGroup({ loaderData }: Route.ComponentProps) {
   return (
     <article className="flex flex-col gap-4">
       <RecordHeader
-        back={<BackToPayGroups />}
         title={payGroup.name}
         badges={payGroup.archived ? <ArchivedBadge /> : undefined}
         details={[

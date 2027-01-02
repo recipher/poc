@@ -176,7 +176,7 @@ describe("a Requirement on the Balance card", () => {
     renderAt(`/my-time-off/2026`, data, ownerOf);
     expect(
       (await requirements()).getByText("1 week in one go: not yet booked"),
-    ).not.toHaveClass("text-amber-700");
+    ).not.toHaveClass("text-warning-text");
 
     // Monday 3 to Friday 7 August, Requested: a week of Working days.
     await asked("2026-08-03", "2026-08-07", "requested");
@@ -200,7 +200,7 @@ describe("a Requirement on the Balance card", () => {
 
     expect(
       (await requirements()).getByText("1 week in one go: unmet"),
-    ).toHaveClass("text-amber-700");
+    ).toHaveClass("text-warning-text");
   });
 
   it("is cut down for a Start date in the Leave year, saying so in how the Entitlement is made up", async () => {
@@ -283,7 +283,7 @@ describe("booking against a Requirement", () => {
     fireEvent.click(form.getByRole("button", { name: "Request Leave" }));
     expect(
       await screen.findByLabelText(
-        "Monday 3 August 2026: Working day, Annual leave (Requested)",
+        "Monday 3 August 2026: Working day, 8 hours, Annual leave (Requested)",
       ),
     ).toBeInTheDocument();
   });
@@ -293,10 +293,13 @@ describe("booking against a Requirement", () => {
     renderAt(`/my-time-off/2026?timeoff=${booked.id}`, data, ownerOf);
 
     const dialog = await opened();
-    expect(dialog.getByText(unbooked)).toHaveClass("text-amber-700");
+    expect(dialog.getByText(unbooked)).toHaveClass("text-warning-text");
     fireEvent.click(dialog.getByRole("button", { name: "Cancel Time off" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Cancel it" }));
     expect(
-      await screen.findByLabelText("Monday 3 August 2026: Working day"),
+      await screen.findByLabelText(
+        "Monday 3 August 2026: Working day, 8 hours",
+      ),
     ).toBeInTheDocument();
   });
 
@@ -314,7 +317,7 @@ describe("booking against a Requirement", () => {
     );
     expect(changing.queryByText(unbooked)).toBeNull();
     fireEvent.click(changing.getByLabelText("To midday"));
-    expect(changing.getByText(unbooked)).toHaveClass("text-amber-700");
+    expect(changing.getByText(unbooked)).toHaveClass("text-warning-text");
     const save = changing.getByRole("button", { name: "Save" });
     await waitFor(() => expect(save).toBeEnabled());
     fireEvent.click(save);
@@ -337,7 +340,9 @@ describe("booking against a Requirement", () => {
     // Goes to 2029's page, whose read holds it.
     renderAt(`/my-time-off/2026?timeoff=${booked.id}`, data, ownerOf);
 
-    expect((await opened()).getByText(unbooked)).toHaveClass("text-amber-700");
+    expect((await opened()).getByText(unbooked)).toHaveClass(
+      "text-warning-text",
+    );
     fireEvent.click(
       (await opened()).getByRole("button", { name: "Change dates" }),
     );
@@ -345,7 +350,7 @@ describe("booking against a Requirement", () => {
       await screen.findByRole("form", { name: "Change dates" }),
     );
     fireEvent.click(changing.getByLabelText("To midday"));
-    expect(changing.getByText(unbooked)).toHaveClass("text-amber-700");
+    expect(changing.getByText(unbooked)).toHaveClass("text-warning-text");
   });
 });
 
@@ -369,7 +374,7 @@ describe("a total on the Balance card", () => {
       (await requirements()).getByText(
         "2 weeks in the Leave year: 1.4 weeks booked, 0.6 still to book",
       ),
-    ).not.toHaveClass("text-amber-700");
+    ).not.toHaveClass("text-warning-text");
 
     await asked("2026-10-05", "2026-10-07", "approved");
     cleanup();
@@ -384,7 +389,7 @@ describe("a total on the Balance card", () => {
     renderAt(`/my-time-off/2025`, data, ownerOf);
     expect(
       (await requirements()).getByText("2 weeks in the Leave year: unmet"),
-    ).toHaveClass("text-amber-700");
+    ).toHaveClass("text-warning-text");
 
     await asked("2025-10-06", "2025-10-10", "approved", "2025-06-16");
     cleanup();
@@ -443,7 +448,7 @@ describe("booking against a total", () => {
     fireEvent.click(form.getByRole("button", { name: "Request Leave" }));
     expect(
       await screen.findByLabelText(
-        "Monday 3 August 2026: Working day, Annual leave (Requested)",
+        "Monday 3 August 2026: Working day, 8 hours, Annual leave (Requested)",
       ),
     ).toBeInTheDocument();
   });
@@ -469,14 +474,14 @@ describe("booking against a total", () => {
     const own = await opened();
     // The other week still meets the Requirement of a Block.
     expect(own.queryByText(unbooked)).toBeNull();
-    expect(own.getByText(totalUnbooked)).toHaveClass("text-amber-700");
+    expect(own.getByText(totalUnbooked)).toHaveClass("text-warning-text");
     fireEvent.click(own.getByRole("button", { name: "Change dates" }));
     const changing = within(
       await screen.findByRole("form", { name: "Change dates" }),
     );
     expect(changing.queryByText(totalUnbooked)).toBeNull();
     fireEvent.click(changing.getByLabelText("To midday"));
-    expect(changing.getByText(totalUnbooked)).toHaveClass("text-amber-700");
+    expect(changing.getByText(totalUnbooked)).toHaveClass("text-warning-text");
     const save = changing.getByRole("button", { name: "Save" });
     await waitFor(() => expect(save).toBeEnabled());
     fireEvent.click(save);
@@ -488,7 +493,7 @@ describe("booking against a total", () => {
     const again = await asked("2026-09-07", "2026-09-07", "approved");
     renderAt(`/team/${sanne.id}/2026?timeoff=${again.id}`, data, approver);
     const theirs = await opened();
-    expect(theirs.getByText(totalUnbooked)).toHaveClass("text-amber-700");
+    expect(theirs.getByText(totalUnbooked)).toHaveClass("text-warning-text");
   });
 
   it("warns for both Leave years of Time off across them, naming each", async () => {

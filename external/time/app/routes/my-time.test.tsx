@@ -10,7 +10,15 @@ import {
   within,
 } from "@testing-library/react";
 import { useNudges } from "@poc/nudge/react-router";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 import { seededAccount } from "../../db/seeded-accounts.ts";
 import { seededWorkers } from "../../db/seeded-workers.ts";
@@ -21,6 +29,7 @@ import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
 import { insertYearlyAddition } from "../data/yearly-additions.server";
 import { dialogClosed } from "../test/dialog";
+import { expectNoToast, findToast } from "../test/toasts";
 import { location, renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
 import { setUpDay } from "../test/set-up-day.ts";
@@ -28,6 +37,7 @@ import { pickDate } from "@poc/ui/testing";
 import { expiryDateOf } from "../lib/carry-overs";
 import { doesNotCount, noCarryOver } from "../lib/policies";
 import { worker } from "../test/worker.ts";
+import { reading } from "../test/said";
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -328,14 +338,14 @@ describe("the calendar", () => {
     await months();
 
     for (const label of [
-      "Tuesday 5 May 2026: Working day: Liberation Day is a Worked Holiday",
-      "Wednesday 23 December 2026: Working day, today",
+      "Tuesday 5 May 2026: Working day, 8 hours: Liberation Day is a Worked Holiday",
+      "Wednesday 23 December 2026: Working day, 8 hours, today",
       "Thursday 24 December 2026: Christmas shutdown (Closure)",
       "Friday 25 December 2026: Christmas Day (Holiday)",
       "Saturday 26 December 2026: Weekend",
-      "Monday 28 December 2026: Working day",
+      "Monday 28 December 2026: Working day, 8 hours",
       // Her Account's Closure isn't hers.
-      "Tuesday 29 December 2026: Working day",
+      "Tuesday 29 December 2026: Working day, 8 hours",
     ]) {
       expect(screen.getByLabelText(label)).toBeInTheDocument();
     }
@@ -369,7 +379,7 @@ describe("the calendar", () => {
 
       for (const label of [
         "Thursday 24 December 2026: Christmas shutdown (Closure)",
-        "Friday 25 December 2026: Working day: Christmas Day is a Floating Holiday",
+        "Friday 25 December 2026: Working day, 8 hours: Christmas Day is a Floating Holiday",
       ]) {
         expect(screen.getByLabelText(label)).toBeInTheDocument();
       }
@@ -384,7 +394,7 @@ describe("the calendar", () => {
     await months();
 
     expect(
-      screen.getByLabelText("Wednesday 25 December 2030: Working day"),
+      screen.getByLabelText("Wednesday 25 December 2030: Working day, 8 hours"),
     ).toBeInTheDocument();
     expect(
       screen.getByLabelText("Saturday 28 December 2030: Weekend"),
@@ -446,11 +456,13 @@ describe("asking for time off", () => {
     fireEvent.click(asking.getByRole("button", { name: "Request Leave" }));
 
     const day = await screen.findByLabelText(
-      "Monday 7 September 2026: Working day, Annual leave (Requested)",
+      "Monday 7 September 2026: Working day, 8 hours, Annual leave (Requested)",
     );
     // One edge round the whole day, not one round each half.
     expect(day.querySelectorAll(".border-dashed")).toHaveLength(1);
-    expect(day.querySelector(".border-dashed")).toHaveClass("inset-x-0");
+    expect(
+      day.querySelector('[data-part="day"] .border-dashed'),
+    ).not.toBeNull();
     await waitFor(() =>
       expect(
         screen.queryByRole("form", { name: "Time off" }),
@@ -493,12 +505,11 @@ describe("asking for time off", () => {
     fireEvent.click(asking.getByRole("button", { name: "Request Leave" }));
 
     const halfDay = await screen.findByLabelText(
-      "Monday 21 September 2026: Working day, Annual leave (Requested) in the afternoon",
+      "Monday 21 September 2026: Working day, 8 hours, Annual leave (Requested) in the afternoon",
     );
-    expect(halfDay.querySelector(".border-dashed")).toHaveClass(
-      "right-0",
-      "w-1/2",
-    );
+    expect(
+      halfDay.querySelector(".border-dashed")?.closest("[data-part]"),
+    ).toHaveClass("right-0", "w-1/2");
   });
 
   it("defaults days gone to an Absence Type, recorded straight away", async () => {
@@ -522,7 +533,7 @@ describe("asking for time off", () => {
 
     expect(
       await screen.findByLabelText(
-        "Wednesday 10 June 2026: Working day, Sickness (Recorded)",
+        "Wednesday 10 June 2026: Working day, 8 hours, Sickness (Recorded)",
       ),
     ).toBeInTheDocument();
   });
@@ -558,6 +569,13 @@ describe("refusing time off", () => {
     expect(
       await asking.findByText("Annual leave can’t start before 15 Jun 2026"),
     ).toBeVisible();
+    // Beside its field, which is gone to and says it.
+    const first = asking.getByRole("button", { name: "First day" });
+    expect(first).toHaveFocus();
+    expect(first).toHaveAccessibleDescription(
+      "1 Jun 2026 Annual leave can’t start before 15 Jun 2026",
+    );
+    await expectNoToast();
   });
 
   it("says what other Time off it overlaps, naming it", async () => {
@@ -566,7 +584,7 @@ describe("refusing time off", () => {
     let asking = await pick("Monday 5 October 2026", "Tuesday 6 October 2026");
     fireEvent.click(asking.getByRole("button", { name: "Request Leave" }));
     await screen.findByLabelText(
-      "Monday 5 October 2026: Working day, Annual leave (Requested)",
+      "Monday 5 October 2026: Working day, 8 hours, Annual leave (Requested)",
     );
     // From a free day back to a held one: a held day clicked first opens it.
     asking = await pick("Wednesday 7 October 2026", "Tuesday 6 October 2026");
@@ -659,9 +677,48 @@ describe("?timeoff", () => {
     expect(shown.getByText(/3 days/)).toBeVisible();
     expect(
       within(shown.getByRole("region", { name: "History" })).getByText(
-        /^Requested by Sanne Visser, \d+ \w+ \d{4}$/,
+        reading(/^Requested by Sanne Visser, \d+ \w+ \d{4}, \d\d:\d\d$/),
       ),
     ).toBeVisible();
+  });
+
+  describe("near midnight", () => {
+    const { TZ } = process.env;
+    afterEach(() => {
+      if (TZ === undefined) delete process.env.TZ;
+      else process.env.TZ = TZ;
+    });
+
+    it("says when it was asked for in the reader's zone, and the days off as they are", async () => {
+      const requested = await held(sanne, "2026-06-30", "2026-07-01");
+      await owner
+        .updateTable("history")
+        .set({ at: new Date("2026-06-30T23:30:00Z") })
+        .where("recordId", "=", requested.id)
+        .execute();
+
+      for (const [zone, at] of [
+        ["Pacific/Auckland", "1 Jul 2026, 11:30"],
+        ["America/New_York", "30 Jun 2026, 19:30"],
+      ] as const) {
+        process.env.TZ = zone;
+        renderAt(
+          `/my-time-off/2026?timeoff=${requested.id}`,
+          data,
+          ownerOf(sanne),
+        );
+
+        const shown = await opened();
+        expect(
+          within(shown.getByRole("region", { name: "History" })).getByText(
+            reading(new RegExp(`^Requested by Sanne Visser, ${at}$`)),
+          ),
+        ).toBeVisible();
+        expect(shown.getByText(/30 Jun 2026 – 1 Jul 2026/)).toBeVisible();
+        expect(shown.getByText(/2 days/)).toBeVisible();
+        cleanup();
+      }
+    });
   });
 
   it("drops an id the User may not see, quietly", async () => {
@@ -702,7 +759,7 @@ describe("?timeoff", () => {
 
     fireEvent.click(
       screen.getByLabelText(
-        "Monday 16 November 2026: Working day, Annual leave (Requested)",
+        "Monday 16 November 2026: Working day, 8 hours, Annual leave (Requested)",
       ),
     );
 
@@ -718,11 +775,16 @@ describe("what a Worker does to their Time off", () => {
     renderAt(`/my-time-off/2026?timeoff=${requested.id}`, data, ownerOf(sanne));
 
     fireEvent.click((await opened()).getByRole("button", { name: "Withdraw" }));
+    expect(await findToast("status")).toHaveTextContent(
+      "Withdrew the request for Annual leave",
+    );
 
     const shown = await opened();
     expect(await shown.findByText("Cancelled")).toBeVisible();
     expect(
-      shown.getByText(/^Withdrawn by Sanne Visser, \d+ \w+ \d{4}$/),
+      shown.getByText(
+        reading(/^Withdrawn by Sanne Visser, \d+ \w+ \d{4}, \d\d:\d\d$/),
+      ),
     ).toBeVisible();
     fireEvent.click(shown.getByRole("button", { name: "Close" }));
     const list = await screen.findByRole("region", {
@@ -780,11 +842,25 @@ describe("what a Worker does to their Time off", () => {
     const booked = await held(sanne, "2026-12-07", "2026-12-08", "approved");
     renderAt(`/my-time-off/2026?timeoff=${booked.id}`, data, ownerOf(sanne));
 
-    fireEvent.click(
-      (await opened()).getByRole("button", { name: "Cancel Time off" }),
+    const shown = await opened();
+    fireEvent.click(shown.getByRole("button", { name: "Cancel Time off" }));
+    const question = within(
+      shown.getByRole("group", { name: "Cancel Annual leave?" }),
     );
+    expect(question.getByText(/You can’t undo this/)).toBeVisible();
 
-    expect(await (await opened()).findByText("Cancelled")).toBeVisible();
+    // Never mind leaves it be, and gives focus back.
+    fireEvent.click(question.getByRole("button", { name: "Never mind" }));
+    const cancel = shown.getByRole("button", { name: "Cancel Time off" });
+    expect(cancel).toHaveFocus();
+    expect(shown.getByText("Approved")).toBeVisible();
+
+    fireEvent.click(cancel);
+    fireEvent.click(shown.getByRole("button", { name: "Cancel it" }));
+    expect(await shown.findByText("Cancelled")).toBeVisible();
+    expect(await findToast("status")).toHaveTextContent(
+      "Cancelled Annual leave",
+    );
   });
 
   it("says an Approver can, where the Worker may do nothing", async () => {
@@ -827,7 +903,7 @@ describe("what a Worker does to their Time off", () => {
 
     const [badge] = await (await opened()).findAllByText("Declined");
     expect(badge).toBeVisible();
-    expect(badge).toHaveClass("bg-red-100");
+    expect(badge).toHaveAttribute("data-tone", "critical");
   });
 });
 
@@ -1008,7 +1084,9 @@ describe("Balances", () => {
 
     expect(
       await screen.findByText(
-        /^Alice added 3 days on \d+ \w+ \d{4}: “Carried over from last year”\.$/,
+        reading(
+          /^Alice added 3 days on \d+ \w+ \d{4}: “Carried over from last year”\.$/,
+        ),
       ),
     ).toBeVisible();
   });
@@ -1300,7 +1378,7 @@ describe("Balances with a Carry-over", () => {
     expect(balance.getByText("of 30 days")).toBeVisible();
     expect(balance.getByText("Carried from 2025")).toBeVisible();
     expect(balance.getByText("3 of 5 left")).toBeVisible();
-    expect(balance.getByText("use by 31 Mar")).toHaveClass("text-amber-700");
+    expect(balance.getByText("use by 31 Mar")).toHaveClass("text-warning-text");
     expect(balance.getByText("This year’s")).toBeVisible();
     expect(balance.getByText("25 of 25 left")).toBeVisible();
     expect(screen.queryByText(/Only an Administrator/)).toBeNull();
@@ -1313,7 +1391,7 @@ describe("Balances with a Carry-over", () => {
     });
 
     expect((await card()).getByText("use by 31 Mar, 8 days to go")).toHaveClass(
-      "text-amber-700",
+      "text-warning-text",
     );
   });
 
@@ -1328,7 +1406,7 @@ describe("Balances with a Carry-over", () => {
     expect(balance.getByText("of 27 days")).toBeVisible();
     expect(balance.getByText("0 of 5 left")).toBeVisible();
     expect(balance.getByText("3 days lapsed on 31 Mar")).not.toHaveClass(
-      "text-amber-700",
+      "text-warning-text",
     );
     expect(balance.getByText("25 of 25 left")).toBeVisible();
   });
@@ -1340,7 +1418,9 @@ describe("Balances with a Carry-over", () => {
     });
     let balance = await card();
     expect(balance.getByText("0 of 5 left")).toBeVisible();
-    expect(balance.getByText("all in use")).not.toHaveClass("text-amber-700");
+    expect(balance.getByText("all in use")).not.toHaveClass(
+      "text-warning-text",
+    );
     cleanup();
 
     renderAt("/my-time-off/2026", data, {
@@ -1367,7 +1447,9 @@ describe("Balances with a Carry-over", () => {
 
     const balance = await card();
     expect(balance.getByText("4 of 4 left")).toBeVisible();
-    expect(balance.getByText("never expire")).not.toHaveClass("text-amber-700");
+    expect(balance.getByText("never expire")).not.toHaveClass(
+      "text-warning-text",
+    );
   });
 
   it("has no row for a deficit carried over: This year's says it", async () => {
@@ -1468,7 +1550,7 @@ describe("Balances with a Carry-over", () => {
         within(asking).getByText(
           "1 day carried from 2025 will lapse after 31 Mar 2026.",
         ),
-      ).toHaveClass("text-amber-700");
+      ).toHaveClass("text-warning-text");
       expect(asking).not.toHaveTextContent(/Leaves .* of Annual leave/);
     });
 
@@ -1751,11 +1833,11 @@ describe("Open Absence", () => {
 
     expect(
       await screen.findByLabelText(
-        "Monday 15 June 2026: Working day, Sickness (Recorded), today",
+        "Monday 15 June 2026: Working day, 8 hours, Sickness (Recorded), today",
       ),
     ).toBeInTheDocument();
     expect(dayButton("Tuesday 16 June 2026")).toHaveAccessibleName(
-      "Tuesday 16 June 2026: Working day",
+      "Tuesday 16 June 2026: Working day, 8 hours",
     );
   });
 
@@ -1806,7 +1888,7 @@ describe("Open Absence", () => {
     fireEvent.click(shown.getByRole("button", { name: "Close" }));
     expect(
       await screen.findByLabelText(
-        "Thursday 11 June 2026: Working day, Annual leave (Approved)",
+        "Thursday 11 June 2026: Working day, 8 hours, Annual leave (Approved)",
       ),
     ).toBeInTheDocument();
   });
@@ -1907,7 +1989,7 @@ describe("the Start date and the Leaving date", () => {
     ).toBeVisible();
     expect(
       screen.getByLabelText(
-        "Thursday 1 April 2027: Working day, after the Leaving date",
+        "Thursday 1 April 2027: Working day, 8 hours, after the Leaving date",
       ),
     ).toBeDisabled();
     // Time off held whole still opens.
@@ -1999,7 +2081,7 @@ describe("the Start date and the Leaving date", () => {
 
     expect(
       screen.getByLabelText(
-        "Friday 10 April 2026: Working day, before the Start date",
+        "Friday 10 April 2026: Working day, 8 hours, before the Start date",
       ),
     ).toBeDisabled();
     expect(dayButton("Monday 13 April 2026")).toBeEnabled();
@@ -2088,7 +2170,7 @@ describe("asking for leave for an Arrival", () => {
       "Saturday 10 October 2026",
     );
     await chooseOption(asking, "Type", /^Maternity leave \(in /);
-    const which = asking.getByRole("group", { name: "Which Arrival?" });
+    const which = asking.getByRole("radiogroup", { name: "Which Arrival?" });
     expect(
       within(which).getByRole("radio", { name: "Birth, due 5 Oct 2026" }),
     ).toBeChecked();
@@ -2178,7 +2260,8 @@ describe("asking for leave for an Arrival", () => {
     );
     fireEvent.click(
       asking.getByRole("radio", {
-        name: "Placement (adoption or fostering to adopt)",
+        name: "Placement",
+        description: "Adoption, or fostering to adopt",
       }),
     );
     expect(asking.getByLabelText("Expected date")).toBeInTheDocument();
@@ -2353,10 +2436,10 @@ describe("Balances with Protected days", () => {
       "Protected by Sickness, from 2025",
     ]);
     expect(balance.getByText("3 of 5 left")).toBeVisible();
-    expect(balance.getByText("use by 30 June 2026")).toBeVisible();
+    expect(balance.getByText("use by 30 Jun 2026")).toBeVisible();
     expect(balance.getByText("25 of 25 left")).toBeVisible();
     expect(balance.getByText("20 of 20 left")).toBeVisible();
-    expect(balance.getByText("use by 31 December 2027")).toBeVisible();
+    expect(balance.getByText("use by 31 Dec 2027")).toBeVisible();
   });
 
   it("forecasts the year's end with the Protected days that outlast it, leaving out those that lapsed", async () => {
@@ -2384,7 +2467,7 @@ describe("Balances with days carried that outlast the year", () => {
         .getByText("Annual leave")
         .closest("li")!,
     );
-  // 5 days carried for 18 months, to use by 30 June 2027 (ADR 0088); Time
+  // 5 days carried for 18 months, to use by 30 Jun 2027 (ADR 0088); Time
   // off on 19 and 20 January uses 2 of the year's own.
   const catalina = worker("Catalina Muñoz");
 
@@ -2409,7 +2492,7 @@ describe("Balances with days carried that outlast the year", () => {
     expect(labels).toEqual(["This year’s", "Carried from 2025"]);
     expect(balance.getByText("23 of 25 left")).toBeVisible();
     expect(balance.getByText("5 of 5 left")).toBeVisible();
-    expect(balance.getByText("use by 30 June 2027")).toBeVisible();
+    expect(balance.getByText("use by 30 Jun 2027")).toBeVisible();
   }
 
   it("are a row after This year's, with what's left and its use-by date, used last", async () => {
@@ -2449,7 +2532,7 @@ describe("Balances with days carried from more than one year", () => {
         .getByText("Annual leave")
         .closest("li")!,
     );
-  // 5 days carried out of 2025 for 18 months, to use by 30 June 2027, and
+  // 5 days carried out of 2025 for 18 months, to use by 30 Jun 2027, and
   // 3 carried out of 2024 passing through with them (ADR 0088), to use by
   // 30 June 2026; Time off on 19 and 20 January uses 2 of 2024's.
   const sofia = worker("Sofía Morales");
@@ -2498,10 +2581,10 @@ describe("Balances with days carried from more than one year", () => {
       "Carried from 2025",
     ]);
     expect(balance.getByText("1 of 3 left")).toBeVisible();
-    expect(balance.getByText("use by 30 June 2026")).toBeVisible();
+    expect(balance.getByText("use by 30 Jun 2026")).toBeVisible();
     expect(balance.getByText("25 of 25 left")).toBeVisible();
     expect(balance.getByText("5 of 5 left")).toBeVisible();
-    expect(balance.getByText("use by 30 June 2027")).toBeVisible();
+    expect(balance.getByText("use by 30 Jun 2027")).toBeVisible();
   }
 
   it("have a row for each year's, labelled by it, the headline their total", async () => {
@@ -2627,12 +2710,12 @@ describe("an Arrival's cards", () => {
       within(counts).getByText(
         "That’s 1 week more than the 2 weeks for this Arrival, to take by 1 Nov 2026.",
       ),
-    ).toHaveClass("text-amber-700");
+    ).toHaveClass("text-warning-text");
     expect(
       within(counts).getByText(
         "That makes 2 Blocks of Paternity leave, and the Policy expects one.",
       ),
-    ).toHaveClass("text-amber-700");
+    ).toHaveClass("text-warning-text");
     expect(asking.getByRole("button", { name: "Request Leave" })).toBeEnabled();
   });
 

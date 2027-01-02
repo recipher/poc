@@ -136,7 +136,7 @@ async function pick(first: string, last: string) {
 const warnings = (form: ReturnType<typeof within>) =>
   form
     .getByRole("region", { name: "What it counts" })
-    .querySelectorAll(".text-amber-700");
+    .querySelectorAll(".text-warning-text");
 
 describe("booking", () => {
   it("lists a Limit the Time off asked for breaks by touching an existing Block, and still requests it", async () => {
@@ -154,7 +154,7 @@ describe("booking", () => {
     fireEvent.click(form.getByRole("button", { name: "Request Leave" }));
     expect(
       await screen.findByLabelText(
-        "Monday 24 August 2026: Working day, Annual leave (Requested)",
+        "Monday 24 August 2026: Working day, 8 hours, Annual leave (Requested)",
       ),
     ).toBeInTheDocument();
   });
@@ -185,7 +185,7 @@ describe("recording", () => {
     fireEvent.click(form.getByRole("button", { name: "Record Leave" }));
     expect(
       await screen.findByLabelText(
-        "Monday 24 August 2026: Working day, Annual leave (Approved)",
+        "Monday 24 August 2026: Working day, 8 hours, Annual leave (Approved)",
       ),
     ).toBeInTheDocument();
   });
@@ -224,7 +224,7 @@ describe("deciding", () => {
     );
     expect(
       await screen.findByLabelText(
-        "Monday 24 August 2026: Working day, Annual leave (Approved)",
+        "Monday 24 August 2026: Working day, 8 hours, Annual leave (Approved)",
       ),
     ).toBeInTheDocument();
   });

@@ -8,6 +8,7 @@ import {
   SelectValue,
 } from "@poc/ui/components/select";
 import { Textarea } from "@poc/ui/components/textarea";
+import { formatDate } from "@poc/ui/lib/date";
 import { useId, useState } from "react";
 
 import {
@@ -18,11 +19,16 @@ import {
   ordinaryUseByOf,
   partSourceText,
 } from "../lib/carry-overs";
-import { addDays, shortDayText } from "../lib/days";
+import { addDays } from "../lib/days";
 import { useDialogForm } from "../lib/dialog-form";
+import { toastFields } from "../lib/time-off-toasts";
 import { weeksAndDaysOf } from "../lib/units";
-import { WeeksAndDays } from "./arrival-adjustment-dialog";
-import { Buttons, FormError } from "./policy-dialogs/dialog-parts";
+import { WeeksAndDays } from "./number-parts";
+import {
+  Buttons,
+  FormError,
+  HiddenFields,
+} from "./policy-dialogs/dialog-parts";
 
 interface Line {
   value: string;
@@ -40,7 +46,7 @@ function extendableLinesOf(carryOver: CarryOver): Line[] {
       ? [
           {
             value: "tier:1",
-            label: `${daysText(carryOver.days)} ${ordinarySourceText(carryOver)}${twoTiers ? ", first Tier" : ""}, use by ${shortDayText(useBy)}`,
+            label: `${daysText(carryOver.days)} ${ordinarySourceText(carryOver)}${twoTiers ? ", first Tier" : ""}, use by ${formatDate(useBy)}`,
             useBy,
           },
         ]
@@ -50,7 +56,7 @@ function extendableLinesOf(carryOver: CarryOver): Line[] {
         ? [
             {
               value: "tier:2",
-              label: `${daysText(part.days)} ${ordinarySourceText(carryOver)}, second Tier, use by ${shortDayText(part.useBy)}`,
+              label: `${daysText(part.days)} ${ordinarySourceText(carryOver)}, second Tier, use by ${formatDate(part.useBy)}`,
               useBy: part.useBy,
             },
           ]
@@ -64,7 +70,7 @@ function extendableLinesOf(carryOver: CarryOver): Line[] {
         ? [
             {
               value: `part:${part.partId}`,
-              label: `${daysText(part.days)} ${partSourceText(part, carryOver)}, use by ${shortDayText(part.useBy)}`,
+              label: `${daysText(part.days)} ${partSourceText(part, carryOver)}, use by ${formatDate(part.useBy)}`,
               useBy: part.useBy,
             },
           ]
@@ -81,16 +87,18 @@ function extendableLinesOf(carryOver: CarryOver): Line[] {
  */
 export function ExtensionForm({
   worker,
+  typeName,
   carryOver,
   close,
 }: {
   worker: { id: string; name: string };
+  typeName: string;
   carryOver: CarryOver;
   close: () => void;
 }) {
   const id = useId();
   const lines = extendableLinesOf(carryOver);
-  const { fetcher, saving, errors, values } = useDialogForm(close);
+  const { fetcher, form, saving, errors, values } = useDialogForm(close);
   const [line, setLine] = useState(values?.line ?? lines[0]?.value ?? "");
   const weeks = useState(values?.extensionWeeks ?? "");
   const days = useState(values?.extensionDays ?? "");
@@ -115,6 +123,7 @@ export function ExtensionForm({
   const extension = weeksAndDaysOf(weeks[0], days[0], true);
   return (
     <fetcher.Form
+      ref={form}
       method="post"
       noValidate
       aria-label="Extension"
@@ -122,31 +131,35 @@ export function ExtensionForm({
     >
       <h3 className="text-sm font-medium">Extend a use-by date</h3>
       <input type="hidden" name="intent" value="extend-carry-over" />
+      <HiddenFields
+        fields={toastFields("extend", `${worker.name}’s ${typeName}`)}
+      />
       <input type="hidden" name="workerId" value={worker.id} />
       <input type="hidden" name="typeId" value={carryOver.typeId} />
       <input type="hidden" name="carryOverId" value={carryOver.id} />
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor={`${id}-line`} className="text-sm font-medium">
-          Days carried
-        </label>
-        <input type="hidden" name="line" value={chosen.value} />
-        <Select value={chosen.value} onValueChange={setLine}>
-          {/* A long one wraps, as its end tells one from another. */}
-          <SelectTrigger
-            id={`${id}-line`}
-            className="min-h-9 w-full text-left whitespace-normal data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none"
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {lines.map(({ value, label }) => (
-              <SelectItem key={value} value={value}>
-                {label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+      <FormField name="line" id={`${id}-line`} label="Days carried">
+        {(control) => (
+          <>
+            <input type="hidden" name="line" value={chosen.value} />
+            <Select value={chosen.value} onValueChange={setLine}>
+              {/* A long one wraps, as its end tells one from another. */}
+              <SelectTrigger
+                {...control}
+                className="min-h-9 w-full text-left whitespace-normal data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {lines.map(({ value, label }) => (
+                  <SelectItem key={value} value={value}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </>
+        )}
+      </FormField>
       <WeeksAndDays
         legend="Extend by"
         name="extension"
@@ -156,13 +169,13 @@ export function ExtensionForm({
         error={errors.extension}
       />
       <p className="text-sm text-muted-foreground">
-        Use by {shortDayText(chosen.useBy)}
+        Use by {formatDate(chosen.useBy)}
         {extension !== undefined && extension !== 0 && (
           <>
             {" "}
             →{" "}
             <strong className="text-foreground">
-              {shortDayText(addDays(chosen.useBy, extension))}
+              {formatDate(addDays(chosen.useBy, extension))}
             </strong>
           </>
         )}

@@ -9,11 +9,11 @@ import { FormField } from "@poc/ui/components/form-field";
 import { Input } from "@poc/ui/components/input";
 import { type ReactNode, useId } from "react";
 
-import { tickClass } from "../../lib/dialog-form";
 import { mostCaseNameCharacters, type OccasionUnit } from "../../lib/policies";
 import { type EditedCase, caseLineText } from "./case-values";
 import { DeadlineFields } from "./deadline-fields";
-import { AmountInput } from "./dialog-parts";
+import { AmountInput, type FieldOf } from "./dialog-parts";
+import { Tick } from "./tick";
 
 export function CaseLine({
   one,
@@ -21,7 +21,8 @@ export function CaseLine({
   open,
   isFirst,
   isLast,
-  errors,
+  field,
+  wrong,
   marks,
   was,
   onToggle,
@@ -34,7 +35,9 @@ export function CaseLine({
   open: boolean;
   isFirst: boolean;
   isLast: boolean;
-  errors: Partial<Record<string, string>>;
+  field: FieldOf;
+  /** Whether anything in it is wrong, said where it's closed. */
+  wrong: boolean;
   marks?: ReactNode;
   was?: ReactNode;
   onToggle: () => void;
@@ -45,7 +48,6 @@ export function CaseLine({
   const id = useId();
   const name = one.name.trim() === "" ? "New Case" : one.name;
   const Chevron = open ? ChevronDownIcon : ChevronRightIcon;
-  const wrong = Object.values(errors).length > 0;
   return (
     <li className="rounded-md border">
       <button
@@ -71,7 +73,7 @@ export function CaseLine({
           {wrong && !open && (
             <span
               data-refusal
-              className="block text-xs font-medium text-destructive"
+              className="block text-xs font-medium text-critical-text"
             >
               Something here needs putting right
             </span>
@@ -84,11 +86,9 @@ export function CaseLine({
           className="flex flex-col gap-4 border-t px-3 py-3"
         >
           <FormField
-            name="name"
-            id={`${id}-name`}
+            {...field("name")}
             label="Case’s name"
             hint="The Worker and their Approvers see it"
-            error={errors.name}
           >
             {(control) => (
               <Input
@@ -103,8 +103,7 @@ export function CaseLine({
           </FormField>
           {!one.noFixedAmount && (
             <FormField
-              name="occasionAllowance"
-              id={`${id}-allowance`}
+              {...field("occasionAllowance")}
               label="Allowance"
               hint={
                 {
@@ -114,7 +113,6 @@ export function CaseLine({
                   calendarDays: "Whole calendar days an Occasion; 0 for none",
                 }[unit]
               }
-              error={errors.occasionAllowance}
             >
               {(control) => (
                 <AmountInput
@@ -128,21 +126,17 @@ export function CaseLine({
               )}
             </FormField>
           )}
-          <label className="-mt-2 flex h-7 items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              className={tickClass}
-              checked={one.noFixedAmount}
-              onChange={(event) =>
-                onChange({ noFixedAmount: event.target.checked })
-              }
-            />
+          <Tick
+            className="-mt-2"
+            checked={one.noFixedAmount}
+            onTick={(noFixedAmount) => onChange({ noFixedAmount })}
+          >
             No fixed amount
-          </label>
+          </Tick>
           <DeadlineFields
             typed={one.deadline}
             onChange={(deadline) => onChange({ deadline })}
-            errors={errors}
+            field={field}
           />
           <div className="flex flex-wrap gap-2">
             <Button

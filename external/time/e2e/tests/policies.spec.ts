@@ -1,5 +1,5 @@
 import { timeUrl } from "../config.ts";
-import { expect, open, test } from "../test.ts";
+import { expect, open, pickDate, test } from "../test.ts";
 
 // alice, the Administrator, in Policies on the seeded Types and Policies:
 // the United Kingdom's Policy gives Annual leave 28 days over the Default's
@@ -83,7 +83,7 @@ test("makes Japan's Timesheet Required from today, then moves the date into the 
   let setting = page.getByRole("dialog");
   await setting.getByRole("radio", { name: /^Required/ }).check();
   // The suite's today.
-  await expect(setting.getByLabel("Applies from")).toHaveValue("2026-06-15");
+  await expect(setting.getByLabel("Applies from")).toContainText("15 Jun 2026");
   await setting.getByRole("button", { name: "Save" }).click();
 
   const required = grid.getByRole("button", {
@@ -92,8 +92,9 @@ test("makes Japan's Timesheet Required from today, then moves the date into the 
   await expect(required).toBeVisible();
   await required.click();
   setting = page.getByRole("dialog");
-  await setting.getByLabel("Applies from").fill("2026-07-06");
+  await pickDate(page, setting, "Applies from", "2026-07-06");
   await setting.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Saved the Timesheet")).toBeVisible();
 
   await expect(
     grid.getByRole("button", { name: "Timesheet: Required from 6 Jul 2026" }),

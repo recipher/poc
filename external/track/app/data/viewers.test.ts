@@ -167,6 +167,7 @@ describe("an Account's Owner, Payroll manager or Account team member", () => {
       payrollProviders: [],
     });
     expect(await viewer.listPayGroups()).toEqual({
+      held: false,
       payGroups: [],
       accounts: [],
       legalEntities: [],
@@ -477,7 +478,7 @@ describe("an Account's Owner, Payroll manager or Account team member writing", (
     expect((await administrator.readPayRun(own.id))!.milestones[0]!.state).toBe(
       "pending",
     );
-    expect(await administrator.listPayRunNotes(own.id)).toEqual([]);
+    expect((await administrator.listPayRunNotes(own.id))?.notes).toEqual([]);
   });
 });
 

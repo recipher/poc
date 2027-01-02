@@ -1,5 +1,5 @@
 import { testDb } from "@poc/db/testing";
-import { screen, waitFor, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
@@ -15,6 +15,7 @@ import {
   scheduleEvent,
   scheduleRecord,
 } from "../test/events.ts";
+import { openFilters, titlesIn } from "../test/list.ts";
 import { contextOf, renderAt } from "../test/render";
 import { action as moveAction } from "./pay-run-milestones";
 
@@ -81,12 +82,7 @@ const viewing = (...accounts: { account: { id: string } }[]) => ({
   ),
 });
 
-async function listed() {
-  const list = await screen.findByRole("list", { name: "Pay runs" });
-  return within(list)
-    .getAllByRole("listitem")
-    .map((item) => item.querySelector("[data-field]")?.textContent);
-}
+const listed = () => titlesIn("Pay runs");
 
 beforeEach(() => {
   // The Milestones are planned in January 2027: none is Overdue yet.
@@ -102,7 +98,8 @@ describe("an Account's Owner, Payroll manager or Account team member", () => {
   it("lists only their Account's Pay runs, with no Account filter for one Account", async () => {
     renderAt("/pay-runs?view=active", { db, ...viewing(acme) });
 
-    expect(await listed()).toEqual(["Acme monthly · Acme Ltd"]);
+    expect(await listed()).toEqual(["Acme monthly"]);
+    await openFilters();
     expect(
       screen.getByRole("combobox", { name: "Legal Entity" }),
     ).toBeVisible();
@@ -112,10 +109,8 @@ describe("an Account's Owner, Payroll manager or Account team member", () => {
   it("filters by Account when they see more than one", async () => {
     renderAt("/pay-runs?view=active", { db, ...viewing(acme, cobalt) });
 
-    expect(await listed()).toEqual([
-      "Acme monthly · Acme Ltd",
-      "Cobalt monthly · Cobalt Ltd",
-    ]);
+    expect(await listed()).toEqual(["Acme monthly", "Cobalt monthly"]);
+    await openFilters();
     expect(screen.getByRole("combobox", { name: "Account" })).toBeVisible();
   });
 
@@ -204,24 +199,20 @@ describe("an Account's Owner, Payroll manager or Account team member", () => {
   it("sees their Pay groups alone", async () => {
     renderAt("/pay-groups", { db, ...viewing(cobalt) });
 
-    const list = await screen.findByRole("list", { name: "Pay groups" });
-    await waitFor(() =>
-      expect(within(list).getAllByRole("listitem")).toHaveLength(1),
-    );
-    expect(within(list).getByText("Cobalt monthly")).toBeVisible();
+    expect(await titlesIn("Pay groups")).toEqual(["Cobalt monthly"]);
   });
 });
 
 describe("a User past the gate with no Account", () => {
-  it("sees no Pay runs to track yet, and no Pay groups", async () => {
+  it("sees no Pay runs", async () => {
     renderAt("/pay-runs?view=active", { db, grants: {} });
-    expect(await screen.findByText("No Pay runs to track yet.")).toBeVisible();
+    expect(await screen.findByText("No Pay runs yet")).toBeVisible();
     expect(screen.queryByText("Acme monthly")).toBeNull();
   });
 
   it("sees no Pay groups", async () => {
     renderAt("/pay-groups", { db, grants: {} });
-    expect(await screen.findByText("No Pay runs to track yet.")).toBeVisible();
+    expect(await screen.findByText("No Pay groups yet")).toBeVisible();
   });
 });
 
@@ -236,6 +227,6 @@ describe("when FGA doesn't answer", () => {
     expect(
       await screen.findByRole("heading", { name: "Error page" }),
     ).toBeVisible();
-    expect(screen.queryByText("No Pay runs to track yet.")).toBeNull();
+    expect(screen.queryByText("No Pay runs yet")).toBeNull();
   });
 });

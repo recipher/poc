@@ -3,6 +3,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@poc/ui/components/popover";
+import { formatDate } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
 
 import { allowanceLineOf, type StripPart } from "../lib/allowance-strip";
@@ -21,7 +22,6 @@ import {
   yearEndText,
 } from "../lib/balance-text";
 import type { YearEnd } from "../lib/carry-overs";
-import { shortDayText } from "../lib/days";
 import { leaveYearDatesText } from "../lib/leave-year-names";
 import {
   serviceDateText,
@@ -37,13 +37,14 @@ import {
 } from "../lib/policies";
 import type { TypeBrokenLimit } from "../lib/limits";
 import type { TypeRequirement } from "../lib/requirements";
-import { typeColour } from "../lib/type-colours";
+import { categoryColour } from "../lib/type-colours";
 import { ArrivalCard, type ShownArrivalCard } from "./arrival-card";
 import { BrokenLimits } from "./broken-limits";
 import { FiguresBar } from "./figures-bar";
 import { OccasionCard, type ShownOccasionCard } from "./occasion-card";
 import { RollingCard, type ShownRollingCard } from "./rolling-card";
 import { onCardOf } from "../lib/on-card";
+import { Said } from "./said";
 
 export type ShownBalance = Balance & { colour: number; strip: StripPart[] };
 
@@ -159,7 +160,7 @@ function BalanceCard({
   const expected = expectedIn(entitlement) !== undefined;
   /** A figure as the card says it: a number of days, or hours and minutes. */
   const figure = (amount: number) => figureText(amount, unit);
-  const colour = typeColour(balance.colour);
+  const colour = categoryColour(balance.colour);
   const { allowance, service } = entitlement;
   const line = service && serviceLineOf(service, allowance, unit);
   const countsFrom = service && serviceDateText(service);
@@ -193,7 +194,7 @@ function BalanceCard({
               <strong
                 className={cn(
                   "text-2xl font-semibold",
-                  left < 0 && !notKnownUntil && "text-destructive",
+                  left < 0 && !notKnownUntil && "text-warning-text",
                 )}
               >
                 {noneYet && left === 0
@@ -205,7 +206,7 @@ function BalanceCard({
               {notKnownUntil && (
                 <span className="text-sm text-muted-foreground">
                   {" "}
-                  <span>until {shortDayText(notKnownUntil)}</span>
+                  <span>until {formatDate(notKnownUntil)}</span>
                 </span>
               )}
               {noneYet && !(noneYet.takenNextYear && left < 0) && (
@@ -274,7 +275,9 @@ function BalanceCard({
             ...requirements.flatMap(({ madeUp }) => (madeUp ? [madeUp] : [])),
           ].map((sentence, index) => (
             // Two Yearly additions may say the same, as one for each child does.
-            <p key={index}>{sentence}</p>
+            <p key={index}>
+              <Said words={sentence} />
+            </p>
           ))}
           <p>
             {notKnownUntil ? (
@@ -283,7 +286,7 @@ function BalanceCard({
               <>
                 That’s an {expected && "expected "}Entitlement of{" "}
                 <strong>{amountText(entitlement.days, unit)}</strong> from{" "}
-                {shortDayText(bounds.start)} to {shortDayText(bounds.end)}.
+                {formatDate(bounds.start)} to {formatDate(bounds.end)}.
               </>
             )}
           </p>
@@ -320,8 +323,7 @@ function BalanceCard({
             <li
               key={line}
               className={cn(
-                state === "unmet" &&
-                  "font-medium text-amber-700 dark:text-amber-400",
+                state === "unmet" && "font-medium text-warning-text",
               )}
             >
               {line}
@@ -336,7 +338,7 @@ function BalanceCard({
               ? "Beyond what can be taken"
               : "Beyond what will have been earned"
           }
-          className="mt-1 flex flex-col gap-0.5 px-1 text-xs font-medium text-amber-700 dark:text-amber-400"
+          className="mt-1 flex flex-col gap-0.5 px-1 text-xs font-medium text-warning-text"
         >
           {rows.beyondEarned.map(({ line, awaiting }) => (
             <li key={line}>
@@ -398,7 +400,7 @@ function AllowanceStrip({ parts }: { parts: readonly StripPart[] }) {
                 style={{ height: `${part.height * 100}%` }}
               />
             </span>
-            <span className="text-[11px] leading-tight text-muted-foreground">
+            <span className="text-2xs leading-tight text-muted-foreground">
               {part.label}
             </span>
           </li>
@@ -443,7 +445,7 @@ function SplitRows({
   balance: ShownBalance;
   rows: BalanceRows;
 }) {
-  const colour = typeColour(balance.colour);
+  const colour = categoryColour(balance.colour);
   const { thisYears } = rows;
   return (
     <>
@@ -547,7 +549,7 @@ function Row({
               <span
                 className={
                   warn
-                    ? "font-medium text-amber-700 dark:text-amber-400"
+                    ? "font-medium text-warning-text"
                     : "text-muted-foreground"
                 }
               >

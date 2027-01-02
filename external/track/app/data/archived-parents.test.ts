@@ -176,7 +176,7 @@ describe("an Off-cycle Archived in Entities", () => {
     expect(
       await track.addPayRunNote(id, { text: "Called off by the client." }),
     ).toMatchObject({ ok: true });
-    expect(await track.listPayRunNotes(id)).toMatchObject([
+    expect((await track.listPayRunNotes(id))?.notes).toMatchObject([
       { text: "Called off by the client." },
     ]);
   });

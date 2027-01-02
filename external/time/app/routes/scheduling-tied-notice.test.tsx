@@ -151,7 +151,7 @@ const amber = (form: ReturnType<typeof within>) =>
   [
     ...form
       .getByRole("region", { name: "What it counts" })
-      .querySelectorAll(".text-amber-700"),
+      .querySelectorAll(".text-warning-text"),
   ].map(({ textContent }) => textContent);
 
 const forSummer = "3 months’ notice for the 3 weeks between 1 May and 30 Sep";

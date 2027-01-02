@@ -1,7 +1,8 @@
 import { defineTool, listSize, ToolRefusal } from "@poc/tools";
+import { formatDate } from "@poc/ui/lib/date";
 import { z } from "zod";
 
-import { addDays, partsOf, weekdayShortText } from "../lib/days.ts";
+import { addDays, partsOf } from "../lib/days.ts";
 import { pageOfItems } from "../lib/paging.ts";
 import { heldOn, outsideEmployment, standingStates } from "../lib/time-off.ts";
 import { dayOf, workingCalendarOf } from "../lib/working-days.ts";
@@ -142,7 +143,7 @@ export const getMyWorkingDays = defineTool({
       );
       return {
         date: day,
-        label: weekdayShortText(day),
+        label: formatDate(day, { weekday: true, year: false }),
         kind:
           calendarDay.kind === "weekend"
             ? ("not_working_day" as const)

@@ -3,8 +3,9 @@
  * it's by the Start date, a Waiting period or a cut-down year (ADR 0104,
  * ADR 0106), as `employedFrom` found it. Pure and client-safe.
  */
+import { formatDate } from "@poc/ui/lib/date";
+
 import type { LateStart } from "./accrual.ts";
-import { shortDayText } from "./days.ts";
 import { sentenceCase } from "./policies.ts";
 
 const lateStartNames = {
@@ -14,7 +15,7 @@ const lateStartNames = {
 } as const satisfies Record<LateStart["reason"], string>;
 
 export const lateStartText = ({ day, reason }: LateStart) =>
-  `${lateStartNames[reason]}, ${shortDayText(day)}`;
+  `${lateStartNames[reason]}, ${formatDate(day)}`;
 
 /**
  * What a late start `from`, a Leaving date `to`, or both leave of a Leave
@@ -34,7 +35,7 @@ export function leavesOfYearText({
 }) {
   const causes = [
     ...(from ? [lateStartText(from)] : []),
-    ...(to === undefined ? [] : [`the Leaving date, ${shortDayText(to)}`]),
+    ...(to === undefined ? [] : [`the Leaving date, ${formatDate(to)}`]),
   ];
   return `${sentenceCase(causes.join(", and "))}, ${causes.length > 1 ? "leave" : "leaves"} ${days} of the Leave year’s ${of} days, so`;
 }

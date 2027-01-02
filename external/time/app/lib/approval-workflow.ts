@@ -8,6 +8,7 @@ import {
   isApproverKind,
   approversText,
 } from "@poc/fga/approvers";
+import type { SubmissionMessages } from "@poc/ui/react-router";
 
 import { type ApprovalStep, approverKindsOf } from "./approval-steps.ts";
 import { anyOf } from "./listed.ts";
@@ -52,13 +53,13 @@ export function workflowProblem(
   steps: readonly ApprovalStep[],
 ): string | undefined {
   if (steps.length > mostSteps)
-    return `There can be ${mostSteps} steps at most.`;
+    return `There can be ${mostSteps} Approval steps at most.`;
   return steps.some(
     ({ typeIds, atLeastDays }) =>
       typeIds === undefined && atLeastDays === undefined,
   )
     ? undefined
-    : "At least one step must have no conditions, so that every request is approved by someone.";
+    : "At least one Approval step must have no conditions, so that every request is approved by someone.";
 }
 
 export const maySaveSteps = (steps: readonly ApprovalStep[]) =>
@@ -70,8 +71,8 @@ export interface ApprovalWorkflowChange {
   id: string;
   /** Whoever made it, by name alone. */
   by: string;
-  /** The day, `YYYY-MM-DD`, in UTC. */
-  on: string;
+  /** An ISO timestamp. */
+  at: string;
   did: "setUp" | "changed" | "wentBack";
   /** The steps it left, `null` for the default's. */
   steps: readonly ApprovalStep[] | null;
@@ -136,3 +137,18 @@ export const stepsText = (
         : who;
     })
     .join(", then ");
+
+/** What saving an Account's steps, or going back to the default, says. */
+export const workflowToasts = (submitted: FormData): SubmissionMessages =>
+  submitted.get("intent") === "use-default"
+    ? {
+        saved: "Went back to the default",
+        failed:
+          "Couldn’t go back to the default: something went wrong. Try again.",
+        failedIn: "dialog",
+      }
+    : {
+        saved: "Saved the Approval steps",
+        failed:
+          "Couldn’t save the Approval steps: something went wrong. Try again.",
+      };

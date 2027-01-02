@@ -1,6 +1,6 @@
 import { cn } from "@poc/ui/lib/utils";
 
-import { typeColour } from "../lib/type-colours";
+import { categoryColour } from "../lib/type-colours";
 
 export function FiguresBar({
   figures: { taken, booked, awaiting },
@@ -14,7 +14,7 @@ export function FiguresBar({
   const whole = Math.max(of ?? 0, taken + booked + awaiting);
   const width = (days: number) =>
     whole === 0 ? "0%" : `${(days / whole) * 100}%`;
-  const { solid } = typeColour(colour);
+  const { solid, pale } = categoryColour(colour);
   return (
     <span
       aria-hidden
@@ -25,10 +25,12 @@ export function FiguresBar({
         className={cn(solid, "opacity-60")}
         style={{ width: width(booked) }}
       />
-      <span
-        className="bg-[repeating-linear-gradient(135deg,var(--color-amber-500)_0_3px,transparent_3px_6px)]"
-        style={{ width: width(awaiting) }}
-      />
+      {awaiting > 0 && (
+        <span
+          className={cn(pale, "border border-dashed")}
+          style={{ width: width(awaiting) }}
+        />
+      )}
     </span>
   );
 }

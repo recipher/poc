@@ -1,8 +1,9 @@
+import { formatDate } from "@poc/ui/lib/date";
+import { BackLink } from "@poc/ui/patterns/back-link";
 import { PlusIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
 import { Link, redirect, useLocation } from "react-router";
 
-import { BackLink } from "../components/back-link";
 import { GradeBadge } from "../components/grade-badge";
 import {
   Listed,
@@ -18,7 +19,6 @@ import {
 } from "../data/templates-page.server";
 import type { TemplateRead } from "../lib/country-templates/reading";
 import { gradeTexts, notesTitles } from "../lib/country-templates/template";
-import { shortDayText } from "../lib/days";
 import { isAddressOf, placeInAddress } from "../lib/place-in-address.server";
 import { inText, possessive } from "../lib/place-names";
 import { policyHref, policySetupHref } from "../lib/policies";
@@ -89,7 +89,7 @@ function TemplateArticle({
         <header className="flex flex-col gap-3">
           <div className="flex flex-col items-start justify-between gap-3 sm:flex-row">
             <div>
-              <h2 className="text-lg font-semibold">
+              <h2 className="text-xl font-semibold">
                 {name}{" "}
                 <span className="font-normal text-muted-foreground">
                   template
@@ -109,7 +109,7 @@ function TemplateArticle({
                 ) : (
                   "The least its law gives"
                 )}
-                , as of {shortDayText(template.lawAsOf)}. Version{" "}
+                , as of {formatDate(template.lawAsOf)}. Version{" "}
                 {template.version}.
               </p>
             </div>
@@ -147,7 +147,7 @@ function TemplateArticle({
       </div>
       <aside
         aria-label="Sources"
-        className="max-w-4xl text-[13px] xl:sticky xl:top-6 xl:max-h-[calc(100svh-3rem)] xl:self-start xl:overflow-y-auto"
+        className="max-w-4xl text-sm xl:sticky xl:top-6 xl:max-h-[calc(100svh-3rem)] xl:self-start xl:overflow-y-auto"
       >
         <TemplateSources sources={template.sources} />
       </aside>
@@ -160,7 +160,7 @@ function NoTemplate({ page, kept }: { page: TemplatePageData; kept: string }) {
   const { name, country, above, noTemplate } = page;
   return (
     <div className="flex max-w-2xl flex-col gap-3">
-      <h2 className="text-lg font-semibold">No template for {inText(name)}</h2>
+      <h2 className="text-xl font-semibold">No template for {inText(name)}</h2>
       <p className="text-sm text-muted-foreground">{noTemplate}</p>
       {above && (
         <Link
@@ -184,7 +184,10 @@ export default function Template({ loaderData: page }: Route.ComponentProps) {
   const kept = tableSearchFor(tableSearchOf(search));
   return (
     <TimePage className="flex min-w-0 flex-1 flex-col gap-3 p-6">
-      <BackLink to={templatesPath + kept}>Templates</BackLink>
+      <BackLink
+        place="Templates"
+        renderLink={(props) => <Link to={templatesPath + kept} {...props} />}
+      />
       {page.template ? (
         <TemplateArticle
           // Another's starts with every Type's settings closed.

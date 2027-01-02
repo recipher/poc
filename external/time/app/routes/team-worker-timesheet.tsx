@@ -1,7 +1,9 @@
 import { askFga } from "@poc/fga/react-router.server";
+import { toastSubmission } from "@poc/ui/react-router";
 import { data, Link, useLocation } from "react-router";
 
 import { MissingDays } from "../components/missing-days";
+import { PageNote } from "../components/page-note";
 import { TimesheetExport } from "../components/timesheet-export";
 import { WeekSheet } from "../components/week-sheet";
 import { approverSaveDayAction } from "../data/timesheet-actions.server";
@@ -12,6 +14,7 @@ import { keepTeamSearch } from "../lib/search";
 import { sectionPaths } from "../lib/sections";
 import { sectionsOf } from "../lib/sections.server";
 import { mondayOf, type Period, periodQuery } from "../lib/timesheet";
+import { isTimesheetSaved, timesheetToasts } from "../lib/timesheet-toasts";
 import { weekSheetOf } from "../lib/week-sheet.server";
 
 import type { Route } from "./+types/team-worker-timesheet";
@@ -43,6 +46,18 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   return approverSaveDayAction(request, context, params.workerId);
 }
 
+export function clientAction({
+  request,
+  serverAction,
+}: Route.ClientActionArgs) {
+  return toastSubmission(
+    serverAction,
+    request,
+    timesheetToasts,
+    isTimesheetSaved,
+  );
+}
+
 export default function TeamWorkerTimesheet({
   loaderData,
 }: Route.ComponentProps) {
@@ -70,17 +85,14 @@ export default function TeamWorkerTimesheet({
     <div className="flex flex-col gap-4">
       <div className="flex items-start justify-between gap-4">
         {own ? (
-          <p className="rounded-md border bg-muted/40 p-3 text-sm">
+          <PageNote>
             This is you. Your Timesheet isn’t yours to keep here: another
             Approver does that. Record your own days on{" "}
-            <Link
-              to={`${sectionPaths.myTimesheet}?${periodQuery(period)}`}
-              className="font-medium underline"
-            >
+            <Link to={`${sectionPaths.myTimesheet}?${periodQuery(period)}`}>
               My timesheet
             </Link>
             .
-          </p>
+          </PageNote>
         ) : (
           <p className="text-sm text-muted-foreground">
             {writable

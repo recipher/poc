@@ -20,6 +20,7 @@ import {
   supplementaryCycleRecord,
 } from "../test/events.ts";
 import { contextOf, renderAt } from "../test/render";
+import { findToast } from "../test/toasts";
 import { action as milestonesAction } from "./pay-run-milestones";
 
 const db = await testDb<DB>();
@@ -172,11 +173,39 @@ describe("a Pay run whose Off-cycle is Archived", () => {
     } as never);
 
     expect(answer).toMatchObject({
-      data: { refused: "Restore the Off-cycle in Entities first." },
+      data: { refused: "offCycleArchived" },
       init: { status: 409 },
     });
     expect((await track.readPayRun(payRun.id))!.milestones[0]!.state).toBe(
       "pending",
+    );
+  });
+});
+
+describe("a Pay run whose Off-cycle is Archived while its page is open", () => {
+  it("says in a toast why a move is refused, closing the dialog that asked", async () => {
+    const { payRun, offCycle } = await received("Called off", "off-cycle");
+    renderAt(`/pay-runs/${payRun.id}`, { db });
+    fireEvent.keyDown(await trigger("Inputs due"), { key: "Enter" });
+    fireEvent.click(
+      await screen.findByRole("menuitemradio", { name: "Blocked…" }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    await archiveOffCycle(offCycle);
+
+    fireEvent.change(within(dialog).getByRole("textbox"), {
+      target: { value: "Waiting" },
+    });
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Mark Blocked" }),
+    );
+
+    expect(await findToast("alert")).toHaveTextContent(
+      "Couldn’t mark Inputs due Blocked: its Off-cycle is Archived. Restore it in Entities first.",
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(async () =>
+      expect(await trigger("Inputs due")).toBeDisabled(),
     );
   });
 });

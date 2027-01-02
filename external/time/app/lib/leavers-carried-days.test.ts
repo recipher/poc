@@ -15,6 +15,7 @@ import { carriedUsedText, leavesText } from "./leaves-text.ts";
 import { leavesOf } from "./leaves.ts";
 import type { CarryOverRule } from "./policies.ts";
 import { employedTo } from "../test/employed-to.ts";
+import { readIn } from "../test/said.ts";
 
 // Days carried that a Worker still has on their Leaving date never lapse, nor
 // are said to (ADR 0073).
@@ -145,7 +146,9 @@ describe("With a Leaving date still to come", () => {
   });
 
   it("says so of how the Entitlement is made up", () => {
-    const text = madeUpText("Annual leave", entitlement, "days", leaver);
+    const text = madeUpText("Annual leave", entitlement, "days", leaver).map(
+      (one) => readIn(one),
+    );
     expect(text).toContain(
       "Carried-over days are used first. The 5 days unused won’t lapse, as the Leaving date is 25 Apr 2028.",
     );

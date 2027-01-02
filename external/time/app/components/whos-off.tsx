@@ -1,114 +1,132 @@
+import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/16/solid";
+import { Button } from "@poc/ui/components/button";
+import { formatDate } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
-import { useId } from "react";
+import { useId, useState } from "react";
 import { Link } from "react-router";
 
-import { weekdayShortText } from "../lib/days";
+import { addDays, datesNamed } from "../lib/days";
 import { stateNames } from "../lib/time-off";
-import { typeColour } from "../lib/type-colours";
-import type { OffToday, ShownDayOff, WhosOff } from "../lib/whos-off";
+import { categoryColour } from "../lib/type-colours";
+import {
+  allWeekApart,
+  type OffToday,
+  type ShownDayOff,
+  type WhosOff,
+} from "../lib/whos-off";
 
-export function OffTodayMark({ off }: { off: OffToday }) {
-  return (
+type Day = WhosOff["weeks"][number][number];
+
+/** On a Worker in Team's list: that they're off today, and for what. */
+export const OffTodayLine = ({ off }: { off: OffToday }) => (
+  <span className="flex items-center gap-1.5">
     <span
-      title={off.typeName}
-      className="ml-auto flex shrink-0 items-center gap-1 text-xs text-muted-foreground"
-    >
-      <span
-        aria-hidden
-        className={cn("size-2 rounded-full", typeColour(off.colour).solid)}
-      />
-      Off today
-    </span>
-  );
-}
+      aria-hidden
+      className={cn(
+        "size-2 shrink-0 rounded-full",
+        categoryColour(off.colour).solid,
+      )}
+    />
+    <span className="min-w-0">Off today · {off.typeName}</span>
+  </span>
+);
 
-function OffLine({ off, search }: { off: ShownDayOff; search: string }) {
+/**
+ * Someone off on a day, opening their page in Team: their name over the Type
+ * beside its colour, and in words whether it's a Half day or only Requested.
+ * `large` is a row to tap, as wide as a phone.
+ */
+function OffPerson({
+  off,
+  search,
+  large = false,
+}: {
+  off: ShownDayOff;
+  search: string;
+  large?: boolean;
+}) {
   const requested = off.state === "requested";
-  const colour = typeColour(off.colour);
-  const half =
-    off.half === "morning" ? " am" : off.half === "afternoon" ? " pm" : "";
-  const label = `${off.workerName}: ${off.typeName} (${stateNames[off.state]})${
-    off.half ? `, ${off.half}` : ""
-  }`;
+  const colour = categoryColour(off.colour);
+  const half = off.half && `Half day, ${off.half}`;
   return (
     <li className="min-w-0">
       <Link
         to={{ pathname: `/team/${off.workerId}`, search }}
-        aria-label={label}
-        title={label}
+        aria-label={`${off.workerName}: ${off.typeName} (${stateNames[off.state]})${
+          half ? `, ${half}` : ""
+        }`}
         className={cn(
-          "flex min-w-0 items-center gap-1.5 text-xs hover:underline",
-          requested && "text-muted-foreground italic",
+          "group/person flex min-w-0 flex-col rounded-sm focus-visible:outline-2 focus-visible:outline-ring",
+          large
+            ? "gap-0.5 px-6 py-3 -outline-offset-2 hover:bg-muted/60"
+            : "outline-offset-2",
         )}
       >
         <span
-          aria-hidden
           className={cn(
-            "size-2 shrink-0 rounded-full",
-            requested ? cn(colour.pale, "border border-dashed") : colour.solid,
+            "text-sm font-medium wrap-anywhere",
+            !large && "group-hover/person:underline",
           )}
-        />
-        <span className="truncate">
+        >
           {off.workerName}
-          {half}
-          {requested && " ?"}
+        </span>
+        <span
+          className={cn(
+            "flex items-baseline gap-1.5 text-xs text-muted-foreground",
+          )}
+        >
+          <span
+            aria-hidden
+            className={cn(
+              "size-2 shrink-0 rounded-full",
+              requested
+                ? cn(colour.pale, "border border-dashed")
+                : colour.solid,
+            )}
+          />
+          <span className="min-w-0 wrap-anywhere">
+            {[off.typeName, half, requested && stateNames.requested]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
         </span>
       </Link>
     </li>
   );
 }
 
-/** One week, Monday to Friday, a column a day. */
-function Week({
-  title,
-  days,
-  today,
-  search,
+const nobodyOff = "Nobody off";
+
+/** The day's date, marked where it's today. */
+const DayName = ({ date, today }: { date: string; today: string }) => (
+  <span className={cn(date === today && "day-today")}>
+    {formatDate(date, { weekday: true, year: false })}
+  </span>
+);
+
+/** Those off on a day, or all week, as `label` says. */
+const People = ({
+  label,
+  off,
+  ...props
 }: {
-  title: string;
-  days: WhosOff["weeks"][number];
-  today: string;
+  label: string;
+  off: readonly ShownDayOff[];
   search: string;
-}) {
-  return (
-    <div className="flex flex-col gap-3">
-      <h3 className="font-semibold">{title}</h3>
-      <div className="grid grid-cols-1 gap-4 @xl:grid-cols-5">
-        {days.map(({ date, off }) => {
-          const text = weekdayShortText(date);
-          return (
-            <div key={date} className="flex min-w-0 flex-col gap-1.5">
-              <h4
-                aria-current={date === today ? "date" : undefined}
-                className={cn(
-                  "border-b pb-1 text-sm font-medium",
-                  date === today && "border-primary text-primary",
-                )}
-              >
-                {text}
-              </h4>
-              <ul aria-label={text} className="flex flex-col gap-1">
-                {off.length === 0 ? (
-                  <li className="text-xs text-muted-foreground">
-                    Everyone’s in
-                  </li>
-                ) : (
-                  off.map((one) => (
-                    <OffLine
-                      key={`${one.workerId}:${one.half}`}
-                      off={one}
-                      search={search}
-                    />
-                  ))
-                )}
-              </ul>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
+  large?: boolean;
+  className?: string;
+}) => (
+  <ul aria-label={label} className={props.className}>
+    {off.map((one) => (
+      <OffPerson
+        key={`${one.workerId}:${one.typeName}:${one.half}`}
+        off={one}
+        search={props.search}
+        large={props.large}
+      />
+    ))}
+  </ul>
+);
 
 /** Each week's heading, in `WhosOff`'s order. */
 const weekTitles = [
@@ -117,76 +135,204 @@ const weekTitles = [
   "Next week",
   "The week after next",
 ];
+const thisWeek = 1;
 
 /**
- * Last week to the week after next, Monday to Friday, day by day: who's
- * off, each name opening their page in Team with Team's `search`,
- * Requested in italic with a "?".
+ * Who's off beside Team's list: last week to the week after next, Monday to
+ * Friday, a column a day, each name opening their page with Team's `search`.
  */
-export function WhosOffWeeks({
-  whosOff,
+export function WhosOffRegion({
+  whosOff: { weeks, today },
   search,
 }: {
   whosOff: WhosOff;
   search: string;
 }) {
-  return (
-    <div className="@container flex flex-col gap-6">
-      {whosOff.weeks.map((days, index) => (
-        <Week
-          key={days[0]!.date}
-          title={weekTitles[index]!}
-          days={days}
-          today={whosOff.today}
-          search={search}
-        />
-      ))}
-      <p className="text-sm text-muted-foreground">
-        Italic with a “?” is Requested.
-      </p>
-    </div>
-  );
-}
-
-/** Upcoming time off, as a region of its own beside Team's list. */
-export function WhosOffRegion(props: { whosOff: WhosOff; search: string }) {
   const id = useId();
   return (
     <section aria-labelledby={id} className="flex flex-col gap-4">
       <h2 id={id} className="text-lg font-semibold">
-        Upcoming Time off
+        Who’s off
       </h2>
-      <WhosOffWeeks {...props} />
+      <div className="@container flex flex-col gap-6">
+        {weeks.map((days, index) => (
+          <div key={days[0]!.date} className="flex flex-col gap-3">
+            <h3 className="font-semibold">{weekTitles[index]}</h3>
+            <div className="grid grid-cols-1 gap-4 @xl:grid-cols-5">
+              {days.map((day) => (
+                <div key={day.date} className="flex min-w-0 flex-col gap-1.5">
+                  <h4
+                    aria-current={day.date === today ? "date" : undefined}
+                    className="border-b pb-1 text-sm font-medium"
+                  >
+                    <DayName date={day.date} today={today} />
+                  </h4>
+                  {day.off.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">{nobodyOff}</p>
+                  ) : (
+                    <People
+                      label={formatDate(day.date, {
+                        weekday: true,
+                        year: false,
+                      })}
+                      off={day.off}
+                      search={search}
+                      className="flex flex-col gap-2"
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
     </section>
   );
 }
 
 /**
- * Upcoming time off folded into a closed disclosure, for above Team's
- * list below `md`, its summary saying how many are off.
+ * Who's off in place of Team's list, on a phone: one week at a time, this week
+ * first. Those off all week come first, once, then its days as rows. This week
+ * starts from today, so that it's the first day in view, with the days before it
+ * after the rest. At a weekend today is a day of its own, above them all, so that
+ * the count of who's off today is explained.
  */
-export function WhosOffFolded({
-  whosOff,
+export function WhosOffByWeek({
+  whosOff: { weeks, weekend, today },
   search,
-  className,
 }: {
   whosOff: WhosOff;
   search: string;
-  className?: string;
 }) {
   const id = useId();
+  const [shown, setShown] = useState(thisWeek);
+  const { allWeek, days } = allWeekApart(weeks[shown]!);
+  const weekendToday = shown === thisWeek ? weekend : null;
+  const dates = days.map(({ date }) => date);
+  const from = weekendToday ? days.length : Math.max(0, dates.indexOf(today));
+  const earlier = days.slice(0, from);
+  const daysOf = (days: readonly Day[]) =>
+    days.map((day) => (
+      <PhoneDay
+        key={day.date}
+        day={day}
+        today={today}
+        nobody={allWeek.length > 0 ? "Nobody else off" : nobodyOff}
+        search={search}
+      />
+    ));
   return (
-    <details
-      aria-labelledby={id}
-      className={cn("rounded-md border px-3 py-2", className)}
-    >
-      <summary id={id} className="cursor-pointer text-sm font-medium">
-        Upcoming Time off ·{" "}
-        {whosOff.workers === 0 ? "nobody off" : `${whosOff.workers} off`}
-      </summary>
-      <div className="pt-3">
-        <WhosOffWeeks whosOff={whosOff} search={search} />
+    <section aria-labelledby={id}>
+      <div className="flex items-center justify-between gap-2 border-b px-4 py-2">
+        <WeekStep
+          Icon={ChevronLeftIcon}
+          label="Previous week"
+          disabled={shown === 0}
+          onClick={() => setShown(shown - 1)}
+        />
+        <div aria-live="polite" className="text-center">
+          <h2 id={id} className="text-sm font-semibold">
+            <span className="sr-only">Who’s off: </span>
+            {weekTitles[shown]}
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            {datesNamed(
+              weekendToday
+                ? [...dates, addDays(dates[4]!, 1), addDays(dates[4]!, 2)]
+                : dates,
+            )}
+          </p>
+        </div>
+        <WeekStep
+          Icon={ChevronRightIcon}
+          label="Next week"
+          disabled={shown === weeks.length - 1}
+          onClick={() => setShown(shown + 1)}
+        />
       </div>
-    </details>
+      {weekendToday && (
+        <PhoneDay
+          day={weekendToday}
+          today={today}
+          nobody={nobodyOff}
+          search={search}
+        />
+      )}
+      {allWeek.length > 0 && (
+        <>
+          <h3 className={phoneHeading}>All week</h3>
+          <PhonePeople label="All week" off={allWeek} search={search} />
+        </>
+      )}
+      {daysOf(days.slice(from))}
+      {earlier.length > 0 && (
+        <>
+          <p className="border-b px-6 pt-6 pb-2 text-sm font-medium">
+            Earlier this week
+          </p>
+          {daysOf(earlier)}
+        </>
+      )}
+    </section>
+  );
+}
+
+const WeekStep = ({
+  Icon,
+  label,
+  ...button
+}: {
+  Icon: typeof ChevronLeftIcon;
+  label: string;
+  disabled: boolean;
+  onClick: () => void;
+}) => (
+  <Button variant="ghost" size="icon" aria-label={label} {...button}>
+    <Icon aria-hidden className="size-4" />
+  </Button>
+);
+
+const phoneHeading =
+  "flex items-baseline gap-2 border-b bg-muted/50 px-6 py-1.5 text-sm font-medium";
+
+const PhonePeople = (props: {
+  label: string;
+  off: readonly ShownDayOff[];
+  search: string;
+}) => <People {...props} large className="divide-y border-b" />;
+
+/** A day's people, or `nobody`, in words, on one line with its date. */
+function PhoneDay({
+  day: { date, off },
+  today,
+  nobody,
+  search,
+}: {
+  day: Day;
+  today: string;
+  nobody: string;
+  search: string;
+}) {
+  const empty = off.length === 0;
+  return (
+    <>
+      <h3
+        aria-current={date === today ? "date" : undefined}
+        className={cn(
+          phoneHeading,
+          empty && "bg-transparent py-3 font-normal text-muted-foreground",
+        )}
+      >
+        <DayName date={date} today={today} />
+        {empty && ` ${nobody}`}
+      </h3>
+      {!empty && (
+        <PhonePeople
+          label={formatDate(date, { weekday: true, year: false })}
+          off={off}
+          search={search}
+        />
+      )}
+    </>
   );
 }

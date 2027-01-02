@@ -4,7 +4,7 @@ import { cn } from "@poc/ui/lib/utils";
 import type { ListedPolicy } from "../data/policies-data";
 import type { LayerAddress } from "../lib/effective-policy";
 import { accountOf, notReachedBy } from "../lib/hidden-types";
-import { AmberNote } from "./policy-dialogs/dialog-parts";
+import { WarningNote } from "./policy-dialogs/dialog-parts";
 import { inText } from "../lib/place-names";
 
 const names = (named: readonly { name: string }[]) =>
@@ -27,7 +27,7 @@ export function NotReachedNote({
   const country = region.country ?? "";
   const wholeCountry = `all of ${inText(isCountry(country) ? countryName(country) : country)}`;
   return (
-    <AmberNote label="Accounts it won’t reach">
+    <WarningNote label="Accounts it won’t reach">
       <p>
         {only
           ? `The Workers of these Accounts keep these Types as their own Policies for ${wholeCountry} have them:`
@@ -45,6 +45,6 @@ export function NotReachedNote({
           </li>
         ))}
       </ul>
-    </AmberNote>
+    </WarningNote>
   );
 }

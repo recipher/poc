@@ -30,6 +30,7 @@ import { todayContext } from "../lib/today.server";
 import Home, { loader as homeLoader } from "../routes/home";
 import MyTime, {
   action as myTimeAction,
+  clientAction as myTimeClientAction,
   loader as myTimeLoader,
 } from "../routes/my-time";
 import MyWorkingPattern, {
@@ -37,6 +38,7 @@ import MyWorkingPattern, {
 } from "../routes/my-working-pattern";
 import MyTimesheet, {
   action as myTimesheetAction,
+  clientAction as myTimesheetClientAction,
   loader as myTimesheetLoader,
 } from "../routes/my-timesheet";
 import NotFound, { loader as notFoundLoader } from "../routes/not-found";
@@ -48,14 +50,18 @@ import DefaultPolicy, {
 } from "../routes/policies-default";
 import Entitlements, {
   action as entitlementsAction,
+  clientAction as entitlementsClientAction,
   loader as entitlementsLoader,
 } from "../routes/entitlements";
 import YearlyAdditionHistory, {
+  ErrorBoundary as YearlyAdditionHistoryError,
   loader as yearlyAdditionHistoryLoader,
 } from "../routes/yearly-addition-history";
 import Approvals, { loader as approvalsLoader } from "../routes/approvals";
 import ApprovalsAccount, {
   action as approvalsAccountAction,
+  clientAction as approvalsAccountClientAction,
+  ErrorBoundary as ApprovalsAccountError,
   loader as approvalsAccountLoader,
 } from "../routes/approvals-account";
 import ApprovalsIndex, {
@@ -71,6 +77,7 @@ import PoliciesNoRegion, {
 import Policy, {
   action as policyAction,
   clientAction as policyClientAction,
+  ErrorBoundary as PolicyError,
   loader as policyLoader,
 } from "../routes/policy";
 import Sections, { loader as sectionsLoader } from "../routes/sections";
@@ -85,20 +92,27 @@ import Templates, {
 } from "../routes/templates";
 import Team, {
   action as teamAction,
+  clientAction as teamClientAction,
   loader as teamLoader,
 } from "../routes/team";
 import TeamIndex from "../routes/team-index";
-import TeamWorker, { loader as teamWorkerLoader } from "../routes/team-worker";
+import TeamWorker, {
+  ErrorBoundary as TeamWorkerError,
+  loader as teamWorkerLoader,
+} from "../routes/team-worker";
 import TeamWorkerTimeOff, {
   action as teamWorkerTimeOffAction,
+  clientAction as teamWorkerTimeOffClientAction,
   loader as teamWorkerTimeOffLoader,
 } from "../routes/team-worker-time-off";
 import TeamWorkerTimesheet, {
   action as teamWorkerTimesheetAction,
+  clientAction as teamWorkerTimesheetClientAction,
   loader as teamWorkerTimesheetLoader,
 } from "../routes/team-worker-timesheet";
 import TeamWorkerWorkingPattern, {
   action as teamWorkerWorkingPatternAction,
+  clientAction as teamWorkerWorkingPatternClientAction,
   loader as teamWorkerWorkingPatternLoader,
 } from "../routes/team-worker-working-pattern";
 import { loader as workerRedirectLoader } from "../routes/worker-redirect";
@@ -209,49 +223,62 @@ export function renderAt(
                 path: "my-time-off/:year?",
                 Component: MyTime,
                 loader: myTimeLoader,
-                action: myTimeAction,
+                action: withServer(myTimeClientAction, myTimeAction),
               },
               {
                 path: "my-timesheet",
                 Component: MyTimesheet,
                 loader: myTimesheetLoader,
-                action: myTimesheetAction,
+                action: withServer(myTimesheetClientAction, myTimesheetAction),
               },
               {
                 path: "team",
                 Component: Team,
                 loader: teamLoader,
-                action: teamAction,
+                action: withServer(teamClientAction, teamAction),
                 children: [
                   { index: true, Component: TeamIndex },
                   {
                     path: ":workerId",
                     Component: TeamWorker,
+                    ErrorBoundary: TeamWorkerError,
                     loader: teamWorkerLoader,
                     children: [
                       {
                         path: "time-off/:year?",
                         Component: TeamWorkerTimeOff,
                         loader: teamWorkerTimeOffLoader,
-                        action: teamWorkerTimeOffAction,
+                        action: withServer(
+                          teamWorkerTimeOffClientAction,
+                          teamWorkerTimeOffAction,
+                        ),
                       },
                       {
                         path: "timesheet",
                         Component: TeamWorkerTimesheet,
                         loader: teamWorkerTimesheetLoader,
-                        action: teamWorkerTimesheetAction,
+                        action: withServer(
+                          teamWorkerTimesheetClientAction,
+                          teamWorkerTimesheetAction,
+                        ),
                       },
                       {
                         path: "working-pattern",
                         Component: TeamWorkerWorkingPattern,
                         loader: teamWorkerWorkingPatternLoader,
-                        action: teamWorkerWorkingPatternAction,
+                        action: withServer(
+                          teamWorkerWorkingPatternClientAction,
+                          teamWorkerWorkingPatternAction,
+                        ),
                       },
                       {
                         path: ":year?",
                         Component: TeamWorkerTimeOff,
                         loader: teamWorkerTimeOffLoader,
-                        action: teamWorkerTimeOffAction,
+                        action: withServer(
+                          teamWorkerTimeOffClientAction,
+                          teamWorkerTimeOffAction,
+                        ),
                       },
                     ],
                   },
@@ -271,7 +298,11 @@ export function renderAt(
                     path: ":accountId",
                     Component: ApprovalsAccount,
                     loader: approvalsAccountLoader,
-                    action: approvalsAccountAction,
+                    action: withServer(
+                      approvalsAccountClientAction,
+                      approvalsAccountAction,
+                    ),
+                    ErrorBoundary: ApprovalsAccountError,
                   },
                 ],
               },
@@ -300,12 +331,14 @@ export function renderAt(
                     Component: Policy,
                     loader: policyLoader,
                     action: withServer(policyClientAction, policyAction),
+                    ErrorBoundary: PolicyError,
                   },
                   {
                     path: ":country/regions/:region/:accountId?",
                     Component: Policy,
                     loader: policyLoader,
                     action: withServer(policyClientAction, policyAction),
+                    ErrorBoundary: PolicyError,
                   },
                 ],
               },
@@ -341,12 +374,16 @@ export function renderAt(
                 path: "entitlements",
                 Component: Entitlements,
                 loader: entitlementsLoader,
-                action: entitlementsAction,
+                action: withServer(
+                  entitlementsClientAction,
+                  entitlementsAction,
+                ),
               },
               {
                 path: "entitlements/yearly-additions/:id",
                 Component: YearlyAdditionHistory,
                 loader: yearlyAdditionHistoryLoader,
+                ErrorBoundary: YearlyAdditionHistoryError,
               },
             ],
           },

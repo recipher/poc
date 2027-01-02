@@ -196,7 +196,7 @@ describe("in a Policy", async () => {
     );
     const form = await dialog();
 
-    fireEvent.click(form.getByRole("radio", { name: /^Days / }));
+    fireEvent.click(form.getByRole("radio", { name: /^Days$/ }));
 
     expect(
       await form.findByRole(
@@ -239,13 +239,13 @@ describe("in a Policy", async () => {
     expect(form.queryByRole("group", { name: "Which days count" })).toBeNull();
 
     fireEvent.click(form.getByRole("radio", { name: /^Calendar days/ }));
-    const days = within(form.getByRole("group", { name: "Which days count" }));
-    expect(
-      days.getByRole("radio", { name: /^Every day\s?Weekends/ }),
-    ).toBeChecked();
-    expect(days.queryByLabelText("Weekly rest day")).toBeNull();
+    const days = within(
+      form.getByRole("radiogroup", { name: "Which days count" }),
+    );
+    expect(days.getByRole("radio", { name: /^Every day$/ })).toBeChecked();
+    expect(form.queryByLabelText("Weekly rest day")).toBeNull();
     fireEvent.click(days.getByRole("radio", { name: /weekly rest day/ }));
-    expect(days.getByLabelText("Weekly rest day")).toHaveTextContent("Sunday");
+    expect(form.getByLabelText("Weekly rest day")).toHaveTextContent("Sunday");
     fireEvent.change(form.getByLabelText("Allowance"), {
       target: { value: "20" },
     });
@@ -276,9 +276,7 @@ describe("in a Policy", async () => {
 
     const again = await opened("Vacaciones");
     expect(again.getByRole("radio", { name: /weekly rest day/ })).toBeChecked();
-    fireEvent.click(
-      again.getByRole("radio", { name: /^Every day\s?Weekends/ }),
-    );
+    fireEvent.click(again.getByRole("radio", { name: /^Every day$/ }));
     await saved();
     expect((await policies.defaultPolicy()).entries[id]).not.toHaveProperty(
       "counting.dayCount",

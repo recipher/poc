@@ -44,7 +44,7 @@ test.describe(`${users.rhys.name}, expecting a child`, () => {
     await page.getByRole("option", { name: "Paternity leave" }).click();
     await expect(
       asking
-        .getByRole("group", { name: "Which Arrival?" })
+        .getByRole("radiogroup", { name: "Which Arrival?" })
         .getByRole("radio", { name: "A new one" }),
     ).toBeChecked();
     await expect(asking.getByRole("radio", { name: "Birth" })).toBeChecked();
@@ -57,6 +57,9 @@ test.describe(`${users.rhys.name}, expecting a child`, () => {
     await expect(counts).toContainText("Counts 2 weeks");
     await expect(counts).toContainText("to take by 20 Jun 2027");
     await asking.getByRole("button", { name: "Request Leave" }).click();
+    await expect(
+      page.getByRole("region", { name: /^Notifications/ }).getByRole("status"),
+    ).toHaveText("Requested Paternity leave");
 
     const due = card(page, "Paternity leave, Birth, due 22 Jun 2026");
     await expect(due).toContainText(
@@ -64,7 +67,7 @@ test.describe(`${users.rhys.name}, expecting a child`, () => {
     );
     await expect(
       page.getByRole("button", {
-        name: "Monday 22 June 2026: Working day, Paternity leave (Requested)",
+        name: "Monday 22 June 2026: Working day, 8 hours, Paternity leave (Requested)",
       }),
     ).toBeVisible();
 
@@ -93,7 +96,7 @@ test.describe(`${users.rhys.name}, expecting a child`, () => {
 
       await expect(
         selected.getByRole("button", {
-          name: "Monday 22 June 2026: Working day, Paternity leave (Approved)",
+          name: "Monday 22 June 2026: Working day, 8 hours, Paternity leave (Approved)",
         }),
       ).toBeVisible();
       await expect(toDecide).toHaveCount(0);
@@ -106,7 +109,7 @@ test.describe(`${users.rhys.name}, expecting a child`, () => {
     await open(page, `${timeUrl}/my-time-off`);
     await expect(
       page.getByRole("button", {
-        name: "Monday 22 June 2026: Working day, Paternity leave (Approved)",
+        name: "Monday 22 June 2026: Working day, 8 hours, Paternity leave (Approved)",
       }),
     ).toBeVisible();
     await due.getByRole("button", { name: "Add date of birth" }).click();
@@ -198,7 +201,7 @@ test.describe(`${users.sara.name}, Cobalt Facilities' Owner`, () => {
     await expect(leave).toHaveCount(0);
     await expect(
       selected.getByRole("button", {
-        name: "Monday 27 July 2026: Working day, Adoption leave (Approved)",
+        name: "Monday 27 July 2026: Working day, 8 hours, Adoption leave (Approved)",
       }),
     ).toBeVisible();
     await expect(

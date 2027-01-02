@@ -18,7 +18,16 @@ import {
   scheduleRecord,
   testId,
 } from "../test/events.ts";
-import { location, renderAt } from "../test/render";
+import {
+  chips,
+  linksIn,
+  openFilters,
+  pick,
+  removeFilter,
+  rowsIn,
+  titlesIn,
+} from "../test/list.ts";
+import { goBack, location, renderAt } from "../test/render";
 
 async function payGroupOf(
   db: Kysely<DB>,
@@ -72,19 +81,7 @@ await receive(
   ),
 );
 
-async function listedNames() {
-  const list = await screen.findByRole("list", { name: "Pay runs" });
-  return within(list)
-    .getAllByRole("listitem")
-    .map((item) => item.querySelector("[data-field]")?.textContent);
-}
-
-async function pick(filter: string, option: string) {
-  fireEvent.keyDown(await screen.findByRole("combobox", { name: filter }), {
-    key: "Enter",
-  });
-  fireEvent.click(await screen.findByRole("option", { name: option }));
-}
+const listedNames = () => titlesIn("Pay runs");
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -100,14 +97,12 @@ describe("the Pay runs list's filters", () => {
     renderAt(`/pay-runs?q=bolt&cycle=off-cycle`, { db });
 
     await waitFor(async () =>
-      expect(await listedNames()).toEqual(["Bolt staff · Bolt GmbH"]),
+      expect(await listedNames()).toEqual(["Bolt staff"]),
     );
     expect(
       screen.getByRole("searchbox", { name: "Search Pay runs" }),
     ).toHaveValue("bolt");
-    expect(screen.getByRole("combobox", { name: "Cycle" })).toHaveTextContent(
-      "Off-cycle",
-    );
+    expect(chips()).toEqual(["Off-cycle"]);
   });
 
   it("keep a filter picked in the address, with the view, and in a Pay run opened from the list", async () => {
@@ -121,11 +116,11 @@ describe("the Pay runs list's filters", () => {
       ),
     );
     await waitFor(async () =>
-      expect(await listedNames()).toEqual(["Acme monthly · Acme Payroll Ltd"]),
+      expect(await listedNames()).toEqual(["Acme monthly"]),
     );
 
-    const list = await screen.findByRole("list", { name: "Pay runs" });
-    fireEvent.click(within(list).getByRole("link"));
+    const [only] = await linksIn("Pay runs");
+    fireEvent.click(only!);
     await waitFor(() =>
       expect(location()).toMatch(
         new RegExp(`^/pay-runs/\\w+\\?view=active&operations-team=${team.id}$`),
@@ -138,13 +133,13 @@ describe("the Pay runs list's filters", () => {
     renderAt(`/pay-runs?overdue=yes&from=2027-02-01&to=2027-02-28`, { db });
 
     await waitFor(async () =>
-      expect(await listedNames()).toEqual(["Bolt staff · Bolt GmbH"]),
+      expect(await listedNames()).toEqual(["Bolt staff"]),
     );
-    expect(
-      screen.getByRole("checkbox", { name: "Overdue only" }),
-    ).toBeChecked();
+    expect(chips()).toEqual(["Pay date 1–28 Feb 2027", "Overdue"]);
+    await openFilters();
+    expect(screen.getByRole("switch", { name: "Overdue" })).toBeChecked();
 
-    fireEvent.click(screen.getByRole("checkbox", { name: "Overdue only" }));
+    removeFilter("Overdue");
     await waitFor(() =>
       expect(location()).toBe(
         `/pay-runs?from=2027-02-01&to=2027-02-28&view=active`,
@@ -158,31 +153,86 @@ describe("the Pay runs list's filters", () => {
     await pick("Account", "Bolt Logistics");
 
     await waitFor(async () =>
-      expect(await listedNames()).toEqual(["Bolt staff · Bolt GmbH"]),
+      expect(await listedNames()).toEqual(["Bolt staff"]),
     );
   });
 });
 
-describe("the Pay runs list's empty states", () => {
-  it("says No Pay runs match when the filters match nothing, with a link that clears them", async () => {
-    renderAt(`/pay-runs?view=historical&q=nothing-like-it`, { db });
+describe("a change to the Pay runs list's filters", () => {
+  it("writes Overdue so that the List reads it back", async () => {
+    vi.setSystemTime(new Date("2027-01-20T09:00:00.000Z"));
+    renderAt("/pay-runs?view=active&q=acme", { db });
+    await listedNames();
 
-    expect(await screen.findByText("No Pay runs match.")).toBeVisible();
-    expect(screen.queryByText("No historical Pay runs yet.")).toBeNull();
-    expect(screen.queryAllByRole("listitem")).toEqual([]);
+    await openFilters();
+    fireEvent.click(screen.getByRole("switch", { name: "Overdue" }));
 
-    fireEvent.click(screen.getByRole("link", { name: "Clear filters" }));
-
-    await waitFor(() => expect(location()).toBe("/pay-runs?view=historical"));
-    expect(
-      await screen.findByText("No historical Pay runs yet."),
-    ).toBeVisible();
+    await waitFor(() =>
+      expect(location()).toBe("/pay-runs?view=active&q=acme&overdue"),
+    );
+    expect(chips()).toEqual(["Overdue"]);
+    expect(await listedNames()).toEqual(["Acme monthly"]);
   });
 
-  it("says no Pay runs to track yet, with no filters, when there's nothing to track, however filtered", async () => {
+  it("replaces the history entry, so that going back leaves the list", async () => {
+    renderAt("/pay-groups", { db });
+    fireEvent.click(
+      within(
+        await screen.findByRole("navigation", { name: "Sections" }),
+      ).getByRole("link", { name: "Pay runs" }),
+    );
+    await screen.findByRole("group", { name: "Show Pay runs as" });
+    await pick("Account", "Bolt Logistics");
+    await waitFor(() => expect(location()).toMatch(/^\/pay-runs\?account=/));
+
+    goBack();
+
+    await waitFor(() => expect(location()).toBe("/pay-groups"));
+  });
+
+  it("names an Account the User has no choice of, from another App's link", async () => {
+    renderAt("/pay-runs?view=active&account=unknown", { db });
+
+    expect(await screen.findByText("No Pay runs match")).toBeVisible();
+    expect(screen.getByText("Filters in use: Unknown Account.")).toBeVisible();
+  });
+});
+
+describe("a Pay runs list kept to a Pay group", () => {
+  it("stays so as its filters are cleared, on its first page", async () => {
+    renderAt(`/pay-runs?pay-group=${acme.id}&view=all&page=3&status=blocked`, {
+      db,
+    });
+    await screen.findByText("No Pay runs match");
+
+    removeFilter("Blocked");
+
+    await waitFor(() =>
+      expect(location()).toBe(`/pay-runs?pay-group=${acme.id}&view=all`),
+    );
+    expect(await listedNames()).toEqual(["Acme monthly"]);
+  });
+});
+
+describe("the Pay runs list's empty states", () => {
+  it("names the search that matches nothing, and clears it on the same view", async () => {
+    renderAt(`/pay-runs?view=historical&q=nothing-like-it`, { db });
+
+    expect(await screen.findByText("No Pay runs match")).toBeVisible();
+    expect(
+      screen.getByText("You searched for “nothing-like-it”."),
+    ).toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+
+    await waitFor(() => expect(location()).toBe("/pay-runs?view=historical"));
+    expect(await screen.findByText("No historical Pay runs yet")).toBeVisible();
+  });
+
+  it("says No Pay runs yet, with no filters, when the User may see none, however filtered", async () => {
     renderAt(`/pay-runs?q=bolt&view=historical`);
 
-    expect(await screen.findByText("No Pay runs to track yet.")).toBeVisible();
+    expect(await screen.findByText("No Pay runs yet")).toBeVisible();
     expect(
       screen.queryByRole("searchbox", { name: "Search Pay runs" }),
     ).toBeNull();
@@ -210,16 +260,16 @@ describe("the Pay runs list's rows", () => {
     );
     renderAt(`/pay-runs?view=active&q=calder`, { db });
 
-    const list = await screen.findByRole("list", { name: "Pay runs" });
-    expect(within(list).getByRole("listitem")).toHaveTextContent("Archived");
+    const rows = await rowsIn("Pay runs");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent("Archived");
   });
 
   it("badge no Pay run Archived while its parents aren't", async () => {
     renderAt(`/pay-runs?view=active&q=bolt`, { db });
 
-    const list = await screen.findByRole("list", { name: "Pay runs" });
-    expect(within(list).getByRole("listitem")).not.toHaveTextContent(
-      "Archived",
-    );
+    const rows = await rowsIn("Pay runs");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).not.toHaveTextContent("Archived");
   });
 });

@@ -1,12 +1,12 @@
 import { ArrowTopRightOnSquareIcon } from "@heroicons/react/16/solid";
-import { ArrowLeftIcon } from "@heroicons/react/20/solid";
 import { askFga } from "@poc/fga/react-router.server";
 import { ShellLink } from "@poc/frame/react-router";
 import { useNudges } from "@poc/nudge/react-router";
-import { RecordHeader } from "@poc/ui/components/record-header";
+import { RecordHeader } from "@poc/ui/patterns/record-header";
 import { TabBar } from "@poc/ui/components/tab-bar";
 import { data, Link, Outlet, useLocation } from "react-router";
 
+import { WorkerNotFound } from "../components/not-found";
 import { workerIdentity } from "../components/worker-identity";
 import { timesheetDataContext } from "../data/timesheet.server";
 import { timeDataContext } from "../data/workers.server";
@@ -36,8 +36,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 /**
- * The Worker's header, with a way back to Team's list keeping its search,
- * and Open in Worker, above their tabs, each at its own address keeping
+ * The Worker's header, with Open in Worker, above their tabs, each at its own address keeping
  * Team's query: Time off, which the page's own address shows too,
  * Timesheet, while theirs is shown, and Working pattern.
  */
@@ -57,15 +56,6 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
     <article className="flex flex-col gap-6">
       <RecordHeader
         {...workerIdentity(worker, links)}
-        back={
-          <Link
-            to={{ pathname: sectionPaths.team, search }}
-            aria-label="Back to Team"
-            className="-ml-2 inline-flex size-9 shrink-0 items-center justify-center rounded-md hover:bg-muted"
-          >
-            <ArrowLeftIcon aria-hidden className="size-5" />
-          </Link>
-        }
         // ADR 0013: a link into another App needs no Check; Worker's own
         // gate answers.
         actions={
@@ -108,4 +98,8 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
       <Outlet />
     </article>
   );
+}
+
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  return <WorkerNotFound error={error} />;
 }

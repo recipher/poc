@@ -7,7 +7,7 @@ import {
   today,
   users,
 } from "../config.ts";
-import { expect, open, test } from "../test.ts";
+import { expect, open, pickDate, test } from "../test.ts";
 
 // A Timesheet export of one Worker: sanne exports her own from My
 // timesheet. The seed makes her Timesheet Required, through Acme
@@ -32,10 +32,9 @@ test("downloads one Worker's CSV, with its Stretch, Not worked, Missing and Chan
   await page.getByRole("button", { name: "Export" }).click();
   const dialog = page.getByRole("dialog", { name: "Export Timesheet" });
   // The previous calendar month, To no later than today.
-  await expect(dialog.getByLabel("From")).toHaveValue("2026-05-01");
-  await expect(dialog.getByLabel("To")).toHaveValue("2026-05-31");
-  await expect(dialog.getByLabel("To")).toHaveAttribute("max", today);
-  await dialog.getByLabel("To").fill(today);
+  await expect(dialog.getByLabel("From")).toContainText("1 May 2026");
+  await expect(dialog.getByLabel("To")).toContainText("31 May 2026");
+  await pickDate(page, dialog, "To", today);
 
   const [download] = await Promise.all([
     page.waitForEvent("download"),
@@ -105,13 +104,14 @@ test.describe(`${users.tom.name}, the Owner of ${accountOwnerOf.name}`, () => {
     await expect(page).toHaveURL(
       `${timeUrl}/team?account=${accountOwnerOf.id}`,
     );
-    const filter = list.getByRole("group", { name: "Account" });
-    await expect(filter).toContainText(accountOwnerOf.name);
-    await filter.getByRole("button", { name: "Export" }).click();
+    await expect(
+      list.getByText(`Timesheets of ${accountOwnerOf.name}`),
+    ).toBeVisible();
+    await list.getByRole("button", { name: "Export" }).click();
     const dialog = page.getByRole("dialog", { name: "Export Timesheet" });
     // Last week, Monday to Sunday.
-    await dialog.getByLabel("From").fill("2026-06-08");
-    await dialog.getByLabel("To").fill("2026-06-14");
+    await pickDate(page, dialog, "From", "2026-06-08");
+    await pickDate(page, dialog, "To", "2026-06-14");
 
     const [download] = await Promise.all([
       page.waitForEvent("download"),

@@ -8,7 +8,7 @@ import { entitlementEffectLines } from "../../lib/entitlement-effects";
 import { listed } from "../../lib/listed";
 import type { Type } from "../../lib/policies";
 import type { SetupPreview } from "../../lib/use-setup-preview";
-import { AmberNote } from "./dialog-parts";
+import { WarningNote } from "./dialog-parts";
 import type { Doing, TypeEffects } from "./use-type-effects";
 
 /** What a Policy set up in one go says of what adding it would do. */
@@ -44,12 +44,12 @@ function doingNotes(
   return [...alike].map(([key, { ways, lines }]) => {
     const when = whenText(ways, settingUp);
     return (
-      <AmberNote key={key} label={when} className="flex flex-col gap-1">
+      <WarningNote key={key} label={when}>
         <p className="font-medium">{when}:</p>
         {lines.map((line) => (
           <p key={line}>{line}</p>
         ))}
-      </AmberNote>
+      </WarningNote>
     );
   });
 }
@@ -77,7 +77,7 @@ export function SetupPreviewNote({
   return (
     <>
       {effect && (
-        <AmberNote label={onceAdded} className="flex flex-col gap-1">
+        <WarningNote label={onceAdded}>
           <p className="font-medium">
             {onceAdded}, {listed(names)}{" "}
             {names.length === 1 ? "counts" : "count"} other days:
@@ -85,15 +85,15 @@ export function SetupPreviewNote({
           {switchEffectLines(effect).map((line) => (
             <p key={line}>{line}</p>
           ))}
-        </AmberNote>
+        </WarningNote>
       )}
       {lines.length > 0 && (
-        <AmberNote label={change} className="flex flex-col gap-1">
+        <WarningNote label={change}>
           <p className="font-medium">{change}:</p>
           {lines.map((line) => (
             <p key={line}>{line}</p>
           ))}
-        </AmberNote>
+        </WarningNote>
       )}
     </>
   );

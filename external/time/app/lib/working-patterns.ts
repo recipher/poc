@@ -6,9 +6,11 @@
  * is under it, what's wrong with one about to be saved, and how one is
  * worded. Pure and client-safe; today is always an argument.
  */
+import { formatDate } from "@poc/ui/lib/date";
 import { isoWeekdays, isoWeekdayShortNames } from "@poc/ui/lib/working-weeks";
 
-import { addDays, dayNumber, isoWeekdayOf } from "./days.ts";
+import { addDays, dayNumber, isIsoDate, isoWeekdayOf } from "./days.ts";
+import { exactly, said } from "./said.ts";
 import { durationText } from "./timesheet.ts";
 
 /** One of a Worker's Working patterns. */
@@ -226,11 +228,10 @@ export function patternProblems(
 export const patternProblemText = (
   problem: PatternProblem,
   startDate: string,
-  dateText: (iso: string) => string,
 ) =>
   ({
     noDate: "Choose the date it comes into force.",
-    beforeStartDate: `It can’t come into force before their Start date, ${dateText(startDate)}.`,
+    beforeStartDate: `It can’t come into force before their Start date, ${formatDate(startDate)}.`,
     dateTaken:
       "They already have a Working pattern from that date: edit that one.",
     badCycle: "A cycle runs for 1 to 4 weeks.",
@@ -239,6 +240,41 @@ export const patternProblemText = (
     noDayWorked:
       "At least one day needs a length. A Worker who doesn’t work has Time off or a Leaving date.",
   })[problem];
+
+/** The fields of the dialog that adds or changes one, by where each problem shows. */
+export const patternFields = ["from", "minutes"] as const;
+
+/**
+ * What's wrong with a pattern about to be sent, by field, from the form's own
+ * `values`: `minutes` is each day's length, one that isn't a length left empty.
+ */
+export function patternErrors(
+  values: Record<string, string>,
+  worker: Parameters<typeof patternProblems>[1],
+): Partial<Record<(typeof patternFields)[number], string>> {
+  const { from = "", weeks, minutes = "" } = values;
+  const errors: ReturnType<typeof patternErrors> = {};
+  for (const problem of patternProblems(
+    {
+      from,
+      weeks: Number(weeks),
+      minutes: minutes
+        .split(",")
+        .map((length) => (length === "" ? null : Number(length))),
+    },
+    worker,
+  )) {
+    const field = ["noDate", "beforeStartDate", "dateTaken"].includes(problem)
+      ? "from"
+      : "minutes";
+    errors[field] ??= patternProblemText(problem, worker.startDate);
+  }
+  return errors;
+}
+
+/** As its toasts name it: "Kenji Sato’s Working pattern from 7 Sep 2026". */
+export const patternName = (workerName: string, from: string) =>
+  `${workerName}’s Working pattern${isIsoDate(from) ? ` from ${formatDate(from)}` : ""}`;
 
 /** Where a pattern stands on a day: in force, still to come, or past. */
 export type PatternStatus = "In force" | "Coming" | "Past";
@@ -264,22 +300,19 @@ export interface PatternChange {
 }
 
 /**
- * What `change` to a pattern did, by whom and on which day: "Added by Tom
- * Hughes, 15 Jun 2026", "Moved to 13 Apr 2026 and its days changed by …",
+ * What `change` to a pattern did, by whom and when: "Added by Tom
+ * Hughes, 15 Jun 2026, 09:05", "Moved to 13 Apr 2026 and its days changed by …",
  * "Removed by …".
  */
-export function patternChangeText(
-  change: PatternChange,
-  dateText: (iso: string) => string,
-) {
+export function patternChangeText(change: PatternChange) {
   const { before, after } = change;
-  const by = `by ${change.by.name}, ${dateText(change.at.slice(0, 10))}`;
-  if (change.kind === "added" || before === null) return `Added ${by}`;
-  if (after.removed === true) return `Removed ${by}`;
+  const by = said`by ${change.by.name}, ${exactly(change.at)}`;
+  if (change.kind === "added" || before === null) return said`Added ${by}`;
+  if (after.removed === true) return said`Removed ${by}`;
   const parts = [
-    typeof after.from === "string" ? `Moved to ${dateText(after.from)}` : "",
+    typeof after.from === "string" ? `Moved to ${formatDate(after.from)}` : "",
     "minutes" in after || "weeks" in after ? "days changed" : "",
   ].filter((part) => part !== "");
   const what = parts.join(" and its ");
-  return `${what.charAt(0).toUpperCase()}${what.slice(1)} ${by}`;
+  return said`${what.charAt(0).toUpperCase()}${what.slice(1)} ${by}`;
 }

@@ -49,7 +49,7 @@ export function stepWarningOf(
   if (people.size === 0) {
     return {
       needed: true,
-      text: "Nobody can decide this step now. Requests will wait here for an Administrator.",
+      text: "Nobody can decide this Approval step now. Requests will wait here for an Administrator.",
     };
   }
   const empty = (["workforce_manager", "hr_manager"] as const).filter(

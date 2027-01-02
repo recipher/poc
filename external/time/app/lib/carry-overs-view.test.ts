@@ -33,6 +33,9 @@ describe("A page of the Carry-overs view", () => {
       rows: rows.slice(0, 3),
       page: 1,
       pages: 3,
+      size: 2,
+      // Workers, not rows.
+      total: 5,
     });
     expect(shown(carryOverPageOf(rows, 2, 2).rows)).toEqual([
       "Cleo Annual leave",
@@ -50,7 +53,12 @@ describe("A page of the Carry-overs view", () => {
   });
 
   it("is one empty page when there are no rows", () => {
-    expect(carryOverPageOf([], 2)).toEqual({ rows: [], page: 1, pages: 1 });
+    expect(carryOverPageOf([], 2)).toMatchObject({
+      rows: [],
+      page: 1,
+      pages: 1,
+      total: 0,
+    });
   });
 
   it("holds ten Workers to a page, as the Entitlements view does", () => {

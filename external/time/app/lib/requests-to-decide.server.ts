@@ -87,7 +87,7 @@ const warningsOf = (holds: Partial<Record<RequestWarning, boolean>>) =>
  * does against that alone, with its date and the Worker's others of its Type
  * (`itsFor`). A Limit the Block it's
  * part of breaks is among what approving agrees to, however far from the
- * Leave year shown it is. `colours` are each Type's place in the palette.
+ * Leave year shown it is. `colours` are each Type's Category colour.
  * With `only`, the requests with those ids alone, the others still counted
  * in what's left.
  */

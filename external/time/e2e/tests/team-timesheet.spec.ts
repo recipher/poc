@@ -56,12 +56,14 @@ test("tom corrects Kenji's day from Team's Timesheet tab, announced at the Bus, 
     const list = page.getByRole("region", { name: "Team" });
     const row = list.getByRole("link", { name: new RegExp(askingWorker.name) });
     await expect(row.getByText("9 Missing")).toBeVisible();
-    await list
-      .getByRole("checkbox", { name: "Only with Missing days (9)" })
+    await list.getByRole("button", { name: "Filter" }).click();
+    await page
+      .getByRole("switch", { name: "Only with Missing days (9)" })
       .click();
-    await expect(page).toHaveURL(`${timeUrl}/team?missing=1`);
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(`${timeUrl}/team?missing`);
     await expect(list.getByRole("link", { name: /Missing/ })).toHaveCount(1);
-    await expect(row).toHaveAttribute("href", `/team/${id}?missing=1`);
+    await expect(row).toHaveAttribute("href", `/team/${id}?missing`);
 
     await open(page, `${timeUrl}/team/${id}`);
     await page

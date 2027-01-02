@@ -1,253 +1,182 @@
-import { Checkbox } from "@poc/ui/components/checkbox";
-import { DatePicker } from "@poc/ui/components/date-picker";
-import { Label } from "@poc/ui/components/label";
-import { SearchInput } from "@poc/ui/components/search-input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@poc/ui/components/select";
-import { useId } from "react";
-import { useLocation, useNavigate } from "react-router";
+import { DateRange } from "@poc/ui/components/date-range";
+import { formatDate, formatDateRange } from "@poc/ui/lib/date";
+import { payRunStatusStates } from "@poc/ui/patterns/pay-run-status-badge";
+import type { Filter, FilterValues } from "@poc/ui/patterns/filters";
+import { useAddressFilters } from "@poc/ui/react-router";
 
 import type { Named, PayRunFilterOptions } from "../data/track.server";
-import { type ListFilters, searchWith } from "../lib/pay-run-filters";
+import { type ListFilters, parameters } from "../lib/pay-run-filters";
 import type { PayRunsProgress } from "../lib/pay-run-progress";
 import {
+  accountPartyParameter,
   type ProgressFilters,
-  searchForAccountParty,
-  searchWithinList,
+  withAnyFilter,
 } from "../lib/pay-run-views";
-import { cycleKindLabels, payRunStatusLabels } from "../lib/pay-runs";
+import { withoutTabPages } from "../lib/list-page";
+import { cycleKindLabels, payRunStatuses } from "../lib/pay-runs";
 
-const all = "all";
-
-function FilterSelect({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: string | undefined;
-  options: Named[];
-  onChange: (value: string | undefined) => void;
-}) {
-  return (
-    <Select
-      value={value ?? all}
-      onValueChange={(picked) => onChange(picked === all ? undefined : picked)}
-    >
-      <SelectTrigger aria-label={label} size="sm" className="w-full min-w-0">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value={all}>{`${label}: All`}</SelectItem>
-        {options.map((option) => (
-          <SelectItem key={option.id} value={option.id}>
-            {option.name}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
+/** The address's search and filters, each change staying on the view shown. */
+export function usePayRunFilters() {
+  const address = useAddressFilters();
+  // As the server writes it too: `?overdue`, not `?overdue=`.
+  const search = withoutTabPages(address.search);
+  return {
+    search,
+    change: (changed: FilterValues) =>
+      address.change({ ...changed, ...withAnyFilter(search) }),
+  };
 }
 
-const optionsOf = (labels: Record<string, string>): Named[] =>
-  Object.entries(labels).map(([id, name]) => ({ id, name }));
+const named = (options: readonly Named[]) =>
+  options.map(({ id, name }) => ({ value: id, label: name }));
 
-/** Changes some of `filters` in the address, by `searchFor`, on page one. */
-function useFilterChange(filters: ListFilters, searchFor: typeof searchWith) {
-  const { pathname, search } = useLocation();
-  const navigate = useNavigate();
-  return (changed: ListFilters) =>
-    navigate(
-      { pathname, search: searchFor(search, { ...filters, ...changed }) },
-      { preventScrollReset: true },
-    );
-}
-
-function PayRunSearch({
-  filters,
-  change,
-}: {
-  filters: ListFilters;
-  change: (changed: ListFilters) => void;
-}) {
-  return (
-    <SearchInput
-      label="Search Pay runs"
-      placeholder="Pay group or Legal Entity"
-      value={filters.search ?? ""}
-      onSearch={(query) => change({ search: query.trim() || undefined })}
-    />
-  );
-}
+const labelled = (labels: Record<string, string>) =>
+  Object.entries(labels).map(([value, label]) => ({ value, label }));
 
 /**
- * Keeps Progress to the Pay runs whose next Milestone involves the Account,
- * left out when there are none, unless ticked, so it can be unticked.
+ * The Account filter, for a User with more than one to choose from, or while
+ * it's in use, as a link from another App may have it.
  */
-function AccountPartyFilter({
-  checked,
-  count,
-}: {
-  checked: boolean;
-  count: number;
-}) {
-  const id = useId();
-  const { pathname, search } = useLocation();
-  const navigate = useNavigate();
-  if (count === 0 && !checked) return null;
-  return (
-    <div className="flex items-center gap-2 text-sm md:col-span-full">
-      <Checkbox
-        id={id}
-        checked={checked}
-        onCheckedChange={(narrowed) =>
-          navigate(
-            {
-              pathname,
-              search: searchForAccountParty(search, narrowed === true),
-            },
-            { preventScrollReset: true },
-          )
-        }
-      />
-      <Label htmlFor={id}>
-        Account is a Party to the next Milestone ({count})
-      </Label>
-    </div>
-  );
+export const accountFilters = (
+  accounts: readonly Named[],
+  inUse: string | undefined,
+): Filter[] =>
+  accounts.length > 1 || inUse
+    ? [
+        {
+          kind: "select",
+          name: parameters.accountId,
+          label: "Account",
+          all: "All Accounts",
+          options: named(accounts),
+        },
+      ]
+    : [];
+
+export const legalEntityFilter = (legalEntities: readonly Named[]): Filter => ({
+  kind: "select",
+  name: parameters.legalEntityId,
+  label: "Legal Entity",
+  all: "All Legal Entities",
+  options: named(legalEntities),
+});
+
+const payrollTeamFilter = (operationsTeams: readonly Named[]): Filter => ({
+  kind: "select",
+  name: parameters.operationsTeamId,
+  label: "Payroll team",
+  all: "All Payroll teams",
+  options: named(operationsTeams),
+});
+
+function payDateChip({ payDateFrom: from, payDateTo: to }: ListFilters) {
+  if (from && to) {
+    // The range names its year only where its ends are in different ones.
+    const year =
+      from.slice(0, 4) === to.slice(0, 4) ? ` ${to.slice(0, 4)}` : "";
+    return `Pay date ${formatDateRange(from, to)}${year}`;
+  }
+  if (from) return `Pay date from ${formatDate(from)}`;
+  return to && `Pay date to ${formatDate(to)}`;
 }
 
-/** The List's search, Account and Payroll team filters, and its own. */
-export function ProgressFilterBar({
-  filters,
-  accounts,
-  operationsTeams,
-  accountPartyCount,
-}: {
-  filters: ProgressFilters;
-} & Pick<
-  PayRunsProgress,
-  "accounts" | "operationsTeams" | "accountPartyCount"
->) {
-  const change = useFilterChange(filters, searchWith);
-  return (
-    <div className="grid max-w-5xl gap-2 md:grid-cols-3">
-      <PayRunSearch filters={filters} change={change} />
-      {accounts.length > 1 && (
-        <FilterSelect
-          label="Account"
-          value={filters.accountId}
-          options={accounts}
-          onChange={(accountId) => change({ accountId })}
-        />
-      )}
-      {operationsTeams.length > 1 && (
-        <FilterSelect
-          label="Payroll team"
-          value={filters.operationsTeamId}
-          options={operationsTeams}
-          onChange={(operationsTeamId) => change({ operationsTeamId })}
-        />
-      )}
-      <AccountPartyFilter
-        checked={filters.accountIsParty ?? false}
-        count={accountPartyCount}
-      />
-    </div>
-  );
-}
+const payDateFilter = (
+  filters: ListFilters,
+  change: (changed: FilterValues) => void,
+): Filter => ({
+  kind: "other",
+  names: [parameters.payDateFrom, parameters.payDateTo],
+  label: "Pay date",
+  chip: payDateChip(filters),
+  control: (
+    <DateRange
+      size="sm"
+      first={{
+        name: parameters.payDateFrom,
+        label: "Pay date from",
+        placeholder: "From",
+      }}
+      last={{
+        name: parameters.payDateTo,
+        label: "Pay date to",
+        placeholder: "To",
+      }}
+      value={{
+        first: filters.payDateFrom ?? "",
+        last: filters.payDateTo ?? "",
+      }}
+      onValueChange={({ first, last }) =>
+        change({
+          [parameters.payDateFrom]: first || undefined,
+          [parameters.payDateTo]: last || undefined,
+        })
+      }
+    />
+  ),
+});
 
-export function PayRunFilterBar({
-  filters,
-  options,
-}: {
-  filters: ListFilters;
-  options: PayRunFilterOptions;
-}) {
-  const overdueId = useId();
-  const change = useFilterChange(filters, searchWithinList);
+/** The filters the List offers, `filters` those in use. */
+export const listFilters = (
+  options: PayRunFilterOptions,
+  filters: ListFilters,
+  change: (changed: FilterValues) => void,
+): Filter[] => [
+  ...accountFilters(options.accounts, filters.accountId),
+  legalEntityFilter(options.legalEntities),
+  payrollTeamFilter(options.operationsTeams),
+  {
+    kind: "select",
+    name: parameters.payrollProviderId,
+    label: "Payroll provider",
+    all: "All Payroll providers",
+    options: named(options.payrollProviders),
+  },
+  {
+    kind: "select",
+    name: parameters.cycleKind,
+    label: "Cycle",
+    all: "All Cycles",
+    options: labelled(cycleKindLabels),
+  },
+  {
+    kind: "select",
+    name: parameters.status,
+    label: "Status",
+    all: "All statuses",
+    options: payRunStatuses.map((status) => ({
+      value: status,
+      label: payRunStatusStates[status]?.label ?? status,
+    })),
+  },
+  payDateFilter(filters, change),
+  { kind: "switch", name: parameters.overdue, label: "Overdue" },
+];
 
-  return (
-    <div className="flex flex-col gap-2">
-      <PayRunSearch filters={filters} change={change} />
-      <div className="grid grid-cols-2 gap-2">
-        {options.accounts.length > 1 && (
-          <FilterSelect
-            label="Account"
-            value={filters.accountId}
-            options={options.accounts}
-            onChange={(accountId) => change({ accountId })}
-          />
-        )}
-        <FilterSelect
-          label="Legal Entity"
-          value={filters.legalEntityId}
-          options={options.legalEntities}
-          onChange={(legalEntityId) => change({ legalEntityId })}
-        />
-        <FilterSelect
-          label="Payroll team"
-          value={filters.operationsTeamId}
-          options={options.operationsTeams}
-          onChange={(operationsTeamId) => change({ operationsTeamId })}
-        />
-        <FilterSelect
-          label="Payroll provider"
-          value={filters.payrollProviderId}
-          options={options.payrollProviders}
-          onChange={(payrollProviderId) => change({ payrollProviderId })}
-        />
-        <FilterSelect
-          label="Cycle"
-          value={filters.cycleKind}
-          options={optionsOf(cycleKindLabels)}
-          onChange={(cycleKind) =>
-            change({ cycleKind: cycleKind as ListFilters["cycleKind"] })
-          }
-        />
-        <FilterSelect
-          label="Status"
-          value={filters.status}
-          options={optionsOf(payRunStatusLabels)}
-          onChange={(status) =>
-            change({ status: status as ListFilters["status"] })
-          }
-        />
-        <DatePicker
-          name="from"
-          aria-label="Pay date from"
-          placeholder="Paid from"
-          value={filters.payDateFrom ?? ""}
-          max={filters.payDateTo}
-          onValueChange={(day) => change({ payDateFrom: day || undefined })}
-          className="h-8 min-w-0"
-        />
-        <DatePicker
-          name="to"
-          aria-label="Pay date to"
-          placeholder="Paid to"
-          value={filters.payDateTo ?? ""}
-          min={filters.payDateFrom}
-          onValueChange={(day) => change({ payDateTo: day || undefined })}
-          className="h-8 min-w-0"
-        />
-      </div>
-      <div className="flex items-center gap-2 text-sm">
-        <Checkbox
-          id={overdueId}
-          checked={filters.overdue ?? false}
-          onCheckedChange={(checked) =>
-            change({ overdue: checked === true || undefined })
-          }
-        />
-        <Label htmlFor={overdueId}>Overdue only</Label>
-      </div>
-    </div>
-  );
-}
+/**
+ * The filters Progress offers: of the List's, those with a choice to make, and
+ * its own, which keeps it to the Pay runs whose next Milestone involves the
+ * Account. That's always there, so the panel is never empty and its button
+ * doesn't come and go with the count.
+ */
+export const progressFilters = (
+  {
+    accounts,
+    operationsTeams,
+    accountPartyCount,
+  }: Pick<
+    PayRunsProgress,
+    "accounts" | "operationsTeams" | "accountPartyCount"
+  >,
+  filters: ProgressFilters,
+): Filter[] => [
+  ...accountFilters(accounts, filters.accountId),
+  ...(operationsTeams.length > 1 || filters.operationsTeamId
+    ? [payrollTeamFilter(operationsTeams)]
+    : []),
+  {
+    kind: "switch",
+    name: accountPartyParameter,
+    label: `Account is a Party to the next Milestone (${accountPartyCount})`,
+    chip: "Account is a Party next",
+  },
+];

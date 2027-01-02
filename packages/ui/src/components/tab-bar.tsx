@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { cn } from "../lib/utils";
+import { Count } from "./count";
 
 export interface TabLinkProps {
   href: string;
@@ -15,7 +16,14 @@ export interface DisabledTab {
 }
 
 export type Tab =
-  | { label: string; href: string; current: boolean; disabled?: false }
+  | {
+      label: string;
+      href: string;
+      current: boolean;
+      /** How many are behind it, in a `Count`. */
+      count?: number;
+      disabled?: false;
+    }
   | DisabledTab;
 
 /**
@@ -50,7 +58,12 @@ export function TabBar({
             ) : (
               renderLink({
                 href: tab.href,
-                children: tab.label,
+                children: (
+                  <>
+                    {tab.label}
+                    <Count of={tab.count ?? 0} />
+                  </>
+                ),
                 ...(tab.current ? { "aria-current": "page" as const } : {}),
                 className: cn(
                   "shrink-0 border-b-2 py-2 text-sm font-medium whitespace-nowrap",

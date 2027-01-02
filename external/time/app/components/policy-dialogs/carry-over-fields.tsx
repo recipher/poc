@@ -1,12 +1,6 @@
 import { Button } from "@poc/ui/components/button";
 import { FormField } from "@poc/ui/components/form-field";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@poc/ui/components/select";
+import { Select, SelectTrigger, SelectValue } from "@poc/ui/components/select";
 import { useId, useState } from "react";
 
 import {
@@ -19,16 +13,16 @@ import {
   unitWord,
   unlimited,
 } from "../../lib/policies";
-import { monthsText } from "../../lib/days";
 import { carryOverExample } from "../../lib/carry-over-example";
-import { tickClass } from "../../lib/dialog-form";
-import { FieldError, AmountInput, Suggestion } from "./dialog-parts";
+import { AmountInput, type FieldOf, Suggestion } from "./dialog-parts";
 import { amountOf, typedOf, type Typed } from "./dialog-values";
+import { KeptForChoices } from "./kept-for-choices";
+import { Tick } from "./tick";
 
 export function CarryOverFields({
   initial,
   values,
-  errors,
+  field,
   allowance,
   unit,
   blankCap = false,
@@ -36,7 +30,7 @@ export function CarryOverFields({
 }: {
   initial: CarryOverRule;
   values: Record<string, string> | undefined;
-  errors: Partial<Record<string, string>>;
+  field: FieldOf;
   allowance: number;
   unit: LeaveYearUnit;
   blankCap?: boolean;
@@ -137,38 +131,22 @@ export function CarryOverFields({
       <legend id={legend} className="mb-1 text-sm font-medium">
         Carry-over
       </legend>
-      <label className="flex items-center gap-2">
-        <input
-          type="checkbox"
-          name="carriesOver"
-          className={tickClass}
-          checked={carries}
-          onChange={(event) => setCarries(event.target.checked)}
-        />
+      <Tick name="carriesOver" checked={carries} onTick={setCarries}>
         Unused {unitWord(unit)} carry over
-      </label>
+      </Tick>
       {carries && (
-        <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            name="carryOverNoLimit"
-            className={tickClass}
-            checked={noLimit}
-            onChange={(event) => setNoLimit(event.target.checked)}
-          />
+        <Tick name="carryOverNoLimit" checked={noLimit} onTick={setNoLimit}>
           No limit
-        </label>
+        </Tick>
       )}
       {carries && (
         <div className="flex flex-wrap items-start gap-3">
           {!noLimit && (
             <div className="flex flex-col gap-1">
               <FormField
-                name="carryOverCap"
-                id={`${id}-cap`}
+                {...field("carryOverCap")}
                 label={capLabel}
                 hint={capHint}
-                error={errors.carryOverCap}
               >
                 {(control) => (
                   <AmountInput
@@ -192,12 +170,10 @@ export function CarryOverFields({
             </div>
           )}
           <ExpirySelect
-            id={`${id}-expiry`}
-            name="carryOverExpiry"
+            {...field("carryOverExpiry")}
             label="Carried days last"
             value={expiry}
             onChange={setExpiry}
-            error={errors.carryOverExpiry}
           />
         </div>
       )}
@@ -220,25 +196,20 @@ export function CarryOverFields({
               Remove
             </Button>
           </div>
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              name="secondTierNoLimit"
-              aria-label="No limit in the second Tier"
-              className={tickClass}
-              checked={secondNoLimit}
-              onChange={(event) => setSecondNoLimit(event.target.checked)}
-            />
+          <Tick
+            name="secondTierNoLimit"
+            aria-label="No limit in the second Tier"
+            checked={secondNoLimit}
+            onTick={setSecondNoLimit}
+          >
             No limit
-          </label>
+          </Tick>
           <div className="flex flex-wrap items-start gap-3">
             {!secondNoLimit && (
               <FormField
-                name="secondTierCap"
-                id={`${id}-second-cap`}
+                {...field("secondTierCap")}
                 label={`${capLabel} in the second Tier`}
                 hint={capHint}
-                error={errors.secondTierCap}
               >
                 {(control) => (
                   <AmountInput
@@ -253,12 +224,10 @@ export function CarryOverFields({
               </FormField>
             )}
             <ExpirySelect
-              id={`${id}-second-expiry`}
-              name="secondTierExpiry"
+              {...field("secondTierExpiry")}
               label="Second Tier’s days last"
               value={secondExpiry}
               onChange={setSecondExpiry}
-              error={errors.secondTierExpiry}
             />
           </div>
         </fieldset>
@@ -275,21 +244,14 @@ export function CarryOverFields({
         </Button>
       )}
       {carries && !noLimit && capShown && capDays > allowance && (
-        <p className="text-xs font-medium text-amber-700">
+        <p className="text-xs font-medium text-warning-text">
           More than the Allowance of {amountText(allowance, unit)}: allowed, but
           is it meant?
         </p>
       )}
-      <label className="flex items-center gap-2">
-        <input
-          type="checkbox"
-          name="deficitCarries"
-          className={tickClass}
-          checked={deficit}
-          onChange={(event) => setDeficit(event.target.checked)}
-        />
+      <Tick name="deficitCarries" checked={deficit} onTick={setDeficit}>
         A deficit carries over too
-      </label>
+      </Tick>
       <p className="text-xs text-muted-foreground">
         {carryOverExample(rule, unit)}
       </p>
@@ -298,41 +260,26 @@ export function CarryOverFields({
 }
 
 /** How long a Tier's days last: for good, or 1 to 60 months. */
-function ExpirySelect({
-  id,
-  name,
-  label,
+const ExpirySelect = ({
   value,
   onChange,
-  error,
-}: {
-  id: string;
-  name: string;
+  ...field
+}: ReturnType<FieldOf> & {
   label: string;
   value: string;
   onChange: (value: string) => void;
-  error: string | undefined;
-}) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm leading-none font-medium">
-        {label}
-      </label>
-      <input type="hidden" name={name} value={value} />
-      <Select value={value} onValueChange={onChange}>
-        <SelectTrigger id={id} className="w-40">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="never">For good</SelectItem>
-          {carryOverExpiryMonths.map((months) => (
-            <SelectItem key={months} value={String(months)}>
-              For {monthsText(months)}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      {error && <FieldError>{error}</FieldError>}
-    </div>
-  );
-}
+}) => (
+  <FormField {...field}>
+    {(control) => (
+      <>
+        <input type="hidden" name={field.name} value={value} />
+        <Select value={value} onValueChange={onChange}>
+          <SelectTrigger {...control} className="w-40">
+            <SelectValue />
+          </SelectTrigger>
+          <KeptForChoices months={carryOverExpiryMonths} />
+        </Select>
+      </>
+    )}
+  </FormField>
+);

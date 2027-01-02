@@ -7,39 +7,29 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@poc/ui/components/select";
-import { useId } from "react";
 
 import { mostBackdatingDays } from "../../lib/policies";
+import type { FieldOf } from "./dialog-parts";
 
 export function BackdatingFields({
   backdating,
   onBackdating,
   days,
-  errors,
+  field,
 }: {
   backdating: string;
   onBackdating: (backdating: string) => void;
   days: string;
-  errors: Partial<Record<string, string>>;
+  field: FieldOf;
 }) {
-  const id = useId();
   return (
     <div className="flex flex-wrap items-start gap-3">
-      <FormField
-        name="backdating"
-        id={`${id}-backdating`}
-        label="Backdating"
-        error={errors.backdating}
-      >
+      <FormField {...field("backdating")} label="Backdating">
         {(control) => (
           <>
             <input type="hidden" name="backdating" value={backdating} />
             <Select value={backdating} onValueChange={onBackdating}>
-              <SelectTrigger
-                id={control.id}
-                aria-describedby={control["aria-describedby"]}
-                aria-invalid={control["aria-invalid"]}
-              >
+              <SelectTrigger {...control}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -56,11 +46,9 @@ export function BackdatingFields({
       {backdating === "days" && (
         <div className="w-24">
           <FormField
-            name="backdatingDays"
-            id={`${id}-days`}
+            {...field("backdatingDays")}
             label="Days back"
             hint={`1 to ${mostBackdatingDays}`}
-            error={errors.backdatingDays}
           >
             {(control) => (
               <Input

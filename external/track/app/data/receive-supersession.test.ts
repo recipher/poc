@@ -447,7 +447,7 @@ describe("a higher Schedule version", () => {
       }),
       expect.objectContaining({ name: "Pay date", state: "pending" }),
     ]);
-    expect(await track.listPayRunNotes(payRunId)).toEqual([
+    expect((await track.listPayRunNotes(payRunId))?.notes).toEqual([
       expect.objectContaining({ text: "Client is late again" }),
     ]);
   });

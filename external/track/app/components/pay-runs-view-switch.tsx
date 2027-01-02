@@ -1,11 +1,16 @@
 import { ViewSwitch } from "@poc/ui/components/view-switch";
-import { Link, useLocation } from "react-router";
+import { Link } from "react-router";
 
 import { searchForList, searchForProgress } from "../lib/pay-run-views";
 
-/** The way between Pay runs' two layouts, from either. */
-export function PayRunsViewSwitch({ shown }: { shown: "progress" | "list" }) {
-  const { search } = useLocation();
+/** The way between Pay runs' two layouts, from either, keeping `search`. */
+export function PayRunsViewSwitch({
+  shown,
+  search,
+}: {
+  shown: "progress" | "list";
+  search: string;
+}) {
   return (
     <ViewSwitch
       label="Show Pay runs as"

@@ -21,6 +21,7 @@ import { noCarryOver, type TypeSettings } from "../lib/policies";
 import type { SchedulingRule } from "../lib/scheduling";
 import { location, renderAt } from "../test/render";
 import { press } from "../test/press";
+import { findToast } from "../test/toasts";
 import { chooseOption } from "../test/select";
 import {
   choose,
@@ -105,6 +106,9 @@ describe("setting a Policy up in one go", () => {
 
     // Added, it leaves without a warning.
     await waitFor(() => expect(location()).toBe("/policies/BW"));
+    expect(await findToast("status")).toHaveTextContent(
+      "Added Botswana’s Policy",
+    );
     expect(await stored("BW")).toMatchObject({
       leaveYear: { day: 6, month: 4 },
       entries: { [leave.id]: perYear(30) },
@@ -606,6 +610,25 @@ describe("setting a Policy up in one go", () => {
     expect(form.getByRole("button", { name: "Open" })).toBeEnabled();
   });
 
+  it("keeps the setup, and says so, where adding it fails unexpectedly", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const page = await setUp("NA", undefined, {
+      ...policies,
+      addPolicyWith: () => Promise.reject(new Error("The database is down")),
+    });
+    await press(await setHere(page, "Timesheet"), /^As /);
+    await review(page);
+    await press(page, "Add Policy");
+    expect(await findToast("alert")).toHaveTextContent(
+      "Couldn’t add Namibia’s Policy: something went wrong. Try again.",
+    );
+    expect(location()).toBe("/policies/set-up/NA");
+    expect(page.getByRole("region", { name: "Review" })).toBeVisible();
+    await waitFor(() =>
+      expect(page.getByRole("button", { name: "Add Policy" })).toBeEnabled(),
+    );
+  });
+
   it("finds no Account or Country there isn't, and is refused to a User who can't manage Policies", async () => {
     for (const at of ["XX", "PH/nobody"]) {
       renderAt(`/policies/set-up/${at}`, data, {
@@ -645,7 +668,7 @@ describe("leaving the page", () => {
     await review(page);
     expect(closing()).toBe(true);
 
-    fireEvent.click(page.getByRole("link", { name: "Policies" }));
+    fireEvent.click(page.getByRole("link", { name: "Back to Policies" }));
     fireEvent.click(
       within(await leaveDialog()).getByRole("button", { name: "Stay" }),
     );
@@ -654,12 +677,12 @@ describe("leaving the page", () => {
     expect(row(page, "Timesheet").getByText("Optional")).toBeVisible();
 
     // Dismissing it stays too.
-    fireEvent.click(page.getByRole("link", { name: "Policies" }));
+    fireEvent.click(page.getByRole("link", { name: "Back to Policies" }));
     fireEvent.keyDown(await leaveDialog(), { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(location()).toBe("/policies/set-up/LA");
 
-    fireEvent.click(page.getByRole("link", { name: "Policies" }));
+    fireEvent.click(page.getByRole("link", { name: "Back to Policies" }));
     fireEvent.click(
       within(await leaveDialog()).getByRole("button", { name: "Leave" }),
     );
@@ -682,7 +705,7 @@ describe("leaving the page", () => {
     // Opened, and left as it is.
     await setHere(page, "Timesheet");
     expect(closing()).toBe(false);
-    fireEvent.click(page.getByRole("link", { name: "Policies" }));
+    fireEvent.click(page.getByRole("link", { name: "Back to Policies" }));
     await waitFor(() => expect(location()).toBe("/policies/default"));
   });
 });
@@ -771,7 +794,7 @@ describe("what the Shell is told would be lost", () => {
     await review(page);
     await waitFor(() => expect(told()).toEqual(lost));
 
-    fireEvent.click(page.getByRole("link", { name: "Policies" }));
+    fireEvent.click(page.getByRole("link", { name: "Back to Policies" }));
     const dialog = within(await screen.findByRole("alertdialog"));
     fireEvent.click(dialog.getByRole("button", { name: "Leave" }));
     await waitFor(() => expect(location()).toBe("/policies/default"));
@@ -799,7 +822,7 @@ describe("on a phone", () => {
     const leaveYear = await chosen(page, "Leave year starts");
     await press(leaveYear, "Set here");
     type(leaveYear, "Day", "9");
-    await press(leaveYear, "All settings");
+    await press(leaveYear, "Back to all settings");
     await row(page, "Leave year starts").findByText("9 January");
     expect(page.queryByRole("spinbutton", { name: "Day" })).toBeNull();
     expect(page.getByText("Next: Holidays")).toBeVisible();

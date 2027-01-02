@@ -1,5 +1,8 @@
+import { UserGroupIcon } from "@heroicons/react/20/solid";
+import { NothingChosen } from "@poc/ui/patterns/empty-state";
+
+import { payGroupNoun } from "../lib/nouns";
+
 export default function PayGroupsIndex() {
-  return (
-    <div className="text-sm text-muted-foreground">Select a Pay group</div>
-  );
+  return <NothingChosen icon={UserGroupIcon} noun={payGroupNoun} />;
 }

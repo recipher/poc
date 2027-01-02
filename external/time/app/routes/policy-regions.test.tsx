@@ -8,8 +8,9 @@ import {
 import { describe, expect, it } from "vitest";
 
 import { seededAccount } from "../../db/seeded-accounts.ts";
-import { dialog, grid, perYear, policyPages } from "../test/policy-page";
+import { asked, dialog, grid, perYear, policyPages } from "../test/policy-page";
 import { choose, review, setupPage, type } from "../test/policy-setup";
+import { policyRow, policyRows } from "../test/list";
 import { press } from "../test/press";
 import { contextOf, location, renderAt } from "../test/render";
 import { setUpDay } from "../test/set-up-day.ts";
@@ -24,7 +25,7 @@ const { data, alice, policies, entitlements, open, offered, addedPolicy } =
 const acme = seededAccount("Acme Construction");
 
 const list = async () =>
-  within(await screen.findByRole("navigation", { name: "Policies list" }));
+  within(await screen.findByRole("region", { name: "Policies" }));
 
 async function adding(country: string, noun: string, region: string) {
   open("/policies/default");
@@ -86,15 +87,13 @@ describe("a Region Policy", () => {
 
     await waitFor(async () =>
       expect(
-        (await list()).queryByRole("link", { name: /^Default/ }),
-      ).toBeNull(),
+        (await policyRows()).map((row) => row.textContent.replace(/\d.*/, "")),
+      ).toEqual(["India", "KarnatakaState or union territory · "]),
     );
-    const region = (await list()).getByRole("link", { name: /^Karnataka, / });
-    expect(region).toHaveAttribute("href", "/policies/IN/regions/IN-KA");
-    const links = within((await list()).getByRole("list")).getAllByRole("link");
-    expect(
-      links.map((link) => link.getAttribute("aria-label")?.split(",")[0]),
-    ).toEqual(["India", "Karnataka"]);
+    expect(await policyRow(/^Karnataka/)).toHaveAttribute(
+      "href",
+      "/policies/IN/regions/IN-KA?q=karnat",
+    );
   });
 
   it("sets a Type its own way, withdraws it, hands it back, and is removed and revived", async () => {
@@ -112,6 +111,7 @@ describe("a Region Policy", () => {
     await press(form, "Save");
     fireEvent.click(await cell(/^Region edited leave: 30 days/));
     await press(await dialog(), "Withdraw in São Paulo");
+    await press(await asked(), "Withdraw");
     fireEvent.click(await cell(/^Region edited leave: Withdrawn/i));
     await press(await dialog(), "Use Default");
     await cell(/^Region edited leave: 25 days/);
@@ -119,6 +119,7 @@ describe("a Region Policy", () => {
     fireEvent.click(
       await screen.findByRole("button", { name: "Remove São Paulo’s Policy" }),
     );
+    await press(await dialog(), "Remove");
     expect(
       await screen.findByRole("heading", {
         name: "No Policy for São Paulo yet",

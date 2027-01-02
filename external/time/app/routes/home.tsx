@@ -1,7 +1,7 @@
 import { UsersIcon } from "@heroicons/react/20/solid";
 import { AppHeader } from "@poc/chrome/components/app-header";
 import { askFga } from "@poc/fga/react-router.server";
-import { EmptyState } from "@poc/ui/components/empty-state";
+import { EmptyState } from "@poc/ui/patterns/empty-state";
 import { redirect } from "react-router";
 
 import { hasApprovals } from "../lib/approval-access.server";

@@ -7,6 +7,8 @@ import {
   SelectValue,
 } from "@poc/ui/components/select";
 
+import type { FieldOf } from "./dialog-parts";
+
 import {
   type CanBeTaken,
   canBeTakenChoices,
@@ -31,23 +33,21 @@ export type CanBeTakenChoice = CanBeTaken | "inherit";
  * earned monthly, and otherwise sent as it was, so going back keeps it.
  */
 export function CanBeTakenField({
-  id,
+  field,
   isDefault,
   own,
   above,
   monthly,
   chosen,
   onChosen,
-  error,
 }: {
-  id: string;
+  field: FieldOf;
   isDefault: boolean;
   own: CanBeTaken | null | undefined;
   above: CanBeTaken | null | undefined;
   monthly: boolean;
   chosen: CanBeTakenChoice;
   onChosen: (chosen: CanBeTakenChoice) => void;
-  error: string | undefined;
 }) {
   const inherited = above ?? "asEarned";
   // The Default Policy's goes unsaid where it's as it's earned, as nothing
@@ -60,11 +60,9 @@ export function CanBeTakenField({
   if (!monthly) return sent;
   return (
     <FormField
-      name="canBeTaken"
-      id={id}
+      {...field("canBeTaken")}
       label="Can be taken"
       hint={hints[chosen === "inherit" ? inherited : chosen]}
-      error={error}
     >
       {(control) => (
         <>
@@ -73,11 +71,7 @@ export function CanBeTakenField({
             value={chosen}
             onValueChange={(value) => onChosen(value as CanBeTakenChoice)}
           >
-            <SelectTrigger
-              id={control.id}
-              aria-describedby={control["aria-describedby"]}
-              aria-invalid={control["aria-invalid"]}
-            >
+            <SelectTrigger {...control}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

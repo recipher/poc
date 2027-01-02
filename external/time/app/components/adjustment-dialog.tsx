@@ -2,7 +2,9 @@ import { Button } from "@poc/ui/components/button";
 import { DialogFooter } from "@poc/ui/components/dialog";
 import { FormField } from "@poc/ui/components/form-field";
 import { Input } from "@poc/ui/components/input";
+import { Moment } from "@poc/ui/components/moment";
 import { Textarea } from "@poc/ui/components/textarea";
+import { formatDate } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
 import { useId, useState } from "react";
 
@@ -30,7 +32,6 @@ import {
   type EmployedDates,
 } from "../lib/carry-overs-explained";
 import { partLabelOf } from "../lib/carry-overs";
-import { shortDayText } from "../lib/days";
 import type { TypeEntitlement } from "../lib/entitlements";
 import type { LeaveYearBounds } from "../lib/leave-year";
 import { leaveYearDatesText } from "../lib/leave-year-names";
@@ -44,10 +45,18 @@ import { countsEveryDay, heldInMinutes, partsOfOne } from "../lib/unit-facts";
 import { hoursAndMinutesOf } from "../lib/units";
 import { ExtensionForm } from "./extension-form";
 import { yearlyTotalOf } from "../lib/yearly-additions";
-import { HoursAndMinutes } from "./hours-and-minutes";
-import { tickClass, useDialogForm } from "../lib/dialog-form";
-import { Buttons, FormDialog, FormError } from "./policy-dialogs/dialog-parts";
+import { Choice } from "./field";
+import { HoursAndMinutes } from "./number-parts";
+import { useDialogForm } from "../lib/dialog-form";
+import { toastFields } from "../lib/time-off-toasts";
+import {
+  Buttons,
+  FormDialog,
+  FormError,
+  HiddenFields,
+} from "./policy-dialogs/dialog-parts";
 import { RecordBadge } from "./record-badge";
+import { Said } from "./said";
 import { YearlyAdditionForm, type YearlyGiving } from "./yearly-addition-form";
 
 export interface AdjustedCell {
@@ -136,7 +145,12 @@ function Extension({ cell, close }: { cell: AdjustedCell; close: () => void }) {
   const carriedIn = cell.entitlement.current.carryOvers?.at(-1);
   if (!carriedIn || cell.entitlement.closed.current) return null;
   return (
-    <ExtensionForm worker={cell.worker} carryOver={carriedIn} close={close} />
+    <ExtensionForm
+      worker={cell.worker}
+      typeName={cell.entitlement.type.name}
+      carryOver={carriedIn}
+      close={close}
+    />
   );
 }
 
@@ -294,7 +308,7 @@ function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
             }
             days="–"
           >
-            {none ?? "None."}
+            {none ?? "Nothing carried over."}
           </Entry>
         ) : (
           carryOvers.flatMap((carryOver, index) => {
@@ -320,9 +334,9 @@ function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
                   history,
                   typeName,
                   partUses?.[index],
-                ).map((sentence) => (
-                  <span key={sentence} className="block">
-                    {sentence}
+                ).map((sentence, index) => (
+                  <span key={index} className="block">
+                    <Said words={sentence} />
                   </span>
                 ))}
               </Entry>,
@@ -330,7 +344,7 @@ function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
                 ? [
                     <Entry
                       key={`${carryOver.id}-lapse`}
-                      label={`Lapsed on ${shortDayText(use.expiryDate)}`}
+                      label={`Lapsed on ${formatDate(use.expiryDate)}`}
                       days={signed(-use.lapse)}
                     />,
                   ]
@@ -350,7 +364,7 @@ function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
                     ? [
                         <Entry
                           key={`${carryOver.id}-part-${partIndex}-lapse`}
-                          label={`Lapsed on ${shortDayText(partUse.expiryDate)}`}
+                          label={`Lapsed on ${formatDate(partUse.expiryDate)}`}
                           days={signed(-partUse.lapse)}
                         />,
                       ]
@@ -367,8 +381,7 @@ function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
               <>
                 <RecordBadge kind="adjustment" />
                 <span className="text-xs text-muted-foreground">
-                  {adjustment.madeBy.name},{" "}
-                  {shortDayText(adjustment.madeAt.slice(0, 10))}
+                  {adjustment.madeBy.name}, <Moment at={adjustment.madeAt} />
                 </span>
               </>
             }
@@ -390,7 +403,7 @@ function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
 function nextYearText({ entitlement, current }: AdjustedCell) {
   const { forecast, endsCarryingNothing } = entitlement;
   if (endsCarryingNothing) return undefined;
-  const fixed = `Next Leave year’s Carry-over is fixed when this one ends, on ${shortDayText(current.end)}.`;
+  const fixed = `Next Leave year’s Carry-over is fixed when this one ends, on ${formatDate(current.end)}.`;
   const end = forecast && yearEndText(forecast, entitlement.unit);
   const forecastText = end
     ? ` ${end.when} ${end.what}${end.detail ? `, ${end.detail}` : ""}.`
@@ -408,7 +421,7 @@ function AdjustmentForm({
   close: () => void;
 }) {
   const id = useId();
-  const { fetcher, saving, errors, values } = useDialogForm(close);
+  const { fetcher, form, saving, errors, values } = useDialogForm(close);
   const [days, setDays] = useState(
     values?.days ?? (cell.fix ? String(cell.fix.days) : ""),
   );
@@ -456,6 +469,7 @@ function AdjustmentForm({
 
   return (
     <fetcher.Form
+      ref={form}
       method="post"
       // The action is the authority, its errors shown by each field.
       noValidate
@@ -464,33 +478,35 @@ function AdjustmentForm({
     >
       <MadeUp cell={cell} today={today} />
       <input type="hidden" name="intent" value="add-adjustment" />
+      <HiddenFields
+        fields={toastFields(
+          "adjust",
+          `${worker.name}’s ${entitlement.type.name}`,
+        )}
+      />
       <input type="hidden" name="workerId" value={worker.id} />
       <input type="hidden" name="typeId" value={entitlement.type.id} />
       <input type="hidden" name="unit" value={unit} />
-      <fieldset className="flex flex-col gap-1.5">
-        <legend className="mb-1.5 text-sm font-medium">Leave year</legend>
-        {(["this", "next"] as const).map((option) => (
-          <label key={option} className="flex items-center gap-2 text-sm">
-            <input
-              type="radio"
-              name="leaveYear"
-              value={option}
-              className={tickClass}
-              checked={leaveYear === option}
-              onChange={() => setLeaveYear(option)}
-            />
-            {option === "this"
-              ? `This Leave year, ${leaveYearDatesText(cell.current)}`
-              : `Next Leave year, ${leaveYearDatesText(cell.next)}`}
-          </label>
-        ))}
-        {carriedIn && (
-          <span className="text-xs text-muted-foreground">
-            The Leave year to {shortDayText(carriedIn.yearLastDay)} has ended
-            and takes no Adjustments.
-          </span>
-        )}
-      </fieldset>
+      <Choice
+        name="leaveYear"
+        label="Leave year"
+        value={leaveYear}
+        onChange={setLeaveYear}
+        options={[
+          {
+            value: "this",
+            label: `This Leave year, ${leaveYearDatesText(cell.current)}`,
+          },
+          {
+            value: "next",
+            label: `Next Leave year, ${leaveYearDatesText(cell.next)}`,
+          },
+        ]}
+        hint={
+          carriedIn &&
+          `The Leave year to ${formatDate(carriedIn.yearLastDay)} has ended and takes no Adjustments.`
+        }
+      />
       {closed ? (
         <>
           <p className="text-sm text-muted-foreground">

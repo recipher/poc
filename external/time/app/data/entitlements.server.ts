@@ -17,6 +17,7 @@ import {
   leaveYearHolding,
   yearHoldingIn,
 } from "../lib/leave-year.ts";
+import type { Paged } from "../lib/paged.ts";
 import { isLeaveYearUnit } from "../lib/policies.ts";
 import { ulid } from "../lib/ulid.ts";
 import {
@@ -183,7 +184,7 @@ export interface EntitlementsData {
   searchWorkers(
     query: string,
     options: { page: number; size?: number },
-  ): Promise<{ workers: EntitlementsWorker[]; page: number; pages: number }>;
+  ): Promise<Paged & { workers: EntitlementsWorker[] }>;
   leaveYearFigures(
     workerIds: readonly string[],
     asked: FiguresAsked,
@@ -321,7 +322,8 @@ export function createEntitlementsData(
       const { count } = await found
         .select((eb) => eb.fn.countAll<string>().as("count"))
         .executeTakeFirstOrThrow();
-      const pages = pagesOf(Number(count), size);
+      const total = Number(count);
+      const pages = pagesOf(total, size);
       const shown = shownPage(page, pages);
       const workers = await found
         .select([
@@ -350,6 +352,8 @@ export function createEntitlementsData(
         })),
         page: shown,
         pages,
+        size,
+        total,
       };
     },
 

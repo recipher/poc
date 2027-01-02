@@ -1,8 +1,11 @@
 import { PencilIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
+import { Moment } from "@poc/ui/components/moment";
 import { Pager } from "@poc/ui/components/pager";
+import { Table, TableBody, TableHeader } from "@poc/ui/components/table";
+import { formatDate } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
-import { useId } from "react";
+import { type ReactNode, useId } from "react";
 import { Link } from "react-router";
 
 import { allThatsLeft, potAmountText } from "../lib/balance-text";
@@ -20,7 +23,7 @@ import {
   type CarryOverRow,
   type ComingYearEnd,
 } from "../lib/carry-overs-view";
-import { dayBesideText, shortDayText } from "../lib/days";
+import { dayBesideText } from "../lib/days";
 import {
   carryOverText,
   type LeaveYearUnit,
@@ -28,11 +31,30 @@ import {
 } from "../lib/policies";
 import type { AdjustedCell } from "./adjustment-dialog";
 import { countedText } from "../lib/units";
+import { PlainCell, PlainHead, PlainRow } from "./plain-table";
 import { WorkerPlace } from "./worker-place";
 
-const th = "py-2 pr-4 font-medium whitespace-nowrap";
-const td = "py-2 pr-4 align-top tabular-nums";
-const amber = "text-amber-700 dark:text-amber-400";
+const heading = "px-3 py-2 whitespace-nowrap";
+const workerCell = "px-3 py-2 text-left align-top";
+const cell = "px-3 py-2 tabular-nums";
+const line = "px-3 py-2 whitespace-nowrap tabular-nums";
+
+/** The line under a row, fainter between those of one Worker. */
+const under = (rows: readonly { worker: { id: string } }[], index: number) =>
+  rows[index + 1]?.worker.id === rows[index]!.worker.id &&
+  "border-dashed border-border/60";
+
+/** How many rows a Worker's name is beside, on the first of theirs, else none. */
+const besideRows = (
+  rows: readonly { worker: { id: string } }[],
+  index: number,
+) => {
+  const { id } = rows[index]!.worker;
+  return rows[index - 1]?.worker.id === id
+    ? 0
+    : rows.filter(({ worker }) => worker.id === id).length;
+};
+const amber = "text-warning-text";
 
 const leftCell = (left: number, unit: LeaveYearUnit) =>
   left < 0 ? `${potAmountText(-left, unit)} over` : potAmountText(left, unit);
@@ -109,7 +131,7 @@ function UseBy({ row }: { row: CarryOverRow }) {
 }
 
 /**
- * The Carry-overs view: its filters, each with its count, page `page` of
+ * The Carry-overs view: page `page` of
  * the rows per Worker and Type with a Carry-over grouped by Worker, ten
  * Workers to a page, each with Adjust, which opens the Adjustment dialog
  * with the first fix filled in; and beneath, page `comingPage` of the
@@ -120,7 +142,7 @@ export function CarryOversView({
   rows,
   coming,
   filter,
-  filterHref,
+  nothing,
   page,
   pageHref,
   comingPage,
@@ -130,8 +152,8 @@ export function CarryOversView({
   rows: CarryOverRow[];
   coming: ComingYearEnd[];
   filter?: CarryOverFilter;
-  /** Where a filter (or none, for All) takes the view, on its first page. */
-  filterHref: (filter: CarryOverFilter | undefined) => string;
+  /** In place of the rows, where there are none. */
+  nothing: ReactNode;
   page: number;
   /** Where a page of the rows the filter leaves takes the view. */
   pageHref: (page: number) => string;
@@ -143,89 +165,65 @@ export function CarryOversView({
   const test = carryOverFilters.find(({ key }) => key === filter)?.test;
   const filtered = carryOverPageOf(test ? rows.filter(test) : rows, page);
   const shown = filtered.rows;
-  const chip = (current: boolean) =>
-    cn(
-      "rounded-full border px-3 py-0.5",
-      current
-        ? "border-foreground bg-foreground text-background"
-        : "text-muted-foreground hover:text-foreground",
-    );
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <div
-        role="group"
-        aria-label="Filters"
-        className="flex flex-wrap gap-2 text-sm"
-      >
-        <Link
-          to={filterHref(undefined)}
-          preventScrollReset
-          replace
-          aria-current={filter === undefined ? "true" : undefined}
-          className={chip(filter === undefined)}
-        >
-          All <span className="tabular-nums">{rows.length}</span>
-        </Link>
-        {carryOverFilters.map(({ key, name, test }) => (
-          <Link
-            key={key}
-            to={filterHref(key)}
-            preventScrollReset
-            replace
-            aria-current={filter === key ? "true" : undefined}
-            className={chip(filter === key)}
-          >
-            {name}{" "}
-            <span className="tabular-nums">{rows.filter(test).length}</span>
-          </Link>
-        ))}
-      </div>
       <div className="flex w-fit max-w-full min-w-0 flex-col gap-4">
         {shown.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {rows.length === 0 ? "No Carry-overs." : "None."}
-          </p>
+          nothing
         ) : (
-          <div className="overflow-x-auto">
-            <table aria-label="Carry-overs" className="text-sm">
-              <thead>
-                <tr className="border-b text-left">
-                  <th className={cn(th, "min-w-48")}>Worker</th>
-                  <th className={th}>Type</th>
-                  <th className={th}>Year ended</th>
-                  <th className={th}>Left</th>
-                  <th className={th}>Carried</th>
-                  <th className={th}>Didn’t carry</th>
-                  <th className={th}>Use by</th>
-                  <th className={th}>Fixed by</th>
-                  <th className={th}>Adjusted since</th>
-                  <th>
-                    <span className="sr-only">Adjust</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((row, index) => (
-                  <CarryOverTableRow
-                    key={`${row.worker.id}-${row.entitlement.type.id}`}
-                    row={row}
-                    span={
-                      shown[index - 1]?.worker.id === row.worker.id
-                        ? 0
-                        : shown.filter(
-                            ({ worker }) => worker.id === row.worker.id,
-                          ).length
-                    }
-                    adjust={adjust}
-                  />
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Table aria-label="Carry-overs">
+            <TableHeader>
+              <PlainRow>
+                <PlainHead scope="col" className={cn(heading, "min-w-48")}>
+                  Worker
+                </PlainHead>
+                <PlainHead scope="col" className={heading}>
+                  Type
+                </PlainHead>
+                <PlainHead scope="col" className={heading}>
+                  Year ended
+                </PlainHead>
+                <PlainHead scope="col" className={heading}>
+                  Left
+                </PlainHead>
+                <PlainHead scope="col" className={heading}>
+                  Carried
+                </PlainHead>
+                <PlainHead scope="col" className={heading}>
+                  Didn’t carry
+                </PlainHead>
+                <PlainHead scope="col" className={heading}>
+                  Use by
+                </PlainHead>
+                <PlainHead scope="col" className={heading}>
+                  Fixed by
+                </PlainHead>
+                <PlainHead scope="col" className={heading}>
+                  Adjusted since
+                </PlainHead>
+                <PlainHead scope="col">
+                  <span className="sr-only">Adjust</span>
+                </PlainHead>
+              </PlainRow>
+            </TableHeader>
+            <TableBody>
+              {shown.map((row, index) => (
+                <CarryOverTableRow
+                  key={`${row.worker.id}-${row.entitlement.type.id}`}
+                  row={row}
+                  span={besideRows(shown, index)}
+                  className={under(shown, index)}
+                  adjust={adjust}
+                />
+              ))}
+            </TableBody>
+          </Table>
         )}
         <Pager
           page={filtered.page}
           pages={filtered.pages}
+          size={filtered.size}
+          total={filtered.total}
           href={pageHref}
           renderLink={({ href, ...props }) => (
             <Link to={href} preventScrollReset {...props} />
@@ -243,17 +241,17 @@ export function CarryOversView({
 
 /**
  * One Worker's Carry-over of one Type: the Worker named on their first
- * row, spanning `span` rows, none on the rest. Its Adjust, an icon alone
- * named by its label, shows while the row is hovered or focused; the row
- * itself isn't highlighted, as a Worker's rows are grouped.
+ * row, spanning `span` rows, none on the rest.
  */
 function CarryOverTableRow({
   row,
   span,
+  className,
   adjust,
 }: {
   row: CarryOverRow;
   span: number;
+  className: string | false;
   adjust: (cell: AdjustedCell) => void;
 }) {
   const { worker, entitlement, carryOver, history } = row;
@@ -273,35 +271,30 @@ function CarryOverTableRow({
           : `${potAmountText(before.leftOver, wasUnit)} left`
         : undefined;
   return (
-    <tr
+    <PlainRow
       aria-label={`${worker.name}, ${entitlement.type.name}`}
-      className={cn(
-        "group",
-        span > 0 ? "border-t" : "border-t border-dashed border-border/60",
-      )}
+      className={cn(className)}
     >
       {span > 0 && (
-        <th
-          scope="row"
-          rowSpan={span}
-          className="py-2 pr-4 text-left align-top font-medium"
-        >
+        <PlainHead scope="row" rowSpan={span} className={workerCell}>
           {worker.name}
           <WorkerPlace {...worker} />
-        </th>
+        </PlainHead>
       )}
-      <td className={cn(td, "whitespace-nowrap")}>{entitlement.type.name}</td>
-      <td className={cn(td, "whitespace-nowrap")}>
-        {shortDayText(carryOver.yearLastDay)}
+      <PlainCell className={line}>{entitlement.type.name}</PlainCell>
+      <PlainCell className={line}>
+        {formatDate(carryOver.yearLastDay)}
         {fixing && (
           <span className="block text-xs text-muted-foreground">
-            fixed again {shortDayText(fixing.at.slice(0, 10))}
+            fixed again <Moment at={fixing.at} />
             {wasText && `, from ${wasText}`}
           </span>
         )}
-      </td>
-      <td className={td}>{leftCell(carryOver.leftOver, unit)}</td>
-      <td className={cn(td, "whitespace-nowrap")}>
+      </PlainCell>
+      <PlainCell className={cell}>
+        {leftCell(carryOver.leftOver, unit)}
+      </PlainCell>
+      <PlainCell className={line}>
         <span className="font-medium">
           {carryOver.days === 0 ? "0" : signedText(carryOver.days, unit)}
         </span>
@@ -326,8 +319,8 @@ function CarryOverTableRow({
               </span>
             </span>
           ))}
-      </td>
-      <td className={cn(td, "whitespace-nowrap")}>
+      </PlainCell>
+      <PlainCell className={line}>
         {cappedOff > 0
           ? `${potAmountText(cappedOff, unit)} lapsed`
           : writtenOff > 0
@@ -335,11 +328,11 @@ function CarryOverTableRow({
             : notCarried > 0
               ? `${potAmountText(notCarried, unit)} not carried`
               : "–"}
-      </td>
-      <td className={cn(td, "whitespace-nowrap")}>
+      </PlainCell>
+      <PlainCell className={line}>
         <UseBy row={row} />
-      </td>
-      <td className="max-w-56 py-2 pr-4 align-top text-xs text-muted-foreground">
+      </PlainCell>
+      <PlainCell className="max-w-56 min-w-40 px-3 py-2 text-xs text-muted-foreground">
         {carryOverText(carryOver.rule, ", ", unit)}
         {carryOver.rule.protectedBy.length > 0 && (
           <span className="block">
@@ -356,8 +349,8 @@ function CarryOverTableRow({
         {row.policyChanged && (
           <span className={cn("block", amber)}>{row.policyChanged}</span>
         )}
-      </td>
-      <td className="max-w-64 py-2 pr-4 align-top">
+      </PlainCell>
+      <PlainCell className="max-w-64 min-w-40 px-3 py-2">
         {row.adjustedSince.length + row.extendedSince.length === 0
           ? "–"
           : row.adjustedSince.map((made) => (
@@ -380,12 +373,12 @@ function CarryOverTableRow({
             </span>
           </span>
         ))}
-      </td>
-      <td className="py-2 align-top">
+      </PlainCell>
+      <PlainCell className="py-2">
         <Button
           variant="ghost"
           size="icon-sm"
-          className="text-muted-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-transparent hover:text-foreground dark:hover:bg-transparent"
+          className="text-muted-foreground"
           aria-label={adjustLabel}
           title={adjustLabel}
           onClick={() =>
@@ -401,8 +394,8 @@ function CarryOverTableRow({
         >
           <PencilIcon aria-hidden className="size-4" />
         </Button>
-      </td>
-    </tr>
+      </PlainCell>
+    </PlainRow>
   );
 }
 
@@ -429,109 +422,115 @@ function ComingYearEnds({
         Ending in the next three months
       </h3>
       {coming.length === 0 ? (
-        <p className="text-sm text-muted-foreground">None.</p>
+        <p className="text-sm text-muted-foreground">None yet</p>
       ) : (
         <div className="flex w-fit max-w-full min-w-0 flex-col gap-4">
-          <div className="overflow-x-auto">
-            <table aria-labelledby={id} className="text-sm">
-              <thead>
-                <tr className="border-b text-left">
-                  <th className={cn(th, "min-w-48")}>Worker</th>
-                  <th className={th}>Type</th>
-                  <th className={th}>Year ends</th>
-                  <th className={th}>Left</th>
-                  <th className={th}>Would carry over</th>
-                  <th className={th}>Wouldn’t carry</th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.rows.map(({ worker, type, unit, forecast }, index) => (
-                  <tr
-                    key={`${worker.id}-${type.id}`}
-                    aria-label={`${worker.name}, ${type.name}`}
-                    className={
-                      shown.rows[index - 1]?.worker.id === worker.id
-                        ? "border-t border-dashed border-border/60"
-                        : "border-t"
-                    }
-                  >
-                    {shown.rows[index - 1]?.worker.id !== worker.id && (
-                      <th
-                        scope="row"
-                        rowSpan={
-                          shown.rows.filter(
-                            (row) => row.worker.id === worker.id,
-                          ).length
-                        }
-                        className="py-2 pr-4 text-left align-top font-medium"
-                      >
-                        {worker.name}
-                        <WorkerPlace {...worker} />
-                      </th>
-                    )}
-                    <td className={cn(td, "whitespace-nowrap")}>{type.name}</td>
-                    <td className={cn(td, "whitespace-nowrap")}>
-                      {shortDayText(forecast.lastDay)}
-                    </td>
-                    <td className={td}>{leftCell(forecast.left, unit)}</td>
-                    <td className={cn(td, "whitespace-nowrap")}>
-                      <span className="font-medium">
-                        {forecast.carried === 0
-                          ? "0"
-                          : signedText(forecast.carried, unit)}
-                      </span>
-                      {forecast.tiers?.map(
-                        ({ tier, carried, expiryDate, keptOnLeaving }) => (
-                          <span key={tier} className="block">
-                            <span className="font-medium">
-                              {carried === 0 ? "0" : signedText(carried, unit)}
-                            </span>{" "}
-                            <span className="text-xs text-muted-foreground">
-                              {tier === 1 ? "first" : "second"} Tier,{" "}
-                              {expiryDate === null
-                                ? "for good"
-                                : keptOnLeaving
-                                  ? "won’t lapse"
-                                  : `to ${shortDayText(expiryDate)}`}
-                            </span>
-                          </span>
-                        ),
-                      )}
-                      {(forecast.passing ?? 0) > 0 && (
-                        <span className="block">
+          <Table aria-labelledby={id}>
+            <TableHeader>
+              <PlainRow>
+                <PlainHead scope="col" className={cn(heading, "min-w-48")}>
+                  Worker
+                </PlainHead>
+                <PlainHead scope="col" className={heading}>
+                  Type
+                </PlainHead>
+                <PlainHead scope="col" className={heading}>
+                  Year ends
+                </PlainHead>
+                <PlainHead scope="col" className={heading}>
+                  Left
+                </PlainHead>
+                <PlainHead scope="col" className={heading}>
+                  Would carry over
+                </PlainHead>
+                <PlainHead scope="col" className={heading}>
+                  Wouldn’t carry
+                </PlainHead>
+              </PlainRow>
+            </TableHeader>
+            <TableBody>
+              {shown.rows.map(({ worker, type, unit, forecast }, index) => (
+                <PlainRow
+                  key={`${worker.id}-${type.id}`}
+                  aria-label={`${worker.name}, ${type.name}`}
+                  className={cn(under(shown.rows, index))}
+                >
+                  {besideRows(shown.rows, index) > 0 && (
+                    <PlainHead
+                      scope="row"
+                      rowSpan={besideRows(shown.rows, index)}
+                      className={workerCell}
+                    >
+                      {worker.name}
+                      <WorkerPlace {...worker} />
+                    </PlainHead>
+                  )}
+                  <PlainCell className={line}>{type.name}</PlainCell>
+                  <PlainCell className={line}>
+                    {formatDate(forecast.lastDay)}
+                  </PlainCell>
+                  <PlainCell className={cell}>
+                    {leftCell(forecast.left, unit)}
+                  </PlainCell>
+                  <PlainCell className={line}>
+                    <span className="font-medium">
+                      {forecast.carried === 0
+                        ? "0"
+                        : signedText(forecast.carried, unit)}
+                    </span>
+                    {forecast.tiers?.map(
+                      ({ tier, carried, expiryDate, keptOnLeaving }) => (
+                        <span key={tier} className="block">
                           <span className="font-medium">
-                            {signedText(forecast.passing!, unit)}
+                            {carried === 0 ? "0" : signedText(carried, unit)}
                           </span>{" "}
                           <span className="text-xs text-muted-foreground">
-                            carried, passing through
+                            {tier === 1 ? "first" : "second"} Tier,{" "}
+                            {expiryDate === null
+                              ? "for good"
+                              : keptOnLeaving
+                                ? "won’t lapse"
+                                : `to ${formatDate(expiryDate)}`}
                           </span>
                         </span>
-                      )}
-                      {forecast.cutDown && (
-                        <span className="block text-xs text-muted-foreground">
-                          {forecast.carried > 0
-                            ? `${allThatsLeft(forecast.lapse)}, `
-                            : ""}
-                          as this Leave year was cut down
+                      ),
+                    )}
+                    {(forecast.passing ?? 0) > 0 && (
+                      <span className="block">
+                        <span className="font-medium">
+                          {signedText(forecast.passing!, unit)}
+                        </span>{" "}
+                        <span className="text-xs text-muted-foreground">
+                          carried, passing through
                         </span>
-                      )}
-                    </td>
-                    <td className={cn(td, "whitespace-nowrap")}>
-                      {forecast.lapse > 0
-                        ? `${potAmountText(forecast.lapse, unit)} would lapse`
-                        : forecast.left < 0 && forecast.carried === 0
-                          ? `${potAmountText(-forecast.left, unit)} written off`
-                          : "–"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                      </span>
+                    )}
+                    {forecast.cutDown && (
+                      <span className="block text-xs text-muted-foreground">
+                        {forecast.carried > 0
+                          ? `${allThatsLeft(forecast.lapse)}, `
+                          : ""}
+                        as this Leave year was cut down
+                      </span>
+                    )}
+                  </PlainCell>
+                  <PlainCell className={line}>
+                    {forecast.lapse > 0
+                      ? `${potAmountText(forecast.lapse, unit)} would lapse`
+                      : forecast.left < 0 && forecast.carried === 0
+                        ? `${potAmountText(-forecast.left, unit)} written off`
+                        : "–"}
+                  </PlainCell>
+                </PlainRow>
+              ))}
+            </TableBody>
+          </Table>
           <Pager
             label="Pages ending"
             page={shown.page}
             pages={shown.pages}
+            size={shown.size}
+            total={shown.total}
             href={pageHref}
             renderLink={({ href, ...props }) => (
               <Link to={href} preventScrollReset {...props} />

@@ -1,16 +1,18 @@
+import { formatDate } from "@poc/ui/lib/date";
+import { BackLink } from "@poc/ui/patterns/back-link";
 import {
   type ChangeField,
   ChangesTab,
   countryValue,
   rawValue,
   yesNo,
-} from "@poc/ui/components/changes-tab";
+} from "@poc/ui/patterns/changes-tab";
 import { data, Link, useLocation } from "react-router";
 
-import { BackLink } from "../components/back-link";
+import { YearlyAdditionNotFound } from "../components/not-found";
 import { TimePage } from "../components/time-header";
 import { entitlementsDataContext } from "../data/entitlements.server";
-import { isIsoDate, shortDayText } from "../lib/days";
+import { isIsoDate } from "../lib/days";
 import type { LeaveYearUnit } from "../lib/policies";
 import { pageOfRequest } from "../lib/search";
 import { sectionPaths } from "../lib/sections";
@@ -49,7 +51,7 @@ const shownFields = (fields: Record<string, unknown>) =>
 const yearFrom = (none: string) => (value: unknown) => {
   if (value === null) return none;
   return typeof value === "string" && isIsoDate(value)
-    ? `from ${shortDayText(value)}`
+    ? `from ${formatDate(value)}`
     : rawValue(value);
 };
 
@@ -70,15 +72,31 @@ const fieldsIn = (unit: LeaveYearUnit): Record<string, ChangeField> => ({
 
 /** A Yearly addition's History: each Change, with what it was and became. */
 export default function YearlyAdditionHistory({
-  loaderData: { workerId, workerName, typeName, unit, changes, page, pages },
+  loaderData: {
+    workerId,
+    workerName,
+    typeName,
+    unit,
+    changes,
+    page,
+    pages,
+    size,
+    total,
+  },
 }: Route.ComponentProps) {
   const { pathname } = useLocation();
   return (
     <TimePage className="flex min-w-0 flex-1 flex-col gap-4 p-6">
-      <BackLink to={`${sectionPaths.entitlements}?worker=${workerId}`}>
-        {workerName}’s Entitlements
-      </BackLink>
-      <h2 className="text-lg font-semibold">
+      <BackLink
+        place={`${workerName}’s Entitlements`}
+        renderLink={(props) => (
+          <Link
+            to={`${sectionPaths.entitlements}?worker=${workerId}`}
+            {...props}
+          />
+        )}
+      />
+      <h2 className="text-xl font-semibold">
         {workerName}’s Yearly addition to {typeName}
       </h2>
       <div className="max-w-3xl">
@@ -90,6 +108,8 @@ export default function YearlyAdditionHistory({
           }))}
           page={page}
           pages={pages}
+          size={size}
+          total={total}
           fields={fieldsIn(unit)}
           href={(to) => `${pathname}?page=${to}`}
           renderLink={({ href, ...props }) => (
@@ -97,6 +117,20 @@ export default function YearlyAdditionHistory({
           )}
         />
       </div>
+    </TimePage>
+  );
+}
+
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  return (
+    <TimePage className="flex min-w-0 flex-1 flex-col gap-4 p-6">
+      <BackLink
+        place="Entitlements"
+        renderLink={(props) => (
+          <Link to={sectionPaths.entitlements} {...props} />
+        )}
+      />
+      <YearlyAdditionNotFound error={error} />
     </TimePage>
   );
 }

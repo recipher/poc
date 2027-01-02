@@ -1,4 +1,5 @@
 import type { PayGroupSearch } from "../data/track.server";
+import { parameters } from "./pay-run-filters";
 import { pageHolding, searchForPage } from "./list-page";
 
 const payFrequencyNames: Record<string, string> = {
@@ -25,34 +26,32 @@ export type PayGroupListSearch = Required<
 export function payGroupSearchOf(search: string): PayGroupListSearch {
   const params = new URLSearchParams(search);
   return {
-    query: params.get("q") ?? "",
+    query: params.get(parameters.search) ?? "",
     archived: params.has("archived"),
-    accountId: params.get("account") || undefined,
-    legalEntityId: params.get("legal-entity") || undefined,
+    accountId: params.get(parameters.accountId) || undefined,
+    legalEntityId: params.get(parameters.legalEntityId) || undefined,
   };
 }
 
-export function payGroupSearchFor({
-  query,
-  archived,
+/** The list's filters by their parameters in the address. */
+export const payGroupFilterValues = ({
   accountId,
   legalEntityId,
-}: PayGroupListSearch) {
-  const params = new URLSearchParams();
-  const q = query.trim();
-  if (q) params.set("q", q);
-  if (accountId) params.set("account", accountId);
-  if (legalEntityId) params.set("legal-entity", legalEntityId);
-  if (archived) params.set("archived", "");
-  const search = params.toString().replace(/archived=(&|$)/, "archived$1");
-  return search ? `?${search}` : "";
-}
+  archived,
+}: PayGroupListSearch) => ({
+  [parameters.accountId]: accountId,
+  [parameters.legalEntityId]: legalEntityId,
+  archived,
+});
 
 export function payRunInPayGroup(
   payRunId: string,
   payGroupId: string,
   index = 0,
 ) {
-  const params = new URLSearchParams({ "pay-group": payGroupId, view: "all" });
+  const params = new URLSearchParams({
+    [parameters.payGroupId]: payGroupId,
+    view: "all",
+  });
   return `/pay-runs/${payRunId}${searchForPage(params.toString(), pageHolding(index))}`;
 }

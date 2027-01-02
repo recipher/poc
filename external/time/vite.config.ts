@@ -9,4 +9,8 @@ export default defineConfig({
   resolve: {
     tsconfigPaths: true,
   },
+  // In development Vite bundles its `.ts` entries but not its `.tsx` ones, which
+  // gives the page two copies of what both use, such as the toasts: one sent
+  // from `@poc/ui/react-router` never reached the `Toaster`.
+  optimizeDeps: { exclude: ["@poc/ui"] },
 });

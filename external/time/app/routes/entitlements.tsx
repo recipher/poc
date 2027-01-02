@@ -1,9 +1,23 @@
+import { UsersIcon } from "@heroicons/react/20/solid";
+import { Badge } from "@poc/ui/components/badge";
+import { Moment } from "@poc/ui/components/moment";
 import { Pager } from "@poc/ui/components/pager";
 import { SearchInput } from "@poc/ui/components/search-input";
+import { Table, TableBody, TableHeader } from "@poc/ui/components/table";
 import { ViewSwitch } from "@poc/ui/components/view-switch";
+import { formatDate } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
-import { useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router";
+import { NoMatch, NothingYet } from "@poc/ui/patterns/empty-state";
+import {
+  cleared,
+  Filters,
+  type FilterValues,
+  inUse,
+} from "@poc/ui/patterns/filters";
+import { WhileLoading } from "@poc/ui/patterns/while-loading";
+import { toastSubmission, useAddressFilters } from "@poc/ui/react-router";
+import { useRef, useState } from "react";
+import { Link, useLocation } from "react-router";
 
 import { TimePage } from "../components/time-header";
 import {
@@ -24,6 +38,7 @@ import {
   RollingAdjustmentDialog,
 } from "../components/rolling-adjustment-dialog";
 import { CarryOversView } from "../components/carry-overs-view";
+import { PlainCell, PlainHead, PlainRow } from "../components/plain-table";
 import { YearlyAdditionsMade } from "../components/yearly-additions-made";
 import { WorkerPlace } from "../components/worker-place";
 import {
@@ -42,7 +57,8 @@ import {
   carryOverStatusOf,
   type EmployedDates,
 } from "../lib/carry-overs-explained";
-import { shortDayText } from "../lib/days";
+import { carryOverFiltersOf } from "../lib/carry-overs-view";
+import { carryOverNoun, workerNoun } from "../lib/nouns";
 import { occasionLeftText } from "../lib/occasion-figures";
 import { whatForText } from "../lib/occasions";
 import { rollingLeaveWith } from "../lib/rolling-entitlement";
@@ -58,6 +74,7 @@ import {
   requireAdministratorToWrite,
   requirePolicies,
 } from "../lib/sections.server";
+import { isTimeOffSaved, timeOffToasts } from "../lib/time-off-toasts";
 import { todayContext } from "../lib/today.server";
 import { byUnit, countsEveryDay } from "../lib/unit-facts";
 import { countedText } from "../lib/units";
@@ -98,6 +115,13 @@ export async function action({ request, context }: Route.ActionArgs) {
   );
 }
 
+export function clientAction({
+  request,
+  serverAction,
+}: Route.ClientActionArgs) {
+  return toastSubmission(serverAction, request, timeOffToasts, isTimeOffSaved);
+}
+
 export function meta() {
   return [{ title: "Entitlements" }];
 }
@@ -125,10 +149,10 @@ const madeAmountText = (made: MadeAdjustment) => {
 /** What an Adjustment listed as made was to. */
 const madeToText = (made: MadeAdjustment) => {
   if ("leaveYearStart" in made) {
-    return `Leave year from ${shortDayText(made.leaveYearStart)}${made.counts ? "" : ", made when it counted per Leave year"}`;
+    return `Leave year from ${formatDate(made.leaveYearStart)}${made.counts ? "" : ", made when it counted per Leave year"}`;
   }
   if ("date" in made) {
-    return `on ${shortDayText(made.date)}${made.counts ? "" : ", made when it counted per Rolling period"}`;
+    return `on ${formatDate(made.date)}${made.counts ? "" : ", made when it counted per Rolling period"}`;
   }
   return "arrival" in made
     ? `${made.arrival}${windowChangeText(made.extension)}`
@@ -283,6 +307,15 @@ function RollingCell({
   return <div className="flex flex-col">{row.rolling.map(button)}</div>;
 }
 
+/** What an address asks the rows for, to tell one list from another. */
+const listed = ({ query, page, view, filter, coming }: EntitlementsSearch) =>
+  JSON.stringify([query.trim(), page, view, filter, coming]);
+
+const cellClass = "border-b px-3 py-2";
+const heading = cn(cellClass, "text-sm whitespace-nowrap");
+
+const placeholder = "Name, Account or Country";
+
 /**
  * The Entitlements Section: the search, the table of Workers by the Types
  * that count, which scrolls sideways with the Worker column pinned, each
@@ -295,6 +328,8 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
     query,
     page,
     pages,
+    size,
+    total,
     worker,
     adjustments,
     view,
@@ -313,7 +348,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
     chosen,
   } = loaderData;
   const { pathname } = useLocation();
-  const navigate = useNavigate();
+  const address = useAddressFilters();
   const [cell, setCell] = useState<AdjustedCell>();
   const [arrivalCell, setArrivalCell] = useState<AdjustedArrival>();
   const [occasionCell, setOccasionCell] = useState<AdjustedOccasion>();
@@ -331,376 +366,450 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
     pathname + entitlementsSearchFor({ ...search, ...changes });
   const viewHref = (to: EntitlementsSearch["view"]) =>
     href({ view: to, filter: undefined, page: 1, coming: undefined });
+  // Ahead of the rows while they load.
+  const asked = entitlementsSearchOf(address.search);
+  const loading = listed(asked) !== listed(search);
+  const narrow = (changed: FilterValues) =>
+    address.change({
+      ...changed,
+      coming: undefined,
+      adjustments: undefined,
+      additions: undefined,
+    });
+  const onSearch = (typed: string) => narrow({ q: typed.trim() });
+  const list = useRef<HTMLDivElement>(null);
+  // The button that clears goes with its message.
+  const clear = (changed: FilterValues) => {
+    narrow(changed);
+    list.current?.focus({ preventScroll: true });
+  };
+  const offered = carryOverFiltersOf(carryOvers.rows);
   const wantLook = carryOvers.rows.filter(({ wantsLook }) => wantsLook).length;
 
   return (
     <TimePage className="flex min-w-0 flex-1 flex-col gap-4 p-6">
       <h2 className="sr-only">Entitlements</h2>
-      <div className="flex flex-wrap items-center gap-4">
-        <SearchInput
-          label="Search Workers"
-          placeholder="Name, Account or Country"
-          className="w-full max-w-sm"
-          value={query}
-          onSearch={(typed) =>
-            void navigate(href({ query: typed, page: 1, coming: undefined }), {
-              replace: true,
-              preventScrollReset: true,
-            })
-          }
-        />
-        <ViewSwitch
-          label="View"
-          current={view}
-          views={[
-            {
-              value: "entitlements",
-              label: "Entitlements",
-              href: viewHref("entitlements"),
-            },
-            {
-              value: "carry-overs",
-              label: (
-                <>
-                  Carry-overs
-                  {wantLook > 0 && (
-                    <>
-                      <span
-                        aria-hidden
-                        className="rounded-full bg-amber-100 px-1.5 text-xs text-amber-900 tabular-nums dark:bg-amber-950 dark:text-amber-200"
-                      >
-                        {wantLook}
-                      </span>
-                      <span className="sr-only">, {wantLook} want a look</span>
-                    </>
-                  )}
-                </>
-              ),
-              href: viewHref("carry-overs"),
-            },
-          ]}
-          renderLink={({ href: to, ...link }) => (
-            <Link to={to} preventScrollReset {...link} />
-          )}
-        />
-      </div>
-      {view === "carry-overs" ? (
-        <CarryOversView
-          rows={carryOvers.rows}
-          coming={carryOvers.coming}
-          {...(filter ? { filter } : {})}
-          filterHref={(to) => href({ filter: to, page: 1 })}
-          page={search.page}
-          pageHref={(to) => href({ page: to })}
-          comingPage={coming ?? 1}
-          comingHref={(to) => href({ coming: to })}
-          adjust={setCell}
-        />
-      ) : (
-        <>
-          <div className="flex w-fit max-w-full min-w-0 flex-col gap-4">
-            {rows.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                {query.trim() ? (
+      <ViewSwitch
+        label="View"
+        current={view}
+        views={[
+          {
+            value: "entitlements",
+            label: "Entitlements",
+            href: viewHref("entitlements"),
+          },
+          {
+            value: "carry-overs",
+            label: (
+              <>
+                Carry-overs
+                {wantLook > 0 && (
                   <>
-                    No Workers match{" "}
-                    <strong className="font-semibold text-foreground">
-                      {query}
-                    </strong>
-                    .
+                    {" "}
+                    <Badge tone="warning">
+                      {wantLook} {wantLook === 1 ? "wants" : "want"} a look
+                    </Badge>
                   </>
-                ) : (
-                  "No Workers."
                 )}
-              </p>
-            ) : (
-              // `isolate` keeps the pinned column under the Shell’s sticky header.
-              <div className="isolate overflow-x-auto">
-                <table aria-label="Entitlements" className="text-sm">
-                  <thead>
-                    <tr className="border-b text-left">
-                      <th className="sticky left-0 z-10 min-w-64 bg-background py-2 pr-4 font-medium">
-                        Worker
-                      </th>
-                      <th className="py-2 pr-4 font-medium whitespace-nowrap">
-                        Leave year
-                      </th>
-                      {types.map((type) => (
-                        <th
-                          key={type.id}
-                          className="py-2 pr-4 font-medium whitespace-nowrap"
-                        >
-                          {type.name}
-                        </th>
-                      ))}
-                      {anyArrivals && (
-                        <th className="py-2 pr-4 font-medium whitespace-nowrap">
-                          Arrivals
-                        </th>
-                      )}
-                      {anyOccasions && (
-                        <th className="py-2 pr-4 font-medium whitespace-nowrap">
-                          What it’s for
-                        </th>
-                      )}
-                      {anyRolling && (
-                        <th className="py-2 pr-4 font-medium whitespace-nowrap">
-                          Rolling periods
-                        </th>
-                      )}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y">
-                    {rows.map((row) => (
-                      <tr
-                        key={row.id}
-                        className={cn(row.id === worker && "bg-muted/50")}
-                      >
-                        <th
-                          scope="row"
-                          className={cn(
-                            "sticky left-0 z-10 bg-background py-2 pr-4 text-left font-normal",
-                            row.id === worker && "bg-muted",
-                          )}
-                        >
-                          <Link
-                            to={href({ worker: row.id })}
-                            preventScrollReset
-                            aria-current={
-                              row.id === worker ? "true" : undefined
-                            }
-                            className="block font-medium hover:underline"
-                          >
-                            {row.name}
-                          </Link>
-                          <WorkerPlace {...row} />
-                        </th>
-                        <td className="py-2 pr-4 text-xs whitespace-nowrap text-muted-foreground">
-                          {shortDayText(row.current.start)} –<br />
-                          {shortDayText(row.current.end)}
-                        </td>
-                        {types.map((type) => {
-                          const entitlement = row.entitlements.find(
-                            (entry) => entry.type.id === type.id,
-                          );
-                          if (!entitlement) {
-                            return (
-                              <td
-                                key={type.id}
-                                className="py-2 pr-4 text-muted-foreground"
-                              >
-                                –
-                              </td>
-                            );
-                          }
-                          const { noneYet } = entitlement;
-                          const sum = noneYet
-                            ? noneYetText(noneYet, entitlement.unit)
-                            : sumText(entitlement.current, entitlement.unit);
-                          const status = statusOf(
-                            entitlement.current,
-                            row,
-                            today,
-                          );
-                          const figures = (
-                            <>
-                              <span className="block font-medium tabular-nums">
-                                {noneYet
-                                  ? "None yet"
-                                  : (countsEveryDay(entitlement.unit)
-                                      ? amountText
-                                      : potAmountText)(
-                                      entitlement.current.days,
-                                      entitlement.unit,
-                                    )}
-                              </span>
-                              {sum && (
-                                <span className="block text-xs whitespace-nowrap text-muted-foreground tabular-nums">
-                                  {sum}
-                                </span>
-                              )}
-                              {status && (
-                                <span
-                                  className={cn(
-                                    "block text-xs whitespace-nowrap",
-                                    status.amber
-                                      ? "text-amber-700 dark:text-amber-400"
-                                      : "text-muted-foreground",
-                                  )}
-                                >
-                                  {status.text}
-                                </span>
-                              )}
-                            </>
-                          );
-                          return (
-                            // A cell 1px high grows to its row's height, and
-                            // lets its button fill it, so the hover fills the
-                            // cell however tall its row.
-                            <td
-                              key={type.id}
-                              className="h-px p-0.5 pr-4 align-top"
-                            >
-                              <button
-                                type="button"
-                                aria-label={`Adjust ${row.name}’s ${type.name}`}
-                                className="block h-full w-full rounded px-2 py-1.5 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                                onClick={() =>
-                                  setCell({
-                                    worker: {
-                                      id: row.id,
-                                      name: row.name,
-                                      startDate: row.startDate,
-                                      leavingDate: row.leavingDate,
-                                    },
-                                    entitlement,
-                                    current: row.current,
-                                    next: row.next,
-                                    histories: row.histories,
-                                    yearly: {
-                                      country: row.country,
-                                      leaveYears: row.leaveYears,
-                                    },
-                                  })
-                                }
-                              >
-                                {figures}
-                              </button>
-                            </td>
-                          );
-                        })}
-                        {anyArrivals && (
-                          <td className="p-0.5 pr-4 align-top">
-                            <ArrivalsCell
-                              row={row}
-                              adjust={(arrival) =>
-                                setArrivalCell({
-                                  worker: { id: row.id, name: row.name },
-                                  arrival,
-                                })
-                              }
-                            />
-                          </td>
-                        )}
-                        {anyOccasions && (
-                          <td className="p-0.5 pr-4 align-top">
-                            <OccasionsCell
-                              row={row}
-                              adjust={(occasion) =>
-                                setOccasionCell({
-                                  worker: { id: row.id, name: row.name },
-                                  occasion,
-                                })
-                              }
-                            />
-                          </td>
-                        )}
-                        {anyRolling && (
-                          <td className="p-0.5 pr-4 align-top">
-                            <RollingCell
-                              row={row}
-                              today={today}
-                              adjust={(rolling) =>
-                                setRollingCell({
-                                  worker: {
-                                    id: row.id,
-                                    name: row.name,
-                                    startDate: row.startDate,
-                                    leavingDate: row.leavingDate,
-                                  },
-                                  rolling,
-                                })
-                              }
-                            />
-                          </td>
-                        )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            <Pager
-              page={page}
-              pages={pages}
-              href={(to) => href({ page: to })}
-              renderLink={({ href, ...props }) => (
-                <Link to={href} preventScrollReset {...props} />
-              )}
-            />
-          </div>
-          <p className="text-xs text-muted-foreground">
-            Each Worker’s Entitlement for the Leave year they’re in, with what
-            carried over into it. Click one to see how it’s made up, and adjust
-            it.
-          </p>
-          <YearlyAdditionsMade
-            whose={chosen?.name}
-            additions={yearly.additions}
-            today={today}
-            moreHref={
-              yearly.more
-                ? href({ adjustments, additions: additions + listedAtFirst })
-                : undefined
-            }
+              </>
+            ),
+            href: viewHref("carry-overs"),
+          },
+        ]}
+        renderLink={({ href: to, ...link }) => (
+          <Link to={to} preventScrollReset {...link} />
+        )}
+      />
+      <div className="max-w-md">
+        {view === "carry-overs" ? (
+          <Filters
+            noun={workerNoun}
+            search={{ query, onSearch, placeholder }}
+            offered={offered}
+            values={{ filter: asked.filter }}
+            onChange={address.change}
           />
-          <section
-            aria-labelledby="adjustments-made"
-            className="flex flex-col gap-1"
-          >
-            <div className="flex flex-wrap items-baseline gap-x-4">
-              <h3 id="adjustments-made" className="text-sm font-medium">
-                {chosen ? `${chosen.name}’s Adjustments` : "Adjustments made"}
-              </h3>
-              {worker && (
-                <Link
-                  to={href({ worker: undefined })}
-                  preventScrollReset
-                  className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-                >
-                  Everyone’s
-                </Link>
-              )}
-            </div>
-            {made.adjustments.length === 0 ? (
-              <p className="text-sm text-muted-foreground">None yet.</p>
-            ) : (
-              <ul className="max-w-3xl divide-y text-sm">
-                {made.adjustments.map((adjustment) => (
-                  <li
-                    key={adjustment.id}
-                    className="flex items-baseline gap-3 py-2"
-                  >
-                    <span className="w-20 shrink-0 font-medium tabular-nums">
-                      {madeAmountText(adjustment)}
-                    </span>
-                    <span className="flex-1">
-                      {adjustment.workerName}, {adjustment.typeName},{" "}
-                      {madeToText(adjustment)}
-                      <span className="block text-xs text-muted-foreground">
-                        “{adjustment.reason}”, {adjustment.madeBy.name},{" "}
-                        {shortDayText(adjustment.madeAt.slice(0, 10))}
-                      </span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {made.more && (
-              <Link
-                to={href({
-                  adjustments: adjustments + listedAtFirst,
-                  additions,
-                })}
-                preventScrollReset
-                className="self-start text-sm underline-offset-4 hover:underline"
+        ) : (
+          <SearchInput
+            label="Search Workers"
+            placeholder={placeholder}
+            value={query}
+            onSearch={onSearch}
+          />
+        )}
+      </div>
+      <WhileLoading
+        loading={loading}
+        label={view === "carry-overs" ? "Carry-overs" : "Workers"}
+        className="flex min-w-0 flex-col gap-4"
+      >
+        <div
+          ref={list}
+          tabIndex={-1}
+          className="flex min-w-0 flex-col gap-4 outline-none"
+        >
+          {view === "carry-overs" ? (
+            <CarryOversView
+              rows={carryOvers.rows}
+              coming={carryOvers.coming}
+              {...(filter ? { filter } : {})}
+              nothing={
+                carryOvers.rows.length > 0 || query.trim() ? (
+                  <NoMatch
+                    noun={workerNoun}
+                    query={query}
+                    filters={inUse(offered, { filter })}
+                    onClear={() => clear({ q: undefined, ...cleared(offered) })}
+                  />
+                ) : (
+                  <NothingYet
+                    icon={UsersIcon}
+                    noun={carryOverNoun}
+                    line="Carry-overs appear here once a Leave year ends."
+                  />
+                )
+              }
+              page={search.page}
+              pageHref={(to) => href({ page: to })}
+              comingPage={coming ?? 1}
+              comingHref={(to) => href({ coming: to })}
+              adjust={setCell}
+            />
+          ) : (
+            <>
+              <div className="flex w-fit max-w-full min-w-0 flex-col gap-4">
+                {rows.length === 0 ? (
+                  query.trim() ? (
+                    <NoMatch
+                      noun={workerNoun}
+                      query={query}
+                      onClear={() => clear({ q: undefined })}
+                    />
+                  ) : (
+                    <NothingYet icon={UsersIcon} noun={workerNoun} />
+                  )
+                ) : (
+                  // `isolate` keeps the pinned column under the Shell’s sticky header.
+                  <div className="isolate">
+                    <Table
+                      aria-label="Entitlements"
+                      className="border-separate border-spacing-0"
+                    >
+                      <TableHeader>
+                        <PlainRow>
+                          <PlainHead
+                            scope="col"
+                            className={cn(
+                              heading,
+                              "sticky left-0 z-10 min-w-40 bg-background sm:min-w-64",
+                            )}
+                          >
+                            Worker
+                          </PlainHead>
+                          <PlainHead scope="col" className={heading}>
+                            Leave year
+                          </PlainHead>
+                          {types.map((type) => (
+                            <PlainHead
+                              key={type.id}
+                              scope="col"
+                              className={heading}
+                            >
+                              {type.name}
+                            </PlainHead>
+                          ))}
+                          {anyArrivals && (
+                            <PlainHead scope="col" className={heading}>
+                              Arrivals
+                            </PlainHead>
+                          )}
+                          {anyOccasions && (
+                            <PlainHead scope="col" className={heading}>
+                              What it’s for
+                            </PlainHead>
+                          )}
+                          {anyRolling && (
+                            <PlainHead scope="col" className={heading}>
+                              Rolling periods
+                            </PlainHead>
+                          )}
+                        </PlainRow>
+                      </TableHeader>
+                      <TableBody>
+                        {rows.map((row) => (
+                          <PlainRow
+                            key={row.id}
+                            className={cn(
+                              row.id === worker &&
+                                "bg-muted/50 hover:bg-muted/50",
+                            )}
+                          >
+                            <PlainHead
+                              scope="row"
+                              className={cn(
+                                cellClass,
+                                "sticky left-0 z-10 bg-background font-normal",
+                                row.id === worker && "bg-muted",
+                              )}
+                            >
+                              <Link
+                                to={href({ worker: row.id })}
+                                preventScrollReset
+                                aria-current={
+                                  row.id === worker ? "true" : undefined
+                                }
+                                className="block font-medium hover:underline"
+                              >
+                                {row.name}
+                              </Link>
+                              <WorkerPlace {...row} />
+                            </PlainHead>
+                            <PlainCell
+                              className={cn(
+                                cellClass,
+                                "text-xs whitespace-nowrap text-muted-foreground",
+                              )}
+                            >
+                              {formatDate(row.current.start)} –<br />
+                              {formatDate(row.current.end)}
+                            </PlainCell>
+                            {types.map((type) => {
+                              const entitlement = row.entitlements.find(
+                                (entry) => entry.type.id === type.id,
+                              );
+                              if (!entitlement) {
+                                return (
+                                  <PlainCell
+                                    key={type.id}
+                                    className={cn(
+                                      cellClass,
+                                      "px-4 text-muted-foreground",
+                                    )}
+                                  >
+                                    –
+                                  </PlainCell>
+                                );
+                              }
+                              const { noneYet } = entitlement;
+                              const sum = noneYet
+                                ? noneYetText(noneYet, entitlement.unit)
+                                : sumText(
+                                    entitlement.current,
+                                    entitlement.unit,
+                                  );
+                              const status = statusOf(
+                                entitlement.current,
+                                row,
+                                today,
+                              );
+                              const figures = (
+                                <>
+                                  <span className="block font-medium tabular-nums">
+                                    {noneYet
+                                      ? "None yet"
+                                      : (countsEveryDay(entitlement.unit)
+                                          ? amountText
+                                          : potAmountText)(
+                                          entitlement.current.days,
+                                          entitlement.unit,
+                                        )}
+                                  </span>
+                                  {sum && (
+                                    <span className="block text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                                      {sum}
+                                    </span>
+                                  )}
+                                  {status && (
+                                    <span
+                                      className={cn(
+                                        "block text-xs whitespace-nowrap",
+                                        status.amber
+                                          ? "text-warning-text"
+                                          : "text-muted-foreground",
+                                      )}
+                                    >
+                                      {status.text}
+                                    </span>
+                                  )}
+                                </>
+                              );
+                              return (
+                                // A cell 1px high grows to its row's height, and
+                                // lets its button fill it, so the hover fills the
+                                // cell however tall its row.
+                                <PlainCell
+                                  key={type.id}
+                                  className={cn(cellClass, "h-px p-0.5")}
+                                >
+                                  <button
+                                    type="button"
+                                    aria-label={`Adjust ${row.name}’s ${type.name}`}
+                                    className="block h-full w-full rounded px-2 py-1.5 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                    onClick={() =>
+                                      setCell({
+                                        worker: {
+                                          id: row.id,
+                                          name: row.name,
+                                          startDate: row.startDate,
+                                          leavingDate: row.leavingDate,
+                                        },
+                                        entitlement,
+                                        current: row.current,
+                                        next: row.next,
+                                        histories: row.histories,
+                                        yearly: {
+                                          country: row.country,
+                                          leaveYears: row.leaveYears,
+                                        },
+                                      })
+                                    }
+                                  >
+                                    {figures}
+                                  </button>
+                                </PlainCell>
+                              );
+                            })}
+                            {anyArrivals && (
+                              <PlainCell className={cn(cellClass, "p-0.5")}>
+                                <ArrivalsCell
+                                  row={row}
+                                  adjust={(arrival) =>
+                                    setArrivalCell({
+                                      worker: { id: row.id, name: row.name },
+                                      arrival,
+                                    })
+                                  }
+                                />
+                              </PlainCell>
+                            )}
+                            {anyOccasions && (
+                              <PlainCell className={cn(cellClass, "p-0.5")}>
+                                <OccasionsCell
+                                  row={row}
+                                  adjust={(occasion) =>
+                                    setOccasionCell({
+                                      worker: { id: row.id, name: row.name },
+                                      occasion,
+                                    })
+                                  }
+                                />
+                              </PlainCell>
+                            )}
+                            {anyRolling && (
+                              <PlainCell className={cn(cellClass, "p-0.5")}>
+                                <RollingCell
+                                  row={row}
+                                  today={today}
+                                  adjust={(rolling) =>
+                                    setRollingCell({
+                                      worker: {
+                                        id: row.id,
+                                        name: row.name,
+                                        startDate: row.startDate,
+                                        leavingDate: row.leavingDate,
+                                      },
+                                      rolling,
+                                    })
+                                  }
+                                />
+                              </PlainCell>
+                            )}
+                          </PlainRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
+                <Pager
+                  page={page}
+                  pages={pages}
+                  size={size}
+                  total={total}
+                  href={(to) => href({ page: to })}
+                  renderLink={({ href, ...props }) => (
+                    <Link to={href} preventScrollReset {...props} />
+                  )}
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Each Worker’s Entitlement for the Leave year they’re in, with
+                what carried over into it. Click one to see how it’s made up,
+                and adjust it.
+              </p>
+              <YearlyAdditionsMade
+                whose={chosen?.name}
+                additions={yearly.additions}
+                today={today}
+                moreHref={
+                  yearly.more
+                    ? href({
+                        adjustments,
+                        additions: additions + listedAtFirst,
+                      })
+                    : undefined
+                }
+              />
+              <section
+                aria-labelledby="adjustments-made"
+                className="flex flex-col gap-1"
               >
-                Show more
-              </Link>
-            )}
-          </section>
-        </>
-      )}
+                <div className="flex flex-wrap items-baseline gap-x-4">
+                  <h3 id="adjustments-made" className="text-sm font-medium">
+                    {chosen
+                      ? `${chosen.name}’s Adjustments`
+                      : "Adjustments made"}
+                  </h3>
+                  {worker && (
+                    <Link
+                      to={href({ worker: undefined })}
+                      preventScrollReset
+                      className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                    >
+                      Everyone’s
+                    </Link>
+                  )}
+                </div>
+                {made.adjustments.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">None yet</p>
+                ) : (
+                  <ul className="max-w-3xl divide-y text-sm">
+                    {made.adjustments.map((adjustment) => (
+                      <li
+                        key={adjustment.id}
+                        className="flex items-baseline gap-3 py-2"
+                      >
+                        <span className="w-20 shrink-0 font-medium tabular-nums">
+                          {madeAmountText(adjustment)}
+                        </span>
+                        <span className="flex-1">
+                          {adjustment.workerName}, {adjustment.typeName},{" "}
+                          {madeToText(adjustment)}
+                          <span className="block text-xs text-muted-foreground">
+                            “{adjustment.reason}”, {adjustment.madeBy.name},{" "}
+                            <Moment at={adjustment.madeAt} />
+                          </span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {made.more && (
+                  <Link
+                    to={href({
+                      adjustments: adjustments + listedAtFirst,
+                      additions,
+                    })}
+                    preventScrollReset
+                    className="self-start text-sm underline-offset-4 hover:underline"
+                  >
+                    Show more
+                  </Link>
+                )}
+              </section>
+            </>
+          )}
+        </div>
+      </WhileLoading>
       <AdjustmentDialog
         cell={cell}
         today={today}

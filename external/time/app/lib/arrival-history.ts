@@ -3,8 +3,10 @@
  * its kind, dates and number of children, by whom and when, an actual
  * date taken away saying what it was. Pure and client-safe.
  */
+import { formatDate } from "@poc/ui/lib/date";
+
 import { type ArrivalFacts, arrivalText } from "./arrivals.ts";
-import { shortDayText } from "./days.ts";
+import { exactly, said } from "./said.ts";
 import type { HistoryLine, TimeOffChange } from "./time-off-history.ts";
 
 export type ArrivalChange = Pick<
@@ -16,7 +18,7 @@ const byWhom = ({ id, name }: ArrivalChange["by"]) =>
   id === "system" ? "System" : name;
 
 const dateText = (value: unknown) =>
-  typeof value === "string" ? shortDayText(value) : "none";
+  typeof value === "string" ? formatDate(value) : "none";
 
 function editedText(
   before: Record<string, unknown>,
@@ -69,12 +71,12 @@ export function arrivalHistoryLines(
   let whole: Record<string, unknown> = {};
   const lines = [...changes].reverse().map((change) => {
     whole = { ...whole, ...change.after };
-    const by = `by ${byWhom(change.by)}, ${shortDayText(change.at.slice(0, 10))}`;
+    const by = said`by ${byWhom(change.by)}, ${exactly(change.at)}`;
     const what =
       change.kind === "added" || change.before === null
         ? `Added as ${arrivalText(whole as unknown as ArrivalFacts)},`
         : editedText(change.before, change.after, whole.kind);
-    return { id: change.id, words: `${what} ${by}` };
+    return { id: change.id, words: said`${what} ${by}` };
   });
   return lines.reverse();
 }

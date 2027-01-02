@@ -1,16 +1,22 @@
 import { searchOf } from "@poc/ui/lib/search-string";
+import type { FilterValues } from "@poc/ui/patterns/filters";
 
 import type { PayRunView } from "../data/track.server";
-import { askedPageOf, firstPage, searchForPage } from "./list-page";
+import {
+  askedPageOf,
+  firstPage,
+  type PageParameter,
+  searchForPage,
+} from "./list-page";
 import {
   filtersOf,
+  filterValuesOf,
+  isOn,
   type ListFilters,
-  searchWith,
-  switchedOn,
 } from "./pay-run-filters";
 
 const viewParameter = "view";
-const accountPartyParameter = "account-party";
+export const accountPartyParameter = "account-party";
 
 const listViews: readonly (string | null)[] = [
   "active",
@@ -48,15 +54,18 @@ export function searchForList(search: string, view: PayRunView = "active") {
 }
 
 /**
- * The query that changes the List's filters, staying on its view. Beside a
- * Pay run opened from Progress it names none, so the way back is still there.
+ * What else changes with any filter of `search`: Progress goes back to its
+ * first page, and the List names its view, as an address without one may open
+ * Progress. Beside a Pay run opened from Progress the List names none, so the
+ * way back is still there.
  */
-export function searchWithinList(search: string, filters: ListFilters) {
-  const changed = searchWith(search, filters);
-  return isProgress(search)
-    ? changed
-    : searchForList(changed, listViewOf(search));
-}
+export const withAnyFilter = (search: string): FilterValues => ({
+  ["progress-page" satisfies PageParameter]: undefined,
+  ...(!isProgress(search) && {
+    [accountPartyParameter]: undefined,
+    [viewParameter]: listViewOf(search),
+  }),
+});
 
 export type ProgressFilters = Pick<
   ListFilters,
@@ -69,8 +78,10 @@ export type ProgressFilters = Pick<
 /** The filters an address holds for Progress: the List's, and its own. */
 export function progressFiltersOf(search: string): ProgressFilters {
   const { search: text, accountId, operationsTeamId } = filtersOf(search);
-  const accountIsParty =
-    new URLSearchParams(search).get(accountPartyParameter) === switchedOn;
+  const accountIsParty = isOn(
+    new URLSearchParams(search),
+    accountPartyParameter,
+  );
   return {
     ...(text && { search: text }),
     ...(accountId && { accountId }),
@@ -79,27 +90,54 @@ export function progressFiltersOf(search: string): ProgressFilters {
   };
 }
 
-/** `search` with Progress narrowed by its own filter or not, on page one. */
-export function searchForAccountParty(search: string, narrowed: boolean) {
-  const params = firstPage(new URLSearchParams(search));
-  if (narrowed) params.set(accountPartyParameter, switchedOn);
-  else params.delete(accountPartyParameter);
-  return searchOf(params);
-}
+/** Progress's filters by their parameters in the address. */
+export const progressValuesOf = ({
+  accountIsParty,
+  ...filters
+}: ProgressFilters): FilterValues => ({
+  ...filterValuesOf(filters),
+  [accountPartyParameter]: accountIsParty,
+});
 
-/** The query that opens Progress, keeping the filters it offers. */
+/**
+ * The query that opens Progress, keeping the filters it offers, and its page
+ * beside a Pay run opened from it.
+ */
 export function searchForProgress(search: string) {
-  const filters = progressFiltersOf(search);
-  return searchForAccountParty(
-    searchWith("", filters),
-    filters.accountIsParty ?? false,
-  );
-}
-
-/** The query back to Progress from a Pay run opened from it, at its page. */
-export const searchBackToProgress = (search: string) =>
-  searchForPage(
-    searchForProgress(search),
+  const params = new URLSearchParams();
+  const values = progressValuesOf(progressFiltersOf(search));
+  for (const [name, value] of Object.entries(values)) {
+    if (value) params.set(name, value === true ? "" : value);
+  }
+  return searchForPage(
+    searchOf(params),
     askedPageOf(search, "progress-page"),
     "progress-page",
   );
+}
+
+/** Whether `pathname` is a Pay run's, which the List shows beside it. */
+export const isPayRunOpen = (pathname: string) =>
+  pathname.replace(/\/$/, "") !== "/pay-runs";
+
+/**
+ * What an address asks the Pay runs page to list. Beside a Pay run that's the
+ * List, whichever view it was opened from.
+ */
+export function askedOf({
+  pathname,
+  search,
+}: Pick<URL, "pathname" | "search">) {
+  return isProgress(search) && !isPayRunOpen(pathname)
+    ? {
+        layout: "progress" as const,
+        filters: progressFiltersOf(search),
+        page: askedPageOf(search, "progress-page"),
+      }
+    : {
+        layout: "list" as const,
+        view: listViewOf(search),
+        filters: filtersOf(search),
+        page: askedPageOf(search),
+      };
+}

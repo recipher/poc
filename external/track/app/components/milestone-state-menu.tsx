@@ -9,7 +9,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@poc/ui/components/dropdown-menu";
-import { useState } from "react";
+import { focusIsNowhere } from "@poc/ui/lib/focus";
+import { useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 
 import {
@@ -32,14 +33,20 @@ export function MilestoneStateMenu({
   };
   disabled?: boolean;
 }) {
-  const fetcher = useFetcher<{ refused?: string } | null>();
-  // The dialog checks the reason as the action does, so it closes as it submits.
+  const fetcher = useFetcher();
+  const trigger = useRef<HTMLButtonElement>(null);
   const [asking, setAsking] = useState<{
     state: MilestoneState;
     editing: boolean;
   } | null>(null);
-  const moving = fetcher.formData?.get("state") as MilestoneState | undefined;
-  const shown = moving ?? milestone.state;
+  const saving = fetcher.state !== "idle";
+  const wasSaving = useRef(false);
+  useEffect(() => {
+    // Its button, disabled while it saved, couldn't take focus from the menu.
+    if (wasSaving.current && !saving && focusIsNowhere())
+      trigger.current?.focus();
+    wasSaving.current = saving;
+  }, [saving]);
 
   const choose = (value: string) => {
     const state = value as MilestoneState;
@@ -49,7 +56,7 @@ export function MilestoneStateMenu({
       return;
     }
     void fetcher.submit(
-      { milestoneId: milestone.id, state },
+      { milestoneId: milestone.id, name: milestone.name, state },
       { method: "post" },
     );
   };
@@ -59,18 +66,22 @@ export function MilestoneStateMenu({
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
+            ref={trigger}
             variant="ghost"
             size="sm"
-            disabled={disabled}
+            disabled={disabled || saving}
             aria-label={`State of ${milestone.name}`}
             className="-ml-2"
           >
-            {milestoneStateLabels[shown]}
+            {milestoneStateLabels[milestone.state]}
             <ChevronDownIcon aria-hidden className="size-4" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="min-w-40">
-          <DropdownMenuRadioGroup value={shown} onValueChange={choose}>
+          <DropdownMenuRadioGroup
+            value={milestone.state}
+            onValueChange={choose}
+          >
             {milestoneStates.map((state) => (
               <DropdownMenuRadioItem key={state} value={state}>
                 {milestoneStateLabels[state]}
@@ -78,11 +89,13 @@ export function MilestoneStateMenu({
               </DropdownMenuRadioItem>
             ))}
           </DropdownMenuRadioGroup>
-          {needsReason(shown) && (
+          {needsReason(milestone.state) && (
             <>
               <DropdownMenuSeparator />
               <DropdownMenuItem
-                onSelect={() => setAsking({ state: shown, editing: true })}
+                onSelect={() =>
+                  setAsking({ state: milestone.state, editing: true })
+                }
               >
                 Edit reason…
               </DropdownMenuItem>
@@ -90,16 +103,14 @@ export function MilestoneStateMenu({
           )}
         </DropdownMenuContent>
       </DropdownMenu>
-      <MilestoneReasonDialog
-        // A fresh reason each time it opens.
-        key={asking ? `${asking.state}-${asking.editing}` : "closed"}
-        milestoneId={milestone.id}
-        name={milestone.name}
-        state={asking?.state ?? null}
-        reason={asking?.editing ? (milestone.reason ?? "") : undefined}
-        fetcher={fetcher}
-        onClose={() => setAsking(null)}
-      />
+      {asking && (
+        <MilestoneReasonDialog
+          milestone={milestone}
+          {...asking}
+          opener={trigger}
+          onClose={() => setAsking(null)}
+        />
+      )}
     </>
   );
 }

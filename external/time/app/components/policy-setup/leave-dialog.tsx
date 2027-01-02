@@ -7,6 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@poc/ui/components/dialog";
+import { aroundControl, focusNearest } from "@poc/ui/lib/focus";
 
 import { leaveQuestion, type LeaveWarning } from "./use-leave-warning";
 
@@ -19,7 +20,14 @@ export function LeaveDialog({ warning }: { warning: LeaveWarning }) {
         if (!open) warning.stay();
       }}
     >
-      <DialogContent role="alertdialog" showCloseButton={false}>
+      <DialogContent
+        role="alertdialog"
+        showCloseButton={false}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          focusNearest(aroundControl(warning.opener.current));
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{leaveQuestion.title}</DialogTitle>
           <DialogDescription>{leaveQuestion.loses}</DialogDescription>

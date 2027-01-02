@@ -105,7 +105,7 @@ describe("a Payroll team's member, on a Pay run", () => {
       name: testUser.name,
     });
     expect(payRun.milestones[1]!.reason).toBe("Acme waits on the bank");
-    expect(await member.listPayRunNotes(acme.id)).toMatchObject([
+    expect((await member.listPayRunNotes(acme.id))?.notes).toMatchObject([
       { text: "Acme was called" },
     ]);
     expect(
@@ -150,7 +150,7 @@ describe("a Payroll team's member, on a Pay run", () => {
 
     const { changes } = (await member.readPayRunHistory(acme.id))!;
     expect(changes[0]).toMatchObject({ by: { email: testUser.email } });
-    expect((await member.listPayRunNotes(acme.id))![0]).toMatchObject({
+    expect((await member.listPayRunNotes(acme.id))!.notes[0]).toMatchObject({
       text: "Picked this up",
       by: { name: testUser.name },
     });

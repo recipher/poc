@@ -1,7 +1,7 @@
 import { cn } from "@poc/ui/lib/utils";
 
 import type { ArrivalCard as ArrivalCardFigures } from "../lib/arrivals";
-import { typeColour } from "../lib/type-colours";
+import { categoryColour } from "../lib/type-colours";
 import { FiguresBar } from "./figures-bar";
 
 export type ShownArrivalCard = ArrivalCardFigures & {
@@ -16,7 +16,7 @@ export function ArrivalCard({
   card: ShownArrivalCard;
   children?: React.ReactNode;
 }) {
-  const colour = typeColour(card.colour);
+  const colour = categoryColour(card.colour);
   const negative = card.left !== null && card.left < 0;
   return (
     <li
@@ -35,7 +35,7 @@ export function ArrivalCard({
           <strong
             className={cn(
               "font-semibold",
-              negative && "text-destructive",
+              negative && "text-warning-text",
               card.left === null && "font-normal",
             )}
           >
@@ -53,7 +53,7 @@ export function ArrivalCard({
         </span>
       ))}
       {card.warning && (
-        <span className="text-xs font-medium text-amber-700 dark:text-amber-400">
+        <span className="text-xs font-medium text-warning-text">
           {card.warning}
         </span>
       )}

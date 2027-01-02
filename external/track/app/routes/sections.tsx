@@ -1,9 +1,10 @@
 import {
   AppHeader,
   type SectionEntry,
-  sectionsAt,
 } from "@poc/chrome/components/app-header";
-import { Link, Outlet, useLocation } from "react-router";
+import { useSections } from "@poc/chrome/use-sections";
+import { WhileLoading } from "@poc/ui/patterns/while-loading";
+import { Link, Outlet } from "react-router";
 
 const sections: SectionEntry[] = [
   { label: "Pay runs", path: "/pay-runs" },
@@ -15,8 +16,7 @@ const sections: SectionEntry[] = [
  * Pay runs and Pay groups, the same for every role, with no action.
  */
 export default function Sections() {
-  const { pathname, search } = useLocation();
-  const { sections: header } = sectionsAt(sections, { pathname, search });
+  const { sections: header, loading } = useSections(sections);
   return (
     <div className="flex min-h-svh flex-col">
       <AppHeader
@@ -24,7 +24,13 @@ export default function Sections() {
         sections={header}
         renderLink={({ href, ...props }) => <Link to={href} {...props} />}
       />
-      <Outlet />
+      <WhileLoading
+        loading={loading !== undefined}
+        label={loading}
+        className="flex flex-1 flex-col"
+      >
+        <Outlet />
+      </WhileLoading>
     </div>
   );
 }

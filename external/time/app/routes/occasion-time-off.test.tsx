@@ -1,12 +1,13 @@
+import { formatDate } from "@poc/ui/lib/date";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { shortDayText } from "../lib/days";
 import type { OccasionSetting, TypeSettings } from "../lib/policies";
 import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
 import { pagesOf, saysNeither } from "../test/occasion-pages";
 import { toolFixtures, type Worker } from "../test/tool-fixtures";
+import { reading } from "../test/said";
 import { decideAsShown } from "../../db/decide-as-shown.ts";
 
 // Asking for, recording and deciding leave for an Occasion (ADR 0103) on
@@ -100,7 +101,7 @@ const dateLabel = "The day it happens or began";
 async function dated(form: ReturnType<typeof within>) {
   fireEvent.click(form.getByLabelText(dateLabel));
   const grid = await screen.findByRole("grid");
-  fireEvent.click(within(grid).getByRole("button", { name: / 15th, / }));
+  fireEvent.click(within(grid).getByRole("button", { name: / 15 / }));
 }
 
 describe("the form", () => {
@@ -117,7 +118,7 @@ describe("the form", () => {
     expect(
       form.queryByText("Is it for something already here?"),
     ).not.toBeInTheDocument();
-    expect(form.getByLabelText(dateLabel)).toHaveTextContent("Pick a date");
+    expect(form.getByLabelText(dateLabel)).toHaveTextContent("Choose a date");
     expect(
       form.getByText(
         /^All your Approvers will see what this is for and its date\./,
@@ -164,7 +165,9 @@ describe("the form", () => {
       "Bereavement leave",
     );
     const which = within(
-      form.getByRole("group", { name: "Is it for something already here?" }),
+      form.getByRole("radiogroup", {
+        name: "Is it for something already here?",
+      }),
     );
     expect(
       which
@@ -317,7 +320,9 @@ describe("what's asked for", () => {
       ).toBeVisible();
       expect(
         itsFor.getByText(
-          new RegExp(`^Added with the date 2 May 2026, by ${worker.name}, `),
+          reading(
+            new RegExp(`^Added with the date 2 May 2026, by ${worker.name}, `),
+          ),
         ),
       ).toBeVisible();
       saysNeither();
@@ -368,7 +373,7 @@ describe("what's asked for", () => {
     const cards = await screen.findByRole("region", { name: "To decide" });
     for (const date of ["2026-05-02", "2026-05-03"]) {
       expect(cards).toHaveTextContent(
-        `For what happens or began on ${shortDayText(date)}`,
+        `For what happens or began on ${formatDate(date)}`,
       );
     }
     expect(cards).toHaveTextContent("1 week");

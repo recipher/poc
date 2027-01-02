@@ -1,8 +1,8 @@
 import { Button } from "@poc/ui/components/button";
+import { Moment } from "@poc/ui/components/moment";
 import { useState } from "react";
 import { Link } from "react-router";
 
-import { shortDayText } from "../lib/days";
 import { countedText } from "../lib/units";
 import type { ListedYearlyAddition } from "../lib/yearly-additions";
 import {
@@ -36,7 +36,7 @@ export function YearlyAdditionsMade({
         {whose ? `${whose}’s Yearly additions` : "Yearly additions"}
       </h3>
       {additions.length === 0 ? (
-        <p className="text-sm text-muted-foreground">None yet.</p>
+        <p className="text-sm text-muted-foreground">None yet</p>
       ) : (
         <ul className="max-w-3xl divide-y text-sm">
           {additions.map((addition) => (
@@ -49,10 +49,10 @@ export function YearlyAdditionsMade({
                 {yearlyYearsText(addition)}
                 <span className="block text-xs text-muted-foreground">
                   “{addition.reason}”, {addition.madeBy.name},{" "}
-                  {shortDayText(addition.madeAt.slice(0, 10))}
+                  <Moment at={addition.madeAt} />
                 </span>
                 {addition.notCounting && (
-                  <span className="block text-xs text-amber-700 dark:text-amber-400">
+                  <span className="block text-xs text-warning-text">
                     {notCountingText(addition.notCounting)}
                   </span>
                 )}

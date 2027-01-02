@@ -6,6 +6,7 @@
  */
 import { pageSize } from "@poc/db/paging";
 import type { Country } from "@poc/ui/lib/countries";
+import type { Filter } from "@poc/ui/patterns/filters";
 
 import type { Adjustment } from "./balances.ts";
 import {
@@ -186,6 +187,21 @@ export const carryOverFilters = [
 
 export type CarryOverFilter = (typeof carryOverFilters)[number]["key"];
 
+/** The view's one filter, each choice with how many of `rows` it leaves. */
+export const carryOverFiltersOf = (rows: readonly CarryOverRow[]) =>
+  [
+    {
+      kind: "select",
+      name: "filter",
+      label: "Show",
+      all: "All Carry-overs",
+      options: carryOverFilters.map(({ key, name, test }) => ({
+        value: key,
+        label: `${name} (${rows.filter(test).length})`,
+      })),
+    },
+  ] as const satisfies readonly Filter[];
+
 export const isCarryOverFilter = (value: unknown): value is CarryOverFilter =>
   carryOverFilters.some(({ key }) => key === value);
 
@@ -193,6 +209,9 @@ export interface CarryOverPage<Row = CarryOverRow> {
   rows: Row[];
   page: number;
   pages: number;
+  size: number;
+  /** How many Workers the rows are of, on every page together. */
+  total: number;
 }
 
 export function carryOverPageOf<Row extends { worker: { id: string } }>(
@@ -207,6 +226,8 @@ export function carryOverPageOf<Row extends { worker: { id: string } }>(
     rows: rows.filter(({ worker }) => onPage.has(worker.id)),
     page: shown.page,
     pages: shown.pages,
+    size: shown.size,
+    total: shown.total,
   };
 }
 

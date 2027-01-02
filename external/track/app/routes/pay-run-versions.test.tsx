@@ -1,5 +1,5 @@
 import { testDb } from "@poc/db/testing";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
@@ -142,7 +142,7 @@ describe("a version's page", () => {
         "",
         "18 Jan 2027",
         "Completed",
-        "4 Jan 2027, by A User",
+        "4 Jan 2027, 09:00, by A User",
         "",
       ],
       [
@@ -160,6 +160,31 @@ describe("a version's page", () => {
       "aria-current",
       "page",
     );
+  });
+
+  it("leads back to the Versions, and a Change to it, keeping the list's search", async () => {
+    const { payRunId, schedule } = await payRunReceived();
+    await receive(db, scheduleEvent(secondVersion(schedule)));
+    renderAt(`/pay-runs/${payRunId}/versions/1?view=all`, { db });
+
+    fireEvent.click(
+      await screen.findByRole("link", { name: "Back to Versions" }),
+    );
+    await waitFor(() =>
+      expect(location()).toBe(`/pay-runs/${payRunId}/versions?view=all`),
+    );
+    fireEvent.click(screen.getByRole("link", { name: "Changes" }));
+    const changes = await screen.findByRole("list", { name: "Changes" });
+    expect(
+      within(changes).getAllByRole("link", { name: "Version 1" })[0],
+    ).toHaveAttribute("href", `/pay-runs/${payRunId}/versions/1?view=all`);
+  });
+
+  it("says there are none for a Pay run never superseded", async () => {
+    const { payRunId } = await payRunReceived();
+    renderAt(`/pay-runs/${payRunId}/versions`, { db });
+
+    expect(await screen.findByText("No Versions yet")).toBeVisible();
   });
 
   it("shows a late version's plan alone", async () => {
@@ -199,6 +224,11 @@ describe("a version's page", () => {
       await screen.findByRole("heading", { name: "Version not found" }),
     ).toBeVisible();
     expect(location()).toBe(`/pay-runs/${payRunId}/versions/1`);
+    // The list beside it is of Pay runs.
+    expect(screen.queryByText(/Choose another/)).toBeNull();
+    expect(
+      screen.getByRole("link", { name: "Back to Versions" }),
+    ).toHaveAttribute("href", `/pay-runs/${payRunId}/versions`);
   });
 });
 

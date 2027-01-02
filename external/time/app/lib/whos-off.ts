@@ -17,7 +17,7 @@ export interface DayOffInput {
   half: "morning" | "afternoon" | null;
 }
 
-/** A Worker off on a day, with their Type's place in the palette. */
+/** A Worker off on a day, with their Type's Category colour. */
 export interface ShownDayOff {
   workerId: string;
   workerName: string;
@@ -40,8 +40,10 @@ export interface OffToday {
 export interface WhosOff {
   today: string;
   weeks: { date: string; off: ShownDayOff[] }[][];
-  /** How many Workers are off on any of the days. */
-  workers: number;
+  /** Today and who's off, where it's a weekend day, which no week holds. */
+  weekend: { date: string; off: ShownDayOff[] } | null;
+  /** How many Workers are off today, as `offToday` marks them. */
+  offToday: number;
 }
 
 /**
@@ -73,17 +75,11 @@ export function whosOffOf(
     state: day.state,
     half: day.half,
   });
-  const weeks = fourWeeksOf(today).map((week) =>
-    week.map((date) => ({
-      date,
-      off: off.filter((day) => day.date === date).map(shown),
-    })),
-  );
-  const workers = new Set(
-    weeks.flatMap((week) =>
-      week.flatMap((day) => day.off.map(({ workerId }) => workerId)),
-    ),
-  );
+  const dayOf = (date: string) => ({
+    date,
+    off: off.filter((day) => day.date === date).map(shown),
+  });
+  const weeks = fourWeeksOf(today).map((week) => week.map(dayOf));
   const offToday: Record<string, OffToday> = {};
   for (const day of off) {
     if (day.date !== today || day.state === "requested") continue;
@@ -92,5 +88,37 @@ export function whosOffOf(
       colour: colours[day.typeId] ?? 0,
     };
   }
-  return { whosOff: { today, weeks, workers: workers.size }, offToday };
+  return {
+    whosOff: {
+      today,
+      weeks,
+      weekend: isoWeekdayOf(today) > 5 ? dayOf(today) : null,
+      offToday: Object.keys(offToday).length,
+    },
+    offToday,
+  };
+}
+
+/**
+ * A week's `days` with those off all week taken out of them: each Worker off
+ * the whole of every day, for one Type in one state. A day they don't work or
+ * a Holiday isn't a day off, so a week with one keeps them under its days.
+ */
+export function allWeekApart(days: WhosOff["weeks"][number]) {
+  const sameOn = (one: ShownDayOff) => (other: ShownDayOff) =>
+    other.workerId === one.workerId &&
+    other.typeName === one.typeName &&
+    other.state === one.state &&
+    other.half === null;
+  const allWeek = (days[0]?.off ?? []).filter((one) =>
+    days.every(({ off }) => off.some(sameOn(one))),
+  );
+  const apart = new Set(allWeek.map(({ workerId }) => workerId));
+  return {
+    allWeek,
+    days: days.map(({ date, off }) => ({
+      date,
+      off: off.filter(({ workerId }) => !apart.has(workerId)),
+    })),
+  };
 }

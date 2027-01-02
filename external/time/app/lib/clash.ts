@@ -3,7 +3,8 @@
  * the clash sentence an Approver reads on a request's card. It never
  * stops them deciding. Pure and client-safe.
  */
-import { weekdayShortText } from "./days.ts";
+import { formatDate } from "@poc/ui/lib/date";
+
 import { daysText } from "./policies.ts";
 import { stateNames, type TimeOffState } from "./time-off.ts";
 import { dayOf, type WorkingCalendar } from "./working-days.ts";
@@ -72,7 +73,7 @@ export function clashOf({
   // The Worker themself is off too, on the busiest day.
   const off = peak.off + 1;
   return {
-    sentence: `With this, ${off} of ${account}’s ${size} are off on ${weekdayShortText(peak.date)}.`,
+    sentence: `With this, ${off} of ${account}’s ${size} are off on ${formatDate(peak.date, { weekday: true, year: false })}.`,
     tinted: off * 2 >= size,
     others: lines,
   };

@@ -112,7 +112,7 @@ describe("the lists", () => {
     await payRunReceived();
     renderAt("/pay-groups", { db });
 
-    await screen.findByRole("list", { name: "Pay groups" });
+    await screen.findByRole("region", { name: "Pay groups" });
     expect(useNudges).toHaveBeenCalledWith({ kinds: ["pay-run"] });
   });
 

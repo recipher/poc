@@ -310,6 +310,46 @@ export function createTimeData(db: Kysely<DB>) {
     },
 
     /**
+     * What Team's Account filter offers: the Accounts of the Workers `managed`,
+     * and the one `inUse`, by name, as far as the Copy holds them, and whether
+     * any is Unallocated.
+     */
+    async teamAccounts(
+      managed: Viewable,
+      inUse: string,
+    ): Promise<{ accounts: NamedAccount[]; unallocated: boolean }> {
+      const among = db
+        .selectFrom("workerCopies")
+        .$if(managed !== "all", (qb) =>
+          qb.where(
+            "workerCopies.id",
+            "=",
+            sql<string>`any(${managed}::text[])`,
+          ),
+        );
+      const [accounts, unallocated] = await Promise.all([
+        db
+          .selectFrom("accountCopies")
+          .select(["id", "name"])
+          .where((eb) =>
+            eb.or([
+              eb("id", "in", among.select("workerCopies.accountId")),
+              eb("id", "=", inUse),
+            ]),
+          )
+          .orderBy("name")
+          .orderBy("id")
+          .execute(),
+        among
+          .select("workerCopies.id")
+          .where("workerCopies.accountId", "is", null)
+          .limit(1)
+          .executeTakeFirst(),
+      ]);
+      return { accounts, unallocated: unallocated !== undefined };
+    },
+
+    /**
      * The Accounts whose Approval workflow FGA says the User `asker` asks
      * for may see: their Owner's, HR managers' and Workforce managers',
      * Archived ones too, cached as `managedWorkers` is. Every one for an
@@ -441,7 +481,8 @@ export function createTimeData(db: Kysely<DB>) {
       const { count } = await matching
         .select((eb) => eb.fn.countAll<string>().as("count"))
         .executeTakeFirstOrThrow();
-      const pages = pagesOf(Number(count), size);
+      const total = Number(count);
+      const pages = pagesOf(total, size);
       const shown = shownPage(page, pages);
       const workers = await matching
         .select(columns)
@@ -454,7 +495,7 @@ export function createTimeData(db: Kysely<DB>) {
         .limit(size)
         .offset(offsetOf(shown, size))
         .execute();
-      return { workers, page: shown, pages };
+      return { workers, page: shown, pages, size, total };
     },
 
     /**

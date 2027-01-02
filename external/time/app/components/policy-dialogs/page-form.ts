@@ -8,6 +8,8 @@ import {
   useState,
 } from "react";
 
+import { focusIsNowhere } from "@poc/ui/lib/focus";
+
 import { onFieldsChange } from "../../lib/form-fields";
 
 /** A setting's form as the page it shows in sees it, whose buttons send it. */
@@ -60,6 +62,7 @@ const refusals = "[aria-invalid=true], [data-refusal]";
 export function usePageForm({
   saving,
   invalid,
+  toFix = 0,
   listsNext = false,
   hasSteps,
   shown = true,
@@ -70,6 +73,8 @@ export function usePageForm({
   saving: boolean;
   /** What the action answered, if it refused it. */
   invalid: object | undefined;
+  /** How many fields its own checks refuse, once it has been sent. */
+  toFix?: number;
   listsNext?: boolean;
   hasSteps?: boolean;
   /** Whether it's the one showing: a Type's is kept, hidden, while its Cases are listed. */
@@ -97,12 +102,18 @@ export function usePageForm({
     [],
   );
   const isTyped = useCallback(
-    () => latest.current.typedBefore || now() !== opened.current,
+    () =>
+      latest.current.typedBefore ||
+      (opened.current !== undefined && now() !== opened.current),
     [now],
   );
+  // A shared checkbox or radio has its hidden input only from its second
+  // render, so what the form opened with is what it sends after that.
+  const [drawn, setDrawn] = useState(false);
+  useEffect(() => setDrawn(true), []);
   useEffect(() => {
-    opened.current ??= now();
-  }, [now]);
+    if (drawn) opened.current ??= now();
+  }, [drawn, now]);
 
   const [typed, setTyped] = useState(false);
   const watched = show !== undefined && shown;
@@ -116,7 +127,9 @@ export function usePageForm({
     if (watched) setTyped(isTyped());
   });
 
-  const refused = invalid !== undefined;
+  // How many times the page has sent it.
+  const [times, setTimes] = useState(0);
+  const refused = invalid !== undefined || toFix > 0;
   const goesBack = onBack !== undefined;
   useEffect(() => {
     if (!show || !shown) return;
@@ -127,7 +140,10 @@ export function usePageForm({
       refused,
       isTyped,
       typed,
-      send: () => form.current?.requestSubmit(),
+      send: () => {
+        form.current?.requestSubmit();
+        setTimes((times) => times + 1);
+      },
       back: goesBack ? () => latest.current.onBack?.(isTyped()) : undefined,
     });
     return () => show(undefined);
@@ -145,11 +161,22 @@ export function usePageForm({
 
   // What's wrong may be off the screen, in a form taller than it.
   useEffect(() => {
-    if (show && invalid) {
-      form.current?.querySelector(refusals)?.scrollIntoView({
-        block: "center",
-      });
+    if (show && (invalid || times > 0)) {
+      const wrong = form.current?.querySelector<HTMLElement>(refusals);
+      wrong?.scrollIntoView({ block: "center" });
+      // Its own checks go to the field: what the action refuses comes later,
+      // once the button that sent it has been disabled.
+      if (focusIsNowhere()) wrong?.focus({ preventScroll: true });
     }
-  }, [show, invalid]);
+  }, [show, invalid, times]);
+  // A dialog's checks go to the first field that's wrong, whose message may
+  // still be under the edge of what scrolls, or the buttons over it on a phone.
+  const anyToFix = toFix > 0;
+  useEffect(() => {
+    const field = document.activeElement;
+    if (!show && anyToFix && field && form.current?.contains(field)) {
+      field.closest("[data-field]")?.scrollIntoView({ block: "center" });
+    }
+  }, [show, anyToFix]);
   return { form, isTyped };
 }

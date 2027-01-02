@@ -6,14 +6,21 @@ import {
   isRouteErrorResponse,
   Outlet,
   useLocation,
+  useNavigate,
   useRouteError,
 } from "react-router";
 
+import { Toasts } from "../components/toasts";
+
 export function TestRoot() {
   const { pathname, search } = useLocation();
+  const navigate = useNavigate();
+  const back = () => void navigate(-1);
   return (
     <>
       <Outlet />
+      <Toasts />
+      <button type="button" hidden data-testid="back" onClick={back} />
       <p data-testid="location">{pathname + search}</p>
     </>
   );

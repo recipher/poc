@@ -1,13 +1,13 @@
 import { Button } from "@poc/ui/components/button";
 import { FormField } from "@poc/ui/components/form-field";
-import { useId, useState } from "react";
+import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
+import { useRef, useState } from "react";
 import { conversionText, convertedAmount } from "../../lib/conversions";
 import { casesOf, oneAmountOf, saysAnAmount } from "../../lib/cases";
 import type { Resolved } from "../../lib/effective-policy";
 import { countsAlike } from "../../lib/day-counts";
 import { countsEveryDay, type Unit } from "../../lib/unit-facts";
 import {
-  amountText,
   type ArrivalSetting,
   type ArrivalUnit,
   type CountingPer,
@@ -20,18 +20,15 @@ import {
   inheritUnit,
   type LeaveYearUnit,
   noCarryOver,
-  occasionAmountText,
   type OccasionSetting,
   type OccasionUnit,
   pauserField,
   perYearOf,
   type PolicyEntry,
-  rollingAmountText,
   setsOwnUnit,
   tiersFrom,
   type Type,
   type TypeSettings,
-  unitNames,
   unitOf,
   unlimited,
   withCaps,
@@ -41,16 +38,12 @@ import { type LeaveYear } from "../../lib/leave-year-setting";
 import type { RollingRuns, RollingSetting } from "../../lib/rolling-setting";
 import { allowanceHintText } from "../../lib/steps-text";
 import { ownDialogParts, partFields } from "../../lib/type-settings/parts";
+import { checkBeforeCases, checkPart } from "../../lib/policy-checks";
 import { waitingPeriodNoteOf } from "../../lib/waiting-period-note";
 import { cn } from "@poc/ui/lib/utils";
-import {
-  tickClass,
-  useDialogForm,
-  type FormCheck,
-} from "../../lib/dialog-form";
+import { useDialogForm, type FormCheck } from "../../lib/dialog-form";
 import { fieldsOf } from "../../lib/form-fields";
 import {
-  FieldError,
   AmountInput,
   Buttons,
   FormError,
@@ -63,10 +56,10 @@ import {
   countsPerYear,
   handBackLabel,
   type Listing,
-  lowerFirst,
   perArrivalOf,
   perOccasionOf,
   perRollingOf,
+  standingOf,
   typedOf,
   type NamedPolicy,
   type Typed,
@@ -92,9 +85,13 @@ import { freshArrival, freshOccasion, freshRolling } from "./fresh-settings";
 import { OccasionFields } from "./occasion-fields";
 import { CanBeTakenField, type CanBeTakenChoice } from "./can-be-taken-field";
 import { PausedByFields } from "./paused-by-fields";
+import { RestatingNote } from "./restating-note";
 import { RollingFields } from "./rolling-fields";
+import { Tick } from "./tick";
+import { typeSettingsFields } from "./type-settings-fields";
+import { WithdrawDialog } from "./withdraw-dialog";
 import { WaitingPeriodFields } from "./waiting-period-fields";
-import { atStart, inText } from "../../lib/place-names";
+import { inText } from "../../lib/place-names";
 import { useDialogScroll, usePageForm } from "./page-form";
 
 /**
@@ -138,8 +135,7 @@ export function TypeSettingsForm({
   yearsScaleUp: boolean;
   replaces: boolean;
 }) {
-  const id = useId();
-  const { fetcher, saving, invalid, errors, values } = useDialogForm(
+  const { fetcher, saving, invalid, server, errors, values } = useDialogForm(
     close,
     check,
   );
@@ -207,11 +203,7 @@ export function TypeSettingsForm({
       : abovePerYear && unitOf(above!.settings) === inUnit
         ? abovePerYear
         : undefined;
-  const standing = {
-    settings: entry && entry !== "withdrawn" ? entry : above?.settings,
-    above: above?.settings,
-    inherited,
-  };
+  const standing = standingOf(entry, above);
   const arrivalIn = (
     inUnit: ArrivalUnit,
   ): { setting: ArrivalSetting; blank: boolean } => {
@@ -278,9 +270,24 @@ export function TypeSettingsForm({
     counts === "occasion" &&
     byCase &&
     (check !== undefined || !cases || occasion.blank);
+  const checks = useInlineChecks<string>({
+    fields: typeSettingsFields,
+    idPrefix: "type-settings",
+    check: (sent) =>
+      listsNext
+        ? checkBeforeCases(sent)
+        : checkPart(type.id, "settings", sent, standing),
+    server,
+  });
+  const { field } = checks;
+  // What no field here says, such as of Steps it keeps.
+  const elsewhere = Object.entries(errors).flatMap(([name, message]) =>
+    message === undefined || typeSettingsFields.includes(name) ? [] : [message],
+  );
   const { form, isTyped } = usePageForm({
     saving,
     invalid,
+    toFix: checks.toFix,
     listsNext,
     hasSteps: counts === "leaveYear",
     shown,
@@ -422,398 +429,381 @@ export function TypeSettingsForm({
   });
   // Checking a Policy's setting saves nothing: adding the Policy waits.
   const waiting = !check && effects.working;
+  const withdraw = useRef<HTMLButtonElement>(null);
+  const [withdrawing, setWithdrawing] = useState(false);
 
   return (
-    <fetcher.Form
-      ref={form}
-      method="post"
-      action={check?.action}
-      // The action is the authority, its errors shown by each field.
-      noValidate
-      onSubmit={(event) => {
-        if (!listsNext && !waiting) return;
-        event.preventDefault();
-        // However it's sent, with Enter too.
-        if (waiting) return;
-        const sends = fieldsOf(event.currentTarget);
-        onList(
-          {
-            sends,
-            unit,
-            dayCount,
-            cases: cases ?? [],
-            blank: occasion.blank && cases !== undefined,
-          },
-          isTyped(),
-        );
-      }}
-      aria-label={`${type.name}’s settings`}
-      className="flex flex-col gap-4"
-    >
-      <HiddenFields
-        fields={{
-          intent: check ? "check-type" : "set-type",
-          typeId: type.id,
-          ...partFields("settings", { setup: check && { entry, inherited } }),
-          drops: kept.drops.join(),
-          takes: kept.takes.join(),
+    <>
+      <fetcher.Form
+        ref={form}
+        method="post"
+        action={check?.action}
+        {...checks.form}
+        onSubmit={(event) => {
+          checks.form.onSubmit(event);
+          if (event.defaultPrevented) return;
+          if (!listsNext && !waiting) return;
+          event.preventDefault();
+          // However it's sent, with Enter too.
+          if (waiting) return;
+          const sends = fieldsOf(event.currentTarget);
+          onList(
+            {
+              sends,
+              unit,
+              dayCount,
+              cases: cases ?? [],
+              blank: occasion.blank && cases !== undefined,
+            },
+            isTyped(),
+          );
         }}
-      />
-      <div className={cn("-mx-1 flex flex-col gap-4 px-1", scroll)}>
-        {counts !== "arrival" && (
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              name="approval"
-              className={tickClass}
-              defaultChecked={approval}
-            />
-            Needs approval in advance
-          </label>
-        )}
-        <CountingFields
-          counts={counts}
-          onCounts={changeCounts}
-          unit={unit}
-          onUnit={changeUnit}
-          inherits={inherits}
-          inherited={inheritable ? inherited : undefined}
-          dayCount={dayCount}
-          onDayCount={onDayCount}
-          errors={errors}
+        aria-label={`${type.name}’s settings`}
+        className="flex flex-col gap-4"
+      >
+        <HiddenFields
+          fields={{
+            intent: check ? "check-type" : "set-type",
+            typeId: type.id,
+            name: type.name,
+            ...partFields("settings", { setup: check && { entry, inherited } }),
+            drops: kept.drops.join(),
+            takes: kept.takes.join(),
+          }}
         />
-        {counts !== "arrival" && (
-          <BackdatingFields
-            backdating={backdating}
-            onBackdating={setBackdating}
-            days={days}
-            errors={errors}
+        <div className={cn("-mx-1 flex flex-col gap-4 px-1", scroll)}>
+          {counts !== "arrival" && (
+            <Tick name="approval" defaultChecked={approval}>
+              Needs approval in advance
+            </Tick>
+          )}
+          <CountingFields
+            counts={counts}
+            onCounts={changeCounts}
+            unit={unit}
+            onUnit={changeUnit}
+            inherits={inherits}
+            inherited={inheritable ? inherited : undefined}
+            dayCount={dayCount}
+            onDayCount={onDayCount}
+            field={field}
           />
-        )}
-        {counts !== "none" && (
-          <div
-            data-testid={restating ? "restating" : undefined}
-            className={cn(
-              "flex flex-col gap-4",
-              restating &&
-                "rounded-md border border-amber-300 bg-amber-50 p-3 dark:bg-amber-950/30",
-            )}
-          >
-            {restating && (
-              <p className="text-sm">
-                {above
-                  ? `${atStart(inText(above.from.name))} gives`
-                  : "Now it gives"}{" "}
-                {referencePerYear && counts === "leaveYear"
-                  ? `${amountText(referencePerYear.allowance, aboveUnit)} a year, ${
-                      referencePerYear.carryOver.tiers[0].cap === null
-                        ? "carrying nothing over"
-                        : referencePerYear.carryOver.tiers[0].cap === unlimited
-                          ? "carrying over all that’s left"
-                          : `carrying over up to ${amountText(referencePerYear.carryOver.tiers[0].cap, aboveUnit)}`
-                    }`
-                  : referenceRolling && counts === "rolling"
-                    ? rollingAmountText({
-                        ...referenceRolling,
-                        unit: leaveYearUnitOf(aboveUnit),
-                      })
-                    : referenceOccasion && counts === "occasion"
-                      ? lowerFirst(occasionAmountText(referenceOccasion))
-                      : referenceArrival!.allowance === null
-                        ? "no limit but the Window"
-                        : `${amountText(referenceArrival!.allowance, aboveUnit)} an Arrival`}
-                . Counted in {unitNames[unit].toLowerCase()},{" "}
-                {above ? "this Policy says its own " : "it says its "}
-                {counts === "leaveYear"
-                  ? "Allowance and Carry-over cap"
-                  : "Allowance"}
-                {above ? "" : " afresh"}.
-              </p>
-            )}
-            {counts === "leaveYear" && (
-              <>
-                <div className="flex flex-col gap-1">
-                  <FormField
-                    name="allowance"
-                    id={`${id}-allowance`}
-                    label={
-                      kept.steps
-                        ? "Allowance before the first Step"
-                        : "Allowance"
-                    }
-                    hint={allowanceHintText(kept.steps, unit)}
-                    error={errors.allowance}
-                  >
-                    {(control) => (
-                      <AmountInput
-                        control={control}
-                        name="allowance"
-                        label="Allowance"
+          {counts !== "arrival" && (
+            <BackdatingFields
+              backdating={backdating}
+              onBackdating={setBackdating}
+              days={days}
+              field={field}
+            />
+          )}
+          {counts !== "none" && (
+            <div
+              data-testid={restating ? "restating" : undefined}
+              className="flex flex-col gap-4"
+            >
+              {restating && (
+                <RestatingNote
+                  above={above?.from.name}
+                  settings={reference!.settings}
+                  was={aboveUnit}
+                  counts={counts}
+                  unit={unit}
+                />
+              )}
+              {counts === "leaveYear" && (
+                <>
+                  <div className="flex flex-col gap-1">
+                    <FormField
+                      {...field("allowance")}
+                      label={
+                        kept.steps
+                          ? "Allowance before the first Step"
+                          : "Allowance"
+                      }
+                      hint={allowanceHintText(kept.steps, unit)}
+                    >
+                      {(control) => (
+                        <AmountInput
+                          control={control}
+                          name="allowance"
+                          label="Allowance"
+                          unit={unit}
+                          typed={allowance}
+                          onChange={setAllowance}
+                        />
+                      )}
+                    </FormField>
+                    {allowanceSuggestion && (
+                      <Suggestion
                         unit={unit}
-                        typed={allowance}
-                        onChange={setAllowance}
+                        suggestion={allowanceSuggestion}
+                        onUse={(amount) => setAllowance(typedOf(amount, unit))}
                       />
                     )}
-                  </FormField>
-                  {allowanceSuggestion && (
-                    <Suggestion
+                  </div>
+                  <AccrualField
+                    field={field}
+                    above={
+                      policy.country === null
+                        ? undefined
+                        : (abovePerYear?.accrual ?? "upfront")
+                    }
+                    accrual={accrual}
+                    onAccrual={setAccrual}
+                    sent={setsAccrual}
+                  />
+                  <CanBeTakenField
+                    field={field}
+                    isDefault={policy.country === null}
+                    own={ownPerYear?.canBeTaken}
+                    above={abovePerYear?.canBeTaken}
+                    monthly={monthly}
+                    chosen={canBeTaken}
+                    onChosen={setCanBeTaken}
+                  />
+                  <PausedByFields
+                    type={type}
+                    types={types}
+                    monthly={monthly}
+                    pausers={pausers}
+                    onPausers={setPausers}
+                  />
+                  <WaitingPeriodFields
+                    isDefault={policy.country === null}
+                    own={ownPerYear?.waitingPeriod}
+                    above={abovePerYear?.waitingPeriod}
+                    values={values}
+                    field={field}
+                    noteOf={(waitingPeriod) =>
+                      waitingPeriodNoteOf(type.name, leaveYear, {
+                        allowance: amountOf(allowance, unit),
+                        steps: kept.steps,
+                        waitingPeriod,
+                        ...(upfront && firstYear.says),
+                      })
+                    }
+                  />
+                  {upfront && (
+                    <FirstYearField
+                      field={field}
+                      firstYear={firstYear}
+                      allowance={amountOf(allowance, unit)}
                       unit={unit}
-                      suggestion={allowanceSuggestion}
-                      onUse={(amount) => setAllowance(typedOf(amount, unit))}
                     />
                   )}
-                </div>
-                <AccrualField
-                  id={`${id}-accrual`}
-                  above={
-                    policy.country === null
-                      ? undefined
-                      : (abovePerYear?.accrual ?? "upfront")
-                  }
-                  accrual={accrual}
-                  onAccrual={setAccrual}
-                  sent={setsAccrual}
-                  error={errors.accrual}
-                />
-                <CanBeTakenField
-                  id={`${id}-can-be-taken`}
-                  isDefault={policy.country === null}
-                  own={ownPerYear?.canBeTaken}
-                  above={abovePerYear?.canBeTaken}
-                  monthly={monthly}
-                  chosen={canBeTaken}
-                  onChosen={setCanBeTaken}
-                  error={errors.canBeTaken}
-                />
-                <PausedByFields
-                  type={type}
-                  types={types}
-                  monthly={monthly}
-                  pausers={pausers}
-                  onPausers={setPausers}
-                />
-                <WaitingPeriodFields
-                  isDefault={policy.country === null}
-                  own={ownPerYear?.waitingPeriod}
-                  above={abovePerYear?.waitingPeriod}
-                  values={values}
-                  errors={errors}
-                  noteOf={(waitingPeriod) =>
-                    waitingPeriodNoteOf(type.name, leaveYear, {
-                      allowance: amountOf(allowance, unit),
-                      steps: kept.steps,
-                      waitingPeriod,
-                      ...(upfront && firstYear.says),
-                    })
-                  }
-                />
-                {upfront && (
-                  <FirstYearField
-                    id={`${id}-first-year`}
-                    firstYear={firstYear}
-                    allowance={amountOf(allowance, unit)}
-                    unit={unit}
-                    errors={errors}
-                  />
-                )}
-                {upfront && (
-                  <WholeLastYearField
-                    id={`${id}-whole-last-year`}
-                    isDefault={policy.country === null}
-                    own={ownPerYear?.wholeLastYearFrom}
-                    above={abovePerYear?.wholeLastYearFrom}
-                    chosen={wholeLastYear}
-                    onChosen={setWholeLastYear}
-                    allowance={amountOf(allowance, unit)}
-                    unit={unit}
-                    error={errors.wholeLastYearFrom}
-                  />
-                )}
-                {countsEveryDay(unit) ? (
-                  <p className="text-xs text-muted-foreground">
-                    The same whatever a Worker’s Working pattern, as their days
-                    off count too.
-                  </p>
-                ) : (
-                  <ProRateField
-                    {...proRating}
-                    allowance={amountOf(allowance, unit)}
-                    unit={dayUnit}
-                    fullTimeWeek={fullTimeWeek}
-                    standardDay={standardDay}
-                  />
-                )}
-                <CarryOverFields
-                  key={unit}
-                  initial={
-                    perYearIn(unit)?.carryOver ?? {
-                      ...(perYear?.carryOver ?? noCarryOver),
-                      // No limit is the same in any unit.
-                      tiers: withCaps(
-                        tiersFrom(
-                          {
-                            ...(perYear?.carryOver ?? noCarryOver).tiers[0],
-                            cap: tiersAfresh?.[0].cap ?? null,
-                          },
-                          tiersAfresh?.[1],
-                        ),
-                        ({ cap }) => (cap === unlimited ? unlimited : null),
-                      ),
-                    }
-                  }
-                  blankCap={
-                    perYearIn(unit) === undefined &&
-                    typeof tiersAfresh?.[0].cap === "number"
-                  }
-                  values={values}
-                  errors={errors}
-                  allowance={amountOf(allowance, unit)}
-                  unit={leaveYearUnitOf(unit)}
-                  suggestion={suggest(
-                    typeof referencePerYear?.carryOver.tiers[0].cap === "number"
-                      ? referencePerYear.carryOver.tiers[0].cap
-                      : undefined,
+                  {upfront && (
+                    <WholeLastYearField
+                      field={field}
+                      isDefault={policy.country === null}
+                      own={ownPerYear?.wholeLastYearFrom}
+                      above={abovePerYear?.wholeLastYearFrom}
+                      chosen={wholeLastYear}
+                      onChosen={setWholeLastYear}
+                      allowance={amountOf(allowance, unit)}
+                      unit={unit}
+                    />
                   )}
-                />
-              </>
-            )}
-            {counts === "rolling" && (
-              <RollingFields
-                key={unit}
-                unit={leaveYearUnitOf(unit)}
-                dayCount={dayCount}
-                initial={rollingIn(leaveYearUnitOf(unit)).setting}
-                blank={rollingIn(leaveYearUnitOf(unit)).blank}
-                runs={runs}
-                onRuns={setRuns}
-                values={values}
-                errors={errors}
-                suggestion={allowanceSuggestion}
-                above={
-                  aboveRolling && above
-                    ? {
-                        name: above.from.name,
-                        setting: {
-                          ...aboveRolling,
-                          unit: leaveYearUnitOf(unitOf(above.settings)),
-                        },
+                  {countsEveryDay(unit) ? (
+                    <p className="text-xs text-muted-foreground">
+                      The same whatever a Worker’s Working pattern, as their
+                      days off count too.
+                    </p>
+                  ) : (
+                    <ProRateField
+                      {...proRating}
+                      allowance={amountOf(allowance, unit)}
+                      unit={dayUnit}
+                      fullTimeWeek={fullTimeWeek}
+                      standardDay={standardDay}
+                    />
+                  )}
+                  <CarryOverFields
+                    key={unit}
+                    initial={
+                      perYearIn(unit)?.carryOver ?? {
+                        ...(perYear?.carryOver ?? noCarryOver),
+                        // No limit is the same in any unit.
+                        tiers: withCaps(
+                          tiersFrom(
+                            {
+                              ...(perYear?.carryOver ?? noCarryOver).tiers[0],
+                              cap: tiersAfresh?.[0].cap ?? null,
+                            },
+                            tiersAfresh?.[1],
+                          ),
+                          ({ cap }) => (cap === unlimited ? unlimited : null),
+                        ),
                       }
-                    : undefined
-                }
-                fullTimeWeek={fullTimeWeek}
-                standardDay={standardDay}
-                yearsScaleUp={yearsScaleUp}
-              />
-            )}
-            {counts === "occasion" && (
-              <OccasionFields
-                key={unit}
-                unit={unit}
-                dayCount={dayCount}
-                byCase={byCase}
-                onByCase={setByCase}
-                listed={listsNext ? undefined : cases}
-                initial={occasion.setting}
-                blank={occasion.blank}
-                values={values}
-                errors={errors}
-                suggestion={allowanceSuggestion}
-                above={
-                  aboveOccasion && above
-                    ? { name: above.from.name, setting: aboveOccasion }
-                    : undefined
-                }
-                fullTimeWeek={fullTimeWeek}
-                standardDay={standardDay}
-                yearsScaleUp={yearsScaleUp}
-              />
-            )}
-            {counts === "arrival" && (
-              <ArrivalFields
-                key={unit}
-                unit={unit}
-                dayCount={dayCount}
-                initial={arrivalIn(unit).setting}
-                blank={arrivalIn(unit).blank}
-                values={values}
-                errors={errors}
-                suggestion={allowanceSuggestion}
-                above={
-                  aboveArrival && above && !restating
-                    ? { name: above.from.name, setting: aboveArrival }
-                    : undefined
-                }
-              />
-            )}
+                    }
+                    blankCap={
+                      perYearIn(unit) === undefined &&
+                      typeof tiersAfresh?.[0].cap === "number"
+                    }
+                    values={values}
+                    field={field}
+                    allowance={amountOf(allowance, unit)}
+                    unit={leaveYearUnitOf(unit)}
+                    suggestion={suggest(
+                      typeof referencePerYear?.carryOver.tiers[0].cap ===
+                        "number"
+                        ? referencePerYear.carryOver.tiers[0].cap
+                        : undefined,
+                    )}
+                  />
+                </>
+              )}
+              {counts === "rolling" && (
+                <RollingFields
+                  key={unit}
+                  unit={leaveYearUnitOf(unit)}
+                  dayCount={dayCount}
+                  initial={rollingIn(leaveYearUnitOf(unit)).setting}
+                  blank={rollingIn(leaveYearUnitOf(unit)).blank}
+                  runs={runs}
+                  onRuns={setRuns}
+                  values={values}
+                  field={field}
+                  suggestion={allowanceSuggestion}
+                  above={
+                    aboveRolling && above
+                      ? {
+                          name: above.from.name,
+                          setting: {
+                            ...aboveRolling,
+                            unit: leaveYearUnitOf(unitOf(above.settings)),
+                          },
+                        }
+                      : undefined
+                  }
+                  fullTimeWeek={fullTimeWeek}
+                  standardDay={standardDay}
+                  yearsScaleUp={yearsScaleUp}
+                />
+              )}
+              {counts === "occasion" && (
+                <OccasionFields
+                  key={unit}
+                  unit={unit}
+                  dayCount={dayCount}
+                  byCase={byCase}
+                  onByCase={setByCase}
+                  listed={listsNext ? undefined : cases}
+                  initial={occasion.setting}
+                  blank={occasion.blank}
+                  values={values}
+                  field={field}
+                  suggestion={allowanceSuggestion}
+                  above={
+                    aboveOccasion && above
+                      ? { name: above.from.name, setting: aboveOccasion }
+                      : undefined
+                  }
+                  fullTimeWeek={fullTimeWeek}
+                  standardDay={standardDay}
+                  yearsScaleUp={yearsScaleUp}
+                />
+              )}
+              {counts === "arrival" && (
+                <ArrivalFields
+                  key={unit}
+                  unit={unit}
+                  dayCount={dayCount}
+                  initial={arrivalIn(unit).setting}
+                  blank={arrivalIn(unit).blank}
+                  values={values}
+                  field={field}
+                  suggestion={allowanceSuggestion}
+                  above={
+                    aboveArrival && above && !restating
+                      ? { name: above.from.name, setting: aboveArrival }
+                      : undefined
+                  }
+                />
+              )}
+            </div>
+          )}
+        </div>
+        {perYear && (
+          <DroppedNote
+            type={type}
+            perYear={perYear}
+            counts={counts}
+            unit={unit}
+            keepsSteps={kept.steps !== undefined}
+            takesFrom={
+              kept.steps && ownUnit !== unit ? above?.from.name : undefined
+            }
+          />
+        )}
+        {!check && entry !== undefined && countsPerYear(entry) && (
+          <p className="text-xs text-muted-foreground">
+            “{handBackLabel(policy, entry, above)}” drops all of {type.name}’s
+            settings here, its {perYear?.steps && "Steps, "}Protected days and
+            Scheduling rules too.
+          </p>
+        )}
+        <StickyFoot>
+          {/* No taller than leaves room for the fields, whatever it says. */}
+          <div
+            className={cn("flex flex-col gap-4 empty:hidden", effectsScroll)}
+          >
+            <EffectsNotes type={type} effects={effects} />
           </div>
-        )}
-        {counts === "arrival" && errors.backdating && (
-          <FieldError>{errors.backdating}</FieldError>
-        )}
-      </div>
-      {perYear && (
-        <DroppedNote
+          {[...new Set(elsewhere)].map((message) => (
+            <FormError key={message}>{message}</FormError>
+          ))}
+          <Buttons
+            saving={saving}
+            waiting={waiting}
+            label={listsNext ? "Next: list the Cases" : check ? "Done" : "Save"}
+            onCancel={close}
+          >
+            {!check && entry !== undefined && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={saving || waiting}
+                onClick={() =>
+                  void fetcher.submit(
+                    {
+                      intent: "clear-type",
+                      typeId: type.id,
+                      name: type.name,
+                      ...(!above && {
+                        was: entry === "withdrawn" ? "withdrawn" : "offered",
+                      }),
+                    },
+                    { method: "post" },
+                  )
+                }
+              >
+                {handBackLabel(policy, entry, above)}
+              </Button>
+            )}
+            {!check && withdraws && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={saving || waiting}
+                ref={withdraw}
+                onClick={() => setWithdrawing(true)}
+              >
+                Withdraw in {inText(policy.name)}
+              </Button>
+            )}
+          </Buttons>
+        </StickyFoot>
+      </fetcher.Form>
+      {withdrawing && (
+        <WithdrawDialog
           type={type}
-          perYear={perYear}
-          counts={counts}
-          unit={unit}
-          keepsSteps={kept.steps !== undefined}
-          takesFrom={
-            kept.steps && ownUnit !== unit ? above?.from.name : undefined
-          }
+          policy={policy}
+          setHere={entry !== undefined}
+          opener={withdraw}
+          onClose={() => setWithdrawing(false)}
+          onWithdrawn={close}
         />
       )}
-      {!check && entry !== undefined && countsPerYear(entry) && (
-        <p className="text-xs text-muted-foreground">
-          “{handBackLabel(policy, entry, above)}” drops all of {type.name}’s
-          settings here, its {perYear?.steps && "Steps, "}Protected days and
-          Scheduling rules too.
-        </p>
-      )}
-      <StickyFoot>
-        {/* No taller than leaves room for the fields, whatever it says. */}
-        <div className={cn("flex flex-col gap-4 empty:hidden", effectsScroll)}>
-          <EffectsNotes type={type} effects={effects} />
-        </div>
-        <FormError>{errors.form}</FormError>
-        <Buttons
-          saving={saving}
-          waiting={waiting}
-          label={listsNext ? "Next: list the Cases" : check ? "Done" : "Save"}
-          onCancel={close}
-        >
-          {!check && entry !== undefined && (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={saving || waiting}
-              onClick={() =>
-                void fetcher.submit(
-                  { intent: "clear-type", typeId: type.id },
-                  { method: "post" },
-                )
-              }
-            >
-              {handBackLabel(policy, entry, above)}
-            </Button>
-          )}
-          {!check && withdraws && (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={saving || waiting}
-              onClick={() =>
-                void fetcher.submit(
-                  { intent: "withdraw-type", typeId: type.id },
-                  { method: "post" },
-                )
-              }
-            >
-              Withdraw in {inText(policy.name)}
-            </Button>
-          )}
-        </Buttons>
-      </StickyFoot>
-    </fetcher.Form>
+    </>
   );
 }

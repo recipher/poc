@@ -1,19 +1,19 @@
+import { formatDate } from "@poc/ui/lib/date";
 import type { ReactNode } from "react";
 
 import type {
   CountryTemplate,
   TemplateSource,
 } from "../lib/country-templates/template";
-import { shortDayText } from "../lib/days";
-import { AmberNote } from "./policy-dialogs/dialog-parts";
+import { WarningNote } from "./policy-dialogs/dialog-parts";
 
 export function NotReviewed({ children }: { children?: ReactNode }) {
   return (
-    <AmberNote>
+    <WarningNote>
       Nobody has reviewed this legally. It’s our own reading of the sources
       given, and leaves out collective agreements and pay.
       {children && <> {children}</>}
-    </AmberNote>
+    </WarningNote>
   );
 }
 
@@ -57,7 +57,7 @@ export function TemplateSources({ sources }: Pick<CountryTemplate, "sources">) {
           >
             {what}
           </a>{" "}
-          ({sourceKinds[kind]}), checked {shortDayText(checked)}
+          ({sourceKinds[kind]}), checked {formatDate(checked)}
         </>
       ))}
     />

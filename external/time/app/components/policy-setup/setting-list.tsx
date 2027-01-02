@@ -1,19 +1,7 @@
 import { cn } from "@poc/ui/lib/utils";
+import type { Ref } from "react";
 
 import { groups, type Setting } from "./settings-of";
-
-const looks = {
-  changed: {
-    item: "rounded-l-none border-green-600 bg-green-50 text-green-900 hover:bg-green-100 dark:border-green-400 dark:bg-green-950/40 dark:text-green-100 dark:hover:bg-green-950",
-    current: "bg-green-200/70 dark:bg-green-900",
-    says: "text-green-800 dark:text-green-200",
-  },
-  withdrawn: {
-    item: "rounded-l-none border-amber-500 bg-amber-50 text-amber-900 hover:bg-amber-100 dark:border-amber-400 dark:bg-amber-950/40 dark:text-amber-100 dark:hover:bg-amber-950",
-    current: "bg-amber-200/70 dark:bg-amber-900",
-    says: "text-amber-800 dark:text-amber-200",
-  },
-} as const;
 
 function Item({
   name,
@@ -30,7 +18,6 @@ function Item({
   disabled: boolean;
   onChoose: () => void;
 }) {
-  const look = is && looks[is];
   return (
     <li aria-label={name}>
       <button
@@ -39,16 +26,20 @@ function Item({
         disabled={disabled}
         onClick={onChoose}
         className={cn(
-          "flex w-full items-baseline gap-2 rounded-md border-l-3 border-transparent px-2.5 py-1 text-left hover:bg-muted/60",
-          current && "bg-muted",
-          look?.item,
-          current && look?.current,
+          "flex w-full cursor-pointer items-baseline gap-2 border-l-3 px-2.5 py-1 text-left focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed",
+          // What's set here looks as it does in the grid on the Policy's page.
+          // It takes no Tone: it's a fact, neither a result nor a worry.
+          is
+            ? "rounded-r-md border-primary bg-primary/5 hover:bg-primary/10"
+            : "rounded-md border-transparent hover:bg-muted/60",
+          current && (is ? "bg-primary/10" : "bg-muted"),
         )}
       >
         <span
           className={cn(
-            "max-w-[60%] shrink-0 text-sm wrap-anywhere",
-            look && "font-medium",
+            "max-w-3/5 shrink-0 text-sm wrap-anywhere",
+            is && "font-medium",
+            is === "withdrawn" && "line-through",
           )}
         >
           {name}
@@ -58,7 +49,7 @@ function Item({
           title={says}
           className={cn(
             "ml-auto min-w-0 truncate text-xs",
-            look?.says ?? "text-muted-foreground",
+            !is && "text-muted-foreground",
           )}
         >
           {says}
@@ -69,6 +60,7 @@ function Item({
 }
 
 export function SettingList({
+  ref,
   settings,
   startsFrom,
   current,
@@ -76,6 +68,8 @@ export function SettingList({
   onChoose,
   className,
 }: {
+  /** Takes focus where nothing in it is chosen, as at the review. */
+  ref: Ref<HTMLElement>;
   settings: readonly Setting[];
   startsFrom: string;
   current: string;
@@ -84,7 +78,12 @@ export function SettingList({
   className?: string;
 }) {
   return (
-    <nav aria-label="Settings" className={cn("flex-col gap-2", className)}>
+    <nav
+      ref={ref}
+      tabIndex={-1}
+      aria-label="Settings"
+      className={cn("flex-col gap-2 outline-none", className)}
+    >
       <ul>
         <Item
           name="Start from"

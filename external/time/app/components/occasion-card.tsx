@@ -1,6 +1,6 @@
+import { formatDate } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
 
-import { shortDayText } from "../lib/days";
 import {
   deadlineRowText,
   type OccasionCard as OccasionCardFigures,
@@ -8,7 +8,7 @@ import {
   type OccasionRow,
 } from "../lib/occasion-figures";
 import { occasionTotalsText, whatForText } from "../lib/occasions";
-import { typeColour } from "../lib/type-colours";
+import { categoryColour } from "../lib/type-colours";
 import { FiguresBar } from "./figures-bar";
 
 export type ShownOccasionCard = OccasionCardFigures & {
@@ -33,7 +33,7 @@ export function OccasionCard({
           aria-hidden
           className={cn(
             "size-2.5 shrink-0 rounded-full",
-            typeColour(card.colour).solid,
+            categoryColour(card.colour).solid,
           )}
         />
         <span>{card.typeName}</span>
@@ -69,11 +69,11 @@ function Row({
   return (
     <li aria-label={whatForText(row)} className="flex flex-col gap-1">
       <span className="flex items-baseline justify-between gap-3">
-        <span>{caseName ?? shortDayText(row.date)}</span>
+        <span>{caseName ?? formatDate(row.date)}</span>
         <strong
           className={cn(
             "shrink-0 font-semibold tabular-nums",
-            over && "text-destructive",
+            over && "text-warning-text",
             (!left || (takesNoMore && !over)) &&
               "font-normal text-muted-foreground",
           )}
@@ -84,7 +84,7 @@ function Row({
       <FiguresBar figures={row} of={row.entitlement} colour={colour} />
       <span className="text-xs text-muted-foreground">
         {[
-          caseName !== undefined && shortDayText(row.date),
+          caseName !== undefined && formatDate(row.date),
           occasionTotalsText(row),
           deadlineRowText(row),
         ]
@@ -92,10 +92,7 @@ function Row({
           .join(" · ")}
       </span>
       {row.warnings.map((warning) => (
-        <span
-          key={warning}
-          className="text-xs text-amber-700 dark:text-amber-400"
-        >
+        <span key={warning} className="text-xs text-warning-text">
           {warning}
         </span>
       ))}

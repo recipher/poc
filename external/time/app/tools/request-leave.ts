@@ -8,6 +8,7 @@ import {
   refuse,
   ToolRefusal,
 } from "@poc/tools";
+import { formatDate } from "@poc/ui/lib/date";
 import { z } from "zod";
 
 import type { Adding, NewTimeOff } from "../data/own-time-off.server.ts";
@@ -15,12 +16,7 @@ import { refusalText } from "../data/time-off-refusals.server.ts";
 import { needsApprovalText, stepsToSend } from "../lib/approval-steps.ts";
 import { leavesOf } from "../lib/leaves.ts";
 import { leavesText } from "../lib/leaves-text.ts";
-import {
-  isIsoDate,
-  partsOf,
-  shortMonthText,
-  shortWeekdayText,
-} from "../lib/days.ts";
+import { isIsoDate, partsOf } from "../lib/days.ts";
 import { ownsWorker } from "../lib/decider.ts";
 import { leaveYearHolding } from "../lib/leave-year.ts";
 import { proposedLimitsOf } from "../lib/limits.ts";
@@ -88,13 +84,8 @@ const refuseToMyTimeOff = (what: string, link: string, why = "") =>
  * `month` is false, and with its year where `year` is true.
  */
 function summaryDay(iso: string, { month = true, year = false } = {}) {
-  const parts = partsOf(iso);
-  return [
-    shortWeekdayText(iso),
-    parts.day,
-    ...(month ? [shortMonthText(iso)] : []),
-    ...(year ? [parts.year] : []),
-  ].join(" ");
+  const text = formatDate(iso, { weekday: true, year });
+  return month ? text : text.slice(0, text.lastIndexOf(" "));
 }
 
 /**

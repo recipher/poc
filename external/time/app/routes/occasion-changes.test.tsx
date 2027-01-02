@@ -1,3 +1,4 @@
+import { formatDate } from "@poc/ui/lib/date";
 import {
   cleanup,
   fireEvent,
@@ -9,7 +10,6 @@ import type { Grants } from "@poc/fga/testing";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import type { OccasionCase } from "../lib/cases";
-import { shortDayText } from "../lib/days";
 import type { OccasionSetting, TypeSettings } from "../lib/policies";
 import { dialogClosed } from "../test/dialog";
 import { contextOf, renderAt } from "../test/render";
@@ -149,7 +149,7 @@ describe("the dialog", () => {
     );
     fireEvent.click(dialog.getByLabelText("The day it happens or began"));
     const grid = await screen.findByRole("grid");
-    fireEvent.click(within(grid).getByRole("button", { name: / 8th, / }));
+    fireEvent.click(within(grid).getByRole("button", { name: / 8 / }));
 
     expect(does(dialog)).toHaveTextContent("Start it by 5 Jul 2026.");
     expect(does(dialog)).toHaveTextContent(
@@ -346,7 +346,7 @@ describe("approving", () => {
       expect(await occasionOf(worker)).toMatchObject({ passedAStep: false });
       await waitFor(async () =>
         expect(await place()).toHaveTextContent(
-          `Death of a parent · ${shortDayText("2026-07-03")}`,
+          `Death of a parent · ${formatDate("2026-07-03")}`,
         ),
       );
       await approve();

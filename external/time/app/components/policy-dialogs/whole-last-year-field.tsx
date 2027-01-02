@@ -7,6 +7,8 @@ import {
   SelectValue,
 } from "@poc/ui/components/select";
 
+import type { FieldOf } from "./dialog-parts";
+
 import {
   amountText,
   sentenceCase,
@@ -33,7 +35,7 @@ const givesText = (from: WholeLastYearFrom, all: string) => {
 export type WholeLastYearChoice = WholeLastYearFrom | "inherit";
 
 export function WholeLastYearField({
-  id,
+  field,
   isDefault,
   own,
   above,
@@ -41,9 +43,8 @@ export function WholeLastYearField({
   onChosen,
   allowance,
   unit,
-  error,
 }: {
-  id: string;
+  field: FieldOf;
   isDefault: boolean;
   own: WholeLastYearFrom | null | undefined;
   above: WholeLastYearFrom | null | undefined;
@@ -51,7 +52,6 @@ export function WholeLastYearField({
   onChosen: (chosen: WholeLastYearChoice) => void;
   allowance: number;
   unit: Unit;
-  error: string | undefined;
 }) {
   const inherited = above ?? "off";
   const from = chosen === "inherit" ? inherited : chosen;
@@ -63,11 +63,9 @@ export function WholeLastYearField({
     : "the whole Allowance";
   return (
     <FormField
-      name="wholeLastYearFrom"
-      id={id}
+      {...field("wholeLastYearFrom")}
       label="Give leavers the whole last Leave year"
       hint={givesText(from, all)}
-      error={error}
     >
       {(control) => (
         <>
@@ -78,11 +76,7 @@ export function WholeLastYearField({
             value={chosen}
             onValueChange={(value) => onChosen(value as WholeLastYearChoice)}
           >
-            <SelectTrigger
-              id={control.id}
-              aria-describedby={control["aria-describedby"]}
-              aria-invalid={control["aria-invalid"]}
-            >
+            <SelectTrigger {...control}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

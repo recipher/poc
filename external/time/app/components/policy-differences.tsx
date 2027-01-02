@@ -1,3 +1,4 @@
+import { Table, TableBody, TableHeader } from "@poc/ui/components/table";
 import { cn } from "@poc/ui/lib/utils";
 import { Fragment } from "react";
 
@@ -6,8 +7,9 @@ import type {
   PolicyDifference,
 } from "../lib/policy-differences";
 import { DifferenceTag } from "./case-marks";
+import { PlainCell, PlainHead, PlainRow } from "./plain-table";
 
-const cell = "border-b border-l px-2 py-2 align-top sm:px-3";
+const cell = "border-b border-l px-2 py-2 sm:px-3";
 
 function Sides({
   kind,
@@ -20,19 +22,17 @@ function Sides({
 }) {
   return (
     <>
-      <td className={cn(cell, "bg-primary/5 font-medium")}>
+      <PlainCell className={cn(cell, "bg-primary/5 font-medium")}>
         {own ?? <span aria-hidden>–</span>}
-      </td>
-      <td
+      </PlainCell>
+      <PlainCell
         className={cn(
           cell,
-          kind === "added"
-            ? "text-muted-foreground"
-            : "text-amber-700 dark:text-amber-400",
+          kind === "added" ? "text-muted-foreground" : "text-warning-text",
         )}
       >
         {other ?? <span aria-hidden>–</span>}
-      </td>
+      </PlainCell>
     </>
   );
 }
@@ -49,44 +49,44 @@ export function PolicyDifferences({
   differences: readonly PolicyDifference[];
 }) {
   return (
-    <div className="isolate overflow-x-auto">
-      <table
+    <div className="isolate">
+      <Table
         aria-label={label}
-        className="w-full max-w-4xl border-separate border-spacing-0 text-sm wrap-anywhere"
+        className="max-w-4xl border-separate border-spacing-0 wrap-anywhere"
       >
-        <thead>
-          <tr>
-            <th className="w-24 min-w-24 sm:w-56 sm:min-w-32">
+        <TableHeader>
+          <PlainRow>
+            <PlainHead
+              scope="col"
+              className="w-24 min-w-24 sm:w-56 sm:min-w-32"
+            >
               <span className="sr-only">Setting</span>
-            </th>
+            </PlainHead>
             {[own, other].map((name, index) => (
-              <th
+              <PlainHead
                 key={index}
                 scope="col"
                 className={cn(
-                  "min-w-28 border-b border-l px-2 py-2 text-left font-medium sm:min-w-40 sm:px-3",
+                  "min-w-28 border-b border-l px-2 py-2 sm:min-w-40 sm:px-3",
                   index === 0 && "bg-primary/5",
                 )}
               >
                 {name}
-              </th>
+              </PlainHead>
             ))}
-          </tr>
-        </thead>
-        <tbody>
+          </PlainRow>
+        </TableHeader>
+        <TableBody>
           {differences.map((difference) => {
             const ofType = "parts" in difference;
             const { what, kind } = difference;
             return (
               <Fragment key={ofType ? difference.typeId : what}>
-                <tr>
-                  <th
-                    scope="row"
-                    className="border-b py-2 pr-3 text-left align-top font-medium"
-                  >
+                <PlainRow>
+                  <PlainHead scope="row" className="border-b py-2 pr-3">
                     {what}
                     <DifferenceTag kind={kind} />
-                  </th>
+                  </PlainHead>
                   {ofType ? (
                     <Sides
                       kind={kind}
@@ -96,13 +96,13 @@ export function PolicyDifferences({
                   ) : (
                     <Sides {...difference} />
                   )}
-                </tr>
+                </PlainRow>
                 {ofType &&
                   difference.parts.map((part, index) => (
-                    <tr key={index} className="text-xs">
-                      <th
+                    <PlainRow key={index} className="text-xs">
+                      <PlainHead
                         scope="row"
-                        className="border-b py-2 pr-3 pl-4 text-left align-top font-normal"
+                        className="border-b py-2 pr-3 pl-4 font-normal"
                       >
                         {/* Several of one part, as Cases are, are named once. */}
                         <span
@@ -118,15 +118,15 @@ export function PolicyDifferences({
                         {kind === "different" && part.kind !== "different" && (
                           <DifferenceTag kind={part.kind} />
                         )}
-                      </th>
+                      </PlainHead>
                       <Sides {...part} />
-                    </tr>
+                    </PlainRow>
                   ))}
               </Fragment>
             );
           })}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
   );
 }

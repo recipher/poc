@@ -1,5 +1,6 @@
 import { Button } from "@poc/ui/components/button";
-import { cn } from "@poc/ui/lib/utils";
+import { focusIsNowhere } from "@poc/ui/lib/focus";
+import { useEffect, useRef } from "react";
 
 export function SetupBar({
   changes,
@@ -24,14 +25,34 @@ export function SetupBar({
   add: { label: string; disabled: boolean; onAdd: () => void } | undefined;
 }) {
   const changesText = changes === 1 ? "1 change" : `${changes} changes`;
+  // A button disabled while it's busy lets go of focus: it's given back, unless
+  // that took focus elsewhere, such as to what's wrong.
+  const pressed = useRef<HTMLElement>(undefined);
+  useEffect(() => {
+    if (!focusIsNowhere()) {
+      if (document.activeElement !== pressed.current) {
+        pressed.current = undefined;
+      }
+    } else if (!pressed.current?.matches(":disabled")) {
+      pressed.current?.focus({ preventScroll: true });
+    }
+  });
   return (
-    <div className="sticky bottom-0 z-10 -mx-6 flex flex-col gap-2 border-t bg-background px-6 py-3">
+    <div
+      onFocus={({ target }) => {
+        pressed.current = target;
+      }}
+      onBlur={({ target }) => {
+        if (!target.matches(":disabled")) pressed.current = undefined;
+      }}
+      className="sticky bottom-0 z-10 -mx-6 flex flex-col gap-2 border-t bg-background px-6 py-3"
+    >
       {refused && (
         <p role="status" className="text-xs">
           Put right what’s marked, or{" "}
           <button
             type="button"
-            className="underline underline-offset-2"
+            className="cursor-pointer rounded-sm underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-ring"
             onClick={onLeaveAsItWas}
           >
             leave it as it was
@@ -42,15 +63,7 @@ export function SetupBar({
         {add ? (
           <span className="text-xs text-muted-foreground">{changesText}</span>
         ) : (
-          <Button
-            variant="outline"
-            disabled={busy}
-            onClick={onReview}
-            className={cn(
-              changes > 0 &&
-                "border-green-600 text-green-800 hover:bg-green-50 hover:text-green-900 dark:border-green-400 dark:text-green-200 dark:hover:bg-green-950",
-            )}
-          >
+          <Button variant="outline" disabled={busy} onClick={onReview}>
             Review {changesText}
           </Button>
         )}

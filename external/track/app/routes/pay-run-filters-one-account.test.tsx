@@ -14,6 +14,7 @@ import {
   scheduleEvent,
   scheduleRecord,
 } from "../test/events.ts";
+import { openFilters } from "../test/list.ts";
 import { renderAt } from "../test/render";
 
 // The Pay runs list of a User who sees only one Account's Pay runs: a
@@ -38,6 +39,7 @@ describe("the Pay runs list's filters", () => {
   it("offer no Account filter to a User who sees only one Account", async () => {
     renderAt(`/pay-runs?view=active`, { db });
 
+    await openFilters();
     expect(
       await screen.findByRole("combobox", { name: "Legal Entity" }),
     ).toBeVisible();

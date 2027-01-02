@@ -34,7 +34,7 @@ test.describe(`${users.tom.name}, an Account Owner`, () => {
       accountOwnerOf.workers - 1,
     );
     await expect(list.getByRole("list")).toHaveCount(1);
-    await expect(list.getByText("Page 1 of 1")).toBeVisible();
+    await expect(list.getByText(/^1 to (\d+) of \1$/)).toBeVisible();
     // Sanne Visser is on Acme Construction, which isn't his.
     await expect(list.getByText(ownWorker.name)).toHaveCount(0);
   });
@@ -50,7 +50,8 @@ test.describe(`${users.tom.name}, an Account Owner`, () => {
     await expect(list.getByText("Esther Maetala")).toHaveCount(0);
 
     await open(page, `${timeUrl}/team`);
-    await list.getByRole("link", { name: "Show Archived" }).click();
+    await list.getByRole("button", { name: "Filter" }).click();
+    await page.getByRole("switch", { name: "Show Archived" }).click();
     await expect(page).toHaveURL(`${timeUrl}/team?archived`);
     await expect(list.getByText(archivedWorker.name)).toBeVisible();
   });
@@ -71,11 +72,63 @@ test.describe(`${users.tom.name}, an Account Owner`, () => {
     ).toBeVisible();
     await expect(page.getByRole("region", { name: "Team" })).toBeHidden();
 
-    await page.getByRole("link", { name: "Back to Team" }).click();
+    await page.getByRole("link", { name: "Back to Workers" }).click();
     await expect(page).toHaveURL(`${timeUrl}/team?q=Electrician`);
     await expect(
       page.getByRole("searchbox", { name: "Search Workers" }),
     ).toHaveValue("Electrician");
+  });
+
+  test("sees who's off in the list's place on a narrow phone, a week at a time", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await open(page, `${timeUrl}/team?q=Electrician`);
+
+    const views = page.getByRole("group", { name: "Team’s lists" });
+    // All three fit on one line.
+    await expect(views.getByRole("link")).toHaveCount(3);
+    expect((await views.boundingBox())!.height).toBeLessThan(44);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(360);
+    await views.getByRole("link", { name: /^Who’s off/ }).click();
+    await expect(page).toHaveURL(`${timeUrl}/team?q=Electrician&list=off`);
+
+    await expect(page.getByRole("searchbox")).toBeHidden();
+    await expect(page.getByRole("button", { name: /^Filter/ })).toBeHidden();
+    const off = page.getByRole("region", { name: /^Who’s off: This week/ });
+    // Today, Monday, is the first day there.
+    await expect(off.getByRole("heading", { level: 3 }).first()).toContainText(
+      "Mon 15 Jun",
+    );
+    // Luka's request is the week after next.
+    for (let week = 0; week < 2; week += 1) {
+      await page.getByRole("button", { name: "Next week" }).click();
+    }
+    const shown = page.getByRole("region", {
+      name: /^Who’s off: The week after next/,
+    });
+    const lukas = shown.getByRole("link", { name: luka.name }).first();
+    await expect(lukas).toContainText("Annual leave · Requested");
+    expect((await lukas.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await lukas.click();
+    await expect(page.getByRole("heading", { name: luka.name })).toBeVisible();
+
+    await page.getByRole("link", { name: "Back to Who’s off" }).click();
+    await expect(page).toHaveURL(`${timeUrl}/team?q=Electrician&list=off`);
+    await expect(lukas).toBeVisible();
+
+    // A wide screen shows the Workers, with who's off beside them.
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(views.getByRole("link")).toHaveText(["Workers", /^Requests/]);
+    await expect(views.getByRole("link", { name: "Workers" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await expect(
+      page.getByRole("region", { name: "Who’s off", exact: true }),
+    ).toBeVisible();
   });
 
   test("sees a Worker's header beside the list", async ({ page }) => {
@@ -127,7 +180,7 @@ test.describe(`${users.tom.name}, an Account Owner`, () => {
 
     await expect(
       selected.getByRole("button", {
-        name: "Monday 29 June 2026: Working day, Annual leave (Approved)",
+        name: "Monday 29 June 2026: Working day, 8 hours, Annual leave (Approved)",
       }),
     ).toBeVisible();
     await expect(toDecide).toHaveCount(0);
@@ -153,7 +206,7 @@ test.describe(`${users.tom.name}, an Account Owner`, () => {
 
     await expect(
       selected.getByRole("button", {
-        name: "Tuesday 4 August 2026: Working day, Annual leave (Approved)",
+        name: "Tuesday 4 August 2026: Working day, 8 hours, Annual leave (Approved)",
       }),
     ).toBeVisible();
   });
@@ -210,7 +263,7 @@ test.describe(`${users.wendy.name}, a Workforce manager of a Worker Time doesn't
     await page.goto(`${timeUrl}/team`);
 
     await expect(
-      page.getByRole("region", { name: "Team" }).getByText("No Workers."),
+      page.getByRole("region", { name: "Team" }).getByText("No Workers yet"),
     ).toBeVisible();
   });
 });
@@ -230,17 +283,39 @@ test.describe(`${users.alice.name}, an Administrator`, () => {
     const list = page.getByRole("region", { name: "Team" });
     const row = list.getByRole("link", { name: new RegExp(inigo.name) });
     await expect(row.getByText("3 Missing")).toBeVisible();
-    const filter = list.getByRole("checkbox", {
+    await list.getByRole("button", { name: "Filter" }).click();
+    const filter = page.getByRole("switch", {
       name: /^Only with Missing days \(\d+\)$/,
     });
     await expect(filter).not.toBeChecked();
 
     await filter.click();
-    await expect(page).toHaveURL(`${timeUrl}/team?q=Fern%C3%A1ndez&missing=1`);
+    await expect(page).toHaveURL(`${timeUrl}/team?q=Fern%C3%A1ndez&missing`);
     await expect(filter).toBeChecked();
     await expect(row).toHaveAttribute(
       "href",
-      `/team/${inigo.id}?q=Fern%C3%A1ndez&missing=1`,
+      `/team/${inigo.id}?q=Fern%C3%A1ndez&missing`,
     );
+  });
+
+  test("sees who's off all week once, above the days, on a phone", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page, `${timeUrl}/team?list=off`);
+
+    const off = page.getByRole("region", { name: /^Who’s off: This week/ });
+    const headings = off.getByRole("heading", { level: 3 });
+    await expect(headings.first()).toHaveText("All week");
+    await expect(headings.nth(1)).toContainText("Mon 15 Jun");
+    // The seed's Emily Carter is on Maternity leave throughout.
+    const emily = off.getByRole("link", { name: /^Emily Carter:/ });
+    await expect(emily).toHaveCount(1);
+    await expect(
+      off.getByRole("list", { name: "All week" }).getByRole("link", {
+        name: "Emily Carter: Maternity leave (Approved)",
+      }),
+    ).toBeVisible();
+    await expect(emily).toHaveAttribute("href", /^\/team\/\w+\?list=off$/);
   });
 });

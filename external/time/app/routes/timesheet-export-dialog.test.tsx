@@ -2,6 +2,7 @@ import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import type { Grants } from "@poc/fga/testing";
 import type { Country } from "@poc/ui/lib/countries";
+import { pickDate } from "@poc/ui/testing";
 import { fireEvent, screen, within } from "@testing-library/react";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -85,24 +86,22 @@ describe("the Timesheet export's dialog", () => {
   it("on My timesheet defaults to the previous calendar month, To no later than today", async () => {
     renderAt("/my-timesheet", data, { ...ownerOf(inigo), today: "2026-06-15" });
     const dialog = await openExport();
-    const from = dialog.getByLabelText("From") as HTMLInputElement;
-    const to = dialog.getByLabelText("To") as HTMLInputElement;
-    expect(from).toHaveValue("2026-05-01");
-    expect(to).toHaveValue("2026-05-31");
-    expect(from).toHaveAttribute("max", "2026-06-15");
-    expect(to).toHaveAttribute("max", "2026-06-15");
-    expect(from).toBeRequired();
-    expect(to).toBeRequired();
+    const from = dialog.getByLabelText("From");
+    const to = dialog.getByLabelText("To");
+    expect(from).toHaveTextContent("1 May 2026");
+    expect(to).toHaveTextContent("31 May 2026");
+    await expect(pickDate(to, "2026-06-16")).rejects.toThrow(/doesn't offer/);
+    fireEvent.keyDown(screen.getByRole("grid"), { key: "Escape" });
 
-    fireEvent.change(from, { target: { value: "2026-06-03" } });
-    expect(to).toHaveAttribute("min", "2026-06-03");
+    // After the last day, so it moves that too.
+    await pickDate(from, "2026-06-03");
 
     const form = from.closest("form")!;
     expect(form).toHaveAttribute("method", "get");
     expect(form.getAttribute("action")).toBe("/timesheet-export");
     expect(
       Object.fromEntries(new FormData(form) as unknown as [string, string][]),
-    ).toEqual({ worker: inigo.id, from: "2026-06-03", to: "2026-05-31" });
+    ).toEqual({ worker: inigo.id, from: "2026-06-03", to: "2026-06-03" });
     expect(dialog.getByRole("button", { name: "Export" })).toBeEnabled();
   });
 
@@ -125,8 +124,8 @@ describe("the Timesheet export's dialog", () => {
       today: "2026-01-20",
     });
     const dialog = await openExport();
-    expect(dialog.getByLabelText("From")).toHaveValue("2025-12-01");
-    expect(dialog.getByLabelText("To")).toHaveValue("2025-12-31");
+    expect(dialog.getByLabelText("From")).toHaveTextContent("1 Dec 2025");
+    expect(dialog.getByLabelText("To")).toHaveTextContent("31 Dec 2025");
     expect(
       dialog
         .getByLabelText("From")

@@ -306,7 +306,7 @@ describe("The Time off form", () => {
       within(counts).getByText(
         "That’s 2 days more Annual leave than will have been earned by 6 Oct.",
       ),
-    ).toHaveClass("text-amber-700");
+    ).toHaveClass("text-warning-text");
     // The same days, so said once.
     expect(counts).not.toHaveTextContent("than is left");
     expect(form.getByRole("button", { name: "Request Leave" })).toBeEnabled();
@@ -325,7 +325,7 @@ describe("The Time off form", () => {
       within(counts).getByText(
         "That’s 1 day more Annual leave than will have been earned by 30 Oct.",
       ),
-    ).toHaveClass("text-amber-700");
+    ).toHaveClass("text-warning-text");
     expect(form.getByRole("button", { name: "Request Leave" })).toBeEnabled();
   });
 

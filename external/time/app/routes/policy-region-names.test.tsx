@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { seededAccount } from "../../db/seeded-accounts.ts";
+import { policyRow } from "../test/list";
 import { policyPages } from "../test/policy-page";
 import { setUpDay } from "../test/set-up-day.ts";
 
@@ -19,19 +20,15 @@ describe("a Region, by its Country's word for one", () => {
     await addedPolicy("US", seededAccount("Acme Construction"));
     open("/policies");
 
-    const list = within(
-      await screen.findByRole("navigation", { name: "Policies list" }),
+    expect(await policyRow(/^California/)).toHaveTextContent(
+      /^CaliforniaState · \d+ Workers?$/,
+    );
+    expect(await policyRow(/^Acme Construction/)).toHaveTextContent(
+      /^Acme ConstructionIn the United States · \d+ Workers?$/,
     );
     expect(
-      list.getByRole("link", { name: /^California, State, / }),
-    ).toHaveTextContent(/^CaliforniaState/);
-    expect(
-      list.getByRole("link", { name: /^Acme Construction, \d/ }),
-    ).toHaveTextContent(/^Acme Construction\d/);
-    expect(list.getByRole("searchbox")).toHaveAttribute(
-      "placeholder",
-      "Country, state, province or Account",
-    );
+      screen.getByRole("searchbox", { name: "Search Policies" }),
+    ).toHaveAttribute("placeholder", "Country, state, province or Account");
   });
 
   it("is its field in the Policy's Changes", async () => {

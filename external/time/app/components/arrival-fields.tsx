@@ -1,6 +1,6 @@
 import { DatePicker } from "@poc/ui/components/date-picker";
+import { FormField } from "@poc/ui/components/form-field";
 import { Input } from "@poc/ui/components/input";
-import { cn } from "@poc/ui/lib/utils";
 
 import {
   actualDateName,
@@ -11,7 +11,8 @@ import {
 } from "../lib/arrivals";
 import { yourApproversAre } from "../lib/approvers";
 import { newArrivalChoice, type TimeOffField } from "../lib/time-off-forms";
-import { Choice, Field } from "./field";
+import { PageNote } from "./page-note";
+import { Choice } from "./field";
 
 import type { ArrivalDraft } from "../lib/time-off-forms";
 
@@ -26,50 +27,24 @@ export function WhichArrival({
   onChange: (id: string) => void;
   error?: string;
 }) {
-  const options: [id: string, label: string, note?: string][] = [
-    ...arrivals.map((arrival): [string, string, string?] => [
-      arrival.id,
-      arrivalText(arrival),
-      arrival.shown
-        ? undefined
-        : "All its Leave was Declined or Cancelled. Choosing it shows it again.",
-    ]),
-    [newArrivalChoice, "A new one"],
-  ];
   return (
-    <fieldset className="flex flex-col gap-1.5">
-      <legend className="mb-1.5 text-sm font-medium">Which Arrival?</legend>
-      {options.map(([id, label, note]) => (
-        <label
-          key={id}
-          className={cn(
-            "flex cursor-pointer gap-2 rounded-md border px-3 py-2 text-sm",
-            value === id && "border-primary bg-muted/50",
-          )}
-        >
-          <input
-            type="radio"
-            name="arrival"
-            value={id}
-            checked={value === id}
-            onChange={() => onChange(id)}
-          />
-          <span>
-            {label}
-            {note && (
-              <span className="block text-xs text-muted-foreground">
-                {note}
-              </span>
-            )}
-          </span>
-        </label>
-      ))}
-      {error && (
-        <p className="text-sm text-destructive" role="alert">
-          {error}
-        </p>
-      )}
-    </fieldset>
+    <Choice
+      name="arrival"
+      label="Which Arrival?"
+      value={value}
+      onChange={onChange}
+      options={[
+        ...arrivals.map((arrival) => ({
+          value: arrival.id,
+          label: arrivalText(arrival),
+          ...(!arrival.shown && {
+            hint: "All its Leave was Declined or Cancelled. Choosing it shows it again.",
+          }),
+        })),
+        { value: newArrivalChoice, label: "A new one" },
+      ]}
+      error={error}
+    />
   );
 }
 
@@ -90,71 +65,77 @@ export function NewArrivalFields({
     <div className="flex flex-col gap-3">
       <Choice
         name="kind"
-        legend="What is it?"
+        label="What is it?"
         value={value.kind}
-        onChange={(kind) => onChange({ ...value, kind: kind as ArrivalKind })}
+        onChange={(kind: ArrivalKind) => onChange({ ...value, kind })}
         options={[
-          ["birth", <span className="text-sm">Birth</span>],
-          [
-            "placement",
-            <>
-              <span className="text-sm">Placement</span> (adoption or fostering
-              to adopt)
-            </>,
-          ],
+          { value: "birth", label: "Birth" },
+          {
+            value: "placement",
+            label: "Placement",
+            hint: "Adoption, or fostering to adopt",
+          },
         ]}
       />
-      <div className="grid grid-cols-2 gap-3">
-        <Field
+      <div className="grid gap-x-3 gap-y-2 sm:grid-cols-2">
+        <FormField
+          name="expectedDate"
           id={`${id}-expected`}
           label={value.kind === "birth" ? "Due date" : "Expected date"}
-          error={errors.expectedDate}
+          {...(errors.expectedDate && { error: errors.expectedDate })}
         >
-          <DatePicker
-            id={`${id}-expected`}
-            name="expectedDate"
-            value={value.expectedDate}
-            onValueChange={(expectedDate) =>
-              onChange({ ...value, expectedDate })
-            }
-            required
-            aria-invalid={errors.expectedDate ? true : undefined}
-          />
-        </Field>
-        <Field
+          {(control) => (
+            <DatePicker
+              {...control}
+              name="expectedDate"
+              value={value.expectedDate}
+              onValueChange={(expectedDate) =>
+                onChange({ ...value, expectedDate })
+              }
+              required
+            />
+          )}
+        </FormField>
+        <FormField
+          name="children"
           id={`${id}-children`}
           label="How many children"
-          error={errors.children}
+          {...(errors.children && { error: errors.children })}
         >
-          <Input
-            id={`${id}-children`}
-            name="children"
-            type="number"
-            min={1}
-            max={mostChildren}
-            value={value.children}
-            onChange={(event) =>
-              onChange({ ...value, children: event.target.value })
-            }
-            aria-invalid={errors.children ? true : undefined}
-          />
-        </Field>
+          {(control) => (
+            <Input
+              {...control}
+              name="children"
+              type="number"
+              min={1}
+              max={mostChildren}
+              value={value.children}
+              onChange={(event) =>
+                onChange({ ...value, children: event.target.value })
+              }
+            />
+          )}
+        </FormField>
         {actualMax !== undefined && (
-          <Field
+          <FormField
+            name="actualDate"
             id={`${id}-actual`}
             label={actualDateName(value.kind)}
-            error={errors.actualDate}
+            {...(errors.actualDate && { error: errors.actualDate })}
           >
-            <DatePicker
-              id={`${id}-actual`}
-              name="actualDate"
-              value={value.actualDate}
-              max={actualMax}
-              placeholder="Not yet"
-              onValueChange={(actualDate) => onChange({ ...value, actualDate })}
-              aria-invalid={errors.actualDate ? true : undefined}
-            />
-          </Field>
+            {(control) => (
+              <DatePicker
+                {...control}
+                name="actualDate"
+                value={value.actualDate}
+                max={actualMax}
+                placeholder="Not yet"
+                onValueChange={(actualDate) =>
+                  onChange({ ...value, actualDate })
+                }
+              />
+            )}
+          </FormField>
         )}
       </div>
     </div>
@@ -167,10 +148,10 @@ export function NewArrivalFields({
  */
 export function WhoSees({ recordingFor }: { recordingFor?: string }) {
   return (
-    <p className="rounded-md bg-muted/60 p-2 text-xs">
+    <PageNote>
       {recordingFor === undefined
         ? `All your Approvers will see this Arrival: its kind, dates and how many children. ${yourApproversAre} Nobody else will.`
         : `${recordingFor} and all their Approvers will see this Arrival: its kind, dates and how many children. Nobody else will.`}
-    </p>
+    </PageNote>
   );
 }

@@ -4,8 +4,10 @@
  * entered before the Type did. Worded without saying "Occasion", as a
  * Worker reads it. Pure and client-safe.
  */
+import { formatDate } from "@poc/ui/lib/date";
+
 import type { StandingDay } from "./balances.ts";
-import { addDays, addMonths, shortDayText } from "./days.ts";
+import { addDays, addMonths } from "./days.ts";
 import type { LeaveYearUnit } from "./policies.ts";
 import { countedText, dayInUnit, isOne } from "./units.ts";
 
@@ -49,4 +51,4 @@ export const uncountedText = (
   typeName: string,
   { since, amount, unit }: Uncounted,
 ) =>
-  `${countedText(amount, unit)} of ${typeName} since ${shortDayText(since)} ${isOne(amount, unit) ? "doesn’t" : "don’t"} count against anything.`;
+  `${countedText(amount, unit)} of ${typeName} since ${formatDate(since)} ${isOne(amount, unit) ? "doesn’t" : "don’t"} count against anything.`;

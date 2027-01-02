@@ -1,4 +1,4 @@
-import { useActionData, useNavigation } from "react-router";
+import { type Fetcher, useActionData, useNavigation } from "react-router";
 
 import { isUnsaved } from "./submission-toast";
 
@@ -20,5 +20,16 @@ export function useSubmission(fields: Record<string, string>) {
         ([name, value]) => formData.get(name) === value,
       ),
     error: isUnsaved(actionData) ? actionData.failed : undefined,
+  };
+}
+
+/**
+ * The same for what a fetcher submits, for a dialog or button with a fetcher of its
+ * own. `error` is its last failure, and stays until it has answered again.
+ */
+export function submissionOf({ state, data }: Pick<Fetcher, "state" | "data">) {
+  return {
+    running: state !== "idle",
+    error: isUnsaved(data) ? data.failed : undefined,
   };
 }

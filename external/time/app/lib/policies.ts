@@ -4,6 +4,7 @@
  * each is worded. Client-safe: no server code.
  */
 import { countryName, isCountry } from "@poc/ui/lib/countries";
+import { formatDate } from "@poc/ui/lib/date";
 import { regionName } from "@poc/ui/lib/regions";
 
 import { caseCountText, type OccasionCases } from "./cases.ts";
@@ -14,7 +15,7 @@ import {
   dayCountOf,
   dayCountText,
 } from "./day-counts.ts";
-import { monthsText, shortDayText } from "./days.ts";
+import { monthsText } from "./days.ts";
 import type { LayerAddress } from "./effective-policy.ts";
 import {
   blocksText,
@@ -705,7 +706,7 @@ export const timesheetLower = (timesheet: Timesheet, than: Timesheet) =>
  */
 export const timesheetText = (timesheet: Timesheet) =>
   timesheet.state === "required"
-    ? `Required from ${shortDayText(timesheet.from)}`
+    ? `Required from ${formatDate(timesheet.from)}`
     : { off: "Off", optional: "Optional" }[timesheet.state];
 
 /** Days as the pages say them: "1 day", "2.5 days", "0 days". */
@@ -756,6 +757,15 @@ export function hoursText(minutes: number) {
   const rest = size % 60;
   if (hours === 0 && rest > 0) return `${sign}${rest}m`;
   return rest === 0 ? `${sign}${hours}h` : `${sign}${hours}h ${rest}m`;
+}
+
+/** A day's length in words, for a label: "7 hours 30 minutes", "1 hour". */
+export function lengthInWords(minutes: number) {
+  const some = (count: number, noun: string) =>
+    count > 0 && `${count} ${noun}${count === 1 ? "" : "s"}`;
+  return [some(Math.floor(minutes / 60), "hour"), some(minutes % 60, "minute")]
+    .filter(Boolean)
+    .join(" ");
 }
 
 /**

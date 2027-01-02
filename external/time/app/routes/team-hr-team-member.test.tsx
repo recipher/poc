@@ -18,6 +18,7 @@ import { createTimesheetData } from "../data/timesheet.server";
 import { createTimeData } from "../data/workers.server";
 import { createWorkingPatternsData } from "../data/working-patterns.server";
 import { doesNotCount, noCarryOver } from "../lib/policies";
+import { chips } from "../test/list";
 import { contextOf, renderAt } from "../test/render";
 import { setUpDay } from "../test/set-up-day.ts";
 import { worker } from "../test/worker.ts";
@@ -147,7 +148,9 @@ const list = async () =>
   within(await screen.findByRole("region", { name: "Team" }));
 /** Each Account's heading, and its Workers' names. */
 const groups = async () =>
-  (await (await list()).findAllByRole("list")).map((group) => [
+  (
+    await (await list()).findAllByRole("list", { name: /^(?!Filters in use)/ })
+  ).map((group) => [
     group.getAttribute("aria-label"),
     within(group)
       .getAllByRole("link")
@@ -175,11 +178,8 @@ describe("Team for an HR team member", () => {
 
     cleanup();
     renderAt(`/team?account=${acme}`, data, asHelen);
-    const filter = within(
-      await screen.findByRole("group", { name: "Account" }),
-    );
-    expect(filter.getByText("Acme Construction")).toBeVisible();
     expect(await groups()).toEqual([["Acme Construction", ["Oliver Bennett"]]]);
+    expect(chips()).toEqual(["Acme Construction"]);
   });
 
   it("filters to the Unallocated Workers they cover", async () => {

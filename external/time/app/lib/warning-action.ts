@@ -32,3 +32,7 @@ export async function actionKeepingDialog(
     );
   }
 }
+
+/** Whether a Policy page's action answers that it saved, or did what was asked. */
+export const isSaved = (answer: unknown) =>
+  typeof answer === "object" && answer !== null && "ok" in answer;

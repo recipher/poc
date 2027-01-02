@@ -6,6 +6,7 @@ import { BesideListProvider } from "../lib/beside-list";
 import type { Noun } from "../lib/noun";
 import {
   CouldntLoad,
+  messageIn,
   NoMatch,
   NothingChosen,
   NothingYet,
@@ -201,5 +202,19 @@ describe("RecordNotFound", () => {
       "Worker not found",
       "The link may be wrong, or you may not have access.",
     ]);
+  });
+});
+
+describe("messageIn", () => {
+  it("is the title of the message drawn, for a screen reader", () => {
+    const { container } = render(<NoMatch noun={worker} onClear={() => {}} />);
+    expect(messageIn(container)).toBe("No Workers match");
+  });
+
+  it("is nothing for rows, or for an alert, which says itself", () => {
+    const { container, rerender } = render(<ul />);
+    expect(messageIn(container)).toBe("");
+    rerender(<CouldntLoad noun={worker} onRetry={() => {}} />);
+    expect(messageIn(container)).toBe("");
   });
 });

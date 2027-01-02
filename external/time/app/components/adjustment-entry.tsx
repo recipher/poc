@@ -1,6 +1,6 @@
 import { Button } from "@poc/ui/components/button";
 
-import { shortDayText } from "../lib/days";
+import { Moment } from "@poc/ui/components/moment";
 import type { Unit } from "../lib/unit-facts";
 import { countedText } from "../lib/units";
 import { Entry } from "./adjustment-dialog";
@@ -27,7 +27,7 @@ export function AdjustmentEntry({
         <>
           <RecordBadge kind="adjustment" />
           <span className="text-xs text-muted-foreground">
-            {madeBy.name}, {shortDayText(madeAt.slice(0, 10))}
+            {madeBy.name}, <Moment at={madeAt} />
           </span>
         </>
       }

@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { memberOf, twoPayrollTeams, viewerOf } from "../test/payroll-teams.ts";
+import { titlesIn } from "../test/list.ts";
 import { contextOf, renderAt } from "../test/render";
 import { action as moveAction } from "./pay-run-milestones";
 import { action as noteAction } from "./pay-run-notes";
@@ -32,6 +33,7 @@ const post = (
       method: "POST",
       body: new URLSearchParams(form),
     }),
+    url: new URL(`http://track.test/pay-runs/${payRunId}`),
     params: { payRunId },
     context: contextOf({ db, grants }),
   } as never);
@@ -40,13 +42,10 @@ describe("a Payroll team's member", () => {
   it("lists their team's Pay runs alone", async () => {
     renderAt("/pay-runs?view=active", member);
 
-    const list = await screen.findByRole("list", { name: "Pay runs" });
-    expect(
-      within(list)
-        .getAllByRole("listitem")
-        .map((item) => item.querySelector("[data-field]")?.textContent)
-        .sort(),
-    ).toEqual(["Acme monthly · Acme Ltd", "Internal monthly · Internal Ltd"]);
+    expect((await titlesIn("Pay runs")).sort()).toEqual([
+      "Acme monthly",
+      "Internal monthly",
+    ]);
   });
 
   it("works through a Pay run as an Administrator does, with every tab, reason and Author", async () => {
@@ -70,10 +69,9 @@ describe("a Payroll team's member", () => {
     expect(screen.getByRole("textbox")).toBeVisible();
 
     await post(noteAction, acme.id, { text: "Chased again" });
-    expect(await administrator.listPayRunNotes(acme.id)).toMatchObject([
-      { text: "Chased again" },
-      { text: "Acme was called" },
-    ]);
+    expect((await administrator.listPayRunNotes(acme.id))?.notes).toMatchObject(
+      [{ text: "Chased again" }, { text: "Acme was called" }],
+    );
   });
 
   it("isn't linked to an Account they may not open, and is to one they may", async () => {

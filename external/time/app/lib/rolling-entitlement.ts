@@ -4,9 +4,11 @@
  * Adjustment dated on any day would count for, and which are over with it
  * and without it, all by `rolling-periods.ts`. Pure and client-safe.
  */
+import { formatDate } from "@poc/ui/lib/date";
+
 import type { StandingDay } from "./balances.ts";
 import { dayCountOf } from "./day-counts.ts";
-import { datesNamed, shortDayText } from "./days.ts";
+import { datesNamed } from "./days.ts";
 import type { EffectivePolicy, proRateByOf } from "./effective-policy.ts";
 import type { ProRateBy } from "./pro-rating.ts";
 import {
@@ -102,7 +104,7 @@ export function countsForText(
 ) {
   const counts = leave.adjustmentPeriod(dated);
   if (runs === "backward" && counts) {
-    return `It counts for each day from ${shortDayText(counts.start)} to ${shortDayText(counts.end)}.`;
+    return `It counts for each day from ${formatDate(counts.start)} to ${formatDate(counts.end)}.`;
   }
   const period = onePeriodText(length);
   if (!counts) {

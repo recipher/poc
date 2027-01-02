@@ -2,10 +2,10 @@ import { ShellLink } from "@poc/frame/react-router";
 import { Pager } from "@poc/ui/components/pager";
 import { Link, useLocation } from "react-router";
 
-import { BackToPolicies } from "../components/policy-page";
 import { WorkerPlace } from "../components/worker-place";
 import { policiesDataContext } from "../data/policies.server";
 import { viewOf } from "../data/policy-page.server";
+import { policiesSearchFor, policiesSearchOf } from "../lib/policies-search";
 import { requirePolicies } from "../lib/sections.server";
 
 import type { Route } from "./+types/policies-no-region";
@@ -22,13 +22,12 @@ export function meta() {
 }
 
 export default function PoliciesNoRegion({ loaderData }: Route.ComponentProps) {
-  const { workers, page, pages, total } = loaderData;
-  const { pathname } = useLocation();
+  const { workers, page, pages, size, total } = loaderData;
+  const { pathname, search } = useLocation();
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <BackToPolicies />
       <header>
-        <h2 id="no-region" className="text-lg font-semibold">
+        <h2 id="no-region" className="text-xl font-semibold">
           Workers with no Region
         </h2>
         <p className="text-sm text-muted-foreground">
@@ -54,13 +53,20 @@ export default function PoliciesNoRegion({ loaderData }: Route.ComponentProps) {
           ))}
         </ul>
       )}
-      {pages > 1 && (
+      {total > 0 && (
         <div className="max-w-4xl">
           <Pager
             label="Pages of Workers"
             page={page}
             pages={pages}
-            href={(to) => `${pathname}?workers-page=${to}`}
+            size={size}
+            total={total}
+            href={(to) =>
+              pathname +
+              policiesSearchFor(policiesSearchOf(search), {
+                "workers-page": String(to),
+              })
+            }
             renderLink={({ href, ...props }) => (
               <Link to={href} preventScrollReset {...props} />
             )}

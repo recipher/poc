@@ -5,9 +5,11 @@
  * read. None ever refuses Time off. Pure and client-safe: today is always
  * an argument.
  */
+import { formatDate, formatDateRange } from "@poc/ui/lib/date";
+
 import { blocksOf } from "./blocks.ts";
 import { chargedDaysBetween, type DayCount } from "./day-counts.ts";
-import { datesText, type DaySpan, shortDayText } from "./days.ts";
+import { type DaySpan } from "./days.ts";
 import {
   type AppliedLength,
   employedPartOf,
@@ -111,7 +113,7 @@ const lineOf = (
   requirement: Omit<AppliedBlockRequirement, "line">,
   dayCount: DayCount | undefined,
 ) =>
-  `${requirementText(requirement, dayCount !== undefined)}: ${requirementStateText[requirement.state]}${requirement.block ? `, ${datesText(requirement.block.firstDay, requirement.block.lastDay)}` : ""}`;
+  `${requirementText(requirement, dayCount !== undefined)}: ${requirementStateText[requirement.state]}${requirement.block ? `, ${formatDateRange(requirement.block.firstDay, requirement.block.lastDay)}` : ""}`;
 
 /**
  * Each Requirement of `rules` that applies in the Leave year `bounds`, of
@@ -288,7 +290,7 @@ export function cardRequirementsOf({
         : {
             ...requirement,
             forLeaveYearEnding: ending,
-            line: `For the Leave year to ${shortDayText(ending)}: ${requirement.line}`,
+            line: `For the Leave year to ${formatDate(ending)}: ${requirement.line}`,
           },
     ),
     ...own.map((requirement) =>
@@ -423,7 +425,7 @@ export function requirementChangesOf({
     const then = totalRequirementOf({ ...inYear, pieces: after });
     if (before && then) {
       // A total's text ends "in the Leave year".
-      const named = years.length > 1 ? ` to ${shortDayText(bounds.end)}` : "";
+      const named = years.length > 1 ? ` to ${formatDate(bounds.end)}` : "";
       compare(before, then, named);
     }
   }

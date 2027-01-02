@@ -1,5 +1,7 @@
 import { approversText } from "@poc/fga/approvers";
+import { Alert, AlertDescription, AlertTitle } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
+import { formatDate } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
 import { type ReactNode, useId, useState } from "react";
 import { useFetcher } from "react-router";
@@ -11,17 +13,20 @@ import type {
   RequestToDecideCard,
   RequestToDecideView,
 } from "../lib/requests-to-decide.server";
-import { shortDayText } from "../lib/days";
 import { occasionLineText } from "../lib/occasion-figures";
 import { whatForHeading, whatForText } from "../lib/occasions";
 import { spanText } from "../lib/time-off";
 import { DayColumns } from "./day-columns";
 import { ReasonField } from "./field";
+import { FormError, HiddenFields } from "./policy-dialogs/dialog-parts";
+import { errorsOf } from "../lib/use-saving-fetcher";
+import { Undecided } from "./undecided";
 import {
   overrideReasonHint,
   type TimeOffFormResult,
 } from "../lib/time-off-forms";
-import { typeColour } from "../lib/type-colours";
+import { timeOffName, toastFields } from "../lib/time-off-toasts";
+import { categoryColour } from "../lib/type-colours";
 
 function Asked({ request }: { request: RequestToDecideView }) {
   const { itsFor } = request;
@@ -41,7 +46,7 @@ function Asked({ request }: { request: RequestToDecideView }) {
             aria-hidden
             className={cn(
               "size-2.5 rounded-full",
-              typeColour(request.colour).solid,
+              categoryColour(request.colour).solid,
             )}
           />
           {request.typeName}
@@ -69,43 +74,36 @@ function AgreesTo({ approving }: { approving: Approving }) {
   const { agrees, left, notes, notKnown } = approving;
   const some = agrees.length > 0;
   return (
-    <div
+    <Alert
+      tone={some ? "warning" : "neutral"}
       role="group"
       aria-labelledby={id}
-      className={cn(
-        "flex flex-col gap-1 rounded-md border p-3",
-        some ? "border-amber-500/50 bg-amber-500/5" : "bg-muted/40",
-      )}
     >
-      <p
-        id={id}
-        className={cn(
-          "font-medium",
-          some && "text-amber-700 dark:text-amber-400",
-        )}
-      >
+      <AlertTitle id={id}>
         {some
           ? `${agrees.length} ${agrees.length === 1 ? "thing" : "things"} approving it agrees to`
           : notKnown
             ? "Not known yet"
             : "Within what they have"}
-      </p>
-      {some && (
-        <ul className="list-disc pl-4">
-          {agrees.map(({ line, means }) => (
-            <li key={line}>
-              {line}
-              {means && <strong className="font-bold"> · {means}</strong>}
-            </li>
+      </AlertTitle>
+      {(some || left.length + notes.length > 0) && (
+        <AlertDescription className="flex flex-col gap-1">
+          {some && (
+            <ul className="list-disc pl-4 text-foreground">
+              {agrees.map(({ line, means }) => (
+                <li key={line}>
+                  {line}
+                  {means && <strong className="font-bold"> · {means}</strong>}
+                </li>
+              ))}
+            </ul>
+          )}
+          {[...left, ...notes].map((line) => (
+            <span key={line}>{line}</span>
           ))}
-        </ul>
+        </AlertDescription>
       )}
-      {[...left, ...notes].map((line) => (
-        <p key={line} className="text-muted-foreground">
-          {line}
-        </p>
-      ))}
-    </div>
+    </Alert>
   );
 }
 
@@ -128,7 +126,7 @@ function Beside({
           {same
             .map(
               (row) =>
-                `the one from ${shortDayText(row.date)} (${occasionLineText(row)})`,
+                `the one from ${formatDate(row.date)} (${occasionLineText(row)})`,
             )
             .join(" or ")}
           ? If it’s the same, decline it and ask them to choose that one.
@@ -164,7 +162,7 @@ function WhoElse({ clash }: { clash: RequestToDecideView["clash"] }) {
       <p
         className={cn(
           clash.tinted
-            ? "font-medium text-amber-700 dark:text-amber-400"
+            ? "font-medium text-warning-text"
             : "text-muted-foreground",
         )}
       >
@@ -310,17 +308,7 @@ export function UndecidedNotice() {
   const fetcher = useFetcher<TimeOffFormResult>({ key: decideAllKey });
   const result = fetcher.state === "idle" ? fetcher.data : undefined;
   const undecided = result && "ok" in result ? result.undecided : undefined;
-  if (!undecided?.length) return null;
-  return (
-    <div
-      role="status"
-      className="rounded-md border border-amber-500/50 bg-amber-500/5 p-3 text-sm font-medium text-amber-700 dark:text-amber-400"
-    >
-      {undecided.map((line) => (
-        <p key={line}>{line}</p>
-      ))}
-    </div>
-  );
+  return undecided && <Undecided lines={undecided} />;
 }
 
 /**
@@ -341,7 +329,10 @@ export function Decide({
   occasionVersion,
   workerName,
 }: {
-  requests: readonly Pick<RequestToDecideCard, "id" | "shown" | "deciding">[];
+  requests: readonly Pick<
+    RequestToDecideCard,
+    "id" | "typeName" | "shown" | "deciding"
+  >[];
   all?: boolean;
   occasionVersion?: number | undefined;
   workerName: string;
@@ -350,7 +341,7 @@ export function Decide({
   const fetcher = useFetcher<TimeOffFormResult>(
     several ? { key: decideAllKey } : undefined,
   );
-  const { step, waitsFor, passing } = requests[0]!.deciding;
+  const { step, last, waitsFor, passing } = requests[0]!.deciding;
   // The form open, for the step it was opened at alone: once that's passed,
   // the next has its own.
   const [opened, setOpened] = useState<{
@@ -360,8 +351,7 @@ export function Decide({
   const form = opened?.step === step ? opened?.form : undefined;
   const open = (form: "decline" | "override") => setOpened({ form, step });
   const close = () => setOpened(undefined);
-  const result = fetcher.state === "idle" ? fetcher.data : undefined;
-  const error = result && "errors" in result ? result.errors.form : undefined;
+  const error = errorsOf(fetcher).form;
   const busy = fetcher.state !== "idle";
   const which = several ? (all ? " all" : ` ${requests.length}`) : "";
   return (
@@ -388,16 +378,22 @@ export function Decide({
           )}
         </>
       )}
+      <HiddenFields
+        fields={
+          several
+            ? toastFields("approve", `${requests.length} requests`)
+            : toastFields(
+                last ? "approve" : "approveStep",
+                timeOffName(requests[0]!.typeName, workerName),
+              )
+        }
+      />
       <input
         type="hidden"
         name="shown"
         value={requests.map(({ shown }) => shown).join(",")}
       />
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
+      <FormError>{error}</FormError>
       {passing.may === "nothing" ? (
         <p className="text-xs text-muted-foreground">
           {whyNotText(passing.why, waitsFor)}
@@ -413,12 +409,12 @@ export function Decide({
             variant="outline"
             onClick={() => open("override")}
           >
-            Override the step…
+            Override the Approval step…
           </Button>
         </div>
       ) : passing.may === "override" ? (
         <Why
-          heading={`Override the step for ${approversText(waitsFor)}`}
+          heading={`Override the Approval step for ${approversText(waitsFor)}`}
           label="Reason"
           hint={overrideReasonHint(workerName)}
           onClose={close}

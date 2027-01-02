@@ -1,5 +1,5 @@
 import { ShellLink } from "@poc/frame/react-router";
-import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
 
 import type { FoundWorker } from "../data/workers.server";
 

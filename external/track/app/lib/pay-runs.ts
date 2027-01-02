@@ -53,19 +53,41 @@ export const needsReason = (state: MilestoneState) =>
 
 export const reasonMaxLength = 200;
 
+export const reasonMessages = {
+  reasonRequired: "Enter a reason",
+  reasonTooLong: `Keep the reason to ${reasonMaxLength} characters or fewer`,
+} as const;
+
+/** What's wrong with a Blocked or Skipped reason, for the browser and the server alike. */
+export function reasonFailure(
+  reason: string,
+): keyof typeof reasonMessages | undefined {
+  const { length } = reason.trim();
+  if (length === 0) return "reasonRequired";
+  return length > reasonMaxLength ? "reasonTooLong" : undefined;
+}
+
+/** The same, in words, said in the browser before it's sent. */
+export function checkReason({ reason = "" }: Record<string, string>): {
+  reason?: string;
+} {
+  const failure = reasonFailure(reason);
+  return failure ? { reason: reasonMessages[failure] } : {};
+}
+
 export const isOpen = (state: MilestoneState) =>
   state !== "completed" && state !== "skipped";
 
-export type PayRunStatus =
-  "not-started" | "in-progress" | "blocked" | "completed" | "cancelled";
+/** Every status, which the shared `PayRunStatusBadge` labels and colours. */
+export const payRunStatuses = [
+  "not-started",
+  "in-progress",
+  "blocked",
+  "completed",
+  "cancelled",
+] as const;
 
-export const payRunStatusLabels: Record<PayRunStatus, string> = {
-  "not-started": "Not started",
-  "in-progress": "In progress",
-  blocked: "Blocked",
-  completed: "Completed",
-  cancelled: "Cancelled",
-};
+export type PayRunStatus = (typeof payRunStatuses)[number];
 
 export function payRunStatusOf(
   states: readonly MilestoneState[],

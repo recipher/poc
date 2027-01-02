@@ -14,6 +14,7 @@ import {
   scheduleEvent,
   scheduleRecord,
 } from "../test/events.ts";
+import { linksIn } from "../test/list.ts";
 import { renderAt } from "../test/render";
 
 const db = await testDb<DB>();
@@ -65,10 +66,10 @@ describe("a Pay group's page of more Pay runs than a page holds", () => {
     const href = within(list).getAllByRole("link")[11]?.getAttribute("href");
     expect(href).toBeDefined();
     renderAt(href ?? "", { db });
-    const beside = await screen.findByRole("list", { name: "Pay runs" });
-    const current = within(beside)
-      .getAllByRole("link")
-      .find((link) => link.getAttribute("aria-current") === "page");
+    const beside = await linksIn("Pay runs");
+    const current = beside.find(
+      (link) => link.getAttribute("aria-current") === "page",
+    );
     expect(current?.textContent).toContain("28 Dec 2027");
   });
 });

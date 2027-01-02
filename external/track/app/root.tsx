@@ -34,6 +34,7 @@ import { isolated } from "@poc/frame/isolation.server";
 
 import type { Route } from "./+types/root";
 import "@poc/ui/globals.css";
+import { Toasts } from "./components/toasts";
 import { createTrackData, trackDataContext } from "./data/track.server";
 import { publisher } from "./lib/publisher.server";
 import { auth } from "./lib/auth.server";
@@ -158,9 +159,12 @@ export default function App({ loaderData }: Route.ComponentProps) {
   useShellTheme(chooseTheme);
   useRevalidateOnVisible();
   return (
-    <ChromeInIsolation slug={slug} isolation={loaderData.isolation}>
-      <Outlet />
-    </ChromeInIsolation>
+    <>
+      <ChromeInIsolation slug={slug} isolation={loaderData.isolation}>
+        <Outlet />
+      </ChromeInIsolation>
+      <Toasts />
+    </>
   );
 }
 

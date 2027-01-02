@@ -38,6 +38,16 @@ describe("TabBar", () => {
     expect(notes).not.toHaveAttribute("aria-disabled");
   });
 
+  it("counts what's behind a tab, unless there's nothing", () => {
+    const bar = renderTabBar([
+      { label: "Requests", href: "/requests", current: true, count: 3 },
+      { label: "Notes", href: "/notes", current: false, count: 0 },
+    ]);
+
+    expect(bar.getByRole("link", { name: "Requests 3" })).toBeInTheDocument();
+    expect(bar.getByRole("link", { name: "Notes" }).textContent).toBe("Notes");
+  });
+
   it("shows a disabled tab greyed, as text that can't be followed or focused", () => {
     const bar = renderTabBar([
       { label: "Leave", disabled: true },

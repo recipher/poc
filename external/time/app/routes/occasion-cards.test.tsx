@@ -230,7 +230,9 @@ describe("the form", () => {
     expect(counts(form)).not.toHaveTextContent(/of 3 days|more than/);
 
     fireEvent.click(
-      form.getByLabelText(/1 day awaiting a decision · 2 days left$/),
+      form.getByRole("radio", {
+        description: /1 day awaiting a decision · 2 days left$/,
+      }),
     );
 
     expect(counts(form)).toHaveTextContent("Uses all 3 days.");
@@ -255,7 +257,7 @@ describe("the form", () => {
     fireEvent.click(form.getByLabelText("The day it happens or began"));
     fireEvent.click(
       within(await screen.findByRole("grid")).getByRole("button", {
-        name: / 15th, /,
+        name: / 15 /,
       }),
     );
 
@@ -392,7 +394,11 @@ describe("a Policy's setting of 2 weeks", () => {
       "Wednesday 22 July 2026",
       "Bonding leave",
     );
-    fireEvent.click(form.getByLabelText(/awaiting a decision · 5 days left$/));
+    fireEvent.click(
+      form.getByRole("radio", {
+        description: /awaiting a decision · 5 days left$/,
+      }),
+    );
     expect(
       form.getByRole("region", { name: "What it counts" }),
     ).toHaveTextContent("Leaves 2 days of 2 weeks.");

@@ -1,24 +1,19 @@
 import { ChevronDownIcon, ChevronRightIcon } from "@heroicons/react/16/solid";
+import { Checkbox } from "@poc/ui/components/checkbox";
 import { Flag } from "@poc/ui/components/flag";
-import { SearchInput } from "@poc/ui/components/search-input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@poc/ui/components/select";
+import { Label } from "@poc/ui/components/label";
+import { Table, TableBody, TableHeader } from "@poc/ui/components/table";
+import { formatDate } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
-import { Fragment } from "react";
-import {
-  Link,
-  type ShouldRevalidateFunctionArgs,
-  useLocation,
-  useNavigate,
-} from "react-router";
+import { BackLink } from "@poc/ui/patterns/back-link";
+import { NoMatch } from "@poc/ui/patterns/empty-state";
+import { cleared, type Filter, Filters, inUse } from "@poc/ui/patterns/filters";
+import { useAddressFilters } from "@poc/ui/react-router";
+import { Fragment, useId } from "react";
+import { Link, type ShouldRevalidateFunctionArgs } from "react-router";
 
-import { BackLink } from "../components/back-link";
 import { GradeBadge } from "../components/grade-badge";
+import { PlainCell, PlainHead, PlainRow } from "../components/plain-table";
 import { TimePage } from "../components/time-header";
 import { policiesDataContext } from "../data/policies.server";
 import { templatesPageData } from "../data/templates-page.server";
@@ -27,8 +22,7 @@ import {
   templateTypeKeys,
   templateTypes,
 } from "../lib/country-templates/template";
-import { shortDayText } from "../lib/days";
-import { tickClass } from "../lib/dialog-form";
+import { templateNoun } from "../lib/nouns";
 import { possessive } from "../lib/place-names";
 import { policyHref } from "../lib/policies";
 import { sectionPaths } from "../lib/sections";
@@ -37,7 +31,6 @@ import {
   isNarrowed,
   narrowed,
   type PlaceWithoutTemplate,
-  type TableSearch,
   tableSearchFor,
   tableSearchOf,
   templateHref,
@@ -68,46 +61,33 @@ export function meta() {
   return [{ title: "Templates" }];
 }
 
-/** The Select's value for no filter: an item can't be empty. */
-const any = "any";
+const offered: readonly Filter[] = [
+  {
+    kind: "select",
+    name: "grade",
+    label: "Grade",
+    all: "Any grade",
+    options: Object.entries(gradeNames).map(([value, label]) => ({
+      value,
+      label,
+    })),
+  },
+  {
+    kind: "select",
+    name: "policy",
+    label: "Policy",
+    all: "With a Policy or without",
+    options: [
+      { value: "yes", label: "Has a Policy" },
+      { value: "no", label: "No Policy yet" },
+    ],
+  },
+];
 
-function Filter<T extends string>({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: T | undefined;
-  options: Record<T, string>;
-  onChange: (value: T | undefined) => void;
-}) {
-  return (
-    <Select
-      value={value ?? any}
-      onValueChange={(chosen) =>
-        onChange(chosen === any ? undefined : (chosen as T))
-      }
-    >
-      <SelectTrigger aria-label={label} className="w-40">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value={any}>{label}: any</SelectItem>
-        {(Object.entries(options) as [T, string][]).map(([option, name]) => (
-          <SelectItem key={option} value={option}>
-            {name}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
-
-const cell = "border-b px-3 py-2 align-top";
+const cell = "border-b px-3 py-2";
 const heading = cn(
   cell,
-  "sticky left-0 z-10 bg-background text-left group-hover:bg-muted",
+  "sticky left-0 z-10 bg-background transition-colors group-hover:bg-muted",
 );
 
 function RowCells({
@@ -120,21 +100,20 @@ function RowCells({
   return (
     <>
       {templateTypeKeys.map((key) => (
-        <td
+        <PlainCell
           key={key}
           className={cn(
             cell,
-            "text-[13px]",
             (faint || row.figures[key] === null) && "text-muted-foreground",
           )}
         >
           {row.figures[key] ?? (row.region ? "As Country" : "–")}
-        </td>
+        </PlainCell>
       ))}
-      <td className={cell}>
+      <PlainCell className={cell}>
         <GradeBadge grade={row.grade} />
-      </td>
-      <td className={cn(cell, "text-[13px]")}>
+      </PlainCell>
+      <PlainCell className={cell}>
         {row.hasPolicy ? (
           <Link
             to={policyHref({ ...row, accountId: null })}
@@ -146,24 +125,21 @@ function RowCells({
         ) : (
           <span className="text-muted-foreground">None</span>
         )}
-      </td>
+      </PlainCell>
     </>
   );
 }
 
 function WithoutRow({ name, why }: PlaceWithoutTemplate) {
   return (
-    <tr className="group text-muted-foreground">
-      <th scope="row" className={cn(heading, "font-normal")}>
+    <PlainRow className="group text-muted-foreground">
+      <PlainHead scope="row" className={cn(heading, "font-normal")}>
         {name}
-      </th>
-      <td
-        colSpan={templateTypeKeys.length + 2}
-        className={cn(cell, "text-[13px]")}
-      >
+      </PlainHead>
+      <PlainCell colSpan={templateTypeKeys.length + 2} className={cell}>
         {why}
-      </td>
-    </tr>
+      </PlainCell>
+    </PlainRow>
   );
 }
 
@@ -176,175 +152,182 @@ function WithoutRow({ name, why }: PlaceWithoutTemplate) {
  */
 export default function Templates({ loaderData }: Route.ComponentProps) {
   const { lawAsOf, groups, countriesWithout, regionsWithout } = loaderData;
-  const { search: address } = useLocation();
-  const navigate = useNavigate();
-  const search = tableSearchOf(address);
+  const withoutId = useId();
+  const address = useAddressFilters();
+  const search = tableSearchOf(address.search);
   const kept = tableSearchFor(search);
-  const show = (changes: Partial<TableSearch>) =>
-    void navigate(
-      { search: tableSearchFor({ ...search, ...changes }) },
-      { replace: true, preventScrollReset: true },
-    );
   const narrowing = isNarrowed(search);
+  const values = { grade: search.grade, policy: search.policy };
   const shown = narrowed(groups, search);
   const without = withoutIn([...countriesWithout, ...regionsWithout], search);
   const all = groups.flatMap(({ country, regions }) => [country, ...regions]);
   const count = (is: (row: TemplateRow) => boolean) => all.filter(is).length;
   return (
     <TimePage className="flex min-w-0 flex-1 flex-col gap-4 p-6">
-      <BackLink to={sectionPaths.policies}>Policies</BackLink>
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h2 id="templates" className="text-lg font-semibold">
-            Templates
-          </h2>
-          <p className="max-w-2xl text-sm text-muted-foreground">
-            {`The least the law gives in ${groups.length} Countries and ${all.length - groups.length} of their Regions, as of ${shortDayText(lawAsOf)}. ${count(({ hasPolicy }) => hasPolicy)} have a Policy, and ${count(({ grade }) => grade === "workaround")} need a workaround. Nobody has reviewed them legally.`}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <SearchInput
-            label="Search templates"
-            placeholder="Country or Region"
-            className="w-56"
-            value={search.query}
-            onSearch={(query) => show({ query })}
-          />
-          <Filter
-            label="Grade"
-            value={search.grade}
-            options={gradeNames}
-            onChange={(grade) => show({ grade })}
-          />
-          <Filter
-            label="Policy"
-            value={search.policy}
-            options={{ yes: "Has a Policy", no: "No Policy yet" }}
-            onChange={(policy) => show({ policy })}
-          />
-        </div>
+      <BackLink
+        place="Policies"
+        renderLink={(props) => <Link to={sectionPaths.policies} {...props} />}
+      />
+      <header>
+        <h2 id="templates" className="text-xl font-semibold">
+          Templates
+        </h2>
+        <p className="max-w-2xl text-sm text-muted-foreground">
+          {`The least the law gives in ${groups.length} Countries and ${all.length - groups.length} of their Regions, as of ${formatDate(lawAsOf)}. ${count(({ hasPolicy }) => hasPolicy)} have a Policy, and ${count(({ grade }) => grade === "workaround")} need a workaround. Nobody has reviewed them legally.`}
+        </p>
       </header>
-      <div className="isolate overflow-x-auto">
-        <table
-          aria-labelledby="templates"
-          className="w-full min-w-5xl border-separate border-spacing-0 text-sm"
-        >
-          <thead>
-            <tr className="text-left text-xs text-muted-foreground">
-              <th
-                scope="col"
-                className="sticky left-0 z-10 min-w-40 border-b bg-background px-3 py-2 font-medium sm:min-w-52"
-              >
-                Country or Region
-              </th>
-              {[
-                ...templateTypeKeys.map((key) =>
-                  templateTypes[key].name.replace(" leave", ""),
-                ),
-                "Grade",
-                "Policy",
-              ].map((name) => (
-                <th
-                  key={name}
+      <div className="max-w-md">
+        <Filters
+          noun={templateNoun}
+          search={{
+            query: search.query,
+            onSearch: (typed) => address.change({ q: typed.trim() }),
+            placeholder: "Country or Region",
+          }}
+          offered={offered}
+          values={values}
+          onChange={address.change}
+        />
+      </div>
+      {shown.length === 0 && without.length === 0 ? (
+        <NoMatch
+          noun={templateNoun}
+          query={search.query}
+          filters={inUse(offered, values)}
+          onClear={() => address.change({ q: "", ...cleared(offered) })}
+        />
+      ) : (
+        <div className="isolate">
+          <Table
+            aria-labelledby="templates"
+            className="min-w-5xl border-separate border-spacing-0"
+          >
+            <TableHeader>
+              <PlainRow>
+                <PlainHead
                   scope="col"
-                  className="border-b px-3 py-2 font-medium"
+                  className="sticky left-0 z-10 min-w-40 border-b bg-background px-3 py-2 text-xs text-muted-foreground sm:min-w-52"
                 >
-                  {name}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map(({ country, regions, matches }) => {
-              const code = country.country;
-              const opened = search.open.includes(code);
-              return (
-                <Fragment key={code}>
-                  <tr className="group hover:bg-muted">
-                    <th scope="row" className={cn(heading, "font-medium")}>
-                      <span className="flex items-center gap-2">
-                        <Flag
-                          country={code}
-                          decorative
-                          className="h-3.5 w-auto shrink-0"
-                        />
-                        <Link
-                          to={templateHref(country) + kept}
-                          className="hover:underline"
-                        >
-                          {country.name}
-                        </Link>
-                      </span>
-                      {/* What's searched for or filtered shows them anyway. */}
-                      {regions.length > 0 && !narrowing && (
-                        <button
-                          type="button"
-                          aria-expanded={opened}
-                          className="mt-0.5 flex items-center text-left text-xs font-normal text-muted-foreground hover:text-foreground"
-                          onClick={() =>
-                            show({
-                              open: opened
-                                ? search.open.filter((one) => one !== code)
-                                : [...search.open, code],
-                            })
-                          }
-                        >
-                          {opened ? (
-                            <ChevronDownIcon
-                              aria-hidden
-                              className="size-4 shrink-0"
-                            />
-                          ) : (
-                            <ChevronRightIcon
-                              aria-hidden
-                              className="size-4 shrink-0"
-                            />
-                          )}
-                          {regions.length} with law of their own
-                        </button>
-                      )}
-                    </th>
-                    <RowCells row={country} faint={!matches} />
-                  </tr>
-                  {(narrowing || opened) &&
-                    regions.map((region) => (
-                      <tr key={region.region} className="group hover:bg-muted">
-                        <th
-                          scope="row"
-                          className={cn(heading, "pl-9 font-normal")}
-                        >
+                  Country or Region
+                </PlainHead>
+                {[
+                  ...templateTypeKeys.map((key) =>
+                    templateTypes[key].name.replace(" leave", ""),
+                  ),
+                  "Grade",
+                  "Policy",
+                ].map((name) => (
+                  <PlainHead
+                    key={name}
+                    scope="col"
+                    className="border-b px-3 py-2 text-xs text-muted-foreground"
+                  >
+                    {name}
+                  </PlainHead>
+                ))}
+              </PlainRow>
+            </TableHeader>
+            <TableBody>
+              {shown.map(({ country, regions, matches }) => {
+                const code = country.country;
+                const opened = search.open.includes(code);
+                return (
+                  <Fragment key={code}>
+                    <PlainRow className="group hover:bg-muted has-aria-expanded:bg-transparent hover:has-aria-expanded:bg-muted">
+                      <PlainHead
+                        scope="row"
+                        className={cn(heading, "font-medium")}
+                      >
+                        <span className="flex items-center gap-2">
+                          <Flag
+                            country={code}
+                            decorative
+                            className="h-3.5 w-auto shrink-0"
+                          />
                           <Link
-                            to={templateHref(region) + kept}
+                            to={templateHref(country) + kept}
                             className="hover:underline"
                           >
-                            {region.name}
+                            {country.name}
                           </Link>
-                        </th>
-                        <RowCells row={region} />
-                      </tr>
-                    ))}
-                </Fragment>
-              );
-            })}
-            {without.map((place) => (
-              <WithoutRow key={place.name} {...place} />
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {shown.length === 0 && (
-        <p className="text-sm text-muted-foreground">No templates match.</p>
+                        </span>
+                        {/* What's searched for or filtered shows them anyway. */}
+                        {regions.length > 0 && !narrowing && (
+                          <button
+                            type="button"
+                            aria-expanded={opened}
+                            className="mt-0.5 flex items-center text-left text-xs font-normal text-muted-foreground hover:text-foreground"
+                            onClick={() =>
+                              address.change({
+                                open: (opened
+                                  ? search.open.filter((one) => one !== code)
+                                  : [...search.open, code]
+                                ).join(","),
+                              })
+                            }
+                          >
+                            {opened ? (
+                              <ChevronDownIcon
+                                aria-hidden
+                                className="size-4 shrink-0"
+                              />
+                            ) : (
+                              <ChevronRightIcon
+                                aria-hidden
+                                className="size-4 shrink-0"
+                              />
+                            )}
+                            {regions.length} with law of their own
+                          </button>
+                        )}
+                      </PlainHead>
+                      <RowCells row={country} faint={!matches} />
+                    </PlainRow>
+                    {(narrowing || opened) &&
+                      regions.map((region) => (
+                        <PlainRow
+                          key={region.region}
+                          className="group hover:bg-muted has-aria-expanded:bg-transparent hover:has-aria-expanded:bg-muted"
+                        >
+                          <PlainHead
+                            scope="row"
+                            className={cn(heading, "pl-9 font-normal")}
+                          >
+                            <Link
+                              to={templateHref(region) + kept}
+                              className="hover:underline"
+                            >
+                              {region.name}
+                            </Link>
+                          </PlainHead>
+                          <RowCells row={region} />
+                        </PlainRow>
+                      ))}
+                  </Fragment>
+                );
+              })}
+              {without.map((place) => (
+                <WithoutRow key={place.name} {...place} />
+              ))}
+            </TableBody>
+          </Table>
+        </div>
       )}
-      <label className="flex items-start gap-2 text-sm">
-        <input
-          type="checkbox"
-          className={cn(tickClass, "mt-0.5")}
+      <div className="flex items-start gap-2">
+        <Checkbox
+          id={withoutId}
+          className="mt-0.5"
           checked={search.without}
-          onChange={() => show({ without: !search.without })}
+          onCheckedChange={(checked) =>
+            address.change({ without: checked === true })
+          }
         />
-        Show the {countriesWithout.length} Countries and {regionsWithout.length}{" "}
-        Regions we looked at that have no template, and why
-      </label>
+        <Label htmlFor={withoutId} className="leading-5 font-normal">
+          Show the {countriesWithout.length} Countries and{" "}
+          {regionsWithout.length} Regions we looked at that have no template,
+          and why
+        </Label>
+      </div>
     </TimePage>
   );
 }

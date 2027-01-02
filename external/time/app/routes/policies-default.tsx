@@ -1,11 +1,14 @@
+import { toastSubmission } from "@poc/ui/react-router";
+
 import { PolicyPage } from "../components/policy-page";
 import { entitlementsDataContext } from "../data/entitlements.server";
 import { policyAction } from "../data/policy-actions.server";
 import { policiesDataContext } from "../data/policies.server";
 import { policyPageData, viewOf } from "../data/policy-page.server";
 import { requirePolicies } from "../lib/sections.server";
+import { policyToasts } from "../lib/policy-toasts";
 import { todayContext } from "../lib/today.server";
-import { actionKeepingDialog } from "../lib/warning-action";
+import { actionKeepingDialog, isSaved } from "../lib/warning-action";
 
 import type { Route } from "./+types/policies-default";
 
@@ -38,7 +41,12 @@ export function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  return actionKeepingDialog(request, serverAction);
+  return toastSubmission(
+    () => actionKeepingDialog(request, serverAction),
+    request,
+    policyToasts,
+    isSaved,
+  );
 }
 
 export default function DefaultPolicy({ loaderData }: Route.ComponentProps) {

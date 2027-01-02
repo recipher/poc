@@ -123,7 +123,7 @@ export function createApprovalsData(
         return {
           id,
           by: by.name,
-          on: at.toISOString().slice(0, 10),
+          at: at.toISOString(),
           did: !steps ? "wentBack" : before?.steps ? "changed" : "setUp",
           steps,
         };

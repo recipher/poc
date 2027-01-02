@@ -24,7 +24,7 @@ test("sets a Day count on Brazil's Policy, and a Worker there isn't charged for 
   await setting.getByRole("radio", { name: /^Per Leave year/ }).check();
   await setting.getByRole("radio", { name: /^Calendar days/ }).check();
   await setting
-    .getByRole("radio", { name: /^Every day except Holidays Weekends/ })
+    .getByRole("radio", { name: "Every day except Holidays", exact: true })
     .check();
   await setting.getByRole("spinbutton", { name: "Allowance" }).fill("30");
   await setting.getByRole("button", { name: "Save" }).click();

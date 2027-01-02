@@ -1,7 +1,8 @@
 /** A Yearly addition in words, as the Entitlements Section lists it. Pure and client-safe. */
 import { countryName } from "@poc/ui/lib/countries";
 
-import { shortDayText } from "./days.ts";
+import { formatDate } from "@poc/ui/lib/date";
+
 import { leaveYearDatesText } from "./leave-year-names.ts";
 import { inText } from "./place-names.ts";
 import { sectionPaths } from "./sections.ts";
@@ -15,8 +16,8 @@ export function yearlyYearsText({
   if (last?.start === first.start) {
     return `the Leave year ${leaveYearDatesText(first)} alone`;
   }
-  const from = `every Leave year from ${shortDayText(first.start)}`;
-  return last ? `${from} to ${shortDayText(last.end)}` : `${from}, with no end`;
+  const from = `every Leave year from ${formatDate(first.start)}`;
+  return last ? `${from} to ${formatDate(last.end)}` : `${from}, with no end`;
 }
 
 export const yearlyAdditionHref = (id: string) =>
@@ -33,6 +34,6 @@ export function notCountingText(notCounting: NotCounting) {
     case "type":
       return "Doesn’t count now: their Policy doesn’t count its Type per Leave year";
     case "toCome":
-      return `Doesn’t count yet: its first Leave year starts on ${shortDayText(notCounting.from)}`;
+      return `Doesn’t count yet: its first Leave year starts on ${formatDate(notCounting.from)}`;
   }
 }

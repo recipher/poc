@@ -1,10 +1,9 @@
 import { askFga } from "@poc/fga/react-router.server";
+import { toastSubmission } from "@poc/ui/react-router";
 import { data, Link } from "react-router";
 
-import {
-  type PatternFormResult,
-  WorkingPatterns,
-} from "../components/working-patterns";
+import { PageNote } from "../components/page-note";
+import { WorkingPatterns } from "../components/working-patterns";
 import type { ProposedPatternChange } from "../data/working-pattern-preview.server";
 import { timeDataContext } from "../data/workers.server";
 import {
@@ -16,7 +15,9 @@ import { deciderOf, timeAccessOf } from "../lib/decider";
 import { rereadUnlessPreviewed } from "../lib/previews";
 import { sectionPaths } from "../lib/sections";
 import { notPermitted, sectionsOf } from "../lib/sections.server";
+import { timeOffToasts } from "../lib/time-off-toasts";
 import { todayContext } from "../lib/today.server";
+import type { PatternFormResult } from "../lib/working-pattern-saving";
 import { workingPatternTabOf } from "../lib/working-pattern-tab.server";
 
 import type { Route } from "./+types/team-worker-working-pattern";
@@ -124,6 +125,18 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   return refused(result.failure);
 }
 
+export function clientAction({
+  request,
+  serverAction,
+}: Route.ClientActionArgs) {
+  return toastSubmission(
+    serverAction,
+    request,
+    timeOffToasts,
+    (answer) => "ok" in answer && answer.ok,
+  );
+}
+
 export const shouldRevalidate = rereadUnlessPreviewed;
 
 /**
@@ -141,14 +154,11 @@ export default function TeamWorkerWorkingPattern({
       {worker.name} is Archived: nobody may change their Working pattern.
     </p>
   ) : own ? (
-    <p className="rounded-md border bg-muted/40 p-3 text-sm">
+    <PageNote>
       This is you. Your Working pattern isn’t yours to set: another Approver
       does that. Your Time off is on{" "}
-      <Link to={sectionPaths.myTime} className="font-medium underline">
-        My time off
-      </Link>
-      .
-    </p>
+      <Link to={sectionPaths.myTime}>My time off</Link>.
+    </PageNote>
   ) : undefined;
   return (
     <WorkingPatterns

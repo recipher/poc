@@ -32,7 +32,10 @@ import { todayContext } from "../lib/today.server";
 import { location, renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
 import { setUpDay } from "../test/set-up-day.ts";
+import { findToast } from "../test/toasts";
 import { worker } from "../test/worker.ts";
+import { show, shows } from "../test/carry-overs-filter";
+import { chips } from "../test/list";
 import { action } from "./entitlements";
 import { expiryDateOf } from "../lib/carry-overs";
 import { doesNotCount, noCarryOver, unlimited } from "../lib/policies";
@@ -421,7 +424,7 @@ describe("the Entitlements Section", () => {
     expect(await cell("Tendai Moyo")).toHaveTextContent(/^25$/);
     expect(await listed()).toEqual([
       expect.stringMatching(
-        /^−1\.5 days?Tendai Moyo, Annual leave, Leave year from 1 Jan 2027“Taken in advance”, Alice, \d+ \w+ \d{4}$/,
+        /^−1\.5 days?Tendai Moyo, Annual leave, Leave year from 1 Jan 2027“Taken in advance”, Alice, \d+ \w+ \d{4}, \d\d:\d\d$/,
       ),
     ]);
     expect(await readAdjustments(db, [tendai.id])).toMatchObject([
@@ -765,7 +768,7 @@ describe("Carry-overs in the Entitlements Section", () => {
     expect(shown).toHaveTextContent(/^30/);
     expect(within(shown).getByText("25 +5 carried from 2025")).toBeVisible();
     expect(within(shown).getByText("3 unused, use by 31 Mar")).not.toHaveClass(
-      "text-amber-700",
+      "text-warning-text",
     );
     cleanup();
 
@@ -773,7 +776,7 @@ describe("Carry-overs in the Entitlements Section", () => {
 
     expect(
       within(await cell("Oliver Bennett")).getByText("3 unused, use by 31 Mar"),
-    ).toHaveClass("text-amber-700");
+    ).toHaveClass("text-warning-text");
   });
 
   it("takes off and says what lapsed once the expiry date has passed", async () => {
@@ -785,7 +788,7 @@ describe("Carry-overs in the Entitlements Section", () => {
       within(shown).getByText("25 +5 carried from 2025 −3 lapsed"),
     ).toBeVisible();
     expect(within(shown).getByText("3 days lapsed 31 Mar")).toHaveClass(
-      "text-amber-700",
+      "text-warning-text",
     );
   });
 
@@ -795,7 +798,7 @@ describe("Carry-overs in the Entitlements Section", () => {
       within(await cell("Hannah Price")).getByText(
         "2.5 days over the cap lapsed",
       ),
-    ).not.toHaveClass("text-amber-700");
+    ).not.toHaveClass("text-warning-text");
     cleanup();
 
     open("/entitlements?q=callum");
@@ -814,7 +817,7 @@ describe("Carry-overs in the Entitlements Section", () => {
     open("/entitlements?q=ferreira", "2026-02-09");
     expect(
       within(await cell("João Ferreira")).getByText("all in use"),
-    ).not.toHaveClass("text-amber-700");
+    ).not.toHaveClass("text-warning-text");
   });
 
   it("says in the dialog how the Entitlement is made up, the Carry-over and an Adjustment told apart", async () => {
@@ -836,6 +839,10 @@ describe("Carry-overs in the Entitlements Section", () => {
     expect(entries[1]).toMatch(/\+5$/);
     expect(entries[2]).toMatch(/^Lapsed on 31 Mar 2026.*−3$/);
     expect(entries[3]).toContain("Adjustment");
+    // A kind, which says nothing of how it stands.
+    const kind = screen.getAllByText("Carry-over · System")[0];
+    expect(kind).toHaveAttribute("data-slot", "badge");
+    expect(kind).not.toHaveAttribute("data-tone");
     expect(entries[3]).toContain("“Worked a Holiday”");
     expect(entries[3]).toMatch(/\+1$/);
     expect(entries[4]).toMatch(/^Entitlement.*28 days$/);
@@ -1061,7 +1068,7 @@ describe("the Carry-overs view", () => {
         "link",
         { name: /^Carry-overs/ },
       ),
-    ).toHaveAccessibleName("Carry-overs, 1 want a look");
+    ).toHaveAccessibleName("Carry-overs 1 wants a look");
     cleanup();
 
     open("/entitlements?q=vanuatu", "2026-03-03");
@@ -1070,7 +1077,7 @@ describe("the Carry-overs view", () => {
         "link",
         { name: /^Carry-overs/ },
       ),
-    ).toHaveAccessibleName("Carry-overs, 2 want a look");
+    ).toHaveAccessibleName("Carry-overs 2 want a look");
   });
 
   it("switches between Entitlements and Carry-overs, keeping the search, with a count of those that want a look", async () => {
@@ -1082,7 +1089,7 @@ describe("the Carry-overs view", () => {
       "page",
     );
     const switchTo = views.getByRole("link", { name: /^Carry-overs/ });
-    expect(switchTo).toHaveAccessibleName("Carry-overs, 2 want a look");
+    expect(switchTo).toHaveAccessibleName("Carry-overs 2 want a look");
     fireEvent.click(switchTo);
 
     await carryOvers();
@@ -1104,18 +1111,17 @@ describe("the Carry-overs view", () => {
 
     expect(Object.keys(await rows())).toHaveLength(4);
     expect(screen.getByRole("navigation", { name: "Pages" })).toHaveTextContent(
-      "Page 1 of 1",
+      /^1 to (\d+) of \1$/,
     );
     cleanup();
 
     // Every Worker: more than a page of the Entitlements view.
     open("/entitlements?view=carry-overs&page=2", "2026-02-09");
     await carryOvers();
-    expect(
-      within(screen.getByRole("group", { name: "Filters" })).getByRole("link", {
-        name: /Lapsed/,
-      }),
-    ).toHaveAttribute("href", "/entitlements?view=carry-overs&filter=lapsed");
+    await show(/^Lapsed/);
+    await waitFor(() =>
+      expect(location()).toBe("/entitlements?view=carry-overs&filter=lapsed"),
+    );
     expect(
       within(screen.getByRole("group", { name: "View" })).getByRole("link", {
         name: "Entitlements",
@@ -1161,32 +1167,25 @@ describe("the Carry-overs view", () => {
     open("/entitlements?q=vanuatu&view=carry-overs", "2026-03-02");
 
     expect((await carryOvers()).getByText("4 unused")).not.toHaveClass(
-      "text-amber-700",
+      "text-warning-text",
     );
-    expect(
-      within(screen.getByRole("group", { name: "Filters" })).getByRole("link", {
-        name: /Unused expiring/,
-      }),
-    ).toHaveTextContent("Unused expiring 0");
+    expect(await shows()).toContain("Unused expiring (0)");
   });
 
   it("narrows the rows by each filter, each with its count", async () => {
     open("/entitlements?q=vanuatu&view=carry-overs", "2026-03-03");
     expect((await carryOvers()).getByText("4 unused")).toHaveClass(
-      "text-amber-700",
+      "text-warning-text",
     );
-    const filters = within(screen.getByRole("group", { name: "Filters" }));
-    expect(
-      filters.getAllByRole("link").map((link) => link.textContent),
-    ).toEqual([
-      "All 4",
-      "Didn’t all carry 1",
-      "Unused expiring 1",
-      "Lapsed 1",
-      "Over 1",
-      "Fixed again 1",
-      "Adjusted since 1",
-      "Protected 0",
+    expect(await shows()).toEqual([
+      "All Carry-overs",
+      "Didn’t all carry (1)",
+      "Unused expiring (1)",
+      "Lapsed (1)",
+      "Over (1)",
+      "Fixed again (1)",
+      "Adjusted since (1)",
+      "Protected (0)",
     ]);
 
     for (const [name, filter, shown] of [
@@ -1197,7 +1196,7 @@ describe("the Carry-overs view", () => {
       ["Fixed again", "fixed-again", "Serah Naupa, Annual leave"],
       ["Adjusted since", "adjusted", "Serah Naupa, Annual leave"],
     ] as const) {
-      fireEvent.click(filters.getByRole("link", { name: new RegExp(name) }));
+      await show(new RegExp(name));
       await waitFor(() =>
         expect(location()).toBe(
           `/entitlements?q=vanuatu&view=carry-overs&filter=${filter}`,
@@ -1207,9 +1206,16 @@ describe("the Carry-overs view", () => {
         expect(Object.keys(await rows())).toEqual([shown]),
       );
     }
-    expect(
-      filters.getByRole("link", { name: /Adjusted since/ }),
-    ).toHaveAttribute("aria-current", "true");
+    expect(chips()).toEqual(["Adjusted since (1)"]);
+
+    await show(/^Protected/);
+    expect(await screen.findByText("No Workers match")).toBeVisible();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Clear search and filters" }),
+    );
+    await waitFor(() =>
+      expect(location()).toBe("/entitlements?view=carry-overs"),
+    );
   });
 
   it("says when a row was fixed again and from what, what was over, and the Adjustments made since", async () => {
@@ -1219,7 +1225,7 @@ describe("the Carry-overs view", () => {
       [
         "Serah NaupaHarbour Property Group · Vanuatu",
         "Annual leave",
-        "31 Dec 2025fixed again 20 Jan 2026, from 0.5 over",
+        "31 Dec 2025fixed again 20 Jan 2026, 10:00, from 0.5 over",
         "1.5 over",
         "0",
         "1.5 written off",
@@ -1257,11 +1263,11 @@ describe("the Carry-overs view", () => {
     open("/entitlements?q=sione&view=carry-overs", "2026-02-09");
 
     expect((await rows())["Sione Taufa, Annual leave"]).toContain(
-      "fixed again 20 Jan 2026, from +8h carried",
+      "fixed again 20 Jan 2026, 10:00, from +8h carried",
     );
   });
 
-  it("adjusts from an icon, named for the Worker and Type, shown while its row is hovered or focused", async () => {
+  it("adjusts from an icon, named for the Worker and Type", async () => {
     open("/entitlements?q=vanuatu&view=carry-overs", "2026-02-09");
 
     const adjust = (await carryOvers()).getByRole("button", {
@@ -1273,10 +1279,6 @@ describe("the Carry-overs view", () => {
       "Adjust Jimmy Kalsakau’s Annual leave",
     );
     expect(adjust.querySelector("svg")).not.toBeNull();
-    expect(adjust).toHaveClass("opacity-0", "group-hover:opacity-100");
-    expect(adjust.closest("tr")).toHaveClass("group");
-    // A Worker's rows are grouped, so no one row is highlighted.
-    expect(adjust.closest("tr")).not.toHaveClass("hover:bg-muted/50");
   });
 
   it("opens the Adjustment dialog from Adjust, with the first fix filled in", async () => {
@@ -1335,7 +1337,7 @@ describe("the Carry-overs view", () => {
     const ending = await screen.findByRole("region", {
       name: "Ending in the next three months",
     });
-    expect(within(ending).getByText("None.")).toBeVisible();
+    expect(within(ending).getByText("None yet")).toBeVisible();
     cleanup();
 
     open("/entitlements?q=vanuatu&view=carry-overs", "2026-11-01");
@@ -1378,13 +1380,13 @@ describe("the Carry-overs view", () => {
     const pages = ending.getByRole("navigation", {
       name: "Pages ending",
     });
-    expect(pages).toHaveTextContent(/^Page 2 of \d+/);
+    expect(pages).toHaveTextContent(/^11 to \d+ of \d+/);
     expect(
       within(pages).getByRole("link", { name: /Previous/ }),
     ).toHaveAttribute("href", "/entitlements?view=carry-overs");
     // The Carry-overs above stay on their first page.
     expect(screen.getByRole("navigation", { name: "Pages" })).toHaveTextContent(
-      /^Page 1 of \d+/,
+      /^1 to \d+ of \d+/,
     );
   });
 
@@ -1461,7 +1463,7 @@ describe("the Carry-overs view", () => {
       const shown = await cell(name);
       expect(
         within(shown).getByText("2 days over, not carried"),
-      ).not.toHaveClass("text-amber-700");
+      ).not.toHaveClass("text-warning-text");
       expect(within(shown).queryByText(/written off/)).toBeNull();
       fireEvent.click(shown);
 
@@ -1603,7 +1605,7 @@ describe("Yearly additions in the Entitlements Section", () => {
     expect(await cell("Thandiwe Nkosi")).toHaveTextContent("25 +3");
     expect(await listedYearly()).toEqual([
       expect.stringMatching(
-        /^\+2 daysThandiwe Nkosi, Annual leave, every Leave year from 1 Jan 2027, with no end“Extra days by law”, Alice, \d+ \w+ \d{4}Doesn’t count yet: its first Leave year starts on 1 Jan 2027HistoryChange$/,
+        /^\+2 daysThandiwe Nkosi, Annual leave, every Leave year from 1 Jan 2027, with no end“Extra days by law”, Alice, \d+ \w+ \d{4}, \d\d:\d\dDoesn’t count yet: its first Leave year starts on 1 Jan 2027HistoryChange$/,
       ),
     ]);
   });
@@ -1707,7 +1709,7 @@ describe("Yearly additions in the Entitlements Section", () => {
     const shown = (reason: string) =>
       items.find((item) => item?.includes(`“${reason}”`));
     expect(shown("Number 19")).toMatch(
-      /every Leave year from 1 Jan 2024 to 31 Dec 2030“Number 19”, Alice, \d+ \w+ \d{4}HistoryChange$/,
+      /every Leave year from 1 Jan 2024 to 31 Dec 2030“Number 19”, Alice, \d+ \w+ \d{4}, \d\d:\d\dHistoryChange$/,
     );
     expect(shown("Number 20")).toMatch(
       /Doesn’t count now: its last Leave year has ended/,
@@ -1817,13 +1819,20 @@ describe("Yearly additions in the Entitlements Section", () => {
     await given("Paolo Reyes");
     const form = await changing("Paolo Reyes");
     fireEvent.click(form.getByRole("button", { name: "Stop it counting" }));
-    const stopping = await dialog();
+    const stopping = within(
+      await screen.findByRole("dialog", {
+        name: "Stop Paolo Reyes’s Yearly addition to Annual leave?",
+      }),
+    );
     expect(
       await stopping.findByRole("list", { name: "Entitlement" }),
     ).toHaveTextContent(/30 days → 25 days.*30 days → 25 days/);
-    fireEvent.click(stopping.getByRole("button", { name: "Stop it" }));
+    fireEvent.click(stopping.getByRole("button", { name: "Stop" }));
 
     await closes();
+    expect(await findToast("status")).toHaveTextContent(
+      "Stopped Paolo Reyes’s Yearly addition to Annual leave",
+    );
     await waitFor(async () =>
       expect(await listedYearly()).toEqual([
         expect.stringMatching(/Doesn’t count: it was stopped/),
@@ -1865,6 +1874,8 @@ describe("Yearly additions in the Entitlements Section", () => {
   });
 
   it("shows a History to Administrators alone, and Not found for none", async () => {
+    // React logs the refusal this page passes on.
+    vi.spyOn(console, "error").mockImplementation(() => {});
     const { id } = await given("Maja Nyström");
     renderAt(`/entitlements/yearly-additions/${id}`, data, {
       email: sanne.email,
@@ -1874,7 +1885,12 @@ describe("Yearly additions in the Entitlements Section", () => {
     expect(await screen.findByText(/Not permitted/)).toBeInTheDocument();
     cleanup();
     open("/entitlements/yearly-additions/01KH0000000000000000000000");
-    expect(await screen.findByText(/404|Not found/)).toBeInTheDocument();
+    expect(
+      await screen.findByText("Yearly addition not found"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Back to Entitlements" }),
+    ).toHaveAttribute("href", "/entitlements");
   });
 
   it("refuses one, a change to one, and their previews, by anyone FGA no longer says is an Administrator", async () => {
@@ -2171,7 +2187,7 @@ describe("Adjustments to an Arrival", () => {
 
     expect(await listed()).toEqual([
       expect.stringMatching(
-        /^–Daniel Okafor, Parental leave, Birth, due 1 May 2026, Window extended by 2 weeks“Back in hospital”, Alice, \d+ \w+ \d{4}$/,
+        /^–Daniel Okafor, Parental leave, Birth, due 1 May 2026, Window extended by 2 weeks“Back in hospital”, Alice, \d+ \w+ \d{4}, \d\d:\d\d$/,
       ),
     ]);
   });
@@ -2192,7 +2208,7 @@ describe("Adjustments to an Arrival", () => {
     const amount = within(dialog.getByRole("group", { name: "Amount" }));
     expect(amount.queryByRole("spinbutton", { name: "Weeks" })).toBeNull();
     expect(
-      amount.getByText("In whole calendar days, or negative to take away"),
+      dialog.getByText("In whole calendar days, or negative to take away"),
     ).toBeVisible();
     const days = amount.getByRole("spinbutton", { name: "Days" });
     fireEvent.change(days, { target: { value: "1.5" } });
@@ -2385,15 +2401,11 @@ describe("Protected days in the Entitlements Section", () => {
       within(
         await screen.findByRole("table", { name: "Carry-overs" }),
       ).getByText("3 unused"),
-    ).toHaveClass("text-amber-700");
-    const filters = within(screen.getByRole("group", { name: "Filters" }));
-    expect(
-      filters.getByRole("link", { name: /^Unused expiring/ }),
-    ).toHaveTextContent("Unused expiring 1");
-    expect(filters.getByRole("link", { name: /^Protected/ })).toHaveTextContent(
-      "Protected 1",
+    ).toHaveClass("text-warning-text");
+    expect(await shows()).toEqual(
+      expect.arrayContaining(["Unused expiring (1)", "Protected (1)"]),
     );
-    fireEvent.click(filters.getByRole("link", { name: /^Protected/ }));
+    await show(/^Protected/);
     await waitFor(() =>
       expect(location()).toBe(
         "/entitlements?q=fugui&view=carry-overs&filter=protected",
@@ -2406,11 +2418,7 @@ describe("Protected days in the Entitlements Section", () => {
 
     const [, , , , , useBy] = await robertsRow();
     expect(useBy).toContain("30 Jun3 lapsed");
-    expect(
-      within(screen.getByRole("group", { name: "Filters" })).getByRole("link", {
-        name: /^Lapsed/,
-      }),
-    ).toHaveTextContent("Lapsed 1");
+    expect(await shows()).toContain("Lapsed (1)");
     fireEvent.click(
       within(
         await screen.findByRole("table", { name: "Carry-overs" }),

@@ -483,7 +483,9 @@ describe("a Type's unit", () => {
 
     fireEvent.click(await typeButton("Greenland", "Unit choice leave"));
     const form = await dialog();
-    const counted = within(form.getByRole("group", { name: "Counted in" }));
+    const counted = within(
+      form.getByRole("radiogroup", { name: "Counted in" }),
+    );
     expect(
       counted.getByRole("radio", { name: /^As the layers above: Days/ }),
     ).toBeChecked();
@@ -555,7 +557,7 @@ describe("a Type's unit", () => {
     );
   });
 
-  it("restates the Default's own Allowance and Carry-over cap in an amber box when its unit changes", async () => {
+  it("restates the Default's own Allowance and Carry-over cap in a warning when its unit changes", async () => {
     await offered(
       "Default restated leave",
       perYear(20, { ...noCarryOver, tiers: [{ cap: 4, expiryMonths: 3 }] }),
@@ -585,7 +587,7 @@ describe("a Type's unit", () => {
     expect(restating.getByRole("button", { name: "Use 32h" })).toBeVisible();
   });
 
-  it("restates the Allowance and Carry-over cap in an amber box where it differs from the layers above, refusing to save until both are given", async () => {
+  it("restates the Allowance and Carry-over cap in a warning where it differs from the layers above, refusing to save until both are given", async () => {
     await offered(
       "Restated leave",
       perYear(25, { ...noCarryOver, tiers: [{ cap: 5, expiryMonths: 3 }] }),
@@ -600,7 +602,7 @@ describe("a Type's unit", () => {
     fireEvent.click(form.getByRole("radio", { name: /^Hours/ }));
 
     const restating = within(form.getByTestId("restating"));
-    expect(form.getByTestId("restating")).toHaveClass("border-amber-300");
+    expect(restating.getByRole("note")).toHaveAttribute("data-tone", "warning");
     expect(
       restating.getByText(
         "Default gives 25 days a year, carrying over up to 5 days. Counted in hours, this Policy says its own Allowance and Carry-over cap.",

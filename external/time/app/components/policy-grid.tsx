@@ -4,8 +4,14 @@ import {
   PencilIcon,
   PlusIcon,
 } from "@heroicons/react/16/solid";
-import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
+import { ConfirmDialog } from "@poc/ui/patterns/confirm-dialog";
+import { submissionOf } from "@poc/ui/react-router";
+import { Alert, AlertDescription } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
+import { Checkbox } from "@poc/ui/components/checkbox";
+import { Label } from "@poc/ui/components/label";
+import { Table, TableBody, TableHeader } from "@poc/ui/components/table";
 import {
   Tooltip,
   TooltipContent,
@@ -13,11 +19,11 @@ import {
   TooltipTrigger,
 } from "@poc/ui/components/tooltip";
 import { cn } from "@poc/ui/lib/utils";
-import { type ReactNode, useEffect, useRef, useState } from "react";
-import { Link, useFetcher, useSearchParams } from "react-router";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { Link, useFetcher, useLocation, useSearchParams } from "react-router";
 
 import type { ListedPolicy, Policy } from "../data/policies-data";
-import type { PolicyFormResult } from "../lib/policy-forms";
+import { type PolicyFormResult, refusalOf } from "../lib/policy-forms";
 import { durationText } from "../lib/timesheet";
 import {
   countsPerLeaveYearIn,
@@ -32,6 +38,7 @@ import {
   type Resolved,
 } from "../lib/effective-policy";
 import { casesIn, listsCases } from "../lib/cases";
+import { policiesSearchFor, policiesSearchOf } from "../lib/policies-search";
 import { blocksText, deadlineAndBlocksText } from "../lib/deadlines";
 import { floatingHolidaysWarning } from "../lib/floating-holidays";
 import {
@@ -84,8 +91,8 @@ import {
 import { countsEveryDay } from "../lib/unit-facts";
 import { waitingPeriodNotesIn } from "../lib/waiting-period-note";
 import { CasesRow } from "./cases-row";
+import { HiddenFields } from "./policy-dialogs/dialog-parts";
 import { CasesDialog } from "./policy-dialogs/cases-dialog";
-import { FormError } from "./policy-dialogs/dialog-parts";
 import { FullTimeWeekDialog } from "./policy-dialogs/full-time-week-dialog";
 import { HolidaysDialog } from "./policy-dialogs/holidays-dialog";
 import { LeaveYearDialog } from "./policy-dialogs/leave-year-dialog";
@@ -98,6 +105,7 @@ import { TypeNameDialog } from "./policy-dialogs/type-name-dialog";
 import { StepsDialog } from "./policy-dialogs/steps-dialog";
 import { TypeSettingsDialog } from "./policy-dialogs/type-settings-dialog";
 import { WaitingPeriodNotes } from "./policy-dialogs/waiting-period-notes";
+import { PlainCell, PlainHead, PlainRow } from "./plain-table";
 import { StepsRow } from "./steps-row";
 
 const upperFirst = (text: string) =>
@@ -212,10 +220,7 @@ function EntryCell({
               <ProRateLine proRate={proRate} setHere={setHere} />
             )}
             {changes.map((change) => (
-              <span
-                key={change}
-                className="block text-xs text-amber-700 dark:text-amber-400"
-              >
+              <span key={change} className="block text-xs text-warning-text">
                 {change}
               </span>
             ))}
@@ -418,20 +423,14 @@ function IconAction({
 /**
  * A Type's row heading: its name, then Rename, and Archive or Restore, as
  * icons named by their tooltips, shown while the heading is hovered or
- * focused, with why an Archive was refused. The icons lie over the end of a
+ * focused. The icons lie over the end of a
  * long name, so that hidden they take no room and leave the row no taller.
  */
 function TypeHeading({ type, onRename }: { type: Type; onRename: () => void }) {
-  const fetcher = useFetcher<PolicyFormResult>();
-  const archiving = fetcher.state !== "idle";
-  const refused =
-    fetcher.data && "errors" in fetcher.data
-      ? fetcher.data.errors.form
-      : undefined;
   return (
-    <th
+    <PlainHead
       scope="row"
-      className="group sticky left-0 z-10 border-b bg-background py-2 pr-3 text-left align-top font-medium"
+      className="group sticky left-0 z-10 border-b bg-background py-2 pr-3"
     >
       <span className="relative flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className={cn(type.archived && "text-muted-foreground")}>
@@ -447,30 +446,68 @@ function TypeHeading({ type, onRename }: { type: Type; onRename: () => void }) {
             >
               <PencilIcon className="size-4" />
             </IconAction>
-            <fetcher.Form method="post">
-              <input
-                type="hidden"
-                name="intent"
-                value={type.archived ? "restore-type" : "archive-type"}
-              />
-              <input type="hidden" name="typeId" value={type.id} />
-              <IconAction
-                type="submit"
-                disabled={archiving}
-                label={`${type.archived ? "Restore" : "Archive"} ${type.name}`}
-              >
-                {type.archived ? (
-                  <ArrowUturnLeftIcon className="size-4" />
-                ) : (
-                  <ArchiveBoxIcon className="size-4" />
-                )}
-              </IconAction>
-            </fetcher.Form>
+            {type.archived ? (
+              <RestoreType type={type} />
+            ) : (
+              <ArchiveType type={type} />
+            )}
           </span>
         </TooltipProvider>
       </span>
-      <FormError>{refused}</FormError>
-    </th>
+    </PlainHead>
+  );
+}
+
+const typeSent = (intent: string, { id, name }: Type) => ({
+  intent,
+  typeId: id,
+  name,
+});
+
+/** Asks first, as it's the same Type in every Policy, and says why it's refused. */
+function ArchiveType({ type }: { type: Type }) {
+  const fetcher = useFetcher<PolicyFormResult>();
+  const { running, error } = submissionOf(fetcher);
+  return (
+    <ConfirmDialog
+      trigger={
+        <IconAction type="button" label={`Archive ${type.name}`}>
+          <ArchiveBoxIcon className="size-4" />
+        </IconAction>
+      }
+      verb="Archive"
+      record={type.name}
+      text={
+        <p>
+          Nobody can request or record it any more, whichever Policy they’re
+          under. To restore it, tick Show Archived Types.
+        </p>
+      }
+      running={running}
+      error={error ?? refusalOf(fetcher.data)}
+      renderForm={({ children, ...props }) => (
+        <fetcher.Form method="post" {...props}>
+          <HiddenFields fields={typeSent("archive-type", type)} />
+          {children}
+        </fetcher.Form>
+      )}
+    />
+  );
+}
+
+function RestoreType({ type }: { type: Type }) {
+  const fetcher = useFetcher<PolicyFormResult>();
+  return (
+    <fetcher.Form method="post">
+      <HiddenFields fields={typeSent("restore-type", type)} />
+      <IconAction
+        type="submit"
+        disabled={fetcher.state !== "idle"}
+        label={`Restore ${type.name}`}
+      >
+        <ArrowUturnLeftIcon className="size-4" />
+      </IconAction>
+    </fetcher.Form>
   );
 }
 
@@ -554,13 +591,13 @@ function ProtectedDaysRow({
   const policy = stack.at(-1)!;
   const cell = "block w-full rounded px-2 py-1.5 text-left";
   return (
-    <tr>
-      <th
+    <PlainRow>
+      <PlainHead
         scope="row"
-        className="sticky left-0 z-10 border-b bg-background py-2 pr-3 pl-4 text-left align-top font-normal"
+        className="sticky left-0 z-10 border-b bg-background py-2 pr-3 pl-4 font-normal"
       >
         Protected days
-      </th>
+      </PlainHead>
       {stack.map((layer, index) => {
         const protectedBy = protectedByIn(
           resolveType(stack.slice(0, index + 1), type.id),
@@ -574,12 +611,9 @@ function ProtectedDaysRow({
         );
         const own = layer.id === policy.id;
         return (
-          <td
+          <PlainCell
             key={layer.id}
-            className={cn(
-              "border-b border-l p-0.5 align-top",
-              own && "bg-primary/5",
-            )}
+            className={cn("border-b border-l p-0.5", own && "bg-primary/5")}
           >
             {own && !type.archived && protectedBy ? (
               <button
@@ -593,10 +627,10 @@ function ProtectedDaysRow({
             ) : (
               <span className={cell}>{content}</span>
             )}
-          </td>
+          </PlainCell>
         );
       })}
-    </tr>
+    </PlainRow>
   );
 }
 
@@ -645,13 +679,13 @@ function SchedulingRulesRow({
   const policy = stack.at(-1)!;
   const cell = "block w-full rounded px-2 py-1.5 text-left";
   return (
-    <tr>
-      <th
+    <PlainRow>
+      <PlainHead
         scope="row"
-        className="sticky left-0 z-10 border-b bg-background py-2 pr-3 pl-4 text-left align-top font-normal"
+        className="sticky left-0 z-10 border-b bg-background py-2 pr-3 pl-4 font-normal"
       >
         Scheduling rules
-      </th>
+      </PlainHead>
       {stack.map((layer, index) => {
         const resolved = resolveType(stack.slice(0, index + 1), type.id);
         const rules = schedulingRulesIn(resolved);
@@ -682,12 +716,9 @@ function SchedulingRulesRow({
           );
         const own = layer.id === policy.id;
         return (
-          <td
+          <PlainCell
             key={layer.id}
-            className={cn(
-              "border-b border-l p-0.5 align-top",
-              own && "bg-primary/5",
-            )}
+            className={cn("border-b border-l p-0.5", own && "bg-primary/5")}
           >
             {own && !type.archived && rules !== undefined ? (
               <button
@@ -701,10 +732,10 @@ function SchedulingRulesRow({
             ) : (
               <span className={cell}>{content}</span>
             )}
-          </td>
+          </PlainCell>
         );
       })}
-    </tr>
+    </PlainRow>
   );
 }
 
@@ -738,6 +769,9 @@ export function PolicyGrid({
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const showArchived = searchParams.get(archivedParam) === "true";
+  const showsArchived = useId();
+  // The list's, which another layer's page keeps.
+  const kept = policiesSearchFor(policiesSearchOf(useLocation().search));
   const [open, setOpen] = useState<Open>();
   const closing = (isOpen: boolean) => {
     if (!isOpen) setOpen(undefined);
@@ -754,33 +788,37 @@ export function PolicyGrid({
   const trouble = floatingHolidaysTrouble(stack);
   const { holidays: resolvedHolidays } = resolveHolidays(stack);
   // Opens on its own column, the last, where they don't all fit.
-  const scroller = useRef<HTMLDivElement>(null);
+  const grid = useRef<HTMLTableElement>(null);
   useEffect(() => {
-    const { current } = scroller;
-    if (current) current.scrollLeft = current.scrollWidth;
+    const scroller = grid.current?.parentElement;
+    if (scroller) scroller.scrollLeft = scroller.scrollWidth;
   }, [policy.id]);
 
   return (
     <div className="flex flex-col gap-4">
       {/* `isolate` keeps the pinned column under the Shell’s sticky header. */}
-      <div ref={scroller} className="@container isolate overflow-x-auto">
-        <table
+      <div className="@container isolate">
+        <Table
+          ref={grid}
           aria-label={`${policy.name} Policy`}
-          className="w-full max-w-4xl border-separate border-spacing-0 text-sm"
+          className="max-w-4xl border-separate border-spacing-0"
         >
-          <thead>
-            <tr>
-              <th className="sticky left-0 z-10 w-32 min-w-32 bg-background sm:w-56 sm:min-w-44">
+          <TableHeader>
+            <PlainRow>
+              <PlainHead
+                scope="col"
+                className="sticky left-0 z-10 w-32 min-w-32 bg-background sm:w-56 sm:min-w-44"
+              >
                 <span className="sr-only">Setting</span>
-              </th>
+              </PlainHead>
               {stack.map((layer) => (
-                <th
+                <PlainHead
                   key={layer.id}
                   scope="col"
-                  // No wider on a phone than the room beside the pinned
-                  // column, which would cover the rest.
+                  // On a phone, all the room beside the pinned column, so that
+                  // no sliver of the one before it shows.
                   className={cn(
-                    "min-w-[min(12rem,100cqw-8rem)] border-b border-l px-3 py-2 text-left align-bottom font-medium",
+                    "min-w-[calc(100cqw-8rem)] border-b border-l px-3 py-2 align-bottom sm:min-w-48",
                     column(layer),
                   )}
                 >
@@ -793,7 +831,7 @@ export function PolicyGrid({
                     </>
                   ) : (
                     <Link
-                      to={policyHref(layer)}
+                      to={policyHref(layer) + kept}
                       className="block hover:underline"
                     >
                       {layer.name}
@@ -802,18 +840,18 @@ export function PolicyGrid({
                       </span>
                     </Link>
                   )}
-                </th>
+                </PlainHead>
               ))}
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <th
+            </PlainRow>
+          </TableHeader>
+          <TableBody>
+            <PlainRow>
+              <PlainHead
                 scope="row"
-                className="sticky left-0 z-10 border-b bg-background py-2 pr-3 text-left font-medium"
+                className="sticky left-0 z-10 border-b bg-background py-2 pr-3 font-medium"
               >
                 Leave year starts
-              </th>
+              </PlainHead>
               {stack.map((layer, index) => {
                 const resolved = resolveLeaveYear(stack.slice(0, index + 1));
                 const text = leaveYearText(resolved.leaveYear);
@@ -822,7 +860,7 @@ export function PolicyGrid({
                   layer.leaveYear ? "font-medium" : "text-muted-foreground/70",
                 );
                 return (
-                  <td
+                  <PlainCell
                     key={layer.id}
                     className={cn("border-b border-l p-0.5", column(layer))}
                   >
@@ -840,17 +878,17 @@ export function PolicyGrid({
                     ) : (
                       <span className={style}>{text}</span>
                     )}
-                  </td>
+                  </PlainCell>
                 );
               })}
-            </tr>
-            <tr>
-              <th
+            </PlainRow>
+            <PlainRow>
+              <PlainHead
                 scope="row"
-                className="sticky left-0 z-10 border-b bg-background py-2 pr-3 text-left font-medium"
+                className="sticky left-0 z-10 border-b bg-background py-2 pr-3 font-medium"
               >
                 Standard day
-              </th>
+              </PlainHead>
               {stack.map((layer, index) => {
                 const resolved = resolveStandardDay(stack.slice(0, index + 1));
                 const text = durationText(resolved.minutes);
@@ -869,7 +907,7 @@ export function PolicyGrid({
                   </>
                 );
                 return (
-                  <td
+                  <PlainCell
                     key={layer.id}
                     className={cn("border-b border-l p-0.5", column(layer))}
                   >
@@ -889,17 +927,17 @@ export function PolicyGrid({
                     ) : (
                       <span className={style}>{content}</span>
                     )}
-                  </td>
+                  </PlainCell>
                 );
               })}
-            </tr>
-            <tr>
-              <th
+            </PlainRow>
+            <PlainRow>
+              <PlainHead
                 scope="row"
-                className="sticky left-0 z-10 border-b bg-background py-2 pr-3 text-left font-medium"
+                className="sticky left-0 z-10 border-b bg-background py-2 pr-3 font-medium"
               >
                 Full-time week
-              </th>
+              </PlainHead>
               {stack.map((layer, index) => {
                 const upTo = stack.slice(0, index + 1);
                 const resolved = resolveFullTimeWeek(upTo);
@@ -917,7 +955,7 @@ export function PolicyGrid({
                   ? undefined
                   : resolved.from?.name;
                 return (
-                  <td
+                  <PlainCell
                     key={layer.id}
                     className={cn("border-b border-l p-0.5", column(layer))}
                   >
@@ -935,17 +973,17 @@ export function PolicyGrid({
                     ) : (
                       <span className={style}>{text}</span>
                     )}
-                  </td>
+                  </PlainCell>
                 );
               })}
-            </tr>
-            <tr>
-              <th
+            </PlainRow>
+            <PlainRow>
+              <PlainHead
                 scope="row"
-                className="sticky left-0 z-10 border-b bg-background py-2 pr-3 text-left font-medium"
+                className="sticky left-0 z-10 border-b bg-background py-2 pr-3 font-medium"
               >
                 Holidays
-              </th>
+              </PlainHead>
               {stack.map((layer, index) => {
                 const resolved = resolveHolidays(stack.slice(0, index + 1));
                 const text = holidaysText(resolved.holidays, typeName);
@@ -961,7 +999,7 @@ export function PolicyGrid({
                   layer.holidays ? "font-medium" : "text-muted-foreground/70",
                 );
                 return (
-                  <td
+                  <PlainCell
                     key={layer.id}
                     className={cn("border-b border-l p-0.5", column(layer))}
                   >
@@ -979,17 +1017,17 @@ export function PolicyGrid({
                         {text}
                       </span>
                     )}
-                  </td>
+                  </PlainCell>
                 );
               })}
-            </tr>
-            <tr>
-              <th
+            </PlainRow>
+            <PlainRow>
+              <PlainHead
                 scope="row"
-                className="sticky left-0 z-10 border-b bg-background py-2 pr-3 text-left font-medium"
+                className="sticky left-0 z-10 border-b bg-background py-2 pr-3 font-medium"
               >
                 Timesheet
-              </th>
+              </PlainHead>
               {stack.map((layer, index) => {
                 const resolved = resolveTimesheet(stack.slice(0, index + 1));
                 const text = timesheetText(resolved.timesheet);
@@ -1007,7 +1045,7 @@ export function PolicyGrid({
                   sets ? "font-medium" : "text-muted-foreground/70",
                 );
                 return (
-                  <td
+                  <PlainCell
                     key={layer.id}
                     className={cn("border-b border-l p-0.5", column(layer))}
                   >
@@ -1025,24 +1063,24 @@ export function PolicyGrid({
                         {text}
                       </span>
                     )}
-                  </td>
+                  </PlainCell>
                 );
               })}
-            </tr>
+            </PlainRow>
             {families.flatMap((family) => [
-              <tr key={family}>
-                <th
+              <PlainRow key={family}>
+                <PlainHead
                   colSpan={stack.length + 1}
                   scope="rowgroup"
-                  className="pt-4 pb-1 text-left text-xs font-medium text-muted-foreground"
+                  className="pt-4 pb-1 text-xs font-medium text-muted-foreground"
                 >
                   <span className="sticky left-0">{familyNames[family]}</span>
-                </th>
-              </tr>,
+                </PlainHead>
+              </PlainRow>,
               ...shown
                 .filter((type) => type.family === family)
                 .flatMap((type) => [
-                  <tr key={type.id}>
+                  <PlainRow key={type.id}>
                     <TypeHeading
                       type={type}
                       onRename={() => setOpen({ dialog: "rename", type })}
@@ -1077,10 +1115,10 @@ export function PolicyGrid({
                         typeName,
                       )}`;
                       return (
-                        <td
+                        <PlainCell
                           key={layer.id}
                           className={cn(
-                            "border-b border-l p-0.5 align-top",
+                            "border-b border-l p-0.5",
                             column(layer),
                           )}
                         >
@@ -1100,10 +1138,10 @@ export function PolicyGrid({
                               {content}
                             </span>
                           )}
-                        </td>
+                        </PlainCell>
                       );
                     })}
-                  </tr>,
+                  </PlainRow>,
                   ...(protectedByIn(resolveType(stack, type.id))
                     ? [
                         <StepsRow
@@ -1147,19 +1185,18 @@ export function PolicyGrid({
                     : []),
                 ]),
             ])}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
       {trouble && resolvedHolidays.kind === "floating" && (
-        <p
-          role="alert"
-          className="max-w-4xl text-sm font-medium text-destructive"
-        >
-          {floatingHolidaysWarning(
-            typeName(resolvedHolidays.typeId) ?? resolvedHolidays.typeId,
-            trouble,
-          )}
-        </p>
+        <Alert tone="critical" className="max-w-4xl">
+          <AlertDescription>
+            {floatingHolidaysWarning(
+              typeName(resolvedHolidays.typeId) ?? resolvedHolidays.typeId,
+              trouble,
+            )}
+          </AlertDescription>
+        </Alert>
       )}
       <WaitingPeriodNotes notes={waitingPeriodNotesIn(stack, types)} />
       <div className="flex flex-wrap items-center gap-4 text-sm">
@@ -1171,15 +1208,14 @@ export function PolicyGrid({
           <PlusIcon aria-hidden className="size-4" />
           Add a Type
         </Button>
-        <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            className="size-4 accent-primary"
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id={showsArchived}
             checked={showArchived}
-            onChange={(event) =>
+            onCheckedChange={(checked) =>
               setSearchParams(
                 (params) => {
-                  if (event.target.checked) params.set(archivedParam, "true");
+                  if (checked === true) params.set(archivedParam, "true");
                   else params.delete(archivedParam);
                   return params;
                 },
@@ -1187,8 +1223,10 @@ export function PolicyGrid({
               )
             }
           />
-          Show Archived Types
-        </label>
+          <Label htmlFor={showsArchived} className="font-normal">
+            Show Archived Types
+          </Label>
+        </div>
         <span className="text-xs text-muted-foreground">
           {isDefault ? (
             "“–” isn’t offered. A new Type is offered nowhere until a Policy sets it."

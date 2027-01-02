@@ -1,7 +1,7 @@
-import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { ArchivedBadge } from "@poc/ui/patterns/archived-badge";
 import { CountryAndRegion } from "@poc/ui/components/country-and-region";
-import type { RecordIdentity } from "@poc/ui/components/record-header";
-import { WorkerStatusBadge } from "@poc/ui/components/worker-status-badge";
+import type { RecordIdentity } from "@poc/ui/patterns/record-header";
+import { WorkerStatusBadge } from "@poc/ui/patterns/worker-status-badge";
 import { formatDate } from "@poc/ui/lib/date";
 
 import type { FoundWorker } from "../data/workers.server";

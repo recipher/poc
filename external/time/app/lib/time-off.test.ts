@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { timeOffStates } from "@poc/ui/patterns/time-off-state-badge";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -18,6 +19,7 @@ import {
   newlyCovered,
   startingState,
   type TimeOffSpan,
+  stateNames,
 } from "./time-off.ts";
 import type { WorkingCalendar } from "./working-days.ts";
 
@@ -42,6 +44,18 @@ const span = (
   startsAfternoon: false,
   endsMorning: false,
   ...halves,
+});
+
+it("has every state in the shared badge, by the name Time gives it", () => {
+  // The badge shows one it doesn't know as `neutral`, and as it came.
+  expect(
+    Object.fromEntries(
+      Object.entries(timeOffStates).map(([state, shown]) => [
+        state,
+        shown?.label,
+      ]),
+    ),
+  ).toEqual(stateNames);
 });
 
 describe("counting Time off", () => {

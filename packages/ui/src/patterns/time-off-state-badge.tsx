@@ -4,7 +4,8 @@ import {
   type States,
 } from "../lib/state-badge";
 
-const states: States = {
+/** Each state the badge knows, which Time tests against its own list. */
+const timeOffStates: States = {
   requested: { label: "Requested", tone: "progress" },
   approved: { label: "Approved", tone: "success" },
   // Nobody decides it, so it's a standing fact, not a good result.
@@ -22,7 +23,7 @@ function TimeOffStateBadge({
   state,
   ...props
 }: StateBadgeProps & { state: string }) {
-  return <StateBadge states={states} state={state} {...props} />;
+  return <StateBadge states={timeOffStates} state={state} {...props} />;
 }
 
-export { TimeOffStateBadge };
+export { TimeOffStateBadge, timeOffStates };

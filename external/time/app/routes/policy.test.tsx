@@ -15,14 +15,17 @@ import { noCarryOver } from "../lib/policies";
 import { location, renderAt } from "../test/render";
 import {
   annual,
+  asked,
   dialog,
   grid,
   perYear,
   policyPages,
 } from "../test/policy-page";
+import { policyRow, policyRows } from "../test/list";
 import { press } from "../test/press";
 import { chooseOption } from "../test/select";
 import { setUpDay } from "../test/set-up-day.ts";
+import { findToast } from "../test/toasts";
 
 // Country and Account Policies' pages. Each case uses its own
 // Countries and Types, so none clashes with another's.
@@ -37,22 +40,20 @@ describe("the list of Policies", () => {
     await addedPolicy("BE", cobalt);
     open("/policies/default");
 
-    const list = within(
-      await screen.findByRole("navigation", { name: "Policies list" }),
-    );
-    const links = (await list.findAllByRole("link")).map(
-      (link) => link.getAttribute("aria-label") ?? "",
-    );
-    expect(links[0]).toBe("Default, 72 Workers");
+    const rows = await policyRows();
+    expect(rows[0]).toHaveTextContent(/^Default72 Workers$/);
     // Lotte Peeters is Cobalt's in Belgium; Thomas Dubois is Granite's.
-    const belgium = links.indexOf("Belgium, 2 Workers");
-    expect(links[belgium + 1]).toBe("Cobalt Facilities, 1 Worker");
-    expect(
-      list.getByRole("link", { name: "Cobalt Facilities, 1 Worker" }),
-    ).toHaveAttribute("href", `/policies/BE/${cobalt}`);
+    const belgium = rows.findIndex((row) =>
+      row.textContent.startsWith("Belgium"),
+    );
+    expect(rows[belgium]).toHaveTextContent(/^Belgium2 Workers$/);
+    expect(rows[belgium + 1]).toHaveTextContent(
+      /^Cobalt FacilitiesIn Belgium · 1 Worker$/,
+    );
+    expect(rows[belgium + 1]).toHaveAttribute("href", `/policies/BE/${cobalt}`);
   });
 
-  it("shows 6 Countries a page, the Default above each, opening on the Policy's page", async () => {
+  it("counts Policies, 10 a page, opening on the page of the one open and keeping the address's", async () => {
     for (const country of [
       "AL",
       "AM",
@@ -72,33 +73,45 @@ describe("the list of Policies", () => {
       "YE",
     ] as const)
       await addedPolicy(country);
+    const total = (await policies.listPolicies()).length;
     open("/policies/YE");
 
-    const list = within(
-      await screen.findByRole("navigation", { name: "Policies list" }),
-    );
-    const pager = within(
-      list.getByRole("navigation", { name: "Pages of Countries" }),
-    );
-    const [, at, last] = /Page (\d+) of (\d+)/.exec(
-      pager.getByText(/^Page \d+ of \d+$/).textContent ?? "",
-    )!;
-    // Yemen comes after the 15 Countries added before it.
-    expect(Number(at)).toBeGreaterThan(1);
-    expect(list.getByRole("link", { name: /^Yemen/ })).toBeInTheDocument();
-    expect(list.getAllByRole("link")[0]).toHaveAccessibleName(
-      "Default, 72 Workers",
-    );
+    await policyRow(/^Yemen/);
+    const pager = within(screen.getByRole("navigation", { name: "Pages" }));
+    const first = Math.floor((total - 1) / 10) * 10 + 1;
+    expect(
+      pager.getByText(`${first} to ${total} of ${total}`),
+    ).toBeInTheDocument();
 
-    fireEvent.click(pager.getByRole("button", { name: "Previous page" }));
+    fireEvent.click(pager.getByRole("link", { name: "Previous page" }));
 
     expect(
-      await pager.findByText(`Page ${Number(at) - 1} of ${last}`),
+      await pager.findByText(`${first - 10} to ${first - 1} of ${total}`),
     ).toBeInTheDocument();
-    expect(list.queryByRole("link", { name: /^Yemen/ })).toBeNull();
-    expect(list.getAllByRole("link")[0]).toHaveAccessibleName(
-      "Default, 72 Workers",
+    expect(await policyRows()).toHaveLength(10);
+    expect(location()).toBe(`/policies/YE?page=${(first - 1) / 10}`);
+    expect(screen.getByRole("link", { name: "Changes" })).toHaveAttribute(
+      "href",
+      `/policies/YE?page=${(first - 1) / 10}&view=changes`,
     );
+  });
+
+  it("keeps its search as a Policy opens, and clears it where nothing matches", async () => {
+    await addedPolicy("FJ");
+    open("/policies?q=fiji");
+    fireEvent.click(await policyRow(/^Fiji/));
+    await waitFor(() => expect(location()).toBe("/policies/FJ?q=fiji"));
+    await grid("Fiji");
+
+    fireEvent.change(
+      screen.getByRole("searchbox", { name: "Search Policies" }),
+      { target: { value: "atlantis" } },
+    );
+    expect(await screen.findByText("No Policies match")).toBeVisible();
+    expect(screen.getByText("You searched for “atlantis”.")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    await policyRow(/^Fiji/);
+    expect(location()).toBe("/policies/FJ");
   });
 
   it("searches by Account name, keeping its Country", async () => {
@@ -111,17 +124,14 @@ describe("the list of Policies", () => {
       { target: { value: "acme" } },
     );
 
-    const list = within(
-      screen.getByRole("navigation", { name: "Policies list" }),
-    );
     // Portugal may start on a later page: it shows once the search applies.
-    expect(
-      await list.findByRole("link", { name: /^Portugal/ }),
-    ).toBeInTheDocument();
-    expect(list.queryByRole("link", { name: /^Spain/ })).toBeNull();
-    expect(
-      list.getAllByRole("link", { name: /^Acme Construction/ }).length,
-    ).toBeGreaterThan(0);
+    await policyRow(/^Portugal/);
+    await waitFor(async () =>
+      expect(
+        (await policyRows()).map(({ textContent }) => textContent).join(),
+      ).not.toContain("Spain"),
+    );
+    await policyRow(/^Acme ConstructionIn Portugal/);
   });
 
   it("adds a Policy for a Country and an Account, and opens it", async () => {
@@ -291,6 +301,19 @@ describe("a Policy's grid", () => {
     );
     fireEvent.click(
       (await dialog()).getByRole("button", { name: "Withdraw in Croatia" }),
+    );
+    // Asked first: nothing is withdrawn by then.
+    const asking = await asked();
+    expect(
+      asking.getByText(/^Workers here can’t have it any more/),
+    ).toBeVisible();
+    await press(asking, "Cancel");
+    fireEvent.click(
+      (await dialog()).getByRole("button", { name: "Withdraw in Croatia" }),
+    );
+    await press(await asked(), "Withdraw");
+    expect(await findToast("status")).toHaveTextContent(
+      "Withdrew Dropped leave",
     );
 
     const withdrawn = await (
@@ -795,6 +818,15 @@ describe("removing a Policy", () => {
     fireEvent.click(
       await screen.findByRole("button", { name: "Remove Zimbabwe’s Policy" }),
     );
+    const asked = await dialog();
+    expect(
+      asked.getByRole("heading", { name: "Remove Zimbabwe’s Policy?" }),
+    ).toBeVisible();
+    expect(asked.getByText(/You can add it again\.$/)).toBeVisible();
+    await press(asked, "Remove");
+    expect(await findToast("status")).toHaveTextContent(
+      "Removed Zimbabwe’s Policy",
+    );
     fireEvent.click(await screen.findByRole("button", { name: "Add" }));
     await grid("Zimbabwe");
     expect(
@@ -821,6 +853,21 @@ describe("removing a Policy", () => {
       "AddedAlice",
     ]);
     expect(changes.queryByText("removed")).toBeNull();
+  });
+
+  it("keeps it when asked and told not to", async () => {
+    await addedPolicy("WS");
+    open("/policies/WS");
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Remove Samoa’s Policy" }),
+    );
+    await press(await dialog(), "Cancel");
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(
+      await policies.policyAt({ country: "WS", region: null, accountId: null }),
+    ).toBeDefined();
   });
 
   it("offers no Remove for a Policy that sets something", async () => {
