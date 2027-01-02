@@ -8,7 +8,7 @@ import { checkStandardDay } from "../../lib/policy-checks";
 import { Buttons, FormError } from "../form-parts";
 import { FormDialog } from "../form-dialog";
 import { NumberParts } from "../number-parts";
-import { titleName, type NamedPolicy } from "./dialog-values";
+import { titleName, typedOf, type NamedPolicy } from "./dialog-values";
 
 export function StandardDayDialog({
   policy,
@@ -67,10 +67,9 @@ function StandardDayForm({
   close: () => void;
 }) {
   const { fetcher, saving, server, errors } = useDialogForm(close);
-  const hours = useState(
-    minutes === undefined ? "" : String(Math.floor(minutes / 60)),
-  );
-  const rest = useState(minutes === undefined ? "" : String(minutes % 60));
+  const given = typedOf(minutes, "hours");
+  const typedHours = useState(given.value);
+  const typedMinutes = useState(given.minutes);
   const checks = useInlineChecks({
     fields: standardDayFields,
     idPrefix: "standard-day",
@@ -91,8 +90,14 @@ function StandardDayForm({
         hint={hint}
         inputClassName="w-20"
         parts={[
-          { name: "hours", label: "Hours", typed: hours, min: 0, max: 24 },
-          { name: "minutes", label: "Minutes", typed: rest, min: 0, max: 59 },
+          { name: "hours", label: "Hours", typed: typedHours, min: 0, max: 24 },
+          {
+            name: "minutes",
+            label: "Minutes",
+            typed: typedMinutes,
+            min: 0,
+            max: 59,
+          },
         ]}
       />
       <p className="text-xs text-muted-foreground">{effect}</p>

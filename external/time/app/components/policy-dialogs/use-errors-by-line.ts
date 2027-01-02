@@ -33,7 +33,7 @@ const byLine = (
  * wherever that has moved to. `keys` are the lines' as they're drawn, and
  * `invalid` is what the action refused. Call `onSent` as the form is sent, as
  * the action's errors are in the order the lines were in then. Give `server` to
- * `useInlineChecks`, and what its `check` finds to `ofNow`. Define `fieldsOf`
+ * `useInlineChecks`, and what its `check` finds to `byDrawnLine`. Define `fieldsOf`
  * outside the component.
  */
 export function useErrorsByLine(
@@ -53,7 +53,7 @@ export function useErrorsByLine(
   );
   return {
     server,
-    ofNow: (errors: Partial<Record<string, string>>) =>
+    byDrawnLine: (errors: Partial<Record<string, string>>) =>
       byLine(errors, keys, fieldsOf),
     onSent: () => setSent(keys),
   };

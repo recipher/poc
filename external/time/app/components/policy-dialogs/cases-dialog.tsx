@@ -162,7 +162,7 @@ export function CasesForm({
     caseFields.map((field) => lineOf(key, field));
   const part = isPart(sends.part) ? sends.part : "cases";
   const check = ({ cases = "" }: Record<string, string>) =>
-    lines.ofNow(
+    lines.byDrawnLine(
       checkPart(
         type.id,
         part,

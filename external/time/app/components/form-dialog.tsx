@@ -30,7 +30,7 @@ function PageTitle({ children }: { children: string }) {
 }
 
 /**
- * A dialog of one of the Policy page's forms; or, in a page that shows it
+ * A dialog of a form; or, in a page that shows it
  * itself (`PageFormContext`), the form alone, under `pageTitle`, if any, as
  * the page has its own heading.
  */

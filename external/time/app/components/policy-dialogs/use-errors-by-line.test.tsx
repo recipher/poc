@@ -28,7 +28,8 @@ function refused(sent: readonly number[], errors: Record<string, string>) {
   drawn.rerender({ keys: sent, invalid });
   return {
     server: () => drawn.result.current.server,
-    ofNow: (found: Record<string, string>) => drawn.result.current.ofNow(found),
+    byDrawnLine: (found: Record<string, string>) =>
+      drawn.result.current.byDrawnLine(found),
     draw: (keys: readonly number[]) => drawn.rerender({ keys, invalid }),
   };
 }
@@ -47,25 +48,25 @@ describe("a form's errors by line", () => {
   });
 
   it("stay with their line once one before it is removed", () => {
-    const { server, ofNow, draw } = refused([0, 1, 2], {
+    const { server, byDrawnLine, draw } = refused([0, 1, 2], {
       "lines.2.name": "Name it",
     });
     draw([1, 2]);
 
     expect(server()?.errors).toEqual({ "line-2-name": "Name it" });
-    expect(ofNow({ "lines.1.name": "Name it" })).toEqual({
+    expect(byDrawnLine({ "lines.1.name": "Name it" })).toEqual({
       "line-2-name": "Name it",
     });
   });
 
   it("stay with their line once the lines change order, or one is added", () => {
-    const { server, ofNow, draw } = refused([0, 1], {
+    const { server, byDrawnLine, draw } = refused([0, 1], {
       "lines.0.amount": "Too much",
     });
     draw([1, 0, 2]);
 
     expect(server()?.errors).toEqual({ "line-0-amount": "Too much" });
-    expect(ofNow({ "lines.1.amount": "Too much" })).toEqual({
+    expect(byDrawnLine({ "lines.1.amount": "Too much" })).toEqual({
       "line-0-amount": "Too much",
     });
   });

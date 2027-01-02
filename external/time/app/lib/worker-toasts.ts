@@ -30,9 +30,8 @@ const doing = {
 type Doing = keyof typeof doing;
 
 /**
- * What a form of Time off, of what adds to it, or of a Working pattern, says
- * of itself for its toast: what it does, and the `name` of what it does it to.
- * Hidden fields the action doesn't read.
+ * What a form says of itself for its toast: what it does, and the `name` of
+ * what it does it to. Hidden fields the action doesn't read.
  */
 export const toastFields = (does: Doing, name: string) => ({ does, name });
 

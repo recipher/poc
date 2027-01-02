@@ -201,7 +201,7 @@ function StepsForm({
     fields: [...keys.map(lineOf), "stepsCountFrom"],
     idPrefix: "steps",
     check: (values) =>
-      lines.ofNow(
+      lines.byDrawnLine(
         checkPart(type.id, "steps", { ...values, ...sends }, standing),
       ),
     server: lines.server,

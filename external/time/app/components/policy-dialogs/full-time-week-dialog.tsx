@@ -11,7 +11,7 @@ import { checkFullTimeWeek } from "../../lib/policy-checks";
 import { Buttons, FormError } from "../form-parts";
 import { FormDialog } from "../form-dialog";
 import { NumberParts } from "../number-parts";
-import { titleName, type NamedPolicy } from "./dialog-values";
+import { titleName, typedOf, type NamedPolicy } from "./dialog-values";
 import { atStart, inText } from "../../lib/place-names";
 
 export function FullTimeWeekDialog({
@@ -66,11 +66,10 @@ function FullTimeWeekForm({
   close: () => void;
 }) {
   const { fetcher, saving, server, errors } = useDialogForm(close);
-  const given = (of: (week: FullTimeWeek) => number) =>
-    fullTimeWeek ? String(of(fullTimeWeek)) : "";
-  const days = useState(given(({ days }) => days));
-  const hours = useState(given(({ minutes }) => Math.floor(minutes / 60)));
-  const minutes = useState(given(({ minutes }) => minutes % 60));
+  const given = typedOf(fullTimeWeek?.minutes, "hours");
+  const days = useState(String(fullTimeWeek?.days ?? ""));
+  const hours = useState(given.value);
+  const minutes = useState(given.minutes);
   const checks = useInlineChecks({
     fields: fullTimeWeekFields,
     idPrefix: "full-time-week",
