@@ -86,6 +86,9 @@ function monthsTyped(step: Fields) {
     : Number.NaN;
 }
 
+/** What a Step can be refused under: its own line, or the Allowance it starts from. */
+type StepIssue = ReturnType<typeof stepField> | "allowance";
+
 /**
  * What's wrong with `steps` over the Type's own `allowance`: an amount that
  * isn't one, a Length of service out of range or used twice, or a Step that
@@ -97,7 +100,7 @@ function stepsIssues(
   steps: readonly Step[],
   allowance: number | undefined,
   unit: LeaveYearUnit,
-  issue: Issue,
+  issue: Issue<StepIssue>,
 ) {
   const wrong = steps.flatMap((step, index) =>
     isAmount(step.allowance, unit) ? [] : [index],
@@ -126,7 +129,11 @@ function stepsIssues(
   }
 }
 
-export const stepsSetting: Setting<StepsSlice, StepsRow> = {
+export const stepsSetting: Setting<
+  StepsSlice,
+  StepsRow,
+  "steps" | "stepsCountFrom" | StepIssue
+> = {
   form: {
     write: ({ steps }, unit) => stepsValues(steps, unit),
     read(sent, { unit, allowance }, issue) {

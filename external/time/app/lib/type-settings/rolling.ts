@@ -29,7 +29,15 @@ export interface RollingRow {
   proRate: boolean | null;
 }
 
-export const rolling: Setting<PerRolling, RollingRow> = {
+export const rolling: Setting<
+  PerRolling,
+  RollingRow,
+  | "unit"
+  | "rollingAllowance"
+  | "rollingLength"
+  | "rollingLengthUnit"
+  | "rollingRuns"
+> = {
   form: {
     write: ({ allowance, length, runs, proRate }, unit) => ({
       ...amountValues("rollingAllowance", allowance, unit),

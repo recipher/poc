@@ -48,13 +48,9 @@ import { yearlyTotalOf } from "../lib/yearly-additions";
 import { Choice } from "./field";
 import { HoursAndMinutes } from "./number-parts";
 import { useDialogForm } from "../lib/dialog-form";
-import { toastFields } from "../lib/time-off-toasts";
-import {
-  Buttons,
-  FormDialog,
-  FormError,
-  HiddenFields,
-} from "./policy-dialogs/dialog-parts";
+import { toastFields } from "../lib/worker-toasts";
+import { Buttons, FormError, HiddenFields } from "./form-parts";
+import { FormDialog } from "./form-dialog";
 import { RecordBadge } from "./record-badge";
 import { Said } from "./said";
 import { YearlyAdditionForm, type YearlyGiving } from "./yearly-addition-form";

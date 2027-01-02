@@ -69,7 +69,8 @@ import {
 } from "../lib/time-off-forms";
 import { occasionYetToMake, occasionLeavesOf } from "../lib/occasion-figures";
 import type { OccasionShown } from "../lib/occasions";
-import { timeOffName, toastFields } from "../lib/time-off-toasts";
+import { timeOffName } from "../lib/time-off-toasts";
+import { toastFields } from "../lib/worker-toasts";
 import { uncountedText } from "../lib/uncounted";
 import { useCalendarFor } from "../lib/use-calendar-for";
 import { useSavingFetcher } from "../lib/use-saving-fetcher";
@@ -89,12 +90,8 @@ import { HalfDays, Starts } from "./field";
 import { LeavesTable } from "./leaves-table";
 import { RecordingApproval, type RecordingSteps } from "./recording-approval";
 import { WhatItsFor } from "./occasion-choice";
-import {
-  Buttons,
-  FormError,
-  HiddenFields,
-} from "./policy-dialogs/dialog-parts";
-import { Tick } from "./policy-dialogs/tick";
+import { Buttons, FormError, HiddenFields } from "./form-parts";
+import { Tick } from "./tick";
 
 export interface TimeOffDraft {
   firstDay: string;

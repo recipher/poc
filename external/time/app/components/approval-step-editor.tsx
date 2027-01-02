@@ -17,7 +17,7 @@ import {
 } from "../lib/approval-workflow";
 import { sentenceCase } from "../lib/policies";
 import { StepWarningText } from "./approval-step-card";
-import { Tick } from "./policy-dialogs/tick";
+import { Tick } from "./tick";
 
 /** `chosen` with `one` in or out of it, in `all`'s order. */
 const withOne = <T extends string>(

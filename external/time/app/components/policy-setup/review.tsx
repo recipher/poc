@@ -1,7 +1,7 @@
 import { cn } from "@poc/ui/lib/utils";
 import { type ReactNode, useEffect, useId } from "react";
 
-import { FormError } from "../policy-dialogs/dialog-parts";
+import { FormError } from "../form-parts";
 import { LeaveYearsMovingNote } from "../policy-dialogs/leave-years-moving-note";
 import type { LeaveYearsMoving } from "../../lib/use-leave-years-moving";
 import type { SetupPreview } from "../../lib/use-setup-preview";

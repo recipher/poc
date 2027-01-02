@@ -1,11 +1,13 @@
-import { FormField } from "@poc/ui/components/form-field";
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
+import { useState } from "react";
 
 import { useDialogForm } from "../../lib/dialog-form";
 import { standardDayFields } from "../../lib/policies";
 import { durationText } from "../../lib/timesheet";
 import { checkStandardDay } from "../../lib/policy-checks";
-import { Buttons, FormDialog, FormError, NumberInputs } from "./dialog-parts";
+import { Buttons, FormError } from "../form-parts";
+import { FormDialog } from "../form-dialog";
+import { NumberParts } from "../number-parts";
 import { titleName, type NamedPolicy } from "./dialog-values";
 
 export function StandardDayDialog({
@@ -64,7 +66,11 @@ function StandardDayForm({
   effect: string;
   close: () => void;
 }) {
-  const { fetcher, saving, server, errors, values } = useDialogForm(close);
+  const { fetcher, saving, server, errors } = useDialogForm(close);
+  const hours = useState(
+    minutes === undefined ? "" : String(Math.floor(minutes / 60)),
+  );
+  const rest = useState(minutes === undefined ? "" : String(minutes % 60));
   const checks = useInlineChecks({
     fields: standardDayFields,
     idPrefix: "standard-day",
@@ -79,33 +85,16 @@ function StandardDayForm({
       className="flex flex-col gap-4"
     >
       <input type="hidden" name="intent" value="set-standard-day" />
-      <FormField
+      <NumberParts
         {...checks.field("standardDay")}
-        group
-        label="Standard day"
+        legend="Standard day"
         hint={hint}
-      >
-        {(control) => (
-          <NumberInputs
-            control={control}
-            inputs={[
-              {
-                name: "hours",
-                label: "Hours",
-                max: 24,
-                value: minutes === undefined ? "" : Math.floor(minutes / 60),
-              },
-              {
-                name: "minutes",
-                label: "Minutes",
-                max: 59,
-                value: minutes === undefined ? "" : minutes % 60,
-              },
-            ]}
-            values={values}
-          />
-        )}
-      </FormField>
+        inputClassName="w-20"
+        parts={[
+          { name: "hours", label: "Hours", typed: hours, min: 0, max: 24 },
+          { name: "minutes", label: "Minutes", typed: rest, min: 0, max: 59 },
+        ]}
+      />
       <p className="text-xs text-muted-foreground">{effect}</p>
       <FormError>{errors.form}</FormError>
       <Buttons saving={saving} onCancel={close} />

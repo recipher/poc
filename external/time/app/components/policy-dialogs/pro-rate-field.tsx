@@ -1,6 +1,6 @@
 import type { DayUnit, FullTimeWeek } from "../../lib/policies";
 import { proRateExample, scaledUpExample } from "../../lib/pro-rating";
-import { Tick } from "./tick";
+import { Tick } from "../tick";
 import type { useProRating } from "./use-pro-rating";
 
 export function ProRateField({

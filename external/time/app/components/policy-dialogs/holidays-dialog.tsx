@@ -21,7 +21,8 @@ import {
 } from "../../lib/policies";
 import { useDialogForm, type FormCheck } from "../../lib/dialog-form";
 import { checkHolidays } from "../../lib/policy-checks";
-import { Buttons, FormDialog, FormError } from "./dialog-parts";
+import { Buttons, FormError } from "../form-parts";
+import { FormDialog } from "../form-dialog";
 import { titleName, type NamedPolicy } from "./dialog-values";
 import { usePageForm } from "./page-form";
 import { atStart, inText } from "../../lib/place-names";

@@ -5,7 +5,7 @@ import {
   notesTitles,
 } from "../../lib/country-templates/template";
 import { listed } from "../../lib/listed";
-import { WarningNote } from "../policy-dialogs/dialog-parts";
+import { WarningNote } from "../form-parts";
 import { Listed, NotReviewed, TemplateSources } from "../template-parts";
 
 export function TemplateNotes({

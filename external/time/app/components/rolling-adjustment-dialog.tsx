@@ -5,7 +5,7 @@ import { useId, useState } from "react";
 
 import { isIsoDate } from "../lib/days";
 import { useDialogForm } from "../lib/dialog-form";
-import { toastFields } from "../lib/time-off-toasts";
+import { toastFields } from "../lib/worker-toasts";
 import {
   type RollingAdjustment,
   rollingAdjustmentText,
@@ -31,12 +31,8 @@ import {
 import { Entry } from "./adjustment-dialog";
 import { AdjustmentEntry } from "./adjustment-entry";
 import { HoursAndMinutes, WeeksAndDays } from "./number-parts";
-import {
-  Buttons,
-  FormDialog,
-  FormError,
-  HiddenFields,
-} from "./policy-dialogs/dialog-parts";
+import { Buttons, FormError, HiddenFields } from "./form-parts";
+import { FormDialog } from "./form-dialog";
 
 export interface AdjustedRolling {
   worker: {

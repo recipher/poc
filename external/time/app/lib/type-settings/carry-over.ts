@@ -114,12 +114,17 @@ const tierValues = (
   [`${field}Expiry`]: expiryValue(expiryMonths),
 });
 
+/** What the fields of each Tier are named from. */
+type TierName = "carryOver" | "secondTier";
+
+type TierField = `${TierName}${"Cap" | "Expiry"}`;
+
 /** The Tier sent in the fields named from `field`, and how long it lasts if that's one. */
 function tierSent(
   sent: Fields,
-  field: string,
+  field: TierName,
   unit: Unit | undefined,
-  issue: Issue,
+  issue: Issue<TierField>,
 ): Tier & { lasts: number | null | undefined } {
   const noLimit = ticked(sent, `${field}NoLimit`);
   const cap = typedAmount(sent, `${field}Cap`, unit);
@@ -143,7 +148,11 @@ function tierSent(
 }
 
 /** The Tiers a form sends: one that carries nothing unless `carriesOver` is ticked. */
-function tiersSent(sent: Fields, unit: Unit | undefined, issue: Issue) {
+function tiersSent(
+  sent: Fields,
+  unit: Unit | undefined,
+  issue: Issue<TierField>,
+) {
   if (!ticked(sent, "carriesOver")) return tiersFrom(tierOf(noTier, "days"));
   const { lasts, ...first } = tierSent(sent, "carryOver", unit, issue);
   if (!ticked(sent, "secondTier")) return tiersFrom(first);
@@ -193,7 +202,11 @@ const tierChanged = ({
   };
 };
 
-export const carryOverSetting: Setting<CarryOverSlice, CarryOverRow> = {
+export const carryOverSetting: Setting<
+  CarryOverSlice,
+  CarryOverRow,
+  "protectedBy" | TierField
+> = {
   form: {
     write({ carryOver: { tiers, deficitCarries, protectedBy } }, unit) {
       const [first, second] = tiers;

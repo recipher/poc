@@ -33,7 +33,7 @@ import {
   Suggestion,
 } from "./dialog-parts";
 import { givenOf, typedOf, type Typed } from "./dialog-values";
-import { Tick } from "./tick";
+import { Tick } from "../tick";
 
 export function RollingFields({
   unit,

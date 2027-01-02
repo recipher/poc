@@ -17,7 +17,7 @@ import {
 } from "../../lib/policies";
 import type { TypedDeadline } from "./deadline-values";
 import type { FieldOf } from "./dialog-parts";
-import { Tick } from "./tick";
+import { Tick } from "../tick";
 
 const deadlineNames = {
   none: "No Deadline",

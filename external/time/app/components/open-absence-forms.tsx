@@ -13,13 +13,14 @@ import {
   stateNames,
   type TimeOffSpan,
 } from "../lib/time-off";
-import { timeOffName, toastFields } from "../lib/time-off-toasts";
+import { timeOffName } from "../lib/time-off-toasts";
+import { toastFields } from "../lib/worker-toasts";
 import { countsEveryDay } from "../lib/unit-facts";
 import { useSavingFetcher } from "../lib/use-saving-fetcher";
 import { countedText } from "../lib/units";
 import type { WorkingCalendar } from "../lib/working-days";
 import { Ends, Starts } from "./field";
-import { FormError, HiddenFields } from "./policy-dialogs/dialog-parts";
+import { FormError, HiddenFields } from "./form-parts";
 import type { OpenedTimeOff } from "./time-off-detail";
 
 /** Corrects the first day of Open Absence, as an Approver. */

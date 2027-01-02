@@ -3,7 +3,7 @@ import { type ReactNode, useId, useState } from "react";
 
 import { atStart, inText } from "../../lib/place-names";
 import type { WaitingPeriodNote } from "../../lib/waiting-period-note";
-import { TypeNotReachedNote } from "../policy-dialogs/dialog-parts";
+import { TypeNotReachedNote } from "../form-dialog";
 import { WaitingPeriodNotes } from "../policy-dialogs/waiting-period-notes";
 import type { Setting } from "./settings-of";
 

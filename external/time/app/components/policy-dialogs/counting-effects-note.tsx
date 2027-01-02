@@ -8,7 +8,7 @@ import { entitlementEffectLines } from "../../lib/entitlement-effects";
 import { listed } from "../../lib/listed";
 import type { Type } from "../../lib/policies";
 import type { SetupPreview } from "../../lib/use-setup-preview";
-import { WarningNote } from "./dialog-parts";
+import { WarningNote } from "../form-parts";
 import type { Doing, TypeEffects } from "./use-type-effects";
 
 /** What a Policy set up in one go says of what adding it would do. */

@@ -9,7 +9,7 @@ import { heldInMinutes, type Unit } from "../lib/unit-facts";
 import { signedCountedText } from "../lib/units";
 import type { PatternFormResult } from "../lib/working-pattern-saving";
 import { PlainCell, PlainHead, PlainRow } from "./plain-table";
-import { FormError, WarningNote } from "./policy-dialogs/dialog-parts";
+import { FormError, WarningNote } from "./form-parts";
 
 const cell = "px-2 py-1";
 

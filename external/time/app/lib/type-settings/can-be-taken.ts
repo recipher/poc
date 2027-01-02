@@ -24,7 +24,11 @@ const said = ({
   canBeTaken?: CanBeTaken | null | undefined;
 }): CanBeTakenSlice => (canBeTaken == null ? {} : { canBeTaken });
 
-export const canBeTakenSetting: Setting<CanBeTakenSlice, CanBeTakenRow> = {
+export const canBeTakenSetting: Setting<
+  CanBeTakenSlice,
+  CanBeTakenRow,
+  "canBeTaken"
+> = {
   form: {
     write: (slice) => said(slice) as Record<string, string>,
     read: (sent, _context, issue) =>

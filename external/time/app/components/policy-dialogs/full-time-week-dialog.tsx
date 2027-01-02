@@ -1,5 +1,5 @@
-import { FormField } from "@poc/ui/components/form-field";
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
+import { useState } from "react";
 
 import {
   type FullTimeWeek,
@@ -8,7 +8,9 @@ import {
 } from "../../lib/policies";
 import { useDialogForm } from "../../lib/dialog-form";
 import { checkFullTimeWeek } from "../../lib/policy-checks";
-import { Buttons, FormDialog, FormError, NumberInputs } from "./dialog-parts";
+import { Buttons, FormError } from "../form-parts";
+import { FormDialog } from "../form-dialog";
+import { NumberParts } from "../number-parts";
 import { titleName, type NamedPolicy } from "./dialog-values";
 import { atStart, inText } from "../../lib/place-names";
 
@@ -63,15 +65,18 @@ function FullTimeWeekForm({
   fullTimeWeek: FullTimeWeek | null;
   close: () => void;
 }) {
-  const { fetcher, saving, server, errors, values } = useDialogForm(close);
+  const { fetcher, saving, server, errors } = useDialogForm(close);
+  const given = (of: (week: FullTimeWeek) => number) =>
+    fullTimeWeek ? String(of(fullTimeWeek)) : "";
+  const days = useState(given(({ days }) => days));
+  const hours = useState(given(({ minutes }) => Math.floor(minutes / 60)));
+  const minutes = useState(given(({ minutes }) => minutes % 60));
   const checks = useInlineChecks({
     fields: fullTimeWeekFields,
     idPrefix: "full-time-week",
     check: checkFullTimeWeek,
     server,
   });
-  const given = (of: (week: FullTimeWeek) => number) =>
-    fullTimeWeek ? of(fullTimeWeek) : "";
   return (
     <fetcher.Form
       method="post"
@@ -80,39 +85,23 @@ function FullTimeWeekForm({
       className="flex flex-col gap-4"
     >
       <input type="hidden" name="intent" value="set-full-time-week" />
-      <FormField
+      <NumberParts
         {...checks.field("fullTimeWeek")}
-        group
-        label="Full-time week"
+        legend="Full-time week"
         hint="1 to 7 days, and the hours a week they come to. Leave all blank to take the layer above’s."
-      >
-        {(control) => (
-          <NumberInputs
-            control={control}
-            inputs={[
-              {
-                name: "days",
-                label: "Days a week",
-                max: 7,
-                value: given(({ days }) => days),
-              },
-              {
-                name: "hours",
-                label: "Hours",
-                max: 168,
-                value: given(({ minutes }) => Math.floor(minutes / 60)),
-              },
-              {
-                name: "minutes",
-                label: "Minutes",
-                max: 59,
-                value: given(({ minutes }) => minutes % 60),
-              },
-            ]}
-            values={values}
-          />
-        )}
-      </FormField>
+        inputClassName="w-20"
+        parts={[
+          { name: "days", label: "Days a week", typed: days, min: 0, max: 7 },
+          { name: "hours", label: "Hours", typed: hours, min: 0, max: 168 },
+          {
+            name: "minutes",
+            label: "Minutes",
+            typed: minutes,
+            min: 0,
+            max: 59,
+          },
+        ]}
+      />
       <p className="text-xs text-muted-foreground">
         Allowances pro-rated by Working pattern move at once; nothing already
         counted changes.

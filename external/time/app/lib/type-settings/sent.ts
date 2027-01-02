@@ -23,12 +23,12 @@ export const typedAmount = (
       )
     : typedNumber(sent, field);
 
-export function chosen<Choice extends string>(
+export function chosen<Choice extends string, Field extends string>(
   sent: Fields,
-  field: string,
+  field: Field,
   choices: readonly Choice[],
   message: string,
-  issue: Issue,
+  issue: Issue<Field>,
 ): Choice | undefined {
   const value = sent[field];
   if (value === undefined) return undefined;
@@ -37,7 +37,7 @@ export function chosen<Choice extends string>(
   return choice;
 }
 
-export function blocksSent(sent: Fields, issue: Issue) {
+export function blocksSent(sent: Fields, issue: Issue<"mostBlocks">) {
   if (!ticked(sent, "blocksLimited")) return null;
   const mostBlocks = typedNumber(sent, "mostBlocks");
   if (!wholeIn(mostBlocks, 1, mostBlocksLimit)) {

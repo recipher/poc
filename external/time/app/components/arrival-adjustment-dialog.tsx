@@ -17,16 +17,12 @@ import {
 } from "../lib/units";
 import { addDays } from "../lib/days";
 import { useDialogForm } from "../lib/dialog-form";
-import { toastFields } from "../lib/time-off-toasts";
+import { toastFields } from "../lib/worker-toasts";
 import { Entry } from "./adjustment-dialog";
 import { AdjustmentEntry } from "./adjustment-entry";
 import { HoursAndMinutes, WeeksAndDays } from "./number-parts";
-import {
-  Buttons,
-  FormDialog,
-  FormError,
-  HiddenFields,
-} from "./policy-dialogs/dialog-parts";
+import { Buttons, FormError, HiddenFields } from "./form-parts";
+import { FormDialog } from "./form-dialog";
 
 export interface AdjustedArrival {
   worker: { id: string; name: string };

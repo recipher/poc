@@ -63,7 +63,8 @@ import {
   requestsToDecideOf,
   withDeciding,
 } from "../lib/requests-to-decide.server";
-import { isTimeOffSaved, timeOffToasts } from "../lib/time-off-toasts";
+import { isTimeOffSaved } from "../lib/time-off-toasts";
+import { workerToasts } from "../lib/worker-toasts";
 import { useFocusKept } from "../lib/use-focus-kept";
 import { workerYearOf } from "../lib/worker-year.server";
 
@@ -178,7 +179,7 @@ export function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  return toastSubmission(serverAction, request, timeOffToasts, isTimeOffSaved);
+  return toastSubmission(serverAction, request, workerToasts, isTimeOffSaved);
 }
 
 export const shouldRevalidate = rereadUnlessPreviewed;

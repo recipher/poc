@@ -18,14 +18,15 @@ import { whatForHeading, whatForText } from "../lib/occasions";
 import { spanText } from "../lib/time-off";
 import { DayColumns } from "./day-columns";
 import { ReasonField } from "./field";
-import { FormError, HiddenFields } from "./policy-dialogs/dialog-parts";
+import { FormError, HiddenFields } from "./form-parts";
 import { errorsOf } from "../lib/use-saving-fetcher";
 import { Undecided } from "./undecided";
 import {
   overrideReasonHint,
   type TimeOffFormResult,
 } from "../lib/time-off-forms";
-import { timeOffName, toastFields } from "../lib/time-off-toasts";
+import { timeOffName } from "../lib/time-off-toasts";
+import { toastFields } from "../lib/worker-toasts";
 import { categoryColour } from "../lib/type-colours";
 
 function Asked({ request }: { request: RequestToDecideView }) {

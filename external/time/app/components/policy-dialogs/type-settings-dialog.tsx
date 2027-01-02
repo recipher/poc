@@ -9,7 +9,7 @@ import {
 } from "../../lib/policies";
 import { type LeaveYear } from "../../lib/leave-year-setting";
 import { type FormCheck } from "../../lib/dialog-form";
-import { FormDialog } from "./dialog-parts";
+import { FormDialog } from "../form-dialog";
 import {
   type Listing,
   settingsDescription,

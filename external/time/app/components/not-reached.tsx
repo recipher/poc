@@ -4,7 +4,7 @@ import { cn } from "@poc/ui/lib/utils";
 import type { ListedPolicy } from "../data/policies-data";
 import type { LayerAddress } from "../lib/effective-policy";
 import { accountOf, notReachedBy } from "../lib/hidden-types";
-import { WarningNote } from "./policy-dialogs/dialog-parts";
+import { WarningNote } from "./form-parts";
 import { inText } from "../lib/place-names";
 
 const names = (named: readonly { name: string }[]) =>

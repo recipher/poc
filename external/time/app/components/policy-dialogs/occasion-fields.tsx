@@ -22,7 +22,7 @@ import {
   Suggestion,
 } from "./dialog-parts";
 import { givenOf, typedOf, type Typed } from "./dialog-values";
-import { Tick } from "./tick";
+import { Tick } from "../tick";
 
 const noAmount = { allowance: null, deadline: null, mostBlocks: null };
 
@@ -107,6 +107,7 @@ export function OccasionFields({
         {...field("cases")}
         group
         label="Given as"
+        error={field("cases").error ?? field("occasionGives").error}
         hint={
           byCase && listed
             ? `Keeps its ${caseCountText(listed.length)}.`

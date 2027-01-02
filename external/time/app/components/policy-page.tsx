@@ -47,7 +47,7 @@ import { CountryTemplateNote } from "./country-template-note";
 import { NotReachedNote } from "./not-reached";
 import { SetUpPolicy } from "./set-up-policy";
 import { templateHref } from "../lib/template-table";
-import { WarningNote } from "./policy-dialogs/dialog-parts";
+import { WarningNote } from "./form-parts";
 import { PolicyGrid } from "./policy-grid";
 import { TemplateComparison } from "./template-comparison";
 import { atStart, inText, possessive } from "../lib/place-names";

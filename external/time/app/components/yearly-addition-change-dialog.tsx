@@ -8,7 +8,7 @@ import {
   leaveYearHolding,
 } from "../lib/leave-year";
 import { leaveYearDatesText } from "../lib/leave-year-names";
-import { toastFields } from "../lib/time-off-toasts";
+import { toastFields } from "../lib/worker-toasts";
 import { type ListedYearlyAddition, noEnd } from "../lib/yearly-additions";
 import {
   earnedForNext,
@@ -17,13 +17,8 @@ import {
   useYearlyPreview,
   yearsFrom,
 } from "../lib/yearly-addition-form";
-import {
-  WarningNote,
-  Buttons,
-  FormDialog,
-  FormError,
-  HiddenFields,
-} from "./policy-dialogs/dialog-parts";
+import { WarningNote, Buttons, FormError, HiddenFields } from "./form-parts";
+import { FormDialog } from "./form-dialog";
 import { YearlyFields, YearSoFar } from "./yearly-addition-fields";
 
 /** The Entitlement before and after a change, once the server has said. */

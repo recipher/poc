@@ -14,7 +14,7 @@ import {
 } from "../components/approval-step-card";
 import { ApprovalWorkflowEditor } from "../components/approval-workflow-editor";
 import { AccountNotFound } from "../components/not-found";
-import { HiddenFields } from "../components/policy-dialogs/dialog-parts";
+import { HiddenFields } from "../components/form-parts";
 import { approvalsDataContext } from "../data/approvals.server";
 import { policiesDataContext } from "../data/policies.server";
 import { accountApproversOf } from "../lib/approval-access.server";

@@ -13,7 +13,8 @@ import {
 } from "../../lib/policies";
 import { useDialogForm } from "../../lib/dialog-form";
 import { checkNewType, checkTypeName } from "../../lib/policy-checks";
-import { Buttons, FormDialog, FormError, HiddenFields } from "./dialog-parts";
+import { Buttons, FormError, HiddenFields } from "../form-parts";
+import { FormDialog } from "../form-dialog";
 
 export function TypeNameDialog({
   type,

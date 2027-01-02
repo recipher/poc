@@ -78,7 +78,8 @@ import {
   requireAdministratorToWrite,
   requirePolicies,
 } from "../lib/sections.server";
-import { isTimeOffSaved, timeOffToasts } from "../lib/time-off-toasts";
+import { isTimeOffSaved } from "../lib/time-off-toasts";
+import { workerToasts } from "../lib/worker-toasts";
 import { todayContext } from "../lib/today.server";
 import { byUnit, countsEveryDay } from "../lib/unit-facts";
 import { countedText } from "../lib/units";
@@ -123,7 +124,7 @@ export function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  return toastSubmission(serverAction, request, timeOffToasts, isTimeOffSaved);
+  return toastSubmission(serverAction, request, workerToasts, isTimeOffSaved);
 }
 
 export function meta() {

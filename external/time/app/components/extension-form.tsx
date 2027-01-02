@@ -21,14 +21,10 @@ import {
 } from "../lib/carry-overs";
 import { addDays } from "../lib/days";
 import { useDialogForm } from "../lib/dialog-form";
-import { toastFields } from "../lib/time-off-toasts";
+import { toastFields } from "../lib/worker-toasts";
 import { weeksAndDaysOf } from "../lib/units";
 import { WeeksAndDays } from "./number-parts";
-import {
-  Buttons,
-  FormError,
-  HiddenFields,
-} from "./policy-dialogs/dialog-parts";
+import { Buttons, FormError, HiddenFields } from "./form-parts";
 
 interface Line {
   value: string;

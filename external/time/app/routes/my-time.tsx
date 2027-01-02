@@ -43,7 +43,8 @@ import { workerMay } from "../lib/own-time-off";
 import { rereadUnlessPreviewed } from "../lib/previews";
 import { sectionPaths } from "../lib/sections";
 import { notPermitted, sectionsOf } from "../lib/sections.server";
-import { isTimeOffSaved, timeOffToasts } from "../lib/time-off-toasts";
+import { isTimeOffSaved } from "../lib/time-off-toasts";
+import { workerToasts } from "../lib/worker-toasts";
 import { useMatches, wide } from "../lib/use-matches";
 import { workerYearOf } from "../lib/worker-year.server";
 
@@ -90,7 +91,7 @@ export function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  return toastSubmission(serverAction, request, timeOffToasts, isTimeOffSaved);
+  return toastSubmission(serverAction, request, workerToasts, isTimeOffSaved);
 }
 
 export const shouldRevalidate = rereadUnlessPreviewed;

@@ -5,7 +5,8 @@ import { useState } from "react";
 import { Form } from "react-router";
 
 import { previousMonthOf } from "../lib/timesheet-export";
-import { Buttons, FormDialog } from "./policy-dialogs/dialog-parts";
+import { Buttons } from "./form-parts";
+import { FormDialog } from "./form-dialog";
 
 export function TimesheetExport({
   of,
