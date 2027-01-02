@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { TabBar } from "@poc/ui/components/tab-bar";
 import type { TabLinkProps } from "@poc/ui/components/tab-bar";
 
@@ -47,4 +48,30 @@ export function Counts() {
 /** Too many to fit, so they scroll. */
 export function OnAPhone() {
   return <TabBar label="Worker" tabs={tabs} renderLink={link} />;
+}
+
+const entities = [
+  "Legal Entities",
+  "Payroll Providers",
+  "Milestones",
+  "Schedules",
+  "Operations Teams",
+];
+
+/** The last is current, so the strip has scrolled to it. */
+export function LateOnAPhone() {
+  const [current, setCurrent] = useState("Operations Teams");
+  return (
+    <TabBar
+      label="Entities"
+      tabs={entities.map((label) => ({
+        label,
+        href: `#${label}`,
+        current: label === current,
+      }))}
+      renderLink={(props) => (
+        <a {...props} onClick={() => setCurrent(props.href.slice(1))} />
+      )}
+    />
+  );
 }

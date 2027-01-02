@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { AppHeader } from "@poc/chrome/components/app-header";
 import { Button } from "@poc/ui/components/button";
 import type { TabLinkProps } from "@poc/ui/components/tab-bar";
@@ -49,4 +50,32 @@ export function WithAnAction() {
 
 export function OnAPhone() {
   return <Full />;
+}
+
+const entities = [
+  "Legal Entities",
+  "Payroll Providers",
+  "Milestones",
+  "Schedules",
+  "Operations Teams",
+];
+
+/** The last Section is current, so the strip has scrolled to it. */
+export function LateOnAPhone() {
+  const [current, setCurrent] = useState("Operations Teams");
+  return (
+    <div className="-mx-6">
+      <AppHeader
+        label="Entities"
+        sections={entities.map((label) => ({
+          label,
+          href: `#${label}`,
+          current: label === current,
+        }))}
+        renderLink={(props) => (
+          <a {...props} onClick={() => setCurrent(props.href.slice(1))} />
+        )}
+      />
+    </div>
+  );
 }

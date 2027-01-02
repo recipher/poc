@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { useCurrentInView } from "../hooks/use-current-in-view";
 import { cn } from "../lib/utils";
 import { Count } from "./count";
 
@@ -30,7 +31,8 @@ export type Tab =
  * The Sections of a page or record, each at its own address. They're links, not
  * Radix Tabs: navigating changes the URL, so `tablist`/`tabpanel` semantics would
  * be wrong. `renderLink` draws the App's own link. For two or more ways to see the
- * same content use a `ViewSwitch`.
+ * same content use a `ViewSwitch`. Tabs too many to fit scroll, to the current one
+ * first.
  */
 export function TabBar({
   label,
@@ -43,9 +45,16 @@ export function TabBar({
       renderLink: (props: TabLinkProps) => React.ReactElement;
     }
   | { label: string; tabs: DisabledTab[]; renderLink?: undefined }) {
+  const strip = useCurrentInView(
+    tabs.find((tab) => !tab.disabled && tab.current)?.label,
+  );
   return (
     <div className="border-b">
-      <nav aria-label={label} className="-mb-px flex gap-6 overflow-x-auto">
+      <nav
+        ref={strip}
+        aria-label={label}
+        className="-mb-px flex gap-6 overflow-x-auto"
+      >
         {tabs.map((tab) => (
           <React.Fragment key={tab.label}>
             {tab.disabled || !renderLink ? (

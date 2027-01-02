@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import type { TabLinkProps } from "@poc/ui/components/tab-bar";
+import { useCurrentInView } from "@poc/ui/hooks/use-current-in-view";
 import { cn } from "@poc/ui/lib/utils";
 
 import { statusHeadingPadding, statusHeadingType } from "../status-page";
@@ -43,6 +44,7 @@ export function sectionsAt<Entry extends SectionEntry>(
  * `md:pr-6`, transparent `md:border-r`) so the action ends where the column's
  * Filter button does, below it, and Sections start directly above the second column. Heading type and
  * row padding come from `status-page.ts` to match loading and error pages.
+ * Sections too many to fit scroll, to the current one first.
  */
 export function AppHeader({
   label,
@@ -60,6 +62,9 @@ export function AppHeader({
     }
 )) {
   const nav = sections && sections.length > 1;
+  const strip = useCurrentInView(
+    sections?.find((section) => section.current)?.label,
+  );
   return (
     <header
       className="flex flex-wrap items-end gap-x-6 border-b md:flex-nowrap"
@@ -85,6 +90,7 @@ export function AppHeader({
       </div>
       {nav && (
         <nav
+          ref={strip}
           aria-label="Sections"
           className="-mb-px flex basis-full gap-6 self-stretch overflow-x-auto md:basis-auto"
         >
