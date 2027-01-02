@@ -32,15 +32,20 @@ function nextPayOf(active: PayRunListing[], today: string) {
     .sort();
   const payDate = payDates[0];
   if (payDate === undefined) return null;
-  const names = new Map(
-    active
-      .filter((payRun) => payRun.payDate === payDate)
-      .map(({ payGroup }) => [payGroup.id, payGroup.name]),
-  );
+  const paid = active.filter((payRun) => payRun.payDate === payDate);
+  const payGroups = new Set(paid.map(({ payGroup }) => payGroup.id)).size;
+  const [first] = paid;
   return {
     payDate,
-    payGroups: names.size,
-    payGroupName: names.size === 1 ? [...names.values()][0]! : null,
+    payGroups,
+    only:
+      first && payGroups === 1
+        ? {
+            payGroup: first.payGroup.name,
+            legalEntity: first.legalEntity?.name ?? null,
+            payRunId: paid.length === 1 ? first.id : null,
+          }
+        : null,
   };
 }
 

@@ -316,7 +316,7 @@ describe("the summary of Progress", () => {
       milestones: [["Inputs due", "2027-03-20", "in-progress"]],
     });
     // Too far ahead to show, but people are paid from it first.
-    await aPayRun(accountId, {
+    const { id: quarterly } = await aPayRun(accountId, {
       name: "Quarterly",
       payDate: "2027-03-26",
       milestones: [["Inputs due", "2027-03-20"]],
@@ -324,7 +324,13 @@ describe("the summary of Progress", () => {
     progressOf(accountId);
 
     expect(await summary()).toBe(
-      "2 need attention, 1 under way. Next Pay date 26 Mar 2027: Quarterly.",
+      "2 need attention, 1 under way. Next Pay date 26 Mar 2027: Quarterly Ltd · Quarterly.",
+    );
+    expect(
+      screen.getByRole("link", { name: "Quarterly Ltd · Quarterly" }),
+    ).toHaveAttribute(
+      "href",
+      expect.stringContaining(`/pay-runs/${quarterly}`),
     );
   });
 
@@ -775,7 +781,7 @@ describe("searching and filtering Progress", () => {
     expect(location()).toBe(`/pay-runs?account=${acme}`);
     expect(headings()).toEqual(["Needs attention 1", "Under way 1"]);
     expect(await summary()).toBe(
-      "1 needs attention, 1 under way. Next Pay date 20 Jan 2027: Acme weekly.",
+      "1 needs attention, 1 under way. Next Pay date 20 Jan 2027: Acme weekly Ltd · Acme weekly.",
     );
     expect(
       screen.getByText(/1 Pay run is planned further ahead/),
