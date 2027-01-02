@@ -24,13 +24,13 @@ export function meta() {
   return [{ title: "Holidays" }];
 }
 
-/** The Countries, beside the one open or Sync, which has nothing to step through. */
 /** What an address asks the list for, to tell one list from another. */
 const listed = (search: string) => {
   const { query, page, size } = listSearchOf(search);
   return [query, page, size];
 };
 
+/** The Countries, beside the one open or Sync, which has nothing to step through. */
 export default function Countries({ loaderData }: Route.ComponentProps) {
   const { query, size, countries, page, pages, total } = loaderData;
   const { pathname } = useLocation();

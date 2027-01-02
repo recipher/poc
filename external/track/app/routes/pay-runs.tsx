@@ -117,7 +117,7 @@ function NoneHeld() {
 }
 
 /** Whether another list than the one on show is on its way, `asked` its query. */
-function useIsLoading(asked: string) {
+function usePayRunsLoading(asked: string) {
   const { pathname } = useLocation();
   return useListLoading(asked, (search) => askedOf({ pathname, search }));
 }
@@ -132,7 +132,7 @@ function Progress({
   const { search, change } = usePayRunFilters();
   // Ahead of the rows while they load, which `filters` says.
   const asked = progressFiltersOf(search);
-  const loading = useIsLoading(search);
+  const loading = usePayRunsLoading(search);
   const offered = progressFilters(progress, asked);
   const main = useRef<HTMLElement>(null);
   return (
@@ -234,7 +234,7 @@ function List({
   const { search, change } = usePayRunFilters();
   // Ahead of the rows while they load, which `filters` says.
   const asked = filtersOf(search);
-  const loading = useIsLoading(search);
+  const loading = usePayRunsLoading(search);
   const offered = listFilters(filterOptions, asked, change);
   const selected = isPayRunOpen(pathname);
   const { held } = filterOptions;

@@ -189,6 +189,16 @@ describe("the Entitlements Section", () => {
     await waitFor(() => expect(location()).toBe("/entitlements?page=2"));
   });
 
+  it("shows the last page for one past it, without waiting for more", async () => {
+    open("/entitlements?page=99");
+
+    expect(await workerNames()).not.toEqual([]);
+    // Longer than a load takes to be noticed.
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(screen.queryByText("Loading Workers…")).not.toBeInTheDocument();
+    expect(document.querySelector("[data-dimmed]")).toBeNull();
+  });
+
   it("shows where an Entitlement differs from the Allowance, and its sum", async () => {
     const lotte = worker("Lotte Peeters");
     await adjusted(lotte.id, 3, "Carried over from last year");

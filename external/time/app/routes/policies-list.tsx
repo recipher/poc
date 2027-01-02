@@ -85,6 +85,10 @@ function rowOf(policy: ListedPolicy, kept: string): ListRow {
 const lineClass =
   "flex items-center justify-between gap-3 border-b border-l-2 border-l-transparent py-2 pr-6 pl-5.5 text-sm hover:bg-muted/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-[current=page]:border-l-primary aria-[current=page]:bg-muted";
 
+/** What an address asks the list for, to tell one list from another. */
+const askedFor = (search: string) =>
+  policiesSearchFor(policiesSearchOf(search));
+
 export default function PoliciesList({ loaderData }: Route.ComponentProps) {
   const {
     listed,
@@ -100,9 +104,7 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
   // Ahead of the rows while they load, which `shown` says.
   const asked = policiesSearchOf(address.search);
   const kept = policiesSearchFor(asked);
-  const loading = useListLoading(address.search, (search) =>
-    policiesSearchFor(policiesSearchOf(search)),
-  );
+  const loading = useListLoading(address.search, askedFor);
   const at = withoutSlash(pathname);
 
   return (

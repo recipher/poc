@@ -53,6 +53,10 @@ function followsText({ archived, ownSteps }: ListedAccount) {
 
 const valuesOf = ({ archived }: ApprovalsSearch) => ({ archived });
 
+/** What an address asks the list for, to tell one list from another. */
+const listed = (search: string) =>
+  approvalsSearchFor(approvalsSearchOf(search));
+
 export default function Approvals({ loaderData }: Route.ComponentProps) {
   const {
     several,
@@ -70,9 +74,7 @@ export default function Approvals({ loaderData }: Route.ComponentProps) {
   // Ahead of the rows while they load, which `list` says.
   const asked = approvalsSearchOf(address.search);
   const kept = approvalsSearchFor(asked);
-  const loading = useListLoading(address.search, (search) =>
-    approvalsSearchFor(approvalsSearchOf(search)),
-  );
+  const loading = useListLoading(address.search, listed);
   const offered = anyArchived || asked.archived ? [showArchived] : [];
 
   if (!several) {
