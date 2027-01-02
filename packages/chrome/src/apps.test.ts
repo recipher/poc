@@ -5,6 +5,7 @@ import {
   CurrencyDollarIcon,
   FolderArrowDownIcon,
   GlobeEuropeAfricaIcon,
+  ReceiptPercentIcon,
   UserCircleIcon,
 } from "@heroicons/react/20/solid";
 import { describe, expect, expectTypeOf, it } from "vitest";
@@ -31,6 +32,7 @@ describe("apps", () => {
       "Home",
       "Worker",
       "Time",
+      "Expenses",
       "Account",
       "Payroll",
       "Files",
@@ -99,6 +101,18 @@ describe("apps", () => {
     expect(notifyingApps).toContain(files);
   });
 
+  it("shows Expenses after Time, gated, with the receipt icon, no Inbox folder and no Tools yet", () => {
+    const expenses = findApp("expenses");
+    expect(expenses).toEqual({
+      slug: "expenses",
+      label: "Expenses",
+      icon: ReceiptPercentIcon,
+      gated: true,
+    });
+    expect(notifyingApps).not.toContain(expenses);
+    expect(toolApps).not.toContain("expenses");
+  });
+
   it("shows Payroll after Account, gated, with the dollar icon, no Inbox folder and no Tools yet", () => {
     const payroll = findApp("payroll");
     expect(payroll).toEqual({
@@ -128,6 +142,7 @@ describe("appSlugs", () => {
       "home",
       "worker",
       "time",
+      "expenses",
       "account",
       "payroll",
       "files",
@@ -244,12 +259,13 @@ describe("unmigratedApplications", () => {
 });
 
 describe("gated Apps", () => {
-  it("are those FGA decides: Worker, Time, Account, Payroll, Files, Holidays, Entities, Track, Access and Service", () => {
+  it("are those FGA decides: Worker, Time, Expenses, Account, Payroll, Files, Holidays, Entities, Track, Access and Service", () => {
     expect(
       apps.filter((app) => "gated" in app && app.gated).map((app) => app.slug),
     ).toEqual([
       "worker",
       "time",
+      "expenses",
       "account",
       "payroll",
       "files",

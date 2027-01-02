@@ -57,6 +57,7 @@ export const gatedApps = [
   "track",
   "files",
   "payroll",
+  "expenses",
 ] as const;
 
 export type GatedApp = (typeof gatedApps)[number];
@@ -95,7 +96,8 @@ export const gated: readonly Gated[] = [
  * `viewers_of` the same way, so Track's viewers, and the Users of its
  * Tools, are Entities' but for Payroll provider members (ADR 0110). And every User as Holidays'
  * `tool_user`, so anyone may ask the Assistant about Holidays while only
- * Administrators view the App (ADR 0093). Files has its `platform` alone here:
+ * Administrators view the App (ADR 0093). Expenses has its `platform` alone,
+ * so only Administrators view it. Files has its `platform` alone here:
  * Entities writes the rest of who views it, a tuple for each member of a
  * Payroll team or a Payroll provider (ADRs 0109, 0110).
  */

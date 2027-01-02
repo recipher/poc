@@ -255,6 +255,10 @@ declare module "sst" {
       type: "sst.sst.Secret";
       value: string;
     };
+    Expenses: {
+      type: "sst.sst.Linkable";
+      url: string;
+    };
     Payroll: {
       type: "sst.sst.Linkable";
       url: string;

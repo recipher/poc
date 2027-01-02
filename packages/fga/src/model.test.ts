@@ -25,6 +25,7 @@ describe("gated", () => {
       "track",
       "files",
       "payroll",
+      "expenses",
     ]);
   });
 });
@@ -43,6 +44,7 @@ describe("fixedTuples", () => {
         { user: "platform:poc", relation: "platform", object: "app:track" },
         { user: "platform:poc", relation: "platform", object: "app:files" },
         { user: "platform:poc", relation: "platform", object: "app:payroll" },
+        { user: "platform:poc", relation: "platform", object: "app:expenses" },
         { user: "app:account", relation: "account_app", object: "app:worker" },
         { user: "app:account", relation: "account_app", object: "app:payroll" },
         {
@@ -55,7 +57,15 @@ describe("fixedTuples", () => {
         { user: "user:*", relation: "tool_user", object: "app:holidays" },
       ]),
     );
-    expect(fixedTuples).toHaveLength(16);
+    expect(fixedTuples).toHaveLength(17);
+  });
+
+  it("gives Expenses its platform alone, so only Administrators view it", () => {
+    expect(
+      fixedTuples.filter(({ object }) => object === "app:expenses"),
+    ).toEqual([
+      { user: "platform:poc", relation: "platform", object: "app:expenses" },
+    ]);
   });
 
   it("gives Files its platform alone, so only Administrators view it", () => {

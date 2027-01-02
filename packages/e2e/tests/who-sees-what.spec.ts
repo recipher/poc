@@ -17,7 +17,7 @@ import { within } from "./timeouts.ts";
 import { addWorker } from "./workers";
 
 // FGA decides which Apps a User sees (ADR 0036): the Shell's sidebar shows
-// the gated Apps (Worker, Account, Holidays, Entities, Time, Track, Files, Payroll, Access and Service) a User may
+// the gated Apps (Worker, Account, Holidays, Entities, Time, Track, Files, Payroll, Expenses, Access and Service) a User may
 // view (`can_view` on `app:<slug>`), and Home, Inbox and Settings always.
 // Each gated App checks the same in its root: "Not permitted" on a no, and
 // the Shell answers 404 for it. alice is an Administrator, by the tuple
@@ -65,6 +65,7 @@ test.describe("an Administrator", () => {
       "Home",
       "Worker",
       "Time",
+      "Expenses",
       "Account",
       "Payroll",
       "Files",
@@ -163,7 +164,7 @@ test.describe("an Account Owner", () => {
   // Every Account Owner sees Entities, read-only for their Accounts' Legal
   // Entities (ADR 0062), Time, as they see Worker, and Track, as they see
   // Entities (ADR 0065).
-  test("sees Account, Worker, Payroll, Entities, Time and Track, and not Files, Holidays, Access or Service", async ({
+  test("sees Account, Worker, Payroll, Entities, Time and Track, and not Expenses, Files, Holidays, Access or Service", async ({
     page,
   }) => {
     await page.goto(`${urls.shell}/home`);

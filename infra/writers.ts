@@ -99,4 +99,5 @@ export const writers = {
   },
   // None yet.
   payroll: { subscribers: [], jobs: [], external: true },
+  expenses: { subscribers: [], jobs: [], external: true },
 } as const satisfies Record<WriterOwner, Writers>;
