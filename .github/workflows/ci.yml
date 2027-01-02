@@ -100,6 +100,11 @@ jobs:
   platform-gallery:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      # Each shard reports its own changed pictures.
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -112,12 +117,12 @@ jobs:
           version=$(jq -r '.packages["node_modules/@playwright/test"].version' package-lock.json)
           docker pull --quiet "mcr.microsoft.com/playwright:v$version-noble" > /dev/null 2>&1 &
       - run: npm ci
-      - run: npm run gallery:check
+      - run: npm run gallery:check -- --shard=${{ matrix.shard }}/2
       # Shows each changed picture beside the old one: open its index.html.
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: gallery-report
+          name: gallery-report-${{ matrix.shard }}
           path: packages/gallery/playwright-report/
           if-no-files-found: ignore
           retention-days: 14

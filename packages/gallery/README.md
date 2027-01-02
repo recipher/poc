@@ -23,7 +23,7 @@ The same check wants a doc comment on every part of our own, and a line for ever
 
 ## When a picture changes
 
-The check fails, and the report shows the old picture, the new one and the difference: `npx playwright show-report packages/gallery/playwright-report`, or the `gallery-report` artifact of the CI run.
+The check fails, and the report shows the old picture, the new one and the difference: `npx playwright show-report packages/gallery/playwright-report`, or the CI run’s `gallery-report-1` or `gallery-report-2` artifact, one for each shard that failed.
 
 - **Not meant**: fix the code.
 - **Meant**: run `npm run gallery:pictures`, commit the new pictures in the same pull request, and say there which changed and why. They’re approved by looking, before the merge.

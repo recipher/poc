@@ -6,6 +6,8 @@ export default defineConfig({
   // before the workers that read them start.
   globalSetup: "./global-setup.ts",
   fullyParallel: true,
+  // Playwright's default, half the cores, leaves CI's 4 vCPUs part idle.
+  workers: process.env.CI ? 4 : undefined,
   forbidOnly: !!process.env.CI,
   // A picture that only sometimes matches is a fault in its example.
   retries: 0,
